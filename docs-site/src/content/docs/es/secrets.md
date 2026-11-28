@@ -1,5 +1,5 @@
 ---
-source: 04e64fc6723b7ef8
+source: 19ad6e6625d402cf
 title: Secretos
 description: Guarda las contraseñas y claves que necesita tu tripulación, permite cada uso en una tarjeta y mira qué las usó.
 ---
@@ -139,7 +139,6 @@ Infinitary ejecuta el comando o lee el archivo por sí mismo, y solo guarda lo q
 Para un archivo como un .env, **Leerlo** enumera primero los nombres que contiene.
 El tripulante recibe nombres, nunca un valor, y la copia de la otra herramienta se queda como está.
 Puedes elegirlos en la ventana de Infinitary de la computadora donde vive tu primer oficial, o en la tarjeta de tu iPhone o iPad.
-Cuando el comando necesita una clave que guarda Secretos, como la clave de desbloqueo de tu bóveda, **Traer a Secretos** te pide confirmar donde lo eliges, como lo hace un permiso: un teléfono o un Mac necesita tener activado **Aprueba usos de secretos** primero.
 
 Si la herramienta está en otra de tus computadoras que hacen trabajo, nombra esa computadora en tu petición, y un tripulante que trabaja allí trae los secretos desde ella.
 La tarjeta sigue apareciendo en la computadora donde vive tu primer oficial, con una línea **En la computadora** que nombra la computadora donde se ejecuta el comando.
@@ -187,7 +186,8 @@ Cuando tu primer oficial se muda a otra computadora, tus secretos se van con él
 Pulsa **Mudar ahora** y confirma una vez en la computadora que deja: en una Mac con Touch ID o tu contraseña, en Linux con tu contraseña, y en Windows con Windows Hello o tu contraseña de Windows.
 Pasan sellados para que solo la nueva computadora pueda abrirlos, y ahí no se pregunta nada.
 Si el llavero de esa computadora está bloqueado cuando tu primer oficial arranca ahí, una tarjeta ahí te pide desbloquearlo y pulsar **Volver a intentar**.
-Las decisiones guardadas y los dispositivos que aprueban empiezan vacíos en la nueva computadora.
+Tus dispositivos que aprueban se mudan también, y una Mac que deja tu primer oficial pasa a ser uno de ellos.
+Las decisiones guardadas empiezan vacías en la nueva computadora.
 Si no confirmas, tu primer oficial se queda donde está.
 Una computadora más antigua, o una que no puede guardarlos, no recibe ninguno: tus secretos se quedan entonces en la computadora que deja tu primer oficial, y vuelves a agregarlos en la nueva.
 

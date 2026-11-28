@@ -978,6 +978,7 @@ A computer about to take over gathers the newest copy over it (below, "The newes
 A move carries the first mate's Secrets to any computer that runs work and can keep a lock, under the contract change `home-move-secrets` (`src/shared/contract-changes/home-move-secrets.md`).
 The answer to `inf:home:ready` says whether that computer can keep a lock and whether it keeps Secrets of its own (`homeMoveFactsSchema`).
 When it can, the old home's Secrets are open, and no copy's sealed file already names it, the Ready list says the Secrets go along once the captain confirms on this computer at Move now; where it keeps Secrets of its own, it adds that the first mate there asks which to use.
+Where its version also takes the approving devices (below, "Approving devices in a move"), the line says they go along too, and that this computer becomes one where it can keep an approval key of its own.
 Otherwise the line says the Secrets stay and why (`secretsStay`, `src/core/homeMove/words.ts`): that computer runs an older version, it has no keychain to keep a lock, the Secrets are not open here, or this computer has no way to confirm the captain.
 None of these asks anything of that computer.
 A computer that keeps a copy whose sealed file already holds its key moves as before, with no question (below, "Secrets on a computer that keeps a copy").
@@ -996,7 +997,20 @@ A move whose values could not be sealed after all finishes with the Secrets on t
 The new home takes the values as a first mate that starts from a copy does (below), with that computer's own lock.
 When its keychain is locked or busy, a card there says what to do: unlock it on that computer, then press Try again (below).
 A move that does not finish takes the destination's key out of the sealed file before the first mate starts here again - a failure after the stop, an arrive the destination dropped, or Start my first mate here again (`dropSecretsMoveKey`) - and the file's own record of what it was made from makes the first mate here seal the values afresh at its first chance.
-Saved choices and approving devices start empty on the new home, as after a restore.
+Saved choices start empty on the new home, as after a restore.
+
+### Approving devices in a move
+
+A move also carries who may approve a Secrets use from elsewhere (`docs/secrets.md`, "Remote decisions"), to a computer whose version takes them, under the contract change `home-move-approvers` (`src/shared/contract-changes/home-move-approvers.md`); a computer from before takes the values alone, as above.
+The same confirmation at Move now covers them, and its reason says the approving devices go too; nothing more is asked anywhere.
+When the old home seals the values (`sealSecretsForMove`), it seals beside them every device that approves there now, at the generation it holds, and the old computer itself.
+The old computer is one because, from then on, it is a window of the new home: it approves with its own approval key, the one its window makes when asked (`MacApprover`, `src/main/view/macApprover.ts`), made at the seal when it keeps none, under its own name and its window's device id there.
+It is one only where it can keep that key, a Mac (`nativeApprover`); elsewhere the other devices go alone.
+The list goes in the sealed file's `approvers` field, apart from the recovery archive, sealed with AES-256-GCM under a key derived with HKDF-SHA256 from the archive's own key and bound to that exact archive; it names the move's lock, the one the captain confirmed (`sealApprovers`, `src/core/secrets/carriedApprovers.ts`).
+The new home opens it only after its own lock opened the archive, and starts its fresh generation of Secrets with those devices only when the list names that very lock; saved choices never cross.
+A copy that takes over from the same file opens the archive with its own lock, and its Secrets start with no approving device, as a restore does.
+A move that does not finish takes the list out with the destination's key (`dropSecretsMoveKey`).
+A list that cannot be sealed, or opened, leaves the values to go along without it.
 
 ### Secrets on a computer that keeps a copy
 
@@ -1012,7 +1026,7 @@ The home makes it again when a value, the Secrets home or the list of locks chan
 A computer that stops keeping a copy, or leaves the list, takes its lock off it, and with no lock left the sealed file goes.
 A computer's line says it keeps the Secrets only while the sealed file holds a key for it, never on its lock alone, the same check a move's list makes (`sealedFor`), so a lock the home could not seal to yet still reads as keeping none.
 
-A first mate that starts from a copy - a takeover, or a move to a computer that keeps the Secrets - opens the sealed file with that computer's own lock, read from the same keychain item, and takes the values as a restore would: a new home of Secrets with no saved decisions and no approving devices, and nothing else of the old home's authority (`adoptStandby`, `src/core/secrets/protected.ts`).
+A first mate that starts from a copy - a takeover, or a move to a computer that keeps the Secrets - opens the sealed file with that computer's own lock, read from the same keychain item, and takes the values as a restore would: a new home of Secrets with no saved decisions and no approving devices, and nothing else of the old home's authority (`adoptStandby`, `src/core/secrets/protected.ts`); only a move's own destination starts with the devices it carried (above, "Approving devices in a move").
 It takes them on its own only where Secrets on that computer hold no value of their own, and only once: the file it seals next names it as the source.
 Its own lock leaves the list, since it is the home now, and the values are sealed again for the other copies.
 When it does not take them, it leaves the sealed file as it was and seals nothing over it, so the other copies keep the values.

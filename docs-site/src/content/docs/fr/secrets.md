@@ -1,5 +1,5 @@
 ---
-source: 04e64fc6723b7ef8
+source: 19ad6e6625d402cf
 title: Secrets
 description: Gardez les mots de passe et les clés dont votre équipage a besoin, autorisez chaque utilisation sur une carte et voyez ce qui les a utilisés.
 ---
@@ -139,7 +139,6 @@ Infinitary exécute la commande ou lit le fichier lui-même, et ne garde que ce 
 Pour un fichier comme un fichier .env, **Le lire** liste d’abord les noms qu’il contient.
 L’équipier reçoit des noms, jamais une valeur, et la copie dans l’autre outil reste telle quelle.
 Vous pouvez les choisir dans la fenêtre d’Infinitary sur l’ordinateur où vit votre second, ou sur la carte de votre iPhone ou iPad.
-Quand la commande a besoin d’une clé que Secrets conserve, comme la clé de déverrouillage de votre coffre, **Importer dans Secrets** vous demande de confirmer là où vous le choisissez, comme une autorisation : un téléphone ou un Mac doit d’abord avoir **Approuve l’utilisation des secrets** activé.
 
 Si l’outil se trouve sur un autre de vos ordinateurs qui exécutent du travail, nommez cet ordinateur dans votre demande, et un équipier qui y travaille importe les secrets depuis celui-ci.
 La carte s’affiche toujours sur l’ordinateur où vit votre second, avec une ligne **Sur l’ordinateur** qui nomme l’ordinateur où la commande s’exécute.
@@ -187,7 +186,8 @@ Quand votre second déménage sur un autre ordinateur, vos secrets partent avec 
 Appuyez sur **Déplacer maintenant** et confirmez une fois sur l’ordinateur qu’il quitte : sur un Mac avec Touch ID ou votre mot de passe, sous Linux avec votre mot de passe, et sous Windows avec Windows Hello ou votre mot de passe Windows.
 Ils passent scellés pour que seul le nouvel ordinateur puisse les ouvrir, et rien n’est demandé là-bas.
 Si le trousseau de cet ordinateur est verrouillé quand votre second y démarre, une carte là-bas vous demande de le déverrouiller et d’appuyer sur **Réessayer**.
-Les décisions enregistrées et les appareils qui approuvent repartent de zéro sur le nouvel ordinateur.
+Vos appareils qui approuvent suivent aussi, et un Mac que votre second quitte en devient un.
+Les décisions enregistrées repartent de zéro sur le nouvel ordinateur.
 Si vous ne confirmez pas, votre second reste où il est.
 Un ordinateur plus ancien, ou qui ne peut pas les garder, n’en reçoit aucun : vos secrets restent alors sur l’ordinateur que votre second quitte, et vous les ajoutez de nouveau sur le nouveau.
 

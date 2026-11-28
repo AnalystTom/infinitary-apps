@@ -2,7 +2,11 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { deviceLabel, deviceRunsWork } from "@shared/devices";
-import { HOME_MOVE_CHANGE, HOME_MOVE_SECRETS_CHANGE } from "@shared/homeMove";
+import {
+  HOME_MOVE_APPROVERS_CHANGE,
+  HOME_MOVE_CHANGE,
+  HOME_MOVE_SECRETS_CHANGE,
+} from "@shared/homeMove";
 import { forgeSignInHost } from "@shared/integrations";
 import { catalogEntry } from "@shared/providers";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
@@ -198,6 +202,10 @@ export function outgoingHomeMove(
         services.workDevices.inReach(deviceId) &&
         (services.workDevices.version(deviceId)?.changes?.includes(HOME_MOVE_SECRETS_CHANGE) ??
           false),
+      (deviceId) =>
+        services.workDevices.version(deviceId)?.changes?.includes(HOME_MOVE_APPROVERS_CHANGE) ??
+        false,
+      host.secrets?.approver,
     ),
     integrationsSignedIn: () =>
       services.integrations

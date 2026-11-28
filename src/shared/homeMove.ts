@@ -156,6 +156,14 @@ export const HOME_LOCK_ORDER = "inf:home:lock";
  */
 export const HOME_MOVE_SECRETS_CHANGE = "home-move-secrets";
 
+/**
+ * The approving devices crossing with a move's Secrets (docs/devices.md,
+ * "Approving devices in a move"): the contract change's name
+ * (`src/shared/contract-changes/home-move-approvers.md`). A home seals them
+ * only for a computer whose hello lists it.
+ */
+export const HOME_MOVE_APPROVERS_CHANGE = "home-move-approvers";
+
 /** The orders a home asks the computer it moves to (`home-move`). */
 export const homeMoveOrders = {
   [HOME_READY_ORDER]: {

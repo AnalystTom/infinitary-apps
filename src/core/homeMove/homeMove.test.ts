@@ -1,10 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import {
+  createPrivateKey,
+  generateKeyPairSync,
+  type KeyObject,
+  randomBytes,
+  sign,
+} from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HOME_RECEIVE_ORDER, type HomeMoveOrderChannel } from "@shared/homeMove";
 import { moveOutOfReach } from "@shared/recordBar";
-import { SECRETS_WORDS } from "@shared/secrets";
+import { SECRET_DEVICE_WORDS, SECRETS_WORDS } from "@shared/secrets";
 import { describe, expect, it, vi } from "vitest";
 import { setup as cardServiceSetup } from "../../../tests/helpers/cardServiceHarness";
 import {
@@ -27,6 +33,8 @@ import type { CoreServices } from "../coreServices";
 import { readHomeNumber } from "../devices/homeNumber";
 import { DevicePairing } from "../devices/pairing";
 import type { CoreEventSink } from "../events";
+import { approvalCode, decisionMessage } from "../secrets/approvals";
+import { readApproverKey } from "../secrets/approverKey";
 import { httpSecretBroker } from "../secrets/httpBroker";
 import { ProtectedSecrets } from "../secrets/protected";
 import { SecretsSettings } from "../secrets/settings";
@@ -37,9 +45,10 @@ import {
   readStandbyLocks,
   SEALED_HERE_FILE,
   sealedFor,
+  writeSealedSecrets,
   writeStandbyLocks,
 } from "../standby/sealedSecrets";
-import { StandbySecrets } from "../standby/secrets";
+import { StandbySecrets, type StandbySecretsOptions } from "../standby/secrets";
 import { STANDBY_WORDS } from "../standby/words";
 import { openDatabase } from "../storage/db";
 import { TaskService } from "../tasks/taskService";
@@ -1138,10 +1147,37 @@ async function secretsMove(
   const moving = move(old, to, {
     secretsKept: () => true,
     secretsGoTo: () => false,
-    moveSecrets: moveSecretsHost(old.userData, oldSecrets.settings, () => true),
+    moveSecrets: moveSecretsHost(
+      old.userData,
+      oldSecrets.settings,
+      () => true,
+      () => false,
+    ),
     ...overrides,
   });
   return { old, oldSecrets, lock, to, ...moving };
+}
+
+/** The first mate on `userData` taking the Secrets sealed to `ownLock`, out of reach of the old home. */
+function takingOver(
+  userData: string,
+  secrets: ReturnType<typeof secretsAt>,
+  ownLock: DisposableCustody,
+  overrides: Partial<StandbySecretsOptions> = {},
+) {
+  return new StandbySecrets({
+    userData,
+    secrets: secrets.settings,
+    ownLock,
+    speaks: () => true,
+    ask: async () => {
+      throw new Error("out of reach");
+    },
+    listed: () => [],
+    changed: () => {},
+    log: () => {},
+    ...overrides,
+  });
 }
 
 describe("Secrets crossing in a move", () => {
@@ -1150,7 +1186,7 @@ describe("Secrets crossing in a move", () => {
     const asked = oldSecrets.confirmation.reasons.length;
 
     expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
-      HOME_MOVE_WORDS.secretsMove("Mac mini", false),
+      HOME_MOVE_WORDS.secretsMove("Mac mini", false, "none"),
     );
     expect(await outgoing.start("mini")).toEqual({
       ok: true,
@@ -1161,7 +1197,7 @@ describe("Secrets crossing in a move", () => {
       text: HOME_MOVE_WORDS.movedSecretsWent("Mac mini"),
     });
     expect(oldSecrets.confirmation.reasons.slice(asked)).toEqual([
-      HOME_MOVE_WORDS.secretsReason("Mac mini"),
+      HOME_MOVE_WORDS.secretsReason("Mac mini", false),
     ]);
     expect(orders.filter((order) => order === "inf:home:lock")).toEqual(["inf:home:lock"]);
     // The move's lock is never one a copy is sealed to.
@@ -1169,22 +1205,12 @@ describe("Secrets crossing in a move", () => {
     const held = await readStandbyLock(lock);
     if (!held || held === "unavailable") throw new Error("The mini kept no lock.");
     expect(readSealedSecrets(to.homeData)?.keys.map((each) => each.device)).toEqual(["mini"]);
+    // Its version takes no approving devices (part 2), so none go beside them.
+    expect(readSealedSecrets(to.homeData)?.approvers).toBeUndefined();
 
     // The first mate there takes them, asking nobody there.
     const newSecrets = secretsAt(join(to.homeData, "secrets"), disposableCustody());
-    const taken = new StandbySecrets({
-      userData: to.homeData,
-      secrets: newSecrets.settings,
-      ownLock: lock,
-      speaks: () => true,
-      ask: async () => {
-        throw new Error("out of reach");
-      },
-      listed: () => [],
-      changed: () => {},
-      log: () => {},
-      pollMs: 5,
-    });
+    const taken = takingOver(to.homeData, newSecrets, lock, { pollMs: 5 });
     await taken.adopt();
     expect(newSecrets.confirmation.reasons).toEqual([]);
     await newSecrets.use("after-move");
@@ -1301,12 +1327,18 @@ describe("Secrets crossing in a move", () => {
             moving.old.userData,
             moving.oldSecrets.settings,
             () => false,
+            () => false,
           ),
         }).outgoing;
       if ("lockless" in overrides)
         moving.outgoing = move(moving.old, destination(), {
           secretsKept: () => true,
-          moveSecrets: moveSecretsHost(moving.old.userData, moving.oldSecrets.settings, () => true),
+          moveSecrets: moveSecretsHost(
+            moving.old.userData,
+            moving.oldSecrets.settings,
+            () => true,
+            () => false,
+          ),
         }).outgoing;
       const asked = moving.oldSecrets.confirmation.reasons.length;
       expect(
@@ -1324,7 +1356,12 @@ describe("Secrets crossing in a move", () => {
     closed.outgoing = move(closed.old, closed.to, {
       secretsKept: () => true,
       moveSecrets: {
-        ...moveSecretsHost(closed.old.userData, closed.oldSecrets.settings, () => true),
+        ...moveSecretsHost(
+          closed.old.userData,
+          closed.oldSecrets.settings,
+          () => true,
+          () => false,
+        ),
         ready: async () => "closed",
       },
     }).outgoing;
@@ -1348,7 +1385,7 @@ describe("Secrets crossing in a move", () => {
     for (const cut of ["no-lock", "no-confirm"] as const) {
       const { oldSecrets, lock, old, outgoing, progress } = await secretsMove();
       expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
-        HOME_MOVE_WORDS.secretsMove("Mac mini", false),
+        HOME_MOVE_WORDS.secretsMove("Mac mini", false, "none"),
       );
       // Between the Ready list and the click, the lock there or the way to confirm here went.
       if (cut === "no-lock") lock.state = "unavailable";
@@ -1400,18 +1437,7 @@ describe("Secrets crossing in a move", () => {
     await outgoing.start("mini");
     expect(await finished(progress)).toMatchObject({ stage: "moved" });
     const newSecrets = secretsAt(join(to.homeData, "secrets"), disposableCustody());
-    const taken = new StandbySecrets({
-      userData: to.homeData,
-      secrets: newSecrets.settings,
-      ownLock: lock,
-      speaks: () => true,
-      ask: async () => {
-        throw new Error("out of reach");
-      },
-      listed: () => [],
-      changed: () => {},
-      log: () => {},
-    });
+    const taken = takingOver(to.homeData, newSecrets, lock);
     lock.state = "locked";
     await taken.adopt();
     expect(newSecrets.cards.map((card) => card.title)).toEqual([STANDBY_WORDS.waitingTitle]);
@@ -1438,18 +1464,7 @@ describe("Secrets crossing in a move", () => {
     const custody = disposableCustody();
     const newSecrets = secretsAt(join(to.homeData, "secrets"), custody);
     const standbys = (secrets: ReturnType<typeof secretsAt>) =>
-      new StandbySecrets({
-        userData: to.homeData,
-        secrets: secrets.settings,
-        ownLock: lock,
-        speaks: () => true,
-        ask: async () => {
-          throw new Error("out of reach");
-        },
-        listed: () => ["studio"],
-        changed: () => {},
-        log: () => {},
-      });
+      takingOver(to.homeData, secrets, lock, { listed: () => ["studio"] });
     const home = standbys(newSecrets);
     await home.adopt();
     // The new home keeps a copy on another computer: it seals its own file for it.
@@ -1477,18 +1492,7 @@ describe("Secrets crossing in a move", () => {
       expect(await finished(progress)).toMatchObject({ stage: "moved" });
       const custody = disposableCustody();
       const standbys = (secrets: ReturnType<typeof secretsAt>) =>
-        new StandbySecrets({
-          userData: to.homeData,
-          secrets: secrets.settings,
-          ownLock: lock,
-          speaks: () => true,
-          ask: async () => {
-            throw new Error("out of reach");
-          },
-          listed: () => ["studio"],
-          changed: () => {},
-          log: () => {},
-        });
+        takingOver(to.homeData, secrets, lock, { listed: () => ["studio"] });
       const home = standbys(secretsAt(join(to.homeData, "secrets"), custody));
       await home.adopt();
       writeStandbyLocks(to.homeData, {
@@ -1516,7 +1520,7 @@ describe("Secrets crossing in a move", () => {
     mkdirSync(join(to.homeData, "secrets"), { recursive: true });
     writeFileSync(join(to.homeData, "secrets", "root.json"), "the mini's own Secrets");
     expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
-      HOME_MOVE_WORDS.secretsMove("Mac mini", true),
+      HOME_MOVE_WORDS.secretsMove("Mac mini", true, "none"),
     );
   });
 
@@ -1534,6 +1538,135 @@ describe("Secrets crossing in a move", () => {
     expect(
       (await staying.outgoing.ready("mini")).gaps.find((gap) => gap.id === "integrations")?.text,
     ).toBe(HOME_MOVE_WORDS.integrations("Mac mini", ["Google", "Linear MCP", "Slack"]));
+  });
+});
+
+// Intent: part 2 of INF-7294's approved plan, from the same words: a move
+// carries the approving devices, and the old computer becomes one after the
+// same confirmation at Move now, while a copy's takeover starts with none.
+// Keys and signatures are real P-256 ones, so the new home's verifier decides.
+describe("approving devices crossing in a move", () => {
+  const PHONE = "8F3C2A1E-5B7D-4C9A-9E21-0D4B6F8A7C35";
+  const phoneKey = () => {
+    const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+    const key = pair.publicKey.export({ format: "der", type: "spki" }).toString("base64");
+    return { privateKey: pair.privateKey, key };
+  };
+  /** A device's Allow on one waiting use, signed with `privateKey`, as a phone sends it. */
+  const allow = async (
+    settings: SecretsSettings,
+    request: string,
+    device: string,
+    privateKey: KeyObject,
+  ): Promise<string> => {
+    const approvals = await settings.approvals(device);
+    const use = (await settings.approvals(PHONE)).waiting.find((one) => one.request === request);
+    if (!use || !approvals.home) throw new Error("No use waits on the new home.");
+    const fields = { ...use, home: approvals.home, device, generation: 1, nonce: use.nonce ?? "" };
+    const signature = sign("sha256", Buffer.from(decisionMessage(fields)), {
+      key: privateKey,
+      dsaEncoding: "der",
+    }).toString("base64");
+    const decision = { kind: "allow" as const, request: use.request, device, generation: 1 };
+    return (await settings.decideRemotely({ ...decision, nonce: fields.nonce, signature })).state;
+  };
+  const broker = (settings: SecretsSettings, id: string) =>
+    settings.broker({
+      id,
+      reason: "Read my next planning meeting",
+      broker: "calendar",
+      input: { calendar: "primary" },
+    });
+
+  it("lets a phone enrolled on the old home and the old computer itself approve on the new home, and nobody else", async () => {
+    const { old, oldSecrets, lock, to } = await secretsMove();
+    const approver = disposableCustody();
+    const { outgoing, progress } = move(old, to, {
+      secretsKept: () => true,
+      secretsGoTo: () => false,
+      moveSecrets: moveSecretsHost(
+        old.userData,
+        oldSecrets.settings,
+        () => true,
+        () => true,
+        approver,
+      ),
+    });
+    const phone = phoneKey();
+    await oldSecrets.settings.enroll({ device: PHONE, label: "Pocket phone", key: phone.key });
+    await oldSecrets.press(
+      SECRET_DEVICE_WORDS.enrollTitle("Pocket phone"),
+      SECRET_DEVICE_WORDS.confirm,
+    );
+    const studio = makeLock();
+    writeStandbyLocks(old.userData, {
+      locks: [{ device: "studio", key: studio.publicKey, at: 1 }],
+    });
+
+    expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
+      HOME_MOVE_WORDS.secretsMove("Mac mini", false, "here"),
+    );
+    const asked = oldSecrets.confirmation.reasons.length;
+    expect((await outgoing.start("mini")).ok).toBe(true);
+    expect(await finished(progress)).toMatchObject({ stage: "moved" });
+    expect(oldSecrets.confirmation.reasons.slice(asked)).toEqual([
+      HOME_MOVE_WORDS.secretsReason("Mac mini", true),
+    ]);
+    const self = await readApproverKey(approver);
+    if (!self) throw new Error("This computer kept no approval key.");
+    const sealed = readSealedSecrets(to.homeData);
+    if (!sealed) throw new Error("The move sealed nothing.");
+
+    const newSecrets = secretsAt(join(to.homeData, "secrets"), disposableCustody());
+    const taken = takingOver(to.homeData, newSecrets, lock);
+    await taken.adopt();
+    const view = await newSecrets.settings.view();
+    expect(view.devices).toEqual([
+      { device: PHONE, label: "Pocket phone", generation: 1, code: approvalCode(phone.key) },
+      {
+        device: self.device,
+        label: "MacBook Pro",
+        generation: 1,
+        code: approvalCode(self.publicKey),
+        paired: "old-home",
+      },
+    ]);
+
+    // Only a carried device's own signature allows a use there.
+    const first = await broker(newSecrets.settings, "phone-after-move");
+    expect(first.state).toBe("waiting");
+    const by = (device: string, key: KeyObject) =>
+      allow(newSecrets.settings, first.request, device, key);
+    expect(await by(PHONE, phoneKey().privateKey)).toBe("waiting");
+    expect(await by("studio-phone", phone.privateKey)).toBe("waiting");
+    expect(newSecrets.sent).toEqual([]);
+    expect(["executing", "completed"]).toContain(await by(PHONE, phone.privateKey));
+    await vi.waitFor(() => expect(newSecrets.sent).toEqual([`Bearer ${MOVED_TOKEN}`]));
+    const mac = await broker(newSecrets.settings, "mac-after-move");
+    const macKey = createPrivateKey({
+      key: Buffer.from(self.privateKey, "base64"),
+      format: "der",
+      type: "pkcs8",
+    });
+    expect(["executing", "completed"]).toContain(
+      await allow(newSecrets.settings, mac.request, self.device, macKey),
+    );
+    await vi.waitFor(() => expect(newSecrets.sent).toHaveLength(2));
+    taken.dispose();
+
+    // A copy taking over from the same sealed file starts with no approving device.
+    const studioData = scratchDir("infinitary-home-move-studio-");
+    writeSealedSecrets(studioData, sealed);
+    const studioLock = disposableCustody();
+    await studioLock.write("root", Buffer.from(JSON.stringify(studio)));
+    const studioSecrets = secretsAt(join(studioData, "secrets"), disposableCustody());
+    const takeover = takingOver(studioData, studioSecrets, studioLock);
+    await takeover.adopt();
+    expect((await studioSecrets.settings.view()).entries.map((entry) => entry.ref)).toEqual([
+      "calendar",
+    ]);
+    expect((await studioSecrets.settings.view()).devices).toEqual([]);
+    takeover.dispose();
   });
 });
 

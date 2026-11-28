@@ -1,4 +1,3 @@
-import * as m from "@shared/i18n/messages.generated";
 import { presetKeymap } from "@shared/keymap";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -22,8 +21,7 @@ test("under Vim's keys, the box reads press i while a card holds focus and messa
 
   // Section: a card holds focus, so the hint names the key that reaches the box.
   expect(document.activeElement).not.toBe(box());
-  await expect.poll(() => box()?.placeholder).toBe(m.shellPromptReturnToMessage({ key: "i" }));
-  expect(box()?.placeholder).toBe("press i to write a message");
+  await expect.poll(() => box()?.placeholder).toBe("press i to write a message");
 
   // Section: in the box, the hint is the typed-only line.
   await userEvent.click(boxLocator());

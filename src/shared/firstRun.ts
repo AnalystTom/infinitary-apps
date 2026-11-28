@@ -92,12 +92,12 @@ export type CrewWord = z.infer<typeof crewWordSchema>;
 
 /**
  * The input's three placeholder states (design skill `VoiceInput`): the
- * standard hint; the first-run hint from the bind until the first captain
+ * standard hint, whose typed-only line is the catalog's
+ * `shellPromptMessageFirstMate`; the first-run hint from the bind until the first captain
  * turn ("give your first mate a task" is the frame, and "give" is not "chat"); and
  * the gated line while the pill is disabled.
  */
 export const STANDARD_PLACEHOLDER = "type, or press/hold right ⌥ to talk";
-export const STANDARD_PLACEHOLDER_NO_VOICE = "message your first mate";
 export const FIRST_RUN_PLACEHOLDER = "give your first mate a task, or press/hold right ⌥ to talk";
 export const FIRST_RUN_PLACEHOLDER_NO_VOICE = "give your first mate a task";
 export const GATED_PLACEHOLDER = "connect a subscription first";

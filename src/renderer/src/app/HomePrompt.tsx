@@ -8,7 +8,6 @@ import {
   GATED_PLACEHOLDER,
   isFirstRunHint,
   STANDARD_PLACEHOLDER,
-  STANDARD_PLACEHOLDER_NO_VOICE,
   STANDARD_PLACEHOLDER_SHORT,
   STANDARD_PLACEHOLDER_SHORTEST,
   withDictationKey,
@@ -70,7 +69,7 @@ export function inputPlaceholder(input: {
     input.voiceSupported === false ||
     input.dictation === null ||
     input.dictation?.enabled === false;
-  const typeOnly = [STANDARD_PLACEHOLDER_NO_VOICE];
+  const typeOnly = [m.shellPromptMessageFirstMate()];
   if (input.dictation?.enabled === false) return typeOnly;
   const desktop = thisDesktop();
   const key = dictationKeyLabel(input.dictation?.key ?? desktop.dictationKey, desktop.keys);

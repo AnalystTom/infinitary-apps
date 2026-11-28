@@ -2832,6 +2832,7 @@
 "secretsKeyOpenTitle" = "اختيار مفتاح الاسترداد المنفصل الخاص به";
 "secretsKeySaveMessage" = "احفظ هذا المفتاح بعيدًا عن الأرشيف. يستطيع أي شخص يملكهما معًا قراءة الأسرار المحفوظة. لا يمكن إعادة تعيين المفتاح.";
 "secretsKeySaveTitle" = "حفظ مفتاح الاسترداد المنفصل";
+"secretsMoveReason" = "نقل أسرار نائب القبطان إلى %1$@، مختومة بحيث لا يفتحها إلا %1$@.";
 "settingsAddProjectAdd" = "إضافة";
 "settingsAddProjectAddFolder" = "إضافة مجلد";
 "settingsAddProjectAdded" = "أُضيف %1$@.";
@@ -3226,14 +3227,19 @@
 "settingsDevicesMoveHere" = "نقل نائب القبطان إلى هنا";
 "settingsDevicesMoveHereNamed" = "نقل نائب القبطان إلى %1$@";
 "settingsDevicesMoveKeepWaiting" = "واصل الانتظار";
+"settingsDevicesMoveMovedSecretsStayed" = "يعمل نائب القبطان الآن على %1$@. تعذّر ختم أسرارك من أجل %1$@، لذا بقيت على هذا الحاسوب.";
 "settingsDevicesMoveNotNow" = "ليس الآن";
 "settingsDevicesMoveNothing" = "لا شيء يعترض الطريق.";
 "settingsDevicesMoveNow" = "النقل الآن";
 "settingsDevicesMoveQuestion" = "هل تنقل نائب القبطان إلى %1$@؟";
 "settingsDevicesMoveSay" = "يتوقف نائب القبطان لحظة ريثما ينتقل سجله كله، ثم يعمل على %1$@. يتحكم فيه هذا الحاسوب بعد ذلك ويواصل تشغيل العمل، وتتبعه أجهزتك الأخرى من تلقاء نفسها.";
+"settingsDevicesMoveSecretsGo" = "تنتقل أسرارك أيضًا، مختومة بقفل %1$@ الخاص، بعد أن تؤكد على هذا الحاسوب عند «النقل الآن». تبدأ القرارات المحفوظة والأجهزة التي توافق فارغة هناك.";
+"settingsDevicesMoveSecretsGoOwn" = "تنتقل أسرارك أيضًا، مختومة بقفل %1$@ الخاص، بعد أن تؤكد على هذا الحاسوب عند «النقل الآن». لدى %1$@ أسرار خاصة به، لذا يسألك نائب القبطان هناك أيها يستخدم.";
+"settingsDevicesMoveSecretsRefused" = "لم تؤكد على هذا الحاسوب، لذا يبقى نائب القبطان هنا. اضغط «النقل الآن» لتحاول مجددًا.";
 "settingsDevicesMoveStartHere" = "شغّل نائب القبطان هنا مجددًا";
 "settingsDevicesMoveStartHereConfirm" = "شغّله هنا";
 "settingsDevicesMoveStartHereSure" = "إذا عاد %1$@ فقد يشغّل نائب القبطان أيضًا. تبقى أجهزتك مع هذا الحاسوب وترفض %1$@.";
+"settingsDevicesMoveStartedSecretsStay" = "جارٍ نقل نائب القبطان إلى %1$@. تعذّر ختم أسرارك من أجل %1$@، لذا تبقى على هذا الحاسوب.";
 "settingsDevicesNoNewWork" = "لا عمل جديد";
 "settingsDevicesNoSignIns" = "لا تسجيلات دخول بعد";
 "settingsDevicesOtherAddress" = "عناوين أخرى";

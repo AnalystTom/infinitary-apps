@@ -2832,6 +2832,7 @@
 "secretsKeyOpenTitle" = "Escolha a chave de recuperação separada dele";
 "secretsKeySaveMessage" = "Guarde esta chave separada do arquivo. Quem tiver os dois pode ler os segredos salvos. Não há como redefinir a chave.";
 "secretsKeySaveTitle" = "Salvar a chave de recuperação separada";
+"secretsMoveReason" = "Mudar os Segredos do seu imediato para %1$@, selados para que só %1$@ possa abri-los.";
 "settingsAddProjectAdd" = "Adicionar";
 "settingsAddProjectAddFolder" = "Adicionar pasta";
 "settingsAddProjectAdded" = "%1$@ adicionado.";
@@ -3226,14 +3227,19 @@
 "settingsDevicesMoveHere" = "Mudar seu imediato para cá";
 "settingsDevicesMoveHereNamed" = "Mudar seu imediato para %1$@";
 "settingsDevicesMoveKeepWaiting" = "Continuar esperando";
+"settingsDevicesMoveMovedSecretsStayed" = "Seu imediato agora roda em %1$@. Não foi possível selar seus Segredos para %1$@, então eles ficaram neste computador.";
 "settingsDevicesMoveNotNow" = "Agora não";
 "settingsDevicesMoveNothing" = "Nada impede.";
 "settingsDevicesMoveNow" = "Mudar agora";
 "settingsDevicesMoveQuestion" = "Mudar seu imediato para %1$@?";
 "settingsDevicesMoveSay" = "Seu imediato pausa por um momento enquanto todo o registro passa e depois roda em %1$@. Este computador passa a controlá-lo e continua executando trabalho, e seus outros dispositivos o seguem sozinhos.";
+"settingsDevicesMoveSecretsGo" = "Seus Segredos vão junto, selados com o próprio cadeado de %1$@, assim que você confirmar neste computador em Mudar agora. Escolhas salvas e dispositivos que aprovam começam vazios lá.";
+"settingsDevicesMoveSecretsGoOwn" = "Seus Segredos vão junto, selados com o próprio cadeado de %1$@, assim que você confirmar neste computador em Mudar agora. %1$@ tem Segredos próprios, então seu imediato lá pergunta quais usar.";
+"settingsDevicesMoveSecretsRefused" = "Você não confirmou neste computador, então seu imediato fica aqui. Pressione Mudar agora para tentar de novo.";
 "settingsDevicesMoveStartHere" = "Iniciar meu imediato aqui de novo";
 "settingsDevicesMoveStartHereConfirm" = "Iniciar aqui";
 "settingsDevicesMoveStartHereSure" = "Se %1$@ voltar, ele também pode executar seu imediato. Seus dispositivos ficam com este computador e recusam %1$@.";
+"settingsDevicesMoveStartedSecretsStay" = "Mudando seu imediato para %1$@. Não foi possível selar seus Segredos para %1$@, então eles ficam neste computador.";
 "settingsDevicesNoNewWork" = "sem trabalho novo";
 "settingsDevicesNoSignIns" = "Nenhum login ainda";
 "settingsDevicesOtherAddress" = "Outros endereços";

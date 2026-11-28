@@ -184,6 +184,12 @@ export class ProtectedSecrets implements SecretsBackend {
   private mutation: Promise<unknown> = Promise.resolve();
   private recovering = false;
   private retired = false;
+  /**
+   * The one pass a fresh confirmation at Move now gives (docs/devices.md,
+   * "Secrets in a move"): the move and the lock it may seal to, held only
+   * here and spent by the first seal that asks, whatever it names.
+   */
+  private movePass: { move: string; lock: { device: string; key: string } } | undefined;
 
   private constructor(
     private readonly options: ProtectedSecretsOptions,
@@ -1310,6 +1316,48 @@ export class ProtectedSecrets implements SecretsBackend {
         files?.key.fill(0);
       }
     });
+  }
+
+  /**
+   * The captain's fresh confirmation, on this computer, that the Secrets go
+   * with the first mate's move to another computer (docs/devices.md,
+   * "Secrets in a move"). A yes gives one pass, bound to the move and the
+   * destination's lock, which `sealForMove` spends; a later ask replaces it.
+   */
+  async confirmMove(
+    move: string,
+    lock: { device: string; key: string },
+    reason: string,
+  ): Promise<"confirmed" | "refused" | "unavailable"> {
+    this.movePass = undefined;
+    if (!this.ready || this.retired || this.recovering) return "unavailable";
+    if (!(await this.ready.local.available())) return "unavailable";
+    let confirmed = false;
+    try {
+      confirmed = (await this.options.authentication?.confirm(reason)) === true;
+    } catch {
+      /* A failed or cancelled confirmation gives no pass. */
+    }
+    if (!confirmed) return "refused";
+    this.movePass = { move, lock: { device: lock.device, key: lock.key } };
+    return "confirmed";
+  }
+
+  /**
+   * The values sealed for a move (docs/devices.md, "Secrets in a move"):
+   * spends the pass `confirmMove` gave, and only for its own move, handing
+   * `seal` the archive under a fresh key and the one lock the captain
+   * confirmed, as `sealForStandbys` hands the copies' archive. No file or
+   * caller names that lock.
+   */
+  sealForMove<T>(
+    move: string,
+    seal: (files: RecoveryFiles, home: string, lock: { device: string; key: string }) => T,
+  ): Promise<T | "unavailable"> {
+    const pass = this.movePass;
+    this.movePass = undefined;
+    if (!pass || pass.move !== move) return Promise.resolve("unavailable");
+    return this.sealForStandbys((files, home) => seal(files, home, pass.lock));
   }
 
   /**

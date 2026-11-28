@@ -62417,6 +62417,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Save the separate recovery key`;
   }
+  function secretsMoveReason(input2) {
+    const device = input2.device;
+    switch (currentLanguage()) {
+      case "ar":
+        return `نقل أسرار نائب القبطان إلى ${device}، مختومة بحيث لا يفتحها إلا ${device}.`;
+      case "de":
+        return `Die Geheimnisse deines ersten Offiziers auf ${device} übertragen, so versiegelt, dass nur ${device} sie öffnen kann.`;
+      case "es":
+        return `Mudar los Secretos de tu primer oficial a ${device}, sellados para que solo ${device} pueda abrirlos.`;
+      case "fr":
+        return `Déplacer les Secrets de votre second vers ${device}, scellés pour que seul ${device} puisse les ouvrir.`;
+      case "ja":
+        return `一等航海士のシークレットを ${device} へ移し、${device} だけが開けるように封をします。`;
+      case "ko":
+        return `일등항해사의 비밀 정보를 ${device}(으)로 옮기고 ${device}만 열 수 있게 봉인해요.`;
+      case "pt-BR":
+        return `Mudar os Segredos do seu imediato para ${device}, selados para que só ${device} possa abri-los.`;
+      case "zh-Hans":
+        return `把你的大副的机密搬到 ${device}，密封后只有 ${device} 能打开。`;
+      case "zh-Hant":
+        return `把你的大副的機密搬到 ${device}，密封後只有 ${device} 能打開。`;
+      case "en-XA":
+        return `[Ṁöṽé ýöûŕ ƒîŕšţ ɱáţé'š Šéçŕéţš ţö ${device}, šéáļéð šö öñļý ${device} çáñ öþéñ ţĥéɱ. ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Move your first mate's Secrets to ‬${device}‮, sealed so only ‬${device}‮ can open them.‬`;
+    }
+    return `Move your first mate's Secrets to ${device}, sealed so only ${device} can open them.`;
+  }
   function settingsAccountsCount(input2) {
     const count = formatNumber(input2.count);
     switch (currentLanguage()) {
@@ -73866,6 +73894,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Keep waiting`;
   }
+  function settingsDevicesMoveMovedSecretsStayed(input2) {
+    const device = input2.device;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يعمل نائب القبطان الآن على ${device}. تعذّر ختم أسرارك من أجل ${device}، لذا بقيت على هذا الحاسوب.`;
+      case "de":
+        return `Dein erster Offizier läuft jetzt auf ${device}. Deine Geheimnisse ließen sich nicht für ${device} versiegeln und sind auf diesem Computer geblieben.`;
+      case "es":
+        return `Tu primer oficial ya funciona en ${device}. Tus Secretos no se pudieron sellar para ${device}, así que se quedaron en esta computadora.`;
+      case "fr":
+        return `Votre second tourne maintenant sur ${device}. Vos Secrets n’ont pas pu être scellés pour ${device}, ils sont donc restés sur cet ordinateur.`;
+      case "ja":
+        return `一等航海士は ${device} で動いています。シークレットを ${device} 用に封をできなかったため、このコンピューターに残りました。`;
+      case "ko":
+        return `일등항해사가 이제 ${device}에서 실행돼요. 비밀 정보를 ${device}용으로 봉인하지 못해서 이 컴퓨터에 남았어요.`;
+      case "pt-BR":
+        return `Seu imediato agora roda em ${device}. Não foi possível selar seus Segredos para ${device}, então eles ficaram neste computador.`;
+      case "zh-Hans":
+        return `你的大副现在在 ${device} 上运行。你的机密无法为 ${device} 密封，所以留在了这台电脑上。`;
+      case "zh-Hant":
+        return `你的大副現在在 ${device} 上執行。你的機密無法為 ${device} 密封，所以留在了這台電腦上。`;
+      case "en-XA":
+        return `[Ýöûŕ ƒîŕšţ ɱáţé ñöŵ ŕûñš öñ ${device}. Ýöûŕ Šéçŕéţš çöûļð ñöţ ƀé šéáļéð ƒöŕ ${device}, šö ţĥéý šţáýéð öñ ţĥîš çöɱþûţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your first mate now runs on ‬${device}‮. Your Secrets could not be sealed for ‬${device}‮, so they stayed on this computer.‬`;
+    }
+    return `Your first mate now runs on ${device}. Your Secrets could not be sealed for ${device}, so they stayed on this computer.`;
+  }
   function settingsDevicesMoveNotNow() {
     switch (currentLanguage()) {
       case "ar":
@@ -74003,6 +74059,89 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Your first mate pauses for a moment while its whole record crosses, then runs on ${device}. This computer then controls it and keeps running work, and your other devices follow on their own.`;
   }
+  function settingsDevicesMoveSecretsGo(input2) {
+    const device = input2.device;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تنتقل أسرارك أيضًا، مختومة بقفل ${device} الخاص، بعد أن تؤكد على هذا الحاسوب عند «النقل الآن». تبدأ القرارات المحفوظة والأجهزة التي توافق فارغة هناك.`;
+      case "de":
+        return `Deine Geheimnisse ziehen mit, versiegelt mit dem eigenen Schloss von ${device}, sobald du auf diesem Computer bei „Jetzt umziehen“ bestätigst. Gespeicherte Entscheidungen und freigebende Geräte beginnen dort leer.`;
+      case "es":
+        return `Tus Secretos se mudan también, sellados con el propio candado de ${device}, cuando confirmes en esta computadora al pulsar Mudar ahora. Las decisiones guardadas y los dispositivos que aprueban empiezan vacíos allí.`;
+      case "fr":
+        return `Vos Secrets suivent, scellés avec le verrou propre à ${device}, une fois que vous confirmez sur cet ordinateur avec Déplacer maintenant. Les choix enregistrés et les appareils d’approbation repartent de zéro là-bas.`;
+      case "ja":
+        return `「今すぐ移す」でこのコンピューターで確認すると、シークレットも ${device} 自身の鍵で封をして一緒に移ります。保存された判断と承認するデバイスは、そこでは空から始まります。`;
+      case "ko":
+        return `지금 옮기기에서 이 컴퓨터로 확인하면 비밀 정보도 ${device} 자체 잠금으로 봉인되어 함께 옮겨져요. 저장된 선택과 승인 기기는 그곳에서 비어 있는 상태로 시작해요.`;
+      case "pt-BR":
+        return `Seus Segredos vão junto, selados com o próprio cadeado de ${device}, assim que você confirmar neste computador em Mudar agora. Escolhas salvas e dispositivos que aprovam começam vazios lá.`;
+      case "zh-Hans":
+        return `你在这台电脑上点“立即搬移”并确认后，你的机密也会一起搬过去，用 ${device} 自己的锁密封。已保存的决定和批准设备在那里从空开始。`;
+      case "zh-Hant":
+        return `你在這台電腦上按「立即搬移」並確認後，你的機密也會一起搬過去，用 ${device} 自己的鎖密封。已儲存的決定和核准裝置在那裡從空開始。`;
+      case "en-XA":
+        return `[Ýöûŕ Šéçŕéţš ĝö áļöñĝ, šéáļéð ŵîţĥ ${device}'š öŵñ ļöçķ, öñçé ýöû çöñƒîŕɱ öñ ţĥîš çöɱþûţéŕ áţ Ṁöṽé ñöŵ. Šáṽéð çĥöîçéš áñð áþþŕöṽîñĝ ðéṽîçéš šţáŕţ éɱþţý ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your Secrets go along, sealed with ‬${device}‮'s own lock, once you confirm on this computer at Move now. Saved choices and approving devices start empty there.‬`;
+    }
+    return `Your Secrets go along, sealed with ${device}'s own lock, once you confirm on this computer at Move now. Saved choices and approving devices start empty there.`;
+  }
+  function settingsDevicesMoveSecretsGoOwn(input2) {
+    const device = input2.device;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تنتقل أسرارك أيضًا، مختومة بقفل ${device} الخاص، بعد أن تؤكد على هذا الحاسوب عند «النقل الآن». لدى ${device} أسرار خاصة به، لذا يسألك نائب القبطان هناك أيها يستخدم.`;
+      case "de":
+        return `Deine Geheimnisse ziehen mit, versiegelt mit dem eigenen Schloss von ${device}, sobald du auf diesem Computer bei „Jetzt umziehen“ bestätigst. ${device} hat eigene Geheimnisse, also fragt dein erster Offizier dort, welche er verwenden soll.`;
+      case "es":
+        return `Tus Secretos se mudan también, sellados con el propio candado de ${device}, cuando confirmes en esta computadora al pulsar Mudar ahora. ${device} tiene Secretos propios, así que tu primer oficial allí te pregunta cuáles usar.`;
+      case "fr":
+        return `Vos Secrets suivent, scellés avec le verrou propre à ${device}, une fois que vous confirmez sur cet ordinateur avec Déplacer maintenant. ${device} a ses propres Secrets, donc votre second vous demande là-bas lesquels utiliser.`;
+      case "ja":
+        return `「今すぐ移す」でこのコンピューターで確認すると、シークレットも ${device} 自身の鍵で封をして一緒に移ります。${device} には独自のシークレットがあるため、そこで一等航海士がどちらを使うか尋ねます。`;
+      case "ko":
+        return `지금 옮기기에서 이 컴퓨터로 확인하면 비밀 정보도 ${device} 자체 잠금으로 봉인되어 함께 옮겨져요. ${device}에는 자체 비밀 정보가 있어서 그곳의 일등항해사가 어느 것을 쓸지 물어봐요.`;
+      case "pt-BR":
+        return `Seus Segredos vão junto, selados com o próprio cadeado de ${device}, assim que você confirmar neste computador em Mudar agora. ${device} tem Segredos próprios, então seu imediato lá pergunta quais usar.`;
+      case "zh-Hans":
+        return `你在这台电脑上点“立即搬移”并确认后，你的机密也会一起搬过去，用 ${device} 自己的锁密封。${device} 有它自己的机密，所以那里的大副会问你用哪一套。`;
+      case "zh-Hant":
+        return `你在這台電腦上按「立即搬移」並確認後，你的機密也會一起搬過去，用 ${device} 自己的鎖密封。${device} 有它自己的機密，所以那裡的大副會問你要用哪一套。`;
+      case "en-XA":
+        return `[Ýöûŕ Šéçŕéţš ĝö áļöñĝ, šéáļéð ŵîţĥ ${device}'š öŵñ ļöçķ, öñçé ýöû çöñƒîŕɱ öñ ţĥîš çöɱþûţéŕ áţ Ṁöṽé ñöŵ. ${device} ķééþš Šéçŕéţš öƒ îţš öŵñ, šö ýöûŕ ƒîŕšţ ɱáţé ţĥéŕé ášķš ŵĥîçĥ ţö ûšé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your Secrets go along, sealed with ‬${device}‮'s own lock, once you confirm on this computer at Move now. ‬${device}‮ keeps Secrets of its own, so your first mate there asks which to use.‬`;
+    }
+    return `Your Secrets go along, sealed with ${device}'s own lock, once you confirm on this computer at Move now. ${device} keeps Secrets of its own, so your first mate there asks which to use.`;
+  }
+  function settingsDevicesMoveSecretsRefused() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لم تؤكد على هذا الحاسوب، لذا يبقى نائب القبطان هنا. اضغط «النقل الآن» لتحاول مجددًا.`;
+      case "de":
+        return `Du hast auf diesem Computer nicht bestätigt, also bleibt dein erster Offizier hier. Wähle „Jetzt umziehen“, um es noch einmal zu versuchen.`;
+      case "es":
+        return `No confirmaste en esta computadora, así que tu primer oficial se queda aquí. Pulsa Mudar ahora para intentarlo de nuevo.`;
+      case "fr":
+        return `Vous n’avez pas confirmé sur cet ordinateur, donc votre second reste ici. Appuyez sur Déplacer maintenant pour réessayer.`;
+      case "ja":
+        return `このコンピューターで確認しなかったため、一等航海士はここに残ります。もう一度試すには「今すぐ移す」を押してください。`;
+      case "ko":
+        return `이 컴퓨터에서 확인하지 않아서 일등항해사는 여기 남아요. 다시 시도하려면 지금 옮기기를 누르세요.`;
+      case "pt-BR":
+        return `Você não confirmou neste computador, então seu imediato fica aqui. Pressione Mudar agora para tentar de novo.`;
+      case "zh-Hans":
+        return `你没有在这台电脑上确认，所以你的大副留在这里。按“立即搬移”可以再试一次。`;
+      case "zh-Hant":
+        return `你沒有在這台電腦上確認，所以你的大副留在這裡。按「立即搬移」可以再試一次。`;
+      case "en-XA":
+        return `[Ýöû ðîð ñöţ çöñƒîŕɱ öñ ţĥîš çöɱþûţéŕ, šö ýöûŕ ƒîŕšţ ɱáţé šţáýš ĥéŕé. Þŕéšš Ṁöṽé ñöŵ ţö ţŕý áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮You did not confirm on this computer, so your first mate stays here. Press Move now to try again.‬`;
+    }
+    return `You did not confirm on this computer, so your first mate stays here. Press Move now to try again.`;
+  }
   function settingsDevicesMoveStartHere() {
     switch (currentLanguage()) {
       case "ar":
@@ -74084,6 +74223,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮If ‬${device}‮ comes back, it may run your first mate too. Your devices stay with this computer and refuse ‬${device}‮.‬`;
     }
     return `If ${device} comes back, it may run your first mate too. Your devices stay with this computer and refuse ${device}.`;
+  }
+  function settingsDevicesMoveStartedSecretsStay(input2) {
+    const device = input2.device;
+    switch (currentLanguage()) {
+      case "ar":
+        return `جارٍ نقل نائب القبطان إلى ${device}. تعذّر ختم أسرارك من أجل ${device}، لذا تبقى على هذا الحاسوب.`;
+      case "de":
+        return `Dein erster Offizier zieht auf ${device} um. Deine Geheimnisse ließen sich nicht für ${device} versiegeln und bleiben auf diesem Computer.`;
+      case "es":
+        return `Mudando tu primer oficial a ${device}. Tus Secretos no se pudieron sellar para ${device}, así que se quedan en esta computadora.`;
+      case "fr":
+        return `Déplacement de votre second vers ${device}. Vos Secrets n’ont pas pu être scellés pour ${device}, ils restent donc sur cet ordinateur.`;
+      case "ja":
+        return `一等航海士を ${device} へ移しています。シークレットを ${device} 用に封をできなかったため、このコンピューターに残ります。`;
+      case "ko":
+        return `일등항해사를 ${device}(으)로 옮기는 중이에요. 비밀 정보를 ${device}용으로 봉인하지 못해서 이 컴퓨터에 남아요.`;
+      case "pt-BR":
+        return `Mudando seu imediato para ${device}. Não foi possível selar seus Segredos para ${device}, então eles ficam neste computador.`;
+      case "zh-Hans":
+        return `正在把你的大副搬到 ${device}。你的机密无法为 ${device} 密封，所以会留在这台电脑上。`;
+      case "zh-Hant":
+        return `正在把你的大副搬到 ${device}。你的機密無法為 ${device} 密封，所以會留在這台電腦上。`;
+      case "en-XA":
+        return `[Ṁöṽîñĝ ýöûŕ ƒîŕšţ ɱáţé ţö ${device}. Ýöûŕ Šéçŕéţš çöûļð ñöţ ƀé šéáļéð ƒöŕ ${device}, šö ţĥéý šţáý öñ ţĥîš çöɱþûţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Moving your first mate to ‬${device}‮. Your Secrets could not be sealed for ‬${device}‮, so they stay on this computer.‬`;
+    }
+    return `Moving your first mate to ${device}. Your Secrets could not be sealed for ${device}, so they stay on this computer.`;
   }
   function settingsDevicesNoNewWork() {
     switch (currentLanguage()) {
@@ -120873,6 +121040,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     secretsKeyOpenTitle,
     secretsKeySaveMessage,
     secretsKeySaveTitle,
+    secretsMoveReason,
     settingsAccountsCount,
     settingsAccountsWaiting,
     settingsAddProjectAdd,
@@ -121274,14 +121442,19 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsDevicesMoveHere,
     settingsDevicesMoveHereNamed,
     settingsDevicesMoveKeepWaiting,
+    settingsDevicesMoveMovedSecretsStayed,
     settingsDevicesMoveNotNow,
     settingsDevicesMoveNothing,
     settingsDevicesMoveNow,
     settingsDevicesMoveQuestion,
     settingsDevicesMoveSay,
+    settingsDevicesMoveSecretsGo,
+    settingsDevicesMoveSecretsGoOwn,
+    settingsDevicesMoveSecretsRefused,
     settingsDevicesMoveStartHere,
     settingsDevicesMoveStartHereConfirm,
     settingsDevicesMoveStartHereSure,
+    settingsDevicesMoveStartedSecretsStay,
     settingsDevicesNoNewWork,
     settingsDevicesNoSignIns,
     settingsDevicesOtherAddress,
@@ -124691,6 +124864,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "secretsKeyOpenTitle": [],
     "secretsKeySaveMessage": [],
     "secretsKeySaveTitle": [],
+    "secretsMoveReason": ["device"],
     "settingsAccountsCount": ["count"],
     "settingsAccountsWaiting": ["accounts", "count"],
     "settingsAddProjectAdd": [],
@@ -125092,14 +125266,19 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsDevicesMoveHere": [],
     "settingsDevicesMoveHereNamed": ["device"],
     "settingsDevicesMoveKeepWaiting": [],
+    "settingsDevicesMoveMovedSecretsStayed": ["device"],
     "settingsDevicesMoveNotNow": [],
     "settingsDevicesMoveNothing": [],
     "settingsDevicesMoveNow": [],
     "settingsDevicesMoveQuestion": ["device"],
     "settingsDevicesMoveSay": ["device"],
+    "settingsDevicesMoveSecretsGo": ["device"],
+    "settingsDevicesMoveSecretsGoOwn": ["device"],
+    "settingsDevicesMoveSecretsRefused": [],
     "settingsDevicesMoveStartHere": [],
     "settingsDevicesMoveStartHereConfirm": [],
     "settingsDevicesMoveStartHereSure": ["device"],
+    "settingsDevicesMoveStartedSecretsStay": ["device"],
     "settingsDevicesNoNewWork": [],
     "settingsDevicesNoSignIns": [],
     "settingsDevicesOtherAddress": [],

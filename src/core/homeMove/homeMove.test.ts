@@ -15,14 +15,25 @@ import {
   type HomeMoveOrderChannel,
   type HomeMoveProgress,
 } from "@shared/homeMove";
+import { SECRETS_WORDS } from "@shared/secrets";
 import { describe, expect, it, vi } from "vitest";
 import { setup as cardServiceSetup } from "../../../tests/helpers/cardServiceHarness";
+import {
+  type DisposableCustody,
+  disposableCustody,
+} from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { DeviceOutOfReachError } from "../connection/connection";
 import type { CoreServices } from "../coreServices";
 import { readHomeNumber } from "../devices/homeNumber";
 import { DevicePairing } from "../devices/pairing";
 import type { CoreEventSink } from "../events";
+import { httpSecretBroker } from "../secrets/httpBroker";
+import { ProtectedSecrets } from "../secrets/protected";
+import { SecretsSettings } from "../secrets/settings";
+import { readStandbyLock } from "../standby/lock";
+import { makeLock, readSealedSecrets, readStandbyLocks, sealedFor } from "../standby/sealedSecrets";
+import { StandbySecrets } from "../standby/secrets";
 import { openDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -35,6 +46,7 @@ import {
   START_HERE_OFFER_MS,
 } from "./outgoing";
 import { MOVED_AWAY_DIR, restoreAside, setAsideRecord } from "./record";
+import { moveSecretsHost } from "./secrets";
 import {
   askSignInsAgain,
   keepSignInsToAsk,
@@ -1161,5 +1173,337 @@ describe("the Ready list's room for a move", () => {
     expect((await here(database).ready("mini")).gaps.map((gap) => gap.id)).not.toContain(
       "space-here",
     );
+  });
+});
+
+// Intent: part 1 of INF-7294's approved plan, from the captain's "can we truly
+// not move secrets? that's a huge pain if the user needs to manually move
+// them": the Secrets cross in every move after one fresh confirmation on the
+// old computer at Move now, sealed to the destination's lock and taken there
+// with no restore by hand. Native custody and the confirmation are stand-ins;
+// the real owner, archive, sealing, orders and record files run.
+const MOVED_TOKEN = "ya29.invented-moved-token";
+
+/** A first mate's Secrets on one computer, as Settings drives them, with a calendar broker that records what it sends. */
+function secretsAt(dir: string, custody: DisposableCustody) {
+  const sent: string[] = [];
+  const cards: { actions: { label: string; effect?: unknown }[] }[] = [];
+  const confirmation = { answer: true, reasons: [] as string[] };
+  const settings = new SecretsSettings({
+    open: (initialize) =>
+      ProtectedSecrets.open({
+        dir,
+        custody,
+        initialize,
+        environment: () => ({}),
+        authentication: {
+          available: async () => true,
+          confirm: async (reason) => {
+            confirmation.reasons.push(reason);
+            return confirmation.answer;
+          },
+        },
+      }),
+    raise: (card) => {
+      cards.push(card);
+    },
+    withdraw: () => {},
+    changed: () => {},
+    taskTitle: () => "Plan the week",
+  });
+  settings.registerBroker(
+    httpSecretBroker({
+      id: "calendar",
+      label: "Google Calendar",
+      resolve: () => ({
+        url: "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+        method: "GET",
+        credentials: {
+          token: {
+            ref: "calendar",
+            delivery: { kind: "header", name: "authorization", prefix: "Bearer " },
+          },
+        },
+        operation: "Read planning calendar",
+        read: true,
+        result: "Calendar events to the integration owner",
+      }),
+      send: async (_url, init) => {
+        sent.push(new Headers(init.headers).get("authorization") ?? "");
+        return new Response(JSON.stringify({ items: [] }), {
+          headers: { "content-type": "application/json" },
+        });
+      },
+    }),
+  );
+  const put = (value: string) =>
+    settings.put({
+      ref: "calendar",
+      label: "Planning calendar",
+      value,
+      expectedVersion: 0,
+      expectedRevision: null,
+      environment: "Personal",
+    });
+  const use = async (id: string) => {
+    const receipt = await settings.broker({
+      id,
+      reason: "Read my next planning meeting",
+      broker: "calendar",
+      input: { calendar: "primary" },
+    });
+    const effect = cards.at(-1)?.actions.find((a) => a.label === SECRETS_WORDS.once)?.effect as
+      | { kind: string; arg?: string }
+      | undefined;
+    if (effect?.kind !== "host" || !effect.arg) throw new Error("No Allow once on the card.");
+    await settings.decide(effect.arg);
+    await settings.takeBrokerResult(receipt.request);
+  };
+  return { settings, sent, put, use, cards, confirmation };
+}
+
+/** The old home with one secret kept, the destination with its own lock's custody, and the move between them. */
+async function secretsMove(
+  overrides: Partial<OutgoingHost> = {},
+  startHome?: () => Promise<boolean>,
+) {
+  const old = oldHome();
+  const oldSecrets = secretsAt(join(old.userData, "secrets"), disposableCustody());
+  await oldSecrets.put(MOVED_TOKEN);
+  const lock = disposableCustody();
+  const to = destination(startHome);
+  to.incoming = new IncomingHomeMove({
+    homeData: to.homeData,
+    arrivingDir: join(to.homeData, "work", HOME_ARRIVING_DIR),
+    homeDir: to.homeDir,
+    claudeDir: null,
+    appVersion: VERSION,
+    addresses: () => ["192.168.1.30:47213"],
+    background: true,
+    startHome: startHome ?? (async () => true),
+    lock,
+    log: () => {},
+  });
+  const moving = move(old, to, {
+    secretsKept: () => true,
+    secretsGoTo: () => false,
+    moveSecrets: moveSecretsHost(old.userData, oldSecrets.settings, () => true),
+    ...overrides,
+  });
+  return { old, oldSecrets, lock, to, ...moving };
+}
+
+describe("Secrets crossing in a move", () => {
+  it("asks one confirmation here at Move now, seals the Secrets to the destination's lock, and the new home runs an approved use with no restore by hand", async () => {
+    const { oldSecrets, lock, to, outgoing, progress, orders } = await secretsMove();
+    const asked = oldSecrets.confirmation.reasons.length;
+
+    expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
+      HOME_MOVE_WORDS.secretsMove("Mac mini", false),
+    );
+    expect(await outgoing.start("mini")).toEqual({
+      ok: true,
+      text: HOME_MOVE_WORDS.started("Mac mini"),
+    });
+    expect(await finished(progress)).toMatchObject({
+      stage: "moved",
+      text: HOME_MOVE_WORDS.moved("Mac mini"),
+    });
+    expect(oldSecrets.confirmation.reasons.slice(asked)).toEqual([
+      HOME_MOVE_WORDS.secretsReason("Mac mini"),
+    ]);
+    expect(orders.filter((order) => order === "inf:home:lock")).toEqual(["inf:home:lock"]);
+    // The move's lock is never one a copy is sealed to.
+    expect(readStandbyLocks(to.homeData).locks).toEqual([]);
+    const held = await readStandbyLock(lock);
+    if (!held || held === "unavailable") throw new Error("The mini kept no lock.");
+    expect(readSealedSecrets(to.homeData)?.keys.map((each) => each.device)).toEqual(["mini"]);
+
+    // The first mate there takes them, asking nobody there.
+    const newSecrets = secretsAt(join(to.homeData, "secrets"), disposableCustody());
+    const taken = new StandbySecrets({
+      userData: to.homeData,
+      secrets: newSecrets.settings,
+      ownLock: lock,
+      speaks: () => true,
+      ask: async () => {
+        throw new Error("out of reach");
+      },
+      listed: () => [],
+      changed: () => {},
+      log: () => {},
+      pollMs: 5,
+    });
+    await taken.adopt();
+    expect(newSecrets.confirmation.reasons).toEqual([]);
+    await newSecrets.use("after-move");
+    expect(newSecrets.sent).toEqual([`Bearer ${MOVED_TOKEN}`]);
+    taken.dispose();
+  });
+
+  it("starts no move when the confirmation here is refused, and the destination drops the lock it made for it", async () => {
+    const { oldSecrets, lock, to, outgoing, progress, orders, old } = await secretsMove();
+    oldSecrets.confirmation.answer = false;
+    expect(await outgoing.start("mini")).toEqual({
+      ok: false,
+      text: HOME_MOVE_WORDS.secretsRefused,
+    });
+    expect(progress).toEqual([]);
+    expect(orders).toEqual(["inf:home:ready", "inf:home:lock", "inf:home:abandon"]);
+    expect(await readStandbyLock(lock)).toBeUndefined();
+    expect(filesUnder(join(to.homeData, "work", HOME_ARRIVING_DIR))).toEqual([]);
+    expect(readSealedSecrets(old.userData)).toBeUndefined();
+  });
+
+  it("keeps a lock the destination already had when the move it was asked for does not happen", async () => {
+    const { oldSecrets, lock, outgoing } = await secretsMove();
+    const own = makeLock();
+    await lock.write("root", Buffer.from(JSON.stringify(own)));
+    oldSecrets.confirmation.answer = false;
+    expect((await outgoing.start("mini")).ok).toBe(false);
+    expect(await readStandbyLock(lock)).toMatchObject({ publicKey: own.publicKey });
+  });
+
+  it("takes the destination's key out of the old home's record when the move fails after the seal", async () => {
+    const { old, lock, outgoing, progress } = await secretsMove({}, async () => {
+      throw new Error("The disk there is full.");
+    });
+    await outgoing.start("mini");
+    expect(await finished(progress)).toMatchObject({ stage: "failed" });
+    expect(sealedFor(old.userData, "mini")).toBe(false);
+    expect(await readStandbyLock(lock)).toBeUndefined();
+  });
+
+  it("takes the destination's key out when the captain starts the first mate here again", async () => {
+    let clock = 1_000_000;
+    let arrives = 0;
+    const { old, outgoing, progress, to } = await secretsMove({
+      now: () => clock,
+      inReach: () => false,
+      ask: async (_id, channel, args) => {
+        if (channel === "inf:home:arrive") {
+          arrives++;
+          throw new DeviceOutOfReachError();
+        }
+        return JSON.parse(
+          JSON.stringify(
+            await to.incoming.answer(
+              channel as HomeMoveOrderChannel,
+              JSON.parse(JSON.stringify(args)),
+            ),
+          ),
+        );
+      },
+    });
+    await outgoing.start("mini");
+    await vi.waitFor(() => expect(arrives).toBe(1));
+    expect(sealedFor(old.userData, "mini")).toBe(true);
+    clock += START_HERE_OFFER_MS;
+    await vi.waitFor(() => expect(progress.at(-1)).toMatchObject({ startHere: true }), {
+      timeout: 5_000,
+    });
+    expect(outgoing.startHere().ok).toBe(true);
+    expect(sealedFor(old.userData, "mini")).toBe(false);
+  });
+
+  it("moves as today to a computer that keeps the sealed Secrets already, asking nothing", async () => {
+    const { oldSecrets, outgoing, progress, orders } = await secretsMove({
+      secretsGoTo: () => true,
+    });
+    const asked = oldSecrets.confirmation.reasons.length;
+    expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
+      HOME_MOVE_WORDS.secretsGo("Mac mini"),
+    );
+    await outgoing.start("mini");
+    expect(await finished(progress)).toMatchObject({ stage: "moved" });
+    expect(oldSecrets.confirmation.reasons.length).toBe(asked);
+    expect(orders).not.toContain("inf:home:lock");
+  });
+
+  it("asks nothing of a computer whose version does not take the Secrets, or that keeps no lock, and says they stay", async () => {
+    for (const overrides of [
+      { moveSecrets: undefined },
+      { speaksSecrets: false },
+      { lockless: true },
+    ] as const) {
+      const moving = await secretsMove();
+      if ("moveSecrets" in overrides)
+        moving.outgoing = move(moving.old, moving.to, {
+          secretsKept: () => true,
+        }).outgoing;
+      if ("speaksSecrets" in overrides)
+        moving.outgoing = move(moving.old, moving.to, {
+          secretsKept: () => true,
+          moveSecrets: moveSecretsHost(
+            moving.old.userData,
+            moving.oldSecrets.settings,
+            () => false,
+          ),
+        }).outgoing;
+      if ("lockless" in overrides)
+        moving.outgoing = move(moving.old, destination(), {
+          secretsKept: () => true,
+          moveSecrets: moveSecretsHost(moving.old.userData, moving.oldSecrets.settings, () => true),
+        }).outgoing;
+      const asked = moving.oldSecrets.confirmation.reasons.length;
+      expect(
+        (await moving.outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text,
+      ).toBe(HOME_MOVE_WORDS.secrets("Mac mini"));
+      expect(await moving.outgoing.start("mini")).toEqual({
+        ok: true,
+        text: HOME_MOVE_WORDS.started("Mac mini"),
+      });
+      expect(moving.oldSecrets.confirmation.reasons.length).toBe(asked);
+      expect(await readStandbyLock(moving.lock)).toBeUndefined();
+      expect(readSealedSecrets(moving.old.userData)).toBeUndefined();
+    }
+  });
+
+  it("says before the move that the first mate there asks which Secrets to use, where it keeps its own", async () => {
+    const { to, outgoing } = await secretsMove();
+    mkdirSync(join(to.homeData, "secrets"), { recursive: true });
+    writeFileSync(join(to.homeData, "secrets", "root.json"), "the mini's own Secrets");
+    expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
+      HOME_MOVE_WORDS.secretsMove("Mac mini", true),
+    );
+  });
+
+  it("leaves a sign-in Secrets keep off the signed-in-here-only line when the Secrets go", async () => {
+    const signedIn = () => [
+      { name: "Google", inSecrets: true },
+      { name: "Linear MCP", inSecrets: true },
+      { name: "Slack" },
+    ];
+    const going = await secretsMove({ integrationsSignedIn: signedIn });
+    expect(
+      (await going.outgoing.ready("mini")).gaps.find((gap) => gap.id === "integrations")?.text,
+    ).toBe(HOME_MOVE_WORDS.integrations("Mac mini", ["Slack"]));
+    const staying = await secretsMove({ integrationsSignedIn: signedIn, moveSecrets: undefined });
+    expect(
+      (await staying.outgoing.ready("mini")).gaps.find((gap) => gap.id === "integrations")?.text,
+    ).toBe(HOME_MOVE_WORDS.integrations("Mac mini", ["Google", "Linear MCP", "Slack"]));
+  });
+});
+
+describe("the protected owner's pass for a move", () => {
+  it("seals only for the move the captain confirmed, once", async () => {
+    const custody = disposableCustody();
+    const dir = scratchDir("infinitary-move-pass-");
+    const owner = await ProtectedSecrets.open({
+      dir,
+      custody,
+      initialize: true,
+      environment: () => ({}),
+      authentication: { available: async () => true, confirm: async () => true },
+    });
+    const lock = { device: "mini", key: makeLock().publicKey };
+    const sealed = (move: string) => owner.sealForMove(move, (_files, _home, to) => to.device);
+    expect(await sealed("move-1")).toBe("unavailable");
+    expect(await owner.confirmMove("move-1", lock, "Move")).toBe("confirmed");
+    expect(await sealed("move-2")).toBe("unavailable");
+    expect(await sealed("move-1")).toBe("unavailable");
+    expect(await owner.confirmMove("move-1", lock, "Move")).toBe("confirmed");
+    expect(await sealed("move-1")).toBe("mini");
+    expect(await sealed("move-1")).toBe("unavailable");
   });
 });

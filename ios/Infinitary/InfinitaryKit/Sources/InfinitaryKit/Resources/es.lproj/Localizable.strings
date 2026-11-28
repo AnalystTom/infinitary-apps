@@ -2832,6 +2832,7 @@
 "secretsKeyOpenTitle" = "Elegir su clave de recuperación aparte";
 "secretsKeySaveMessage" = "Guarda esta clave separada del archivo. Quien tenga ambos puede leer los secretos guardados. La clave no se puede restablecer.";
 "secretsKeySaveTitle" = "Guardar la clave de recuperación aparte";
+"secretsMoveReason" = "Mudar los Secretos de tu primer oficial a %1$@, sellados para que solo %1$@ pueda abrirlos.";
 "settingsAddProjectAdd" = "Agregar";
 "settingsAddProjectAddFolder" = "Agregar carpeta";
 "settingsAddProjectAdded" = "Se agregó %1$@.";
@@ -3226,14 +3227,19 @@
 "settingsDevicesMoveHere" = "Mudar aquí a tu primer oficial";
 "settingsDevicesMoveHereNamed" = "Mudar tu primer oficial a %1$@";
 "settingsDevicesMoveKeepWaiting" = "Seguir esperando";
+"settingsDevicesMoveMovedSecretsStayed" = "Tu primer oficial ya funciona en %1$@. Tus Secretos no se pudieron sellar para %1$@, así que se quedaron en esta computadora.";
 "settingsDevicesMoveNotNow" = "Ahora no";
 "settingsDevicesMoveNothing" = "Nada lo impide.";
 "settingsDevicesMoveNow" = "Mudar ahora";
 "settingsDevicesMoveQuestion" = "¿Mudar tu primer oficial a %1$@?";
 "settingsDevicesMoveSay" = "Tu primer oficial se detiene un momento mientras pasa todo su registro y luego funciona en %1$@. Esta computadora pasa a controlarlo y sigue ejecutando trabajo, y tus otros dispositivos lo siguen solos.";
+"settingsDevicesMoveSecretsGo" = "Tus Secretos se mudan también, sellados con el propio candado de %1$@, cuando confirmes en esta computadora al pulsar Mudar ahora. Las decisiones guardadas y los dispositivos que aprueban empiezan vacíos allí.";
+"settingsDevicesMoveSecretsGoOwn" = "Tus Secretos se mudan también, sellados con el propio candado de %1$@, cuando confirmes en esta computadora al pulsar Mudar ahora. %1$@ tiene Secretos propios, así que tu primer oficial allí te pregunta cuáles usar.";
+"settingsDevicesMoveSecretsRefused" = "No confirmaste en esta computadora, así que tu primer oficial se queda aquí. Pulsa Mudar ahora para intentarlo de nuevo.";
 "settingsDevicesMoveStartHere" = "Volver a iniciar mi primer oficial aquí";
 "settingsDevicesMoveStartHereConfirm" = "Iniciarlo aquí";
 "settingsDevicesMoveStartHereSure" = "Si %1$@ vuelve, puede que también ejecute tu primer oficial. Tus dispositivos se quedan con esta computadora y rechazan %1$@.";
+"settingsDevicesMoveStartedSecretsStay" = "Mudando tu primer oficial a %1$@. Tus Secretos no se pudieron sellar para %1$@, así que se quedan en esta computadora.";
 "settingsDevicesNoNewWork" = "sin trabajo nuevo";
 "settingsDevicesNoSignIns" = "Todavía sin inicios de sesión";
 "settingsDevicesOtherAddress" = "Otras direcciones";

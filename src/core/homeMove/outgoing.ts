@@ -6,6 +6,7 @@ import type { DeviceGrant, SteppedDown } from "@shared/devices";
 import {
   HOME_ABANDON_ORDER,
   HOME_ARRIVE_ORDER,
+  HOME_LOCK_ORDER,
   HOME_MOVE_CHANGE,
   HOME_MOVE_MANIFEST,
   HOME_READY_ORDER,
@@ -17,6 +18,7 @@ import {
   type HomeMoveProgress,
   type HomeMoveReady,
   homeMoveFactsSchema,
+  homeMoveOrders,
   type MovedProject,
   type RecordFile,
 } from "@shared/homeMove";
@@ -26,6 +28,7 @@ import { z } from "zod";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { writePrivate } from "../devices/identity";
 import { DATABASES } from "../folderMove/rewrite";
+import { isLockKey } from "../standby/sealedSecrets";
 import { git } from "../workspace/git";
 import {
   COPY_ONLY_ROOTS,
@@ -137,11 +140,29 @@ export type OutgoingHost = {
    */
   secretsGoTo?: (deviceId: string) => boolean;
   /**
+   * Secrets crossing in a move (docs/devices.md, "Secrets in a move"):
+   * whether that computer's version takes them (`home-move-secrets`),
+   * whether Secrets here are open to seal now, the captain's fresh
+   * confirmation here that gives the protected owner its one pass, the seal
+   * that spends it, and a move that did not happen taking its key out.
+   */
+  moveSecrets?: {
+    speaks: (deviceId: string) => boolean;
+    open: () => Promise<boolean>;
+    confirm: (
+      move: string,
+      lock: { device: string; key: string },
+      name: string,
+    ) => Promise<"confirmed" | "refused" | "unavailable">;
+    seal: (move: string) => Promise<boolean>;
+    drop: (move: string, deviceId: string) => void;
+  };
+  /**
    * The integrations signed in here, each with the host where projects live
    * whose own sign-in it is (`forgeSignInHost`, `src/shared/integrations.ts`),
    * such as GitHub's row, which is the github.com sign-in.
    */
-  integrationsSignedIn: () => { name: string; forgeHost?: string }[];
+  integrationsSignedIn: () => { name: string; forgeHost?: string; inSecrets?: boolean }[];
   dictationOn: () => boolean;
   /** Stops everything the first mate does but its connection to its devices. */
   quiesce: () => Promise<void>;
@@ -186,7 +207,12 @@ type Running = {
   asking?: boolean;
   /** The last step offered Start my first mate here again. */
   offered?: boolean;
+  /** The captain confirmed the Secrets go along: sealed after the stop, then whether that was written. */
+  secrets?: { sealed: boolean };
 };
+
+/** How the Secrets go to a computer: not at all, sealed already for its copy, or sealed for the move. */
+type SecretsRoute = "stay" | "copy" | "move";
 
 const PIECE = PLACED_COPY_CHUNK_BYTES;
 
@@ -211,24 +237,34 @@ export class OutgoingHomeMove {
 
   /** The Ready list for `deviceId`: each gap the captain should know before moving there. */
   async ready(deviceId: string): Promise<HomeMoveReady> {
+    return (await this.check(deviceId)).ready;
+  }
+
+  private async check(deviceId: string): Promise<{ ready: HomeMoveReady; secrets: SecretsRoute }> {
+    const ready = await this.readyList(deviceId);
+    return { ready: { ...ready, gaps: ready.gaps.slice(0, 64) }, secrets: ready.secrets };
+  }
+
+  private async readyList(deviceId: string): Promise<HomeMoveReady & { secrets: SecretsRoute }> {
+    let secrets: SecretsRoute = "stay";
     const computer = this.host.computer(deviceId);
     const name = computer?.name ?? deviceId;
     const gaps: HomeMoveGap[] = [];
     const words = HOME_MOVE_WORDS;
     if (!computer?.runsWork) {
       gaps.push({ id: "not-work", level: "blocks", text: words.notWork(name) });
-      return { deviceId, name: name.slice(0, 160), gaps };
+      return { deviceId, name: name.slice(0, 160), gaps, secrets };
     }
     if (!this.host.speaksMove(deviceId)) {
       gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(name) });
-      return { deviceId, name, gaps };
+      return { deviceId, name, gaps, secrets };
     }
     let facts: HomeMoveFacts;
     try {
       facts = homeMoveFactsSchema.parse(await this.host.ask(deviceId, HOME_READY_ORDER, []));
     } catch {
       gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(name) });
-      return { deviceId, name, gaps };
+      return { deviceId, name, gaps, secrets };
     }
     if (this.running) gaps.push({ id: "moving", level: "blocks", text: words.alreadyMoving });
     if (facts.appVersion !== this.host.appVersion)
@@ -283,18 +319,30 @@ export class OutgoingHomeMove {
           level: "notes",
           text: words.overSsh(computer.name, name),
         });
-    if (this.host.secretsKept())
+    if (this.host.secretsKept()) {
+      const moving = this.host.moveSecrets;
+      if (this.host.secretsGoTo?.(deviceId)) secrets = "copy";
+      else if (facts.secrets?.lock && moving?.speaks(deviceId) && (await moving.open()))
+        secrets = "move";
       gaps.push({
         id: "secrets",
         level: "notes",
-        text: this.host.secretsGoTo?.(deviceId) ? words.secretsGo(name) : words.secrets(name),
+        text:
+          secrets === "copy"
+            ? words.secretsGo(name)
+            : secrets === "move"
+              ? words.secretsMove(name, facts.secrets?.own === true)
+              : words.secrets(name),
       });
+    }
     // An integration that is a host's own sign-in, as GitHub's is, is named
     // once, with the sign-ins above, and never again here.
     const signedInHosts = new Set(this.host.forges().map((forge) => forge.host));
     const integrations = this.host
       .integrationsSignedIn()
       .filter(({ forgeHost }) => forgeHost === undefined || !signedInHosts.has(forgeHost))
+      // A sign-in Secrets keep goes along with them.
+      .filter(({ inSecrets }) => !(inSecrets && secrets !== "stay"))
       .map((integration) => integration.name);
     if (integrations.length)
       gaps.push({
@@ -310,7 +358,7 @@ export class OutgoingHomeMove {
       });
     if (this.host.dictationOn())
       gaps.push({ id: "dictation", level: "notes", text: words.dictation(name) });
-    return { deviceId, name, gaps: gaps.slice(0, 64) };
+    return { deviceId, name, gaps, secrets };
   }
 
   /**
@@ -321,26 +369,72 @@ export class OutgoingHomeMove {
   async start(deviceId: string): Promise<{ ok: boolean; text: string }> {
     if (this.running || this.starting) return { ok: false, text: HOME_MOVE_WORDS.alreadyMoving };
     this.starting = true;
+    const move = randomUUID();
     let ready: HomeMoveReady;
+    let secrets: Running["secrets"];
+    // The Ready list said the Secrets go, and they could not be sealed for it after all.
+    let staying = false;
     try {
-      ready = await this.ready(deviceId);
+      const checked = await this.check(deviceId);
+      ready = checked.ready;
+      const blocking = ready.gaps.find((gap) => gap.level === "blocks");
+      if (blocking) return { ok: false, text: blocking.text };
+      if (checked.secrets === "move") {
+        const answer = await this.confirmSecrets(move, deviceId, ready.name);
+        if (answer === "refused") return { ok: false, text: HOME_MOVE_WORDS.secretsRefused };
+        if (answer === "confirmed") secrets = { sealed: false };
+        else staying = true;
+      }
     } finally {
       this.starting = false;
     }
-    const blocking = ready.gaps.find((gap) => gap.level === "blocks");
-    if (blocking) return { ok: false, text: blocking.text };
     const running: Running = {
-      move: randomUUID(),
+      move,
       to: deviceId,
       name: ready.name,
       cancelled: false,
       frozen: false,
+      ...(secrets ? { secrets } : {}),
     };
     this.running = running;
     void this.run(running).finally(() => {
       if (this.running === running) this.running = null;
     });
-    return { ok: true, text: HOME_MOVE_WORDS.started(ready.name) };
+    return {
+      ok: true,
+      text: staying
+        ? HOME_MOVE_WORDS.startedSecretsStay(ready.name)
+        : HOME_MOVE_WORDS.started(ready.name),
+    };
+  }
+
+  /**
+   * Move now's one question before a move that carries the Secrets
+   * (docs/devices.md, "Secrets in a move"): the destination's lock first,
+   * then the captain's fresh confirmation on this computer, which gives the
+   * protected owner its pass for this move and that lock. A refusal starts
+   * no move; any answer but a yes drops a lock the destination made for it.
+   */
+  private async confirmSecrets(
+    move: string,
+    deviceId: string,
+    name: string,
+  ): Promise<"confirmed" | "refused" | "unavailable"> {
+    const moving = this.host.moveSecrets;
+    if (!moving) return "unavailable";
+    let answer: "confirmed" | "refused" | "unavailable" = "unavailable";
+    try {
+      const { key } = homeMoveOrders[HOME_LOCK_ORDER].response.parse(
+        await this.host.ask(deviceId, HOME_LOCK_ORDER, [{ move }]),
+      );
+      if (key && isLockKey(key))
+        answer = await moving.confirm(move, { device: deviceId, key }, name);
+    } catch {
+      answer = "unavailable";
+    }
+    if (answer !== "confirmed")
+      await this.host.ask(deviceId, HOME_ABANDON_ORDER, [{ move }]).catch(() => {});
+    return answer;
   }
 
   /**
@@ -366,6 +460,7 @@ export class OutgoingHomeMove {
     )
       return { ok: false, text: HOME_MOVE_WORDS.stillAsking(running.name) };
     running.startedHere = true;
+    this.host.moveSecrets?.drop(pending.move, pending.to);
     this.host.raiseHomeNumber(pending.homeNumber + 1);
     this.host.removeMovedHome(pending.movedHome.deviceId);
     rmSync(this.host.stagingDir, { recursive: true, force: true });
@@ -424,6 +519,10 @@ export class OutgoingHomeMove {
       this.host.hold(words.holding(running.name));
       await this.host.quiesce();
       movedHome = this.host.addMovedHome(await this.host.ownName());
+      if (running.secrets)
+        running.secrets.sealed = await (
+          this.host.moveSecrets?.seal(running.move) ?? Promise.resolve(false)
+        ).catch(() => false);
       const files = await this.sendRecord(running, sent, true);
       const manifest: HomeMoveManifest = {
         version: 1,
@@ -460,6 +559,7 @@ export class OutgoingHomeMove {
       if (movedHome) this.host.removeMovedHome(movedHome.deviceId);
       rmSync(join(this.host.stagingDir, running.move), { recursive: true, force: true });
       if (running.frozen) {
+        this.host.moveSecrets?.drop(running.move, running.to);
         // The first mate stopped: it starts again whole, here.
         this.say(running, "failed", words.failedAfterStop(running.name, reason(caught)));
         this.host.onStopped();
@@ -548,6 +648,7 @@ export class OutgoingHomeMove {
       await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN_MS));
     }
     if (!arrived) {
+      this.host.moveSecrets?.drop(pending.move, pending.to);
       this.host.removeMovedHome(pending.movedHome.deviceId);
       rmSync(this.host.stagingDir, { recursive: true, force: true });
       // The first mate stopped: it starts again whole, here.
@@ -569,7 +670,13 @@ export class OutgoingHomeMove {
     } catch {
       // A device not told finds the new home by its announcement, since it shows the same key.
     }
-    this.say(running, "moved", words.moved(running.name));
+    this.say(
+      running,
+      "moved",
+      running.secrets && !running.secrets.sealed
+        ? words.movedSecretsStayed(running.name)
+        : words.moved(running.name),
+    );
     this.host.onMoved({
       move: running.move,
       homeNumber: pending.homeNumber,

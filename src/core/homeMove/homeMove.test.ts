@@ -53,7 +53,12 @@ import { STANDBY_WORDS } from "../standby/words";
 import { openDatabase } from "../storage/db";
 import { TaskService } from "../tasks/taskService";
 import { HOME_ARRIVING_DIR, IncomingHomeMove } from "./arriving";
-import { movePending, type OutgoingHost, START_HERE_OFFER_MS } from "./outgoing";
+import {
+  type MoveSpaceLook,
+  movePending,
+  type OutgoingHost,
+  START_HERE_OFFER_MS,
+} from "./outgoing";
 import { MOVED_AWAY_DIR, restoreAside, setAsideRecord } from "./record";
 import { moveSecretsHost } from "./secrets";
 import {
@@ -1112,6 +1117,99 @@ describe("the Ready list's room for a move", () => {
     expect((await here(database).ready("mini")).gaps.map((gap) => gap.id)).not.toContain(
       "space-here",
     );
+  });
+
+  // Intent: the captain's "when disk space is not enough, i think we should
+  // offer to start a crewmate to look into cleanup opportunities", built as
+  // INF-7293's plan, change 2: the space line offers the look only while a
+  // runbook offers it, and a press becomes a typed notice.
+  /** The 40 GB record's line on a disk with 50 GB free, as the test above names it. */
+  const SHORT_LINE =
+    "Mac mini has 50.0 GB free and the move needs about 60.0 GB. Free about 10.0 GB there first.";
+
+  it("offers Look for space to free on the space line only while a runbook offers the look", async () => {
+    const old = oldHome();
+    largeRecord(old);
+    const to = destination(undefined, () => 50 * GB);
+    const line = async (offered: boolean | undefined) =>
+      (
+        await move(
+          old,
+          to,
+          offered === undefined ? {} : { cleanupOffered: () => offered },
+        ).outgoing.ready("mini")
+      ).gaps.find((gap) => gap.id === "space");
+    const offered = await line(true);
+    expect(offered).toMatchObject({ offer: "cleanup-look", space: { freeBytes: 50 * GB } });
+    // The figures it carries are the ones its words name.
+    const space = offered?.space ?? { freeBytes: 0, needBytes: 0 };
+    expect(HOME_MOVE_WORDS.space("Mac mini", space.freeBytes, space.needBytes)).toBe(SHORT_LINE);
+    for (const off of [false, undefined]) {
+      const gap = await line(off);
+      expect(gap?.level).toBe("blocks");
+      expect(gap).not.toHaveProperty("offer");
+      expect(gap).not.toHaveProperty("space");
+    }
+  });
+
+  it("tells the first mate the computer and its figures once per press, and nothing once there is room", async () => {
+    const old = oldHome();
+    largeRecord(old);
+    let free = 50 * GB;
+    const to = destination(undefined, () => free);
+    const told: MoveSpaceLook[] = [];
+    const host = { cleanupOffered: () => true, askLook: (look: MoveSpaceLook) => told.push(look) };
+    const { outgoing } = move(old, to, host);
+    expect(await outgoing.lookForSpace("mini", "space")).toEqual({
+      ok: true,
+      text: "Your first mate is starting a look on Mac mini. Its card will list what can go.",
+    });
+    expect(told).toEqual([
+      {
+        computerId: "mini",
+        label: "Mac mini",
+        line: "space",
+        freeBytes: 50 * GB,
+        needBytes: expect.any(Number),
+      },
+    ]);
+    expect(
+      HOME_MOVE_WORDS.space("Mac mini", told[0]?.freeBytes ?? 0, told[0]?.needBytes ?? 0),
+    ).toBe(SHORT_LINE);
+    free = 61 * GB;
+    expect(await outgoing.lookForSpace("mini", "space")).toEqual({
+      ok: true,
+      text: "Mac mini has room for the move now.",
+    });
+    expect(told).toHaveLength(1);
+  });
+
+  it("tells nothing when no runbook offers the look, and names this computer for its own line", async () => {
+    const old = oldHome();
+    const database = statSync(join(old.userData, "firstmate.db")).size;
+    const told: MoveSpaceLook[] = [];
+    const press = (offered: boolean) =>
+      move(old, destination(), {
+        projects: () => [],
+        free: () => database - 1,
+        cleanupOffered: () => offered,
+        askLook: (look) => told.push(look),
+      }).outgoing.lookForSpace("mini", "space-here");
+    expect(await press(false)).toEqual({ ok: false, text: HOME_MOVE_WORDS.lookOff() });
+    expect(told).toEqual([]);
+    expect(await press(true)).toEqual({
+      ok: true,
+      text: HOME_MOVE_WORDS.lookStarted("MacBook Pro"),
+    });
+    expect(told).toEqual([
+      {
+        computerId: null,
+        label: "MacBook Pro",
+        line: "space-here",
+        freeBytes: database - 1,
+        needBytes: database,
+      },
+    ]);
   });
 });
 

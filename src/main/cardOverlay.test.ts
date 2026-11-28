@@ -1,4 +1,8 @@
-import { overlayAccelerator, type SavedCardOverlay } from "@shared/cardOverlay";
+import {
+  type CardOverlayAbsence,
+  overlayAccelerator,
+  type SavedCardOverlay,
+} from "@shared/cardOverlay";
 import type { KeyChord } from "@shared/keyboard";
 import { describe, expect, it } from "vitest";
 import {
@@ -42,7 +46,7 @@ function harness(
     saved?: SavedCardOverlay;
     held?: KeyChord[];
     system?: KeyChord[];
-    supported?: boolean;
+    absent?: CardOverlayAbsence | null;
     /** Whether a program holds exclusive full screen, as Windows reports it; a Mac reports nothing. */
     exclusive?: () => boolean;
   } = {},
@@ -59,7 +63,7 @@ function harness(
   const writes: SavedCardOverlay[] = [];
   const controller = new CardOverlayController(
     {
-      supported: options.supported ?? true,
+      absent: options.absent ?? null,
       register: (accelerator, run) => {
         if (held.has(accelerator) || registered.has(accelerator)) return false;
         registered.set(accelerator, run);
@@ -171,8 +175,19 @@ describe("the card overlay's key", () => {
   });
 
   it("holds nothing on a desktop without the overlay", () => {
-    const h = harness({ saved: ON, supported: false });
+    const h = harness({ saved: ON, absent: "unsupported" });
     expect(h.controller.current().problem).toBe("unsupported");
+    expect(h.registered.size).toBe(0);
+  });
+
+  // The plan leaves out a Windows PC on Arm: its row says why and keeps the switch off.
+  it("keeps the switch off and the key unheld on a Windows PC on Arm", () => {
+    const h = harness({ saved: ON, absent: "arm" });
+    expect(h.controller.current()).toMatchObject({ on: false, problem: "arm" });
+    expect(h.controller.set(ON)).toMatchObject({
+      overlay: { on: false, problem: "arm" },
+      refused: null,
+    });
     expect(h.registered.size).toBe(0);
   });
 

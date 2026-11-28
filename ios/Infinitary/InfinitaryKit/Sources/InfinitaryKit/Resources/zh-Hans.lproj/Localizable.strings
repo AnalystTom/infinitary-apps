@@ -3481,6 +3481,7 @@
 "settingsKeyboardAnywhere" = "任何地方";
 "settingsKeyboardCancel" = "取消";
 "settingsKeyboardCardOverlay" = "在其他应用上方显示卡片";
+"settingsKeyboardCardOverlayArm" = "在其他应用上方显示卡片暂不支持 Arm 版 Windows 电脑，所以此开关保持关闭。";
 "settingsKeyboardCardOverlayChange" = "更改按键";
 "settingsKeyboardCardOverlayChangeLabel" = "更改在其他应用上方显示卡片的按键";
 "settingsKeyboardCardOverlayDescription" = "在任何应用中，即使是全屏游戏，按 %1$@ 即可在屏幕边缘回答等待中的卡片。再按一次或按 Esc 返回。";

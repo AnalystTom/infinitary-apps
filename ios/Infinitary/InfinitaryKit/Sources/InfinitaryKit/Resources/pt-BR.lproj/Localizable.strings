@@ -3481,6 +3481,7 @@
 "settingsKeyboardAnywhere" = "Em qualquer lugar";
 "settingsKeyboardCancel" = "Cancelar";
 "settingsKeyboardCardOverlay" = "Mostrar cartões sobre outros apps";
+"settingsKeyboardCardOverlayArm" = "Os cartões sobre outros apps ainda não funcionam em um PC com Windows em Arm, então este botão fica desligado.";
 "settingsKeyboardCardOverlayChange" = "Mudar tecla";
 "settingsKeyboardCardOverlayChangeLabel" = "Mudar a tecla que mostra cartões sobre outros apps";
 "settingsKeyboardCardOverlayDescription" = "Pressione %1$@ em qualquer app, até em um jogo em tela cheia, para responder ao cartão que espera na borda da tela. Pressione de novo ou Esc para voltar.";

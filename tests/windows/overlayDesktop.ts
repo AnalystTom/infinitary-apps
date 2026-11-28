@@ -100,7 +100,6 @@ const DESK = `
       Thread.Sleep(30);
       Send(new List<Input> { up });
     }
-    public static void Point(int x, int y) { SetCursorPos(x, y); }
 
     public static DeskWindow Window(IntPtr window) {
       uint pid;
@@ -167,9 +166,6 @@ export const EX_STYLE = { topmost: 0x8, toolWindow: 0x80, appWindow: 0x40000 } a
 
 /** Virtual keys, from WinUser.h, by the names a person reads on the keycap. */
 export const VK = {
-  backspace: 0x08,
-  tab: 0x09,
-  enter: 0x0d,
   shift: 0x10,
   ctrl: 0x11,
   alt: 0x12,
@@ -204,12 +200,6 @@ export function typeWords(words: string): void {
 }
 export function clickAt(x: number, y: number): void {
   desk("[Desk]::Click([int]$env:DESK_X, [int]$env:DESK_Y); $true", {
-    DESK_X: String(Math.round(x)),
-    DESK_Y: String(Math.round(y)),
-  });
-}
-export function pointerTo(x: number, y: number): void {
-  desk("[Desk]::Point([int]$env:DESK_X, [int]$env:DESK_Y); $true", {
     DESK_X: String(Math.round(x)),
     DESK_Y: String(Math.round(y)),
   });

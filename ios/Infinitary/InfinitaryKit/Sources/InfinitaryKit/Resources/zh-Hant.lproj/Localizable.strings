@@ -3481,6 +3481,7 @@
 "settingsKeyboardAnywhere" = "任何地方";
 "settingsKeyboardCancel" = "取消";
 "settingsKeyboardCardOverlay" = "在其他 App 上方顯示卡片";
+"settingsKeyboardCardOverlayArm" = "在其他 App 上方顯示卡片暫不支援 Arm 版 Windows 電腦，所以此開關保持關閉。";
 "settingsKeyboardCardOverlayChange" = "更改按鍵";
 "settingsKeyboardCardOverlayChangeLabel" = "更改在其他 App 上方顯示卡片的按鍵";
 "settingsKeyboardCardOverlayDescription" = "在任何 App 中，即使是全螢幕遊戲，按下 %1$@ 即可在螢幕邊緣回答等待中的卡片。再按一次或按 Esc 返回。";

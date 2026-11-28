@@ -3481,6 +3481,7 @@
 "settingsKeyboardAnywhere" = "En cualquier lugar";
 "settingsKeyboardCancel" = "Cancelar";
 "settingsKeyboardCardOverlay" = "Mostrar tarjetas sobre otras apps";
+"settingsKeyboardCardOverlayArm" = "Las tarjetas sobre otras apps aún no funcionan en un PC con Windows en Arm, así que este interruptor sigue apagado.";
 "settingsKeyboardCardOverlayChange" = "Cambiar tecla";
 "settingsKeyboardCardOverlayChangeLabel" = "Cambiar la tecla que muestra tarjetas sobre otras apps";
 "settingsKeyboardCardOverlayDescription" = "Presiona %1$@ en cualquier app, incluso en un juego a pantalla completa, para responder la tarjeta pendiente en el borde de la pantalla. Presiónala otra vez o Esc para volver.";

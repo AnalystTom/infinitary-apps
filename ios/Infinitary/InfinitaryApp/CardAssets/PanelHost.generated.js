@@ -81999,6 +81999,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Show cards over other apps`;
   }
+  function settingsKeyboardCardOverlayArm() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا تعمل البطاقات فوق التطبيقات الأخرى بعد على جهاز Windows بمعالج Arm، لذا يبقى هذا المفتاح مطفأً.`;
+      case "de":
+        return `Karten über anderen Apps funktionieren auf einem Windows-PC mit Arm noch nicht, darum bleibt dieser Schalter aus.`;
+      case "es":
+        return `Las tarjetas sobre otras apps aún no funcionan en un PC con Windows en Arm, así que este interruptor sigue apagado.`;
+      case "fr":
+        return `Les cartes par-dessus les autres apps ne fonctionnent pas encore sur un PC Windows Arm, cet interrupteur reste donc désactivé.`;
+      case "ja":
+        return `ほかのアプリの上のカードは Arm の Windows PC ではまだ使えないため、このスイッチはオフのままです。`;
+      case "ko":
+        return `다른 앱 위의 카드는 아직 Arm Windows PC에서 작동하지 않아서 이 스위치는 꺼진 채로 있어요.`;
+      case "pt-BR":
+        return `Os cartões sobre outros apps ainda não funcionam em um PC com Windows em Arm, então este botão fica desligado.`;
+      case "zh-Hans":
+        return `在其他应用上方显示卡片暂不支持 Arm 版 Windows 电脑，所以此开关保持关闭。`;
+      case "zh-Hant":
+        return `在其他 App 上方顯示卡片暫不支援 Arm 版 Windows 電腦，所以此開關保持關閉。`;
+      case "en-XA":
+        return `[Çáŕðš öṽéŕ öţĥéŕ áþþš ðö ñöţ ŵöŕķ öñ á Ŵîñðöŵš ÞÇ öñ Åŕɱ ýéţ, šö ţĥîš šŵîţçĥ šţáýš öƒƒ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Cards over other apps do not work on a Windows PC on Arm yet, so this switch stays off.‬`;
+    }
+    return `Cards over other apps do not work on a Windows PC on Arm yet, so this switch stays off.`;
+  }
   function settingsKeyboardCardOverlayChange() {
     switch (currentLanguage()) {
       case "ar":
@@ -121526,6 +121553,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsKeyboardAnywhere,
     settingsKeyboardCancel,
     settingsKeyboardCardOverlay,
+    settingsKeyboardCardOverlayArm,
     settingsKeyboardCardOverlayChange,
     settingsKeyboardCardOverlayChangeLabel,
     settingsKeyboardCardOverlayDescription,
@@ -125336,6 +125364,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsKeyboardAnywhere": [],
     "settingsKeyboardCancel": [],
     "settingsKeyboardCardOverlay": [],
+    "settingsKeyboardCardOverlayArm": [],
     "settingsKeyboardCardOverlayChange": [],
     "settingsKeyboardCardOverlayChangeLabel": [],
     "settingsKeyboardCardOverlayDescription": ["key"],

@@ -806,6 +806,7 @@
   "settingsKeyboardAnywhere": "في أي مكان",
   "settingsKeyboardCancel": "إلغاء",
   "settingsKeyboardCardOverlay": "إظهار البطاقات فوق التطبيقات الأخرى",
+  "settingsKeyboardCardOverlayArm": "لا تعمل البطاقات فوق التطبيقات الأخرى بعد على جهاز Windows بمعالج Arm، لذا يبقى هذا المفتاح مطفأً.",
   "settingsKeyboardCardOverlayChange": "تغيير المفتاح",
   "settingsKeyboardCardOverlayChangeLabel": "تغيير المفتاح الذي يُظهر البطاقات فوق التطبيقات الأخرى",
   "settingsKeyboardCardOverlayDescription": "اضغط {key} في أي تطبيق، حتى في لعبة بملء الشاشة، لتجيب عن البطاقة المنتظرة عند حافة الشاشة. اضغطه مرة أخرى أو Esc للعودة.",

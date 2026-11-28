@@ -3481,6 +3481,7 @@
 "settingsKeyboardAnywhere" = "どこでも";
 "settingsKeyboardCancel" = "キャンセル";
 "settingsKeyboardCardOverlay" = "ほかのアプリの上にカードを表示";
+"settingsKeyboardCardOverlayArm" = "ほかのアプリの上のカードは Arm の Windows PC ではまだ使えないため、このスイッチはオフのままです。";
 "settingsKeyboardCardOverlayChange" = "キーを変更";
 "settingsKeyboardCardOverlayChangeLabel" = "ほかのアプリの上にカードを表示するキーを変更";
 "settingsKeyboardCardOverlayDescription" = "どのアプリでも、フルスクリーンのゲーム中でも、%1$@ を押すと待っているカードが画面の端に表示され、その場で答えられます。もう一度押すか Esc で戻ります。";

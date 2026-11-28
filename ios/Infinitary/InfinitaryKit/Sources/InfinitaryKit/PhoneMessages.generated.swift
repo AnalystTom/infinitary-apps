@@ -3639,6 +3639,7 @@ public enum PhoneMessages {
     public static func `settingsKeyboardAnywhere`() -> String { PhoneWords.format("settingsKeyboardAnywhere", []) }
     public static func `settingsKeyboardCancel`() -> String { PhoneWords.format("settingsKeyboardCancel", []) }
     public static func `settingsKeyboardCardOverlay`() -> String { PhoneWords.format("settingsKeyboardCardOverlay", []) }
+    public static func `settingsKeyboardCardOverlayArm`() -> String { PhoneWords.format("settingsKeyboardCardOverlayArm", []) }
     public static func `settingsKeyboardCardOverlayChange`() -> String { PhoneWords.format("settingsKeyboardCardOverlayChange", []) }
     public static func `settingsKeyboardCardOverlayChangeLabel`() -> String { PhoneWords.format("settingsKeyboardCardOverlayChangeLabel", []) }
     public static func `settingsKeyboardCardOverlayDescription`(`key`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlayDescription", [`key`]) }
@@ -8562,6 +8563,7 @@ extension PhoneWords {
         "settingsKeyboardAnywhere": [],
         "settingsKeyboardCancel": [],
         "settingsKeyboardCardOverlay": [],
+        "settingsKeyboardCardOverlayArm": [],
         "settingsKeyboardCardOverlayChange": [],
         "settingsKeyboardCardOverlayChangeLabel": [],
         "settingsKeyboardCardOverlayDescription": ["key"],

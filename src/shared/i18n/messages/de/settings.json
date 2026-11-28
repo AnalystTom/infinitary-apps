@@ -738,6 +738,7 @@
   "settingsKeyboardAnywhere": "Überall",
   "settingsKeyboardCancel": "Abbrechen",
   "settingsKeyboardCardOverlay": "Karten über anderen Apps zeigen",
+  "settingsKeyboardCardOverlayArm": "Karten über anderen Apps funktionieren auf einem Windows-PC mit Arm noch nicht, darum bleibt dieser Schalter aus.",
   "settingsKeyboardCardOverlayChange": "Taste ändern",
   "settingsKeyboardCardOverlayChangeLabel": "Taste ändern, die Karten über anderen Apps zeigt",
   "settingsKeyboardCardOverlayDescription": "Drück {key} in einer beliebigen App, auch in einem Spiel im Vollbild, um die wartende Karte am Bildschirmrand zu beantworten. Drück die Taste noch einmal oder Esc, um zurückzukehren.",

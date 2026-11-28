@@ -3481,6 +3481,7 @@
 "settingsKeyboardAnywhere" = "Anywhere";
 "settingsKeyboardCancel" = "Cancel";
 "settingsKeyboardCardOverlay" = "Show cards over other apps";
+"settingsKeyboardCardOverlayArm" = "Cards over other apps do not work on a Windows PC on Arm yet, so this switch stays off.";
 "settingsKeyboardCardOverlayChange" = "Change key";
 "settingsKeyboardCardOverlayChangeLabel" = "Change the key that shows cards over other apps";
 "settingsKeyboardCardOverlayDescription" = "Press %1$@ in any app, even a full-screen game, to answer the waiting card at the edge of the screen. Press it again or Escape to go back.";

@@ -1043,15 +1043,19 @@ function CardOverlayRow({
   if (!overlay || overlay.problem === "unsupported") return null;
   const desktop = thisDesktop();
   const keyLabel = chordLabel(overlay.key, desktop.keys);
+  // A Windows PC on Arm has no overlay: the row says why, and its switch and key stay put.
+  const arm = overlay.problem === "arm";
   return (
     <div style={{ marginBottom: ROW_GAP }}>
       <SettingRow
         id="keyboard-card-overlay"
         title={m.settingsKeyboardCardOverlay()}
         description={
-          desktop.windows
-            ? m.settingsKeyboardCardOverlayDescriptionWindows({ key: keyLabel })
-            : m.settingsKeyboardCardOverlayDescription({ key: keyLabel })
+          arm
+            ? m.settingsKeyboardCardOverlayArm()
+            : desktop.windows
+              ? m.settingsKeyboardCardOverlayDescriptionWindows({ key: keyLabel })
+              : m.settingsKeyboardCardOverlayDescription({ key: keyLabel })
         }
         control={
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
@@ -1063,7 +1067,7 @@ function CardOverlayRow({
               size="sm"
               aria-label={m.settingsKeyboardCardOverlayChangeLabel()}
               aria-pressed={recording}
-              disabled={saving}
+              disabled={saving || arm}
               onClick={() => {
                 setRefused(null);
                 if (recording) onStop();
@@ -1074,9 +1078,9 @@ function CardOverlayRow({
             </Button>
             <span data-keyboard-card-overlay="">
               <Switch
-                checked={overlay.on}
+                checked={overlay.on && !arm}
                 aria-label={m.settingsKeyboardCardOverlay()}
-                disabled={saving}
+                disabled={saving || arm}
                 onChange={(next) => save(next, overlay.key)}
               />
             </span>

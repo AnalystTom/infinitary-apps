@@ -28,11 +28,15 @@ export type SavedCardOverlay = z.infer<typeof savedCardOverlaySchema>;
 
 /**
  * Why the overlay's key is not working now: the system would not register
- * it (`taken`), or this computer has no overlay (`unsupported`, every desktop
- * but a Mac's and a Windows PC's). A key that works has none.
+ * it (`taken`), this computer has no overlay (`unsupported`, every desktop
+ * but a Mac's and a Windows PC's), or it is a Windows PC on Arm (`arm`),
+ * which the overlay leaves out, so the row says so and keeps the switch off.
+ * A key that works has none.
  */
-export const CARD_OVERLAY_PROBLEMS = ["taken", "unsupported"] as const;
+export const CARD_OVERLAY_PROBLEMS = ["taken", "unsupported", "arm"] as const;
 export type CardOverlayProblem = (typeof CARD_OVERLAY_PROBLEMS)[number];
+/** Why a desktop has no overlay at all. */
+export type CardOverlayAbsence = Exclude<CardOverlayProblem, "taken">;
 
 /** The switch and key as saved, and why the key does not work now, if it does not. */
 export const cardOverlaySchema = savedCardOverlaySchema.extend({

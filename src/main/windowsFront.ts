@@ -9,10 +9,10 @@ import koffi from "koffi";
  * handed back, and no program counts as exclusive.
  */
 
-type FrontApi = {
+/** The user32 and shell32 calls, as koffi gives them: a pointer argument is a one-item array it fills. */
+export type FrontApi = {
   foreground: () => number;
   ownerOf: (window: number, pid: number[]) => number;
-  isWindow: (window: number) => number;
   setForeground: (window: number) => number;
   notificationState: (state: number[]) => number;
 };
@@ -32,8 +32,6 @@ function frontApi(): FrontApi | null {
         "uint32_t __stdcall GetWindowThreadProcessId(uintptr_t hWnd, _Out_ uint32_t *lpdwProcessId)",
       ),
       // i18n-exempt: a Windows function's signature
-      isWindow: user32.func("int __stdcall IsWindow(uintptr_t hWnd)"),
-      // i18n-exempt: a Windows function's signature
       setForeground: user32.func("int __stdcall SetForegroundWindow(uintptr_t hWnd)"),
       notificationState: shell32.func(
         // i18n-exempt: a Windows function's signature
@@ -49,7 +47,7 @@ function frontApi(): FrontApi | null {
 /** A window by its handle and the process that owns it, so a handle Windows reused names no other window. */
 export type FrontWindow = { window: number; pid: number };
 
-function ownerOf(calls: FrontApi, window: number): number {
+function ownerOf(calls: Pick<FrontApi, "ownerOf">, window: number): number {
   const pid = [0];
   return calls.ownerOf(window, pid) === 0 ? 0 : (pid[0] ?? 0);
 }
@@ -74,11 +72,14 @@ export function frontWindow(): FrontWindow | null {
  * handle Windows gave another window is left alone. It works only while
  * this app holds the front, which the panel does until it goes.
  */
-export function giveFrontBack(noted: FrontWindow | null): void {
-  const calls = frontApi();
+export function giveFrontBack(
+  noted: FrontWindow | null,
+  calls: Pick<FrontApi, "ownerOf" | "setForeground"> | null = frontApi(),
+): void {
   if (!calls || !noted) return;
   try {
-    if (!calls.isWindow(noted.window) || ownerOf(calls, noted.window) !== noted.pid) return;
+    // A closed window has no owner, which Windows reads as process 0.
+    if (ownerOf(calls, noted.window) !== noted.pid) return;
     calls.setForeground(noted.window);
   } catch {}
 }
@@ -88,8 +89,8 @@ const RUNNING_D3D_FULL_SCREEN = 3;
 
 /**
  * Whether a program holds exclusive full screen now, as Windows tells its
- * notifications (`SHQueryUserNotificationState`). A borderless or
- * optimized full-screen game reads as busy, not as this.
+ * notifications (`SHQueryUserNotificationState`). A borderless game
+ * does not read as this.
  */
 export function exclusiveFullScreen(): boolean {
   const calls = frontApi();

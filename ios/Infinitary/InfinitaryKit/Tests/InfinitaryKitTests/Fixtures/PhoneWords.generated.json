@@ -2800,6 +2800,7 @@
   {"said":{"m":"settingsKeyboardAnywhere"},"words":"Anywhere"},
   {"said":{"m":"settingsKeyboardCancel"},"words":"Cancel"},
   {"said":{"m":"settingsKeyboardCardOverlay"},"words":"Show cards over other apps"},
+  {"said":{"m":"settingsKeyboardCardOverlayArm"},"words":"Cards over other apps do not work on a Windows PC on Arm yet, so this switch stays off."},
   {"said":{"m":"settingsKeyboardCardOverlayChange"},"words":"Change key"},
   {"said":{"m":"settingsKeyboardCardOverlayChangeLabel"},"words":"Change the key that shows cards over other apps"},
   {"said":{"m":"settingsKeyboardCardOverlayDescription","a":{"key":"‹key›"}},"words":"Press ‹key› in any app, even a full-screen game, to answer the waiting card at the edge of the screen. Press it again or Escape to go back."},

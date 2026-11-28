@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { hostEnv } from "@core/hostEnv";
 import { hostPlatform } from "@core/platform";
 import {
+  type CardOverlayAbsence,
   cardOverlayArgument,
   type OverlayBox,
   overlayBounds,
@@ -68,7 +69,8 @@ export type CardOverlayWindowOptions = {
   rightToLeft: () => boolean;
   /** The file this computer keeps the switch and key in. */
   file: string;
-  supported: boolean;
+  /** Why this desktop has no overlay, or null where it has one (./cardOverlay.ts). */
+  absent: CardOverlayAbsence | null;
   isDev: boolean;
   devTools: boolean;
   /** One line per open, for a timing check (`INFINITARY_OVERLAY_MARKS`). */
@@ -77,7 +79,7 @@ export type CardOverlayWindowOptions = {
 
 export type CardOverlayHost = {
   controller: CardOverlayController;
-  /** A person's change of the switch or key, checked against macOS's own shortcuts as they are now. */
+  /** A person's change of the switch or key, checked against the system's own shortcuts as they are now. */
   set(next: SavedCardOverlay): Promise<ReturnType<CardOverlayController["set"]>>;
   /** The overlay's panel when `sender` is its page now, for the channels only it may use. */
   panelOf(sender: WebContents): OverlayPanel | null;
@@ -97,7 +99,7 @@ const MENU_KEYS = new Set(["q", "w", "h", "m", ","]);
 const WINDOWS_MENU_KEYS = new Set(["q", "w"]);
 
 export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlayHost {
-  // Only a Mac and a Windows PC have the overlay (`supported`); every rule that differs is one of these two.
+  // Only a Mac and a Windows PC on x64 have the overlay (`absent` is null); every rule that differs is one of these two.
   const windows = hostPlatform() === "win32";
   let shown: { win: BrowserWindow; panel: OverlayPanel; workArea: Rectangle } | null = null;
   const boundsOn = (workArea: Rectangle, wide = false) =>
@@ -240,7 +242,7 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
   });
   const controller = new CardOverlayController(
     {
-      supported: options.supported,
+      absent: options.absent,
       register: (accelerator, run) => {
         try {
           return globalShortcut.register(accelerator, run);
@@ -291,7 +293,7 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
     controller,
     drafts,
     set: async (next) => {
-      if (options.supported && !windows) hotKeys = systemHotKeys(await readHotKeys());
+      if (!options.absent && !windows) hotKeys = systemHotKeys(await readHotKeys());
       return controller.set(next);
     },
     panelOf: (sender) =>

@@ -3481,6 +3481,7 @@
 "settingsKeyboardAnywhere" = "어디서나";
 "settingsKeyboardCancel" = "취소";
 "settingsKeyboardCardOverlay" = "다른 앱 위에 카드 보이기";
+"settingsKeyboardCardOverlayArm" = "다른 앱 위의 카드는 아직 Arm Windows PC에서 작동하지 않아서 이 스위치는 꺼진 채로 있어요.";
 "settingsKeyboardCardOverlayChange" = "키 바꾸기";
 "settingsKeyboardCardOverlayChangeLabel" = "다른 앱 위에 카드를 보이는 키 바꾸기";
 "settingsKeyboardCardOverlayDescription" = "어떤 앱에서든, 전체 화면 게임 중에도 %1$@를 누르면 기다리는 카드가 화면 가장자리에 떠서 바로 답할 수 있어요. 다시 누르거나 Esc를 누르면 돌아가요.";

@@ -159,6 +159,17 @@ const GIT_RULES: readonly Rule[] = [
   },
 ];
 
+/** The model's context limit, as the first mate's own failure reads it. */
+const CONTEXT_LIMIT_LINE = "the conversation grew too long for the model - try again";
+
+/**
+ * The same limit for a crewmate's turn, which never goes again into that
+ * conversation: whatever wakes it next opens a new one
+ * (`CrewTurns.deliverPendingToTask`).
+ */
+const CREW_CONTEXT_LIMIT_LINE =
+  "the conversation grew too long for the model - it goes on in a new conversation";
+
 const RULES: readonly Rule[] = [
   ...GIT_RULES,
   {
@@ -190,7 +201,7 @@ const RULES: readonly Rule[] = [
       /\b(?:context[_ ]length|context window|maximum context|prompt is too long|context_length_exceeded)\b/i.test(
         error,
       ),
-    line: "the conversation grew too long for the model - it goes on in a new conversation",
+    line: CONTEXT_LIMIT_LINE,
   },
   {
     test: (error) =>
@@ -232,7 +243,7 @@ function feedClock(at: number): string {
 
 /** A provider line without its "try again", which the app does on its own. */
 function withoutTryAgain(line: string): string {
-  return line.replace(/ - try again(?: shortly)?$/, "");
+  return line.replace(/ - (?:try again(?: shortly)?|it goes on in a new conversation)$/, "");
 }
 
 /**
@@ -294,12 +305,16 @@ const PROVIDER_REFUSAL =
  * except that a request the provider refused (a 400 no other rule names)
  * reads as the provider refusing the crewmate's request, which the app retries
  * on its own (INF-3714), and so does a model's typed refusal of the
- * conversation. Only a crewmate's turn reads it: the first mate's own
- * failure and a forge's answer keep `plainProblem`'s words.
+ * conversation; and the model's context limit says the crewmate goes on in
+ * a new conversation, since its full one is never prompted again. Only a
+ * crewmate's turn reads it: the first mate's own failure, which keeps its
+ * full conversation after a second overflow, and a forge's answer keep
+ * `plainProblem`'s words.
  */
 export function crewProblem(error: string | undefined, typed?: TypedFailure): string {
   if (typed?.refused && !typed.cutOff) return PROVIDER_REFUSED_LINE;
   const line = plainProblem(error, typed);
+  if (line === CONTEXT_LIMIT_LINE) return CREW_CONTEXT_LIMIT_LINE;
   return line === PLAIN_PROBLEM_FALLBACK && !typed?.cutOff && PROVIDER_REFUSAL.test(error ?? "")
     ? PROVIDER_REFUSED_LINE
     : line;

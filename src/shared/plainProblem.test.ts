@@ -47,7 +47,7 @@ describe("plainProblem", () => {
       ["openai (429): rate_limit_exceeded", "the provider asked to slow down - try again shortly"],
       [
         "400: This model's maximum context length is 128000 tokens",
-        "the conversation grew too long for the model - it goes on in a new conversation",
+        "the conversation grew too long for the model - try again",
       ],
       ["Connection error.", "could not reach the provider - try again"],
       [
@@ -286,6 +286,18 @@ describe("a crewmate's refused request", () => {
     expect(plainProblem("400 Bad request - Merge request is not mergeable")).toBe(
       PLAIN_PROBLEM_FALLBACK,
     );
+  });
+
+  it("says a crewmate's full conversation goes on in a new one, and leaves the first mate's own line as it was", () => {
+    // A user report: a crewmate's fresh conversation overflowed too, and the
+    // stall card told the captain to try again in the full one. The first
+    // mate keeps its full conversation after a second overflow
+    // (docs/firstmate-runaway-hardening.md, "Conversation length").
+    const overflow = "This request exceeds the context window. Shorten it before trying again.";
+    expect(crewProblem(overflow)).toBe(
+      "the conversation grew too long for the model - it goes on in a new conversation",
+    );
+    expect(plainProblem(overflow)).toBe("the conversation grew too long for the model - try again");
   });
 
   it("compares the same refusal's words without its per-response request id", () => {

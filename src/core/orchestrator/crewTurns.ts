@@ -1331,12 +1331,14 @@ export class CrewTurns {
   }
 
   /**
-   * A turn the model's context limit failed, in a conversation that is not
-   * already the recovery: the crewmate lets that conversation go and opens
-   * a fresh one through the restart path, which tells it why and serves its
-   * brief and where the earlier transcript is kept; the rows the failed
-   * turn held go again as its first turn. The earlier conversation's file
-   * stays. A reopen that fails is a note on the task, and the first mate
+   * A conversation over the model's context limit is let go, and the
+   * crewmate opens a fresh one through the restart path, which tells it why
+   * and serves its brief and where the earlier transcript is kept. It runs
+   * for two callers: a turn the limit failed in a conversation that is not
+   * already the recovery, whose held rows go again as the fresh
+   * conversation's first turn; and a wake of a conversation marked full
+   * (`contextSpent`, from `deliverPendingToTask`), whose waking rows go
+   * there instead. The earlier conversation's file stays. A reopen that fails is a note on the task, and the first mate
    * hears it as the failed turn it is.
    */
   private async recoverContext(task: TaskRuntime, deliver: { sent?: boolean } = {}): Promise<void> {

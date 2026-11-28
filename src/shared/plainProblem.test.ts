@@ -47,7 +47,7 @@ describe("plainProblem", () => {
       ["openai (429): rate_limit_exceeded", "the provider asked to slow down - try again shortly"],
       [
         "400: This model's maximum context length is 128000 tokens",
-        "the conversation grew too long for the model - try again",
+        "the conversation grew too long for the model - it goes on in a new conversation",
       ],
       ["Connection error.", "could not reach the provider - try again"],
       [

@@ -138033,7 +138033,7 @@ ${FRAME_KEYBOARD_SCRIPT}
       test: (error2) => /\b(?:context[_ ]length|context window|maximum context|prompt is too long|context_length_exceeded)\b/i.test(
         error2
       ),
-      line: "the conversation grew too long for the model - try again"
+      line: "the conversation grew too long for the model - it goes on in a new conversation"
     },
     {
       test: (error2) => /\b(?:ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\b|\bconnection error\b|\bfetch failed\b|\bsocket hang up\b|\bnetwork error\b/i.test(

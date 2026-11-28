@@ -89,7 +89,11 @@ extension PhoneJourney {
         let readIt = app.buttons["card-action-\(try XCTUnwrap(read["go"] as? String))"]
         reveal(readIt); tapOnPhone(readIt)
         let found = try XCTUnwrap(read["found"] as? String)
-        XCTAssertTrue(cardHeading(found).waitForPresence(timeout: 20), app.debugDescription)
+        // Read it leaves at the tap as every choice does (INF-2553), so the phone shows the next card; the bring comes
+        // back under its own id with what the read found, beside it in the pager.
+        let arrived = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", found)).firstMatch
+        XCTAssertTrue(arrived.waitForPresence(timeout: 20), app.debugDescription)
+        showCard(found)
         let name = app.switches["secret-bring-s1"]
         XCTAssertTrue(name.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(name.value as? String, "1", app.debugDescription)

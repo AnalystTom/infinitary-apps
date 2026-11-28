@@ -127110,6 +127110,11 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     ])
   });
   const requiredActionsSchema = array(requiredActionSchema).max(20);
+  array(
+    requiredActionSchema.extend({
+      prerequisites: requiredActionSchema.shape.prerequisites.default([])
+    })
+  ).max(20);
   const requiredActionTextSchema = requiredActionSchema.pick({ title: true, consequence: true, instructions: true, criterion: true }).partial();
   const requiredActionCorrectionSchema = object({
     operationId: string().min(1).max(128),

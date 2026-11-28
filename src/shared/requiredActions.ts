@@ -29,7 +29,11 @@ export const requiredActionsSchema = z.array(requiredActionSchema).max(20);
  * step for the captain does before any of the plan's tasks exist (docs/required-actions.md).
  */
 export const declaredRequiredActionsSchema = z
-  .array(requiredActionSchema.extend({ prerequisites: requiredActionSchema.shape.prerequisites.default([]) }))
+  .array(
+    requiredActionSchema.extend({
+      prerequisites: requiredActionSchema.shape.prerequisites.default([]),
+    }),
+  )
   .max(20);
 export type RequiredAction = z.infer<typeof requiredActionSchema>;
 

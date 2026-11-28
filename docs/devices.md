@@ -799,8 +799,12 @@ Pairing and its key checks are left as they are: the new home shows the same key
 
 Before the click, the item opens the Ready list under the row: each gap on that computer, asked of it with `inf:home:ready` (`homeMoveFactsSchema`, `src/shared/homeMove.ts`).
 A gap that keeps the move from starting shows in `--warn`: that computer is out of reach or runs a version without the change, the two run different versions, a first mate of its own already answers there, it cannot start the first mate in the background, it offers no address another device could reach, it lacks the room the move writes, this computer lacks the room to prepare it, or a started task here cannot move now, or cannot move to that computer, and its own reason says why.
+A computer that stops answering while each started task is read against it, out of reach or its facts unanswered, is one line of its own saying it stopped answering while Infinitary checked it and to try again in a moment (`devicesMoveStoppedAnswering`), and never a reason a task cannot move: a task's refusal carries that fact beside its words (`MoveRefusal`, `src/core/placed/automaticPlacement.ts`; `readMoveOptions`, `src/core/orchestrator/taskMoves.ts`).
+A computer that answers on a version too old to say what it runs keeps its task's own line.
 A note says what will differ after the move: started tasks here move there first, that computer's own first mate's record is set aside there, the captain signs in again there to each subscription and host where projects live this computer is signed in to, a computer that reaches the first mate only through this computer's own SSH connection is out of reach after the move until it is added again from there, whether the Secrets go along or stay here (below, "Secrets in a move"), integrations are signed in here only, except one whose sign-in Secrets keep, such as Google's or a server's added in Integrations, while the Secrets go along, except one that is a host's own sign-in, such as GitHub's, which the note on sign-ins already names (`forgeSignInHost`, `src/shared/integrations.ts`), a project has uncommitted changes, and dictation stays off in this computer's window once it is a window of another computer.
-The room counts what the move writes (`spaceShort`, `src/core/homeMove/space.ts`), the record walked in turns so the sheet never holds up the core (`listRecordInTurns`).
+The room counts what the move writes (`spaceShort`, `src/core/homeMove/space.ts`), the record's sizes summed with no list kept and no file opened, by a walk that gives the turn back after every 8 ms of work (`walkRecordInTurns`, `WALK_SLICE_MS`), so the sheet never holds up the core or the pings that keep a computer that runs work connected.
+One walk answers every read of the list for 60 seconds after it ends, and a read while it runs waits for it: the sheet's read and the read again inside `start` walk the record once.
+The sheet waits for the whole list, saying Checking, about a second for every 100,000 files of the record.
 The record arrives once: each file waits in `home-arriving/` and is renamed into the data folder, copied only across disks.
 Each project is counted at the size git gives its objects, packed and loose, within 10 seconds or as nothing, and counts twice, since its bundle stands beside its clone until the arrival ends.
 The database counts once more, for its rewrite in place, and 20 GB stays free after the move (`MOVE_RESERVE_BYTES`), which also covers the started tasks that move first, whose size is unknown until they are packed.
@@ -821,6 +825,7 @@ The record crosses as files, each in pieces of `PLACED_COPY_CHUNK_BYTES` with it
 A task's temporary folder, the database's side files and anything a computer keeps for itself stay behind.
 A database crosses as its own consistent copy, taken with SQLite's backup.
 The record first crosses while the first mate still works; a file written while it crossed crosses again at the stop.
+Both passes list the record with the same walk in turns (`listRecordInTurns`), each file opened to tell a database, so neither holds up the connection the files cross on.
 
 ### The stop
 

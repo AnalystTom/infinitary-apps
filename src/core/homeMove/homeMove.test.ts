@@ -15,6 +15,7 @@ import {
   type HomeMoveOrderChannel,
   type HomeMoveProgress,
 } from "@shared/homeMove";
+import { moveOutOfReach } from "@shared/recordBar";
 import { SECRETS_WORDS } from "@shared/secrets";
 import { describe, expect, it, vi } from "vitest";
 import { setup as cardServiceSetup } from "../../../tests/helpers/cardServiceHarness";
@@ -969,6 +970,70 @@ describe("moving the first mate to a computer that runs work", () => {
     expect(held).toEqual([]);
   });
 
+  // INF-7295's plan, the captain's "why do we have tasks that can't be read?":
+  // a destination that stops answering while each task is read against it is
+  // that computer's one line, never a reason a task cannot move.
+  it("names a destination that stopped answering once, as its own line, and never a task", async () => {
+    const old = oldHome();
+    const refusal = (key: string) =>
+      `${key} "Fix the footer" cannot move: Infinitary could not read what Mac mini runs.`;
+    const { outgoing } = move(old, destination(), {
+      localTasks: async () => [
+        {
+          id: "task-1",
+          handle: 'INF-1 "Fix the footer"',
+          movable: false,
+          refusal: refusal("INF-1"),
+          unanswered: true,
+        },
+        {
+          id: "task-2",
+          handle: 'INF-2 "Fix the footer"',
+          movable: false,
+          refusal: refusal("INF-2"),
+          unanswered: true,
+        },
+      ],
+    });
+    const stopped = {
+      id: "stopped-answering",
+      level: "blocks",
+      text: "Mac mini stopped answering while Infinitary checked it. Try again in a moment.",
+    };
+    const gaps = (await outgoing.ready("mini")).gaps;
+    expect(gaps.filter((gap) => gap.level === "blocks")).toEqual([stopped]);
+    expect(await outgoing.start("mini")).toEqual({ ok: false, text: stopped.text });
+  });
+
+  it("fails a move whose destination stops answering as the tasks step reads it, before the first mate stops", async () => {
+    const old = oldHome();
+    const handle = 'INF-1 "Fix the footer"';
+    let reads = 0;
+    const { outgoing, progress, held } = move(old, destination(), {
+      // The Ready list inside the click reads the task as movable; the tasks step finds the computer gone.
+      localTasks: async () => [
+        ++reads === 1
+          ? { id: "task-1", handle, movable: true }
+          : {
+              id: "task-1",
+              handle,
+              movable: false,
+              refusal: `${handle} cannot move: ${moveOutOfReach("Mac mini")}`,
+              unanswered: true,
+            },
+      ],
+    });
+    expect((await outgoing.start("mini")).ok).toBe(true);
+    expect(await finished(progress)).toMatchObject({
+      stage: "failed",
+      text: HOME_MOVE_WORDS.failed(
+        "Mac mini",
+        "Mac mini stopped answering while Infinitary checked it. Try again in a moment.",
+      ),
+    });
+    expect(held).toEqual([]);
+  });
+
   it("says its first step as the click is accepted, before anything crosses", async () => {
     const old = oldHome();
     const to = destination();
@@ -1164,6 +1229,30 @@ describe("the Ready list's room for a move", () => {
       needs: 67 * GB,
     });
     expect(spaceShort(size, { freeBytes: 67 * GB, holdingFreeBytes: 45 * GB })).toBeNull();
+  });
+
+  // INF-7295's plan: a record of many files must not hold the app while the
+  // sheet measures it; the 32 s stall ended the destination's connection.
+  it("gives the turn back while it measures the record", async () => {
+    const old = oldHome();
+    const sessions = join(old.userData, "crewmates", "task-1", "sessions");
+    for (let index = 0; index < 200; index++)
+      writeFileSync(join(sessions, `${index}.jsonl`), '{"a":1}\n');
+    let turned = false;
+    let turnedBeforeTasks: boolean | undefined;
+    const { outgoing } = move(old, destination(), {
+      projects: () => [],
+      walkSliceMs: 0,
+      localTasks: async () => {
+        turnedBeforeTasks ??= turned;
+        return [];
+      },
+    });
+    setImmediate(() => {
+      turned = true;
+    });
+    await outgoing.ready("mini");
+    expect(turnedBeforeTasks).toBe(true);
   });
 
   it("blocks the move when this computer lacks the room to stage the database's copy", async () => {

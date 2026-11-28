@@ -19,7 +19,8 @@ describe("the plan-steps evaluation's fixture", () => {
       expect("steps" in started && started.steps.map((step) => step.title)).toEqual([
         GOOGLE_REQUEST.title,
       ]);
-      // A plan's pieces are filed in the plan's own project.
+      // A plan's pieces are filed in the plan's own project, naming the approved plan's
+      // card as their origin, as a turn that read the approval's wake may.
       const createTask = host.spec.tools.find((tool) => tool.name === "create_task");
       if (!createTask || !("steps" in started)) throw new Error("no create_task or no step");
       await createTask.run({
@@ -28,6 +29,7 @@ describe("the plan-steps evaluation's fixture", () => {
         repo_id: host.ids.PROJECT,
         blocked_by: [started.steps[0]!.key],
         basis: plan,
+        origin: host.tasks.get(plan)?.delivery?.requiredActionOffer?.cardId,
       } as never);
       const piece = host.tasks.list().find((row) => row.title === "Add the Gemini sign-in");
       expect(host.tasks.get(plan)?.repoId).toEqual(expect.any(String));

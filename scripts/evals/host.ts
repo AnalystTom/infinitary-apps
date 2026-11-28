@@ -505,12 +505,25 @@ export async function approvalHost(
   const settled = async (): Promise<void> => {
     for (const task of tasks.list()) await host.supervisor.starts.startingBehind(task.id);
   };
+  // The evaluated turn runs outside the first mate's own turn, which never records the
+  // card choice its wake carries as read, so production refuses every filing whose origin
+  // names that choice. A real turn that read the wake files it, so an origin naming the
+  // choice's card, by the wake's id or the record's, is left to the turn as unnamed.
+  const choiceCards = new Set(pendingChoices.map((choice) => choice.cardId));
+  const readChoice = (origin: unknown) =>
+    typeof origin === "string" &&
+    (choiceCards.has(origin) || test.context.includes(JSON.stringify({ id: origin }).slice(1, -1)));
+  const withoutReadOrigin = (args: Record<string, unknown>) => {
+    if (!readChoice(args.origin)) return args;
+    const { origin: _read, ...rest } = args;
+    return rest;
+  };
   const tools = spec.tools
     .filter((tool) => allowed.includes(tool.name))
     .map((tool) => ({
       ...tool,
       run: async (args: unknown) => {
-        const answer = await tool.run(actualArgs(args));
+        const answer = await tool.run(withoutReadOrigin(actualArgs(args)));
         await settled();
         return answer;
       },

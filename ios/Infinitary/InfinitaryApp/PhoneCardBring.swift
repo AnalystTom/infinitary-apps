@@ -62,7 +62,6 @@ extension PhoneCardPane {
                     if bringTakesKeys && bringRing == row.id {
                         RoundedRectangle(cornerRadius: PhoneTheme.controlRadius)
                             .strokeBorder(PhoneTheme.accent, lineWidth: 1.5).padding(-4).allowsHitTesting(false)
-                            .accessibilityIdentifier("secret-bring-ring-\(row.id)")
                     }
                 }
                 .accessibilityLabel(([row.name] + [row.place, row.note].compactMap { $0 }).joined(separator: ", "))

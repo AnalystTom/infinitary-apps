@@ -33,23 +33,22 @@ extension PhoneJourney {
         try await appearances("secret-bring-rows", showing: cardHeading(title))
 
         if UIDevice.current.userInterfaceIdiom == .pad {
-            // As PhoneKeys owns, each unmodified key is one actual input with visible-result proof, no wait or retry.
+            // As PhoneKeys owns, each unmodified key is one actual input with visible-result proof, no wait or retry. The ring
+            // is drawn, not an element XCTest reads, so Space's tick proves where the ring stands: an arrow before any Tab
+            // rings the first row, so the second row ticks only when Tab rang the first and Down moved on.
             app.typeKey("\t", modifierFlags: [])
-            XCTAssertTrue(app.descendants(matching: .any)["secret-bring-ring-s1"].waitForPresence(timeout: 10),
-                          "Tab reaches the first row\n\(app.debugDescription)")
             app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
-            XCTAssertTrue(app.descendants(matching: .any)["secret-bring-ring-s2"].waitForPresence(timeout: 10), app.debugDescription)
             app.typeKey(" ", modifierFlags: [])
             XCTAssertEqual(waitForPhonePredicate(ticked, object: kept, timeout: 10), .completed,
-                           "Space ticks the row under the ring")
+                           "Tab and Down ring the second row, and Space ticks it\n\(app.debugDescription)")
+            XCTAssertEqual(token.value as? String, "1", "Space ticks only the row under the ring")
             app.typeKey(" ", modifierFlags: [])
             XCTAssertEqual(waitForPhonePredicate(unticked, object: kept, timeout: 10), .completed,
                            "Space unticks it again")
             app.typeKey(XCUIKeyboardKey.upArrow.rawValue, modifierFlags: [])
-            XCTAssertTrue(app.descendants(matching: .any)["secret-bring-ring-s1"].waitForPresence(timeout: 10), app.debugDescription)
             // The row Return brings is one Space ticked: untick it, then tick it again.
             app.typeKey(" ", modifierFlags: [])
-            XCTAssertEqual(waitForPhonePredicate(unticked, object: token, timeout: 10), .completed)
+            XCTAssertEqual(waitForPhonePredicate(unticked, object: token, timeout: 10), .completed, "Up rings the first row")
             app.typeKey(" ", modifierFlags: [])
             XCTAssertEqual(waitForPhonePredicate(ticked, object: token, timeout: 10), .completed)
             picture("1-secret-bring-keys")

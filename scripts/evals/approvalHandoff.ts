@@ -67,6 +67,8 @@ export type ApprovalCase = {
   tasks: Record<string, EvalTask>;
   /** Start with the compact index, requiring native task reads for the saved plan. */
   taskIndexOnly?: boolean;
+  /** Register a disposable project its tasks belong to, as a person's plans do, without commits. */
+  project?: boolean;
   firstmateThread?: { title: string; body: string; reply: string };
   /** Disposable standing directions; never imported from the captain's collection. */
   directions?: { id: string; text: string }[];

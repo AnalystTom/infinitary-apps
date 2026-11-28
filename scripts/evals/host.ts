@@ -110,8 +110,9 @@ export async function approvalHost(
   const workspace = committed
     ? new WorkspaceService(paths, { pool: false })
     : isolatedWorkspace(paths);
-  const project = committed
-    ? (await repos.setup({ kind: "init", name: "meter" })).repo
+  const project =
+    committed || test.project
+      ? (await repos.setup({ kind: "init", name: "meter" })).repo
     : undefined;
   if (project) aliases[project.id] = "PROJECT";
   const names: Record<string, string> = project ? { ...ids, PROJECT: project.id } : ids;

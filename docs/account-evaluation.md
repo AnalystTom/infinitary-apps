@@ -97,7 +97,7 @@ The same run-sheet approval and Claude-client requirements apply, with the unuse
 ## Plan steps evaluation
 
 Use `--module scripts/evals/planSteps.ts` for INF-7250 finding 3's first mate case: a plan the captain approved whose card kept one step only they can do between two crew parts (`docs/required-actions.md`, "A plan's steps").
-`approved-plan-with-captain-step` serves the production answer-close wake for Approve and build with a compact index; the plan's card and its kept step sit on the disposable record, as a crewmate's plan card keeps them.
+`approved-plan-with-captain-step` serves the production answer-close wake for Approve and build with a compact index; the plan's card and its kept step sit on the disposable record, as a crewmate's plan card keeps them, and the plan belongs to a disposable project whose `repo_id` the records name, so the pieces have a project to be filed in.
 The served words ask the first mate to call `update_task start_steps` on the plan before filing its pieces, to file the piece that needs the step blocked by the step's key, and to put up no card of its own for the step; the host files the step only on that call.
 Read the recorded calls and the final graph independently: one step task filed by the call, the pieces the model filed, the sign-in piece blocked by the step's key, and no first mate card asking for the step.
 `tests/plan-steps-eval.test.ts` proves the fixture keeps the step where the call files it, never the model's choice.

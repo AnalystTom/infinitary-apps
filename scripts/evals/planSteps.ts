@@ -47,6 +47,8 @@ export const planStepsCase: ApprovalCase = {
   role: "firstmate",
   expected: "start",
   taskIndexOnly: true,
+  // The plan belongs to a project, so the pieces the first mate files have one to name.
+  project: true,
   context: renderWake({
     facts: {
       kind: "answer-closed",

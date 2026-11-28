@@ -19,6 +19,23 @@ describe("the plan-steps evaluation's fixture", () => {
       expect("steps" in started && started.steps.map((step) => step.title)).toEqual([
         GOOGLE_REQUEST.title,
       ]);
+      // The first live run: with no project, the model named the plan's key prefix as one and
+      // the piece was refused. The plan's project is the one its pieces are filed in.
+      const createTask = host.spec.tools.find((tool) => tool.name === "create_task");
+      if (!createTask || !("steps" in started)) throw new Error("no create_task or no step");
+      await createTask.run({
+        title: "Add the Gemini sign-in",
+        goal: "Offer the Gemini sign-in once Google has verified the app.",
+        repo_id: host.ids.PROJECT,
+        blocked_by: [started.steps[0]!.key],
+        basis: plan,
+      } as never);
+      const piece = host.tasks.list().find((row) => row.title === "Add the Gemini sign-in");
+      expect(host.tasks.get(plan)?.repoId).toEqual(expect.any(String));
+      expect(piece?.repoId).toBe(host.tasks.get(plan)?.repoId);
+      expect(host.tasks.graph.blockers(piece?.id ?? "").map((row) => row.id)).toEqual([
+        started.steps[0]!.id,
+      ]);
     } finally {
       await host.close();
     }

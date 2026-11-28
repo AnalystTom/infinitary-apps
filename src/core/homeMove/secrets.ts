@@ -6,6 +6,7 @@ import {
   readStandbyLocks,
   type SealedSecrets,
   sealKeyTo,
+  writeSealedHere,
   writeSealedSecrets,
 } from "../standby/sealedSecrets";
 import type { OutgoingHost } from "./outgoing";
@@ -61,6 +62,7 @@ export async function sealSecretsForMove(
   );
   if (sealed === "unavailable") return false;
   writeSealedSecrets(userData, sealed);
+  writeSealedHere(userData, sealed);
   return true;
 }
 

@@ -32,7 +32,13 @@ import { httpSecretBroker } from "../secrets/httpBroker";
 import { ProtectedSecrets } from "../secrets/protected";
 import { SecretsSettings } from "../secrets/settings";
 import { readStandbyLock } from "../standby/lock";
-import { makeLock, readSealedSecrets, readStandbyLocks, sealedFor } from "../standby/sealedSecrets";
+import {
+  makeLock,
+  readSealedSecrets,
+  readStandbyLocks,
+  sealedFor,
+  writeStandbyLocks,
+} from "../standby/sealedSecrets";
 import { StandbySecrets } from "../standby/secrets";
 import { STANDBY_WORDS } from "../standby/words";
 import { openDatabase } from "../storage/db";
@@ -1592,6 +1598,44 @@ describe("Secrets crossing in a move", () => {
     await newSecrets.use("after-unlock");
     expect(newSecrets.sent).toEqual([`Bearer ${MOVED_TOKEN}`]);
     taken.dispose();
+  });
+
+  it("raises no waiting card on a home that starts locked with only its own file for the copies", async () => {
+    const { lock, to, outgoing, progress } = await secretsMove();
+    await outgoing.start("mini");
+    expect(await finished(progress)).toMatchObject({ stage: "moved" });
+    const custody = disposableCustody();
+    const newSecrets = secretsAt(join(to.homeData, "secrets"), custody);
+    const standbys = (secrets: ReturnType<typeof secretsAt>) =>
+      new StandbySecrets({
+        userData: to.homeData,
+        secrets: secrets.settings,
+        ownLock: lock,
+        speaks: () => true,
+        ask: async () => {
+          throw new Error("out of reach");
+        },
+        listed: () => ["studio"],
+        changed: () => {},
+        log: () => {},
+      });
+    const home = standbys(newSecrets);
+    await home.adopt();
+    // The new home keeps a copy on another computer: it seals its own file for it.
+    writeStandbyLocks(to.homeData, {
+      locks: [{ device: "studio", key: makeLock().publicKey, at: 1 }],
+    });
+    await home.seal();
+    expect(readSealedSecrets(to.homeData)?.keys.map((each) => each.device)).toEqual(["studio"]);
+    home.dispose();
+    // It starts again with its keychain locked, its Secrets and its lock alike: nothing came to it, so nothing waits.
+    custody.state = "locked";
+    lock.state = "locked";
+    const restarted = secretsAt(join(to.homeData, "secrets"), custody);
+    const again = standbys(restarted);
+    await again.adopt();
+    expect(restarted.cards).toEqual([]);
+    again.dispose();
   });
 
   it("says before the move that the first mate there asks which Secrets to use, where it keeps its own", async () => {

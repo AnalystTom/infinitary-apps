@@ -6,6 +6,7 @@ import { readStandbyLock } from "./lock";
 import {
   isLockKey,
   openKeyWith,
+  readSealedHere,
   readSealedSecrets,
   readStandbyLocks,
   readTakenFile,
@@ -13,6 +14,7 @@ import {
   sealedFileId,
   sealedFor,
   sealKeyTo,
+  writeSealedHere,
   writeSealedSecrets,
   writeStandbyLocks,
   writeTakenFile,
@@ -258,6 +260,7 @@ export class StandbySecrets {
       return;
     }
     writeSealedSecrets(userData, sealed);
+    writeSealedHere(userData, sealed);
   }
 
   /**
@@ -284,7 +287,8 @@ export class StandbySecrets {
     // Its own store locked or refusing: the lock may open them later.
     if (held === "unavailable") {
       this.holding = "retry";
-      this.sayWaiting();
+      // Its own file for the copies holds no key for it: nothing waits for it.
+      if (readSealedHere(userData) !== sealedFileId(sealed)) this.sayWaiting();
       return;
     }
     if (!held) return;

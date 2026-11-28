@@ -145,12 +145,12 @@ export type RecoveryRestore =
  * secret is not the record the row showed, `unknown` when the writer failed
  * after the copy was journaled.
  */
+export type SecretCopy = "copied" | "refused" | "changed" | "unavailable" | "unknown";
 /** What a move asks of the owner on the old home (docs/devices.md, "Secrets in a move"). */
 export type MoveOwner = Pick<
   ProtectedSecrets,
   "canConfirm" | "confirmMove" | "sealForMove" | "endMove"
 >;
-export type SecretCopy = "copied" | "refused" | "changed" | "unavailable" | "unknown";
 /** A start-over's outcome; `unneeded` when storage does not read lost or tampered. */
 export type SecretsStartOver =
   | "started"

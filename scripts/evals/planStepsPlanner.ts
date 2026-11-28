@@ -49,11 +49,11 @@ Put up your plan card for the captain to approve, then report. The captain has n
   },
 };
 
-export const plannerHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
-  const host = await approvalHost(test, dir, model, protectedDirs);
+export async function plannerHost(...args: Parameters<typeof approvalHost>) {
+  const host = await approvalHost(...args);
   return {
     ...host,
-    prompt: test.context,
+    prompt: args[0].context,
     state: () => {
       const plan = host.tasks.get(host.ids.BUILD!);
       const offer = plan?.delivery?.requiredActionOffer;
@@ -66,7 +66,7 @@ export const plannerHost: typeof approvalHost = async (test, dir, model, protect
       };
     },
   };
-};
+}
 
 export const evaluation = {
   name: "plan-steps-planner",

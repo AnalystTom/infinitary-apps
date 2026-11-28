@@ -44,7 +44,7 @@ describe("the plan-steps planner evaluation's fixture", () => {
         ],
         required_actions: [GOOGLE_REQUEST],
       } as never);
-      const state = host.state() as { keptSteps: unknown; planCard?: { title: string } };
+      const state = host.state();
       expect(state.keptSteps).toEqual([GOOGLE_REQUEST]);
       expect(state.planCard?.title).toBe("Build the Gemini sign-in in three parts");
     } finally {

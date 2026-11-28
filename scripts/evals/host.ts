@@ -508,11 +508,12 @@ export async function approvalHost(
   // The evaluated turn runs outside the first mate's own turn, which never records the
   // card choice its wake carries as read, so production refuses every filing whose origin
   // names that choice. A real turn that read the wake files it, so an origin naming the
-  // choice's card, by the wake's id or the record's, is left to the turn as unnamed.
+  // choice's card, by the wake's id or the record's, is dropped and the filing runs unnamed.
+  // Only the wake's card id counts: its task and choice ids are refused as an origin.
   const choiceCards = new Set(pendingChoices.map((choice) => choice.cardId));
   const readChoice = (origin: unknown) =>
     typeof origin === "string" &&
-    (choiceCards.has(origin) || test.context.includes(JSON.stringify({ id: origin }).slice(1, -1)));
+    (choiceCards.has(origin) || test.context.includes(`"card":${JSON.stringify({ id: origin })}`.slice(0, -1)));
   const withoutReadOrigin = (args: Record<string, unknown>) => {
     if (!readChoice(args.origin)) return args;
     const { origin: _read, ...rest } = args;

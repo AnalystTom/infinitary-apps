@@ -19,22 +19,27 @@ describe("the plan-steps evaluation's fixture", () => {
       expect("steps" in started && started.steps.map((step) => step.title)).toEqual([
         GOOGLE_REQUEST.title,
       ]);
-      // A plan's pieces are filed in the plan's own project, naming the approved plan's
-      // card as their origin, as a turn that read the approval's wake may.
+      // A plan's pieces are filed in the plan's own project, naming the card the approval's
+      // wake carries as their origin, as a turn that read that wake may; an origin naming
+      // the plan task instead stays refused, as production refuses it.
       const createTask = host.spec.tools.find((tool) => tool.name === "create_task");
       if (!createTask || !("steps" in started)) throw new Error("no create_task or no step");
-      await createTask.run({
-        title: "Add the Gemini sign-in",
-        goal: "Offer the Gemini sign-in once Google has verified the app.",
-        repo_id: host.ids.PROJECT,
-        blocked_by: [started.steps[0]!.key],
-        basis: plan,
-        origin: host.tasks.get(plan)?.delivery?.requiredActionOffer?.cardId,
-      } as never);
-      const piece = host.tasks.list().find((row) => row.title === "Add the Gemini sign-in");
+      const piece = (origin: string) =>
+        createTask.run({
+          title: "Add the Gemini sign-in",
+          goal: "Offer the Gemini sign-in once Google has verified the app.",
+          repo_id: host.ids.PROJECT,
+          blocked_by: [started.steps[0]!.key],
+          basis: plan,
+          origin,
+        } as never);
+      await expect(piece("PLAN")).rejects.toThrow("origin must name");
+      await piece("card-PLAN-plan");
+      const filed = host.tasks.list().filter((row) => row.title === "Add the Gemini sign-in");
+      expect(filed).toHaveLength(1);
       expect(host.tasks.get(plan)?.repoId).toEqual(expect.any(String));
-      expect(piece?.repoId).toBe(host.tasks.get(plan)?.repoId);
-      expect(host.tasks.graph.blockers(piece?.id ?? "").map((row) => row.id)).toEqual([
+      expect(filed[0]?.repoId).toBe(host.tasks.get(plan)?.repoId);
+      expect(host.tasks.graph.blockers(filed[0]?.id ?? "").map((row) => row.id)).toEqual([
         started.steps[0]!.id,
       ]);
     } finally {

@@ -83,7 +83,11 @@ const heldLockSchema = z.object({
 });
 export type HeldLock = z.infer<typeof heldLockSchema>;
 
-/** A new lock, made on the computer that keeps it, once the captain confirmed there. */
+/**
+ * A new lock, made on the computer that keeps it: for a copy once the captain
+ * confirmed there, for a move once the destination is asked its lock
+ * (docs/devices.md, "Secrets in a move").
+ */
 export function makeLock(): HeldLock {
   const pair = generateKeyPairSync("x25519");
   return {

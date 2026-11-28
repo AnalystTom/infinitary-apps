@@ -1,5 +1,5 @@
 ---
-source: 3dda8f1fe3141abf
+source: 4958bf57a574cd44
 title: Segredos
 description: Guarde as senhas e chaves de que sua tripulação precisa, permita cada uso em um cartão e veja o que as usou.
 ---
@@ -176,8 +176,9 @@ Veja [O navegador da tripulação](/pt-br/the-crews-browser/#signed-in-sites).
 ## Quando seu imediato muda de computador {#when-your-first-mate-moves}
 
 Quando seu imediato muda para outro computador, seus segredos vão junto.
-Pressione **Mudar agora** e confirme uma vez no computador que ele deixa, com Touch ID ou sua senha.
+Pressione **Mudar agora** e confirme uma vez no computador que ele deixa: no Mac com Touch ID ou sua senha, no Linux com sua senha, e no Windows com o Windows Hello ou sua senha do Windows.
 Eles passam selados para que só o novo computador possa abri-los, e nada é perguntado lá.
+Se o chaveiro desse computador estiver bloqueado quando seu imediato começar lá, um cartão lá pede que você o desbloqueie e toque em **Tentar de novo**.
 As decisões salvas e os dispositivos que aprovam começam vazios no novo computador.
 Se você não confirmar, seu imediato fica onde está.
 Um computador mais antigo, ou que não consegue guardá-los, não recebe nenhum: seus segredos então ficam no computador que seu imediato deixa, e você os adiciona de novo no novo.

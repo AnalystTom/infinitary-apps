@@ -2974,6 +2974,9 @@ public enum PhoneMessages {
     public static func `secretsKeySaveMessage`() -> String { PhoneWords.format("secretsKeySaveMessage", []) }
     public static func `secretsKeySaveTitle`() -> String { PhoneWords.format("secretsKeySaveTitle", []) }
     public static func `secretsMoveReason`(`device`: String) -> String { PhoneWords.format("secretsMoveReason", [`device`]) }
+    public static func `secretsMoveWaitingBody`() -> String { PhoneWords.format("secretsMoveWaitingBody", []) }
+    public static func `secretsMoveWaitingRetry`() -> String { PhoneWords.format("secretsMoveWaitingRetry", []) }
+    public static func `secretsMoveWaitingTitle`() -> String { PhoneWords.format("secretsMoveWaitingTitle", []) }
     public static func `settingsAccountsCount`(`count`: Int) -> String { PhoneWords.format("settingsAccountsCount", [`count`]) }
     public static func `settingsAccountsWaiting`(`accounts`: String, `count`: Int) -> String { PhoneWords.format("settingsAccountsWaiting", [`accounts`, `count`]) }
     public static func `settingsAddProjectAdd`() -> String { PhoneWords.format("settingsAddProjectAdd", []) }
@@ -3376,6 +3379,7 @@ public enum PhoneMessages {
     public static func `settingsDevicesMoveHereNamed`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveHereNamed", [`device`]) }
     public static func `settingsDevicesMoveKeepWaiting`() -> String { PhoneWords.format("settingsDevicesMoveKeepWaiting", []) }
     public static func `settingsDevicesMoveMovedSecretsStayed`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveMovedSecretsStayed", [`device`]) }
+    public static func `settingsDevicesMoveMovedSecretsWent`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveMovedSecretsWent", [`device`]) }
     public static func `settingsDevicesMoveNotNow`() -> String { PhoneWords.format("settingsDevicesMoveNotNow", []) }
     public static func `settingsDevicesMoveNothing`() -> String { PhoneWords.format("settingsDevicesMoveNothing", []) }
     public static func `settingsDevicesMoveNow`() -> String { PhoneWords.format("settingsDevicesMoveNow", []) }
@@ -3384,6 +3388,10 @@ public enum PhoneMessages {
     public static func `settingsDevicesMoveSecretsGo`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveSecretsGo", [`device`]) }
     public static func `settingsDevicesMoveSecretsGoOwn`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveSecretsGoOwn", [`device`]) }
     public static func `settingsDevicesMoveSecretsRefused`() -> String { PhoneWords.format("settingsDevicesMoveSecretsRefused", []) }
+    public static func `settingsDevicesMoveSecretsStayClosed`() -> String { PhoneWords.format("settingsDevicesMoveSecretsStayClosed", []) }
+    public static func `settingsDevicesMoveSecretsStayNoConfirm`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveSecretsStayNoConfirm", [`device`]) }
+    public static func `settingsDevicesMoveSecretsStayNoLock`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveSecretsStayNoLock", [`device`]) }
+    public static func `settingsDevicesMoveSecretsStayOlder`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveSecretsStayOlder", [`device`]) }
     public static func `settingsDevicesMoveStartHere`() -> String { PhoneWords.format("settingsDevicesMoveStartHere", []) }
     public static func `settingsDevicesMoveStartHereConfirm`() -> String { PhoneWords.format("settingsDevicesMoveStartHereConfirm", []) }
     public static func `settingsDevicesMoveStartHereSure`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveStartHereSure", [`device`]) }
@@ -7911,6 +7919,9 @@ extension PhoneWords {
         "secretsKeySaveMessage": [],
         "secretsKeySaveTitle": [],
         "secretsMoveReason": ["device"],
+        "secretsMoveWaitingBody": [],
+        "secretsMoveWaitingRetry": [],
+        "secretsMoveWaitingTitle": [],
         "settingsAccountsCount": ["count"],
         "settingsAccountsWaiting": ["accounts", "count"],
         "settingsAddProjectAdd": [],
@@ -8313,6 +8324,7 @@ extension PhoneWords {
         "settingsDevicesMoveHereNamed": ["device"],
         "settingsDevicesMoveKeepWaiting": [],
         "settingsDevicesMoveMovedSecretsStayed": ["device"],
+        "settingsDevicesMoveMovedSecretsWent": ["device"],
         "settingsDevicesMoveNotNow": [],
         "settingsDevicesMoveNothing": [],
         "settingsDevicesMoveNow": [],
@@ -8321,6 +8333,10 @@ extension PhoneWords {
         "settingsDevicesMoveSecretsGo": ["device"],
         "settingsDevicesMoveSecretsGoOwn": ["device"],
         "settingsDevicesMoveSecretsRefused": [],
+        "settingsDevicesMoveSecretsStayClosed": [],
+        "settingsDevicesMoveSecretsStayNoConfirm": ["device"],
+        "settingsDevicesMoveSecretsStayNoLock": ["device"],
+        "settingsDevicesMoveSecretsStayOlder": ["device"],
         "settingsDevicesMoveStartHere": [],
         "settingsDevicesMoveStartHereConfirm": [],
         "settingsDevicesMoveStartHereSure": ["device"],

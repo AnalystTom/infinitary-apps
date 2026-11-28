@@ -142,13 +142,14 @@ export type OutgoingHost = {
   /**
    * Secrets crossing in a move (docs/devices.md, "Secrets in a move"):
    * whether that computer's version takes them (`home-move-secrets`),
-   * whether Secrets here are open to seal now, the captain's fresh
-   * confirmation here that gives the protected owner its one pass, the seal
-   * that spends it, and a move that did not happen taking its key out.
+   * whether Secrets here are open to seal now and this computer can confirm
+   * the captain, the captain's fresh confirmation here that gives the
+   * protected owner its one pass, the seal that spends it, and a move that
+   * did not happen ending its pass and taking its key out.
    */
   moveSecrets?: {
     speaks: (deviceId: string) => boolean;
-    open: () => Promise<boolean>;
+    ready: () => Promise<"ready" | "closed" | "no-confirm">;
     confirm: (
       move: string,
       lock: { device: string; key: string },
@@ -207,12 +208,19 @@ type Running = {
   asking?: boolean;
   /** The last step offered Start my first mate here again. */
   offered?: boolean;
-  /** The captain confirmed the Secrets go along: sealed after the stop, then whether that was written. */
-  secrets?: { sealed: boolean };
+  /**
+   * Secrets kept here: `stay` when they do not go along, which the first and
+   * last steps say, since the Ready list the captain read may have said they
+   * go; otherwise the captain confirmed, and they are sealed after the stop,
+   * then whether that was written.
+   */
+  secrets?: "stay" | { sealed: boolean };
 };
 
 /** How the Secrets go to a computer: not at all, sealed already for its copy, or sealed for the move. */
 type SecretsRoute = "stay" | "copy" | "move";
+/** Why the Secrets stay, said on the Ready list's Secrets line. */
+type StayReason = "older" | "no-lock" | "closed" | "no-confirm";
 
 const PIECE = PLACED_COPY_CHUNK_BYTES;
 
@@ -240,13 +248,22 @@ export class OutgoingHomeMove {
     return (await this.check(deviceId)).ready;
   }
 
-  private async check(deviceId: string): Promise<{ ready: HomeMoveReady; secrets: SecretsRoute }> {
+  private async check(
+    deviceId: string,
+  ): Promise<{ ready: HomeMoveReady; secrets: SecretsRoute; stay?: StayReason }> {
     const ready = await this.readyList(deviceId);
-    return { ready: { ...ready, gaps: ready.gaps.slice(0, 64) }, secrets: ready.secrets };
+    return {
+      ready: { ...ready, gaps: ready.gaps.slice(0, 64) },
+      secrets: ready.secrets,
+      ...(ready.stay ? { stay: ready.stay } : {}),
+    };
   }
 
-  private async readyList(deviceId: string): Promise<HomeMoveReady & { secrets: SecretsRoute }> {
+  private async readyList(
+    deviceId: string,
+  ): Promise<HomeMoveReady & { secrets: SecretsRoute; stay?: StayReason }> {
     let secrets: SecretsRoute = "stay";
+    let stay: StayReason | undefined;
     const computer = this.host.computer(deviceId);
     const name = computer?.name ?? deviceId;
     const gaps: HomeMoveGap[] = [];
@@ -322,8 +339,15 @@ export class OutgoingHomeMove {
     if (this.host.secretsKept()) {
       const moving = this.host.moveSecrets;
       if (this.host.secretsGoTo?.(deviceId)) secrets = "copy";
-      else if (facts.secrets?.lock && moving?.speaks(deviceId) && (await moving.open()))
-        secrets = "move";
+      else if (moving) {
+        if (!moving.speaks(deviceId) || !facts.secrets) stay = "older";
+        else if (!facts.secrets.lock) stay = "no-lock";
+        else {
+          const here = await moving.ready();
+          if (here === "ready") secrets = "move";
+          else stay = here;
+        }
+      }
       gaps.push({
         id: "secrets",
         level: "notes",
@@ -332,7 +356,9 @@ export class OutgoingHomeMove {
             ? words.secretsGo(name)
             : secrets === "move"
               ? words.secretsMove(name, facts.secrets?.own === true)
-              : words.secrets(name),
+              : stay
+                ? words.secretsStay(name, stay)
+                : words.secrets(name),
       });
     }
     // An integration that is a host's own sign-in, as GitHub's is, is named
@@ -358,7 +384,7 @@ export class OutgoingHomeMove {
       });
     if (this.host.dictationOn())
       gaps.push({ id: "dictation", level: "notes", text: words.dictation(name) });
-    return { deviceId, name, gaps, secrets };
+    return { deviceId, name, gaps, secrets, ...(stay ? { stay } : {}) };
   }
 
   /**
@@ -372,18 +398,18 @@ export class OutgoingHomeMove {
     const move = randomUUID();
     let ready: HomeMoveReady;
     let secrets: Running["secrets"];
-    // The Ready list said the Secrets go, and they could not be sealed for it after all.
-    let staying = false;
     try {
       const checked = await this.check(deviceId);
       ready = checked.ready;
       const blocking = ready.gaps.find((gap) => gap.level === "blocks");
       if (blocking) return { ok: false, text: blocking.text };
+      // Kept here and not going: the move's first and last steps say so, as
+      // the Ready list the captain read may have said they go.
+      if (checked.stay) secrets = "stay";
       if (checked.secrets === "move") {
         const answer = await this.confirmSecrets(move, deviceId, ready.name);
         if (answer === "refused") return { ok: false, text: HOME_MOVE_WORDS.secretsRefused };
-        if (answer === "confirmed") secrets = { sealed: false };
-        else staying = true;
+        secrets = answer === "confirmed" ? { sealed: false } : "stay";
       }
     } finally {
       this.starting = false;
@@ -400,12 +426,7 @@ export class OutgoingHomeMove {
     void this.run(running).finally(() => {
       if (this.running === running) this.running = null;
     });
-    return {
-      ok: true,
-      text: staying
-        ? HOME_MOVE_WORDS.startedSecretsStay(ready.name)
-        : HOME_MOVE_WORDS.started(ready.name),
-    };
+    return { ok: true, text: startedWords(running) };
   }
 
   /**
@@ -507,7 +528,7 @@ export class OutgoingHomeMove {
       // record's first file can take minutes to cross before a later step
       // says where the move stands, and with no step the Ready list would
       // offer Move now again meanwhile.
-      this.say(running, "copying", words.started(running.name));
+      this.say(running, "copying", startedWords(running));
       await this.moveTasks(running);
       const sent = new Map<string, { size: number; mtimeMs: number; sha256: string }>();
       const projects = await this.sendProjects(running);
@@ -519,7 +540,7 @@ export class OutgoingHomeMove {
       this.host.hold(words.holding(running.name));
       await this.host.quiesce();
       movedHome = this.host.addMovedHome(await this.host.ownName());
-      if (running.secrets)
+      if (typeof running.secrets === "object")
         running.secrets.sealed = await (
           this.host.moveSecrets?.seal(running.move) ?? Promise.resolve(false)
         ).catch(() => false);
@@ -558,8 +579,9 @@ export class OutgoingHomeMove {
       void this.host.ask(running.to, HOME_ABANDON_ORDER, [{ move: running.move }]).catch(() => {});
       if (movedHome) this.host.removeMovedHome(movedHome.deviceId);
       rmSync(join(this.host.stagingDir, running.move), { recursive: true, force: true });
+      // A cancel before the stop ends the pass too, which nothing sealed with yet.
+      this.host.moveSecrets?.drop(running.move, running.to);
       if (running.frozen) {
-        this.host.moveSecrets?.drop(running.move, running.to);
         // The first mate stopped: it starts again whole, here.
         this.say(running, "failed", words.failedAfterStop(running.name, reason(caught)));
         this.host.onStopped();
@@ -673,9 +695,11 @@ export class OutgoingHomeMove {
     this.say(
       running,
       "moved",
-      running.secrets && !running.secrets.sealed
-        ? words.movedSecretsStayed(running.name)
-        : words.moved(running.name),
+      running.secrets === undefined
+        ? words.moved(running.name)
+        : running.secrets !== "stay" && running.secrets.sealed
+          ? words.movedSecretsWent(running.name)
+          : words.movedSecretsStayed(running.name),
     );
     this.host.onMoved({
       move: running.move,
@@ -1040,3 +1064,10 @@ async function readRemotes(path: string): Promise<MovedProject["remotes"] | null
 }
 
 export { HOME_MOVE_CHANGE };
+
+/** The move's first step, which says when the Secrets kept here stay. */
+function startedWords(running: Running): string {
+  return running.secrets === "stay"
+    ? HOME_MOVE_WORDS.startedSecretsStay(running.name)
+    : HOME_MOVE_WORDS.started(running.name);
+}

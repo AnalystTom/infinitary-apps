@@ -71,6 +71,16 @@ export const HOME_MOVE_WORDS = {
   secretsReason: (name: string) => m.secretsMoveReason({ device: name }),
   startedSecretsStay: (name: string) => m.settingsDevicesMoveStartedSecretsStay({ device: name }),
   movedSecretsStayed: (name: string) => m.settingsDevicesMoveMovedSecretsStayed({ device: name }),
+  movedSecretsWent: (name: string) => m.settingsDevicesMoveMovedSecretsWent({ device: name }),
+  /** Why the Secrets stay, when the Ready list cannot send them along. */
+  secretsStay: (name: string, why: "older" | "no-lock" | "closed" | "no-confirm") =>
+    why === "older"
+      ? m.settingsDevicesMoveSecretsStayOlder({ device: name })
+      : why === "no-lock"
+        ? m.settingsDevicesMoveSecretsStayNoLock({ device: name })
+        : why === "closed"
+          ? m.settingsDevicesMoveSecretsStayClosed()
+          : m.settingsDevicesMoveSecretsStayNoConfirm({ device: name }),
   integrations: (name: string, kinds: readonly string[]) =>
     `${list(kinds)} ${kinds.length === 1 ? "is" : "are"} signed in on ${HERE.this} only. Connect ${kinds.length === 1 ? "it" : "them"} again on ${name} after the move.`,
   uncommitted: (path: string) =>

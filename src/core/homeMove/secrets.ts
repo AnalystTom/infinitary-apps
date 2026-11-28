@@ -88,7 +88,10 @@ export function moveSecretsHost(
 ): NonNullable<OutgoingHost["moveSecrets"]> {
   return {
     speaks,
-    open: async () => secrets.shown() && (await secrets.sealedState()) !== undefined,
+    ready: async () => {
+      if (!secrets.shown() || (await secrets.sealedState()) === undefined) return "closed";
+      return (await (await secrets.moveOwner())?.canConfirm()) ? "ready" : "no-confirm";
+    },
     confirm: async (move, lock, name) =>
       (await secrets.moveOwner())?.confirmMove(move, lock, HOME_MOVE_WORDS.secretsReason(name)) ??
       "unavailable",
@@ -96,6 +99,12 @@ export function moveSecretsHost(
       const owner = await secrets.moveOwner();
       return owner ? sealSecretsForMove(userData, owner, move, Date.now()) : false;
     },
-    drop: (move, deviceId) => dropSecretsMoveKey(userData, move, deviceId),
+    drop: (move, deviceId) => {
+      void secrets
+        .moveOwner()
+        .then((owner) => owner?.endMove(move))
+        .catch(() => {});
+      dropSecretsMoveKey(userData, move, deviceId);
+    },
   };
 }

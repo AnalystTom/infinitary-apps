@@ -800,7 +800,7 @@ export class SecretsSettings {
   }
 
   /** The owner's side of a move's Secrets (`ProtectedSecrets.confirmMove`, `sealForMove`). */
-  async moveOwner(): Promise<Pick<ProtectedSecrets, "confirmMove" | "sealForMove"> | undefined> {
+  async moveOwner(): Promise<import("./protected").MoveOwner | undefined> {
     return (await this.openOwner())?.protected;
   }
 

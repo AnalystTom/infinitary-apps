@@ -1,5 +1,5 @@
 ---
-source: 3dda8f1fe3141abf
+source: 4958bf57a574cd44
 title: Geheimnisse
 description: Bewahre die Passwörter und Schlüssel auf, die deine Crew braucht, erlaube jede Nutzung auf einer Karte und sieh, was sie genutzt hat.
 ---
@@ -176,8 +176,9 @@ Siehe [Der Browser der Crew](/de/the-crews-browser/#signed-in-sites).
 ## Wenn dein erster Offizier umzieht {#when-your-first-mate-moves}
 
 Wenn dein erster Offizier auf einen anderen Computer umzieht, kommen deine Geheimnisse mit.
-Drücke **Jetzt umziehen** und bestätige einmal auf dem Computer, den er verlässt, mit Touch ID oder deinem Passwort.
+Drücke **Jetzt umziehen** und bestätige einmal auf dem Computer, den er verlässt: auf einem Mac mit Touch ID oder deinem Passwort, unter Linux mit deinem Passwort und unter Windows mit Windows Hello oder deinem Windows-Passwort.
 Sie gehen versiegelt hinüber, sodass nur der neue Computer sie öffnen kann, und dort wird nichts gefragt.
+Ist der Schlüsselbund dieses Computers gesperrt, wenn dein erster Offizier dort startet, bittet dich eine Karte dort, ihn zu entsperren und **Erneut versuchen** zu drücken.
 Gespeicherte Entscheidungen und freigebende Geräte beginnen auf dem neuen Computer leer.
 Bestätigst du nicht, bleibt dein erster Offizier, wo er ist.
 Ein älterer Computer, oder einer, der sie nicht aufbewahren kann, bekommt keine: Deine Geheimnisse bleiben dann auf dem Computer, den dein erster Offizier verlässt, und du fügst sie auf dem neuen erneut hinzu.

@@ -19,6 +19,9 @@ import {
 } from "./sealedSecrets";
 import { STANDBY_WORDS } from "./words";
 
+/** The card a start from a copy or a move raises while its store keeps the values sealed. */
+const WAITING_GROUP = "standby-waiting";
+
 /** How often the home reads a computer's answer while the person there has not confirmed yet. */
 const ASKING_POLL_MS = 2_000;
 
@@ -84,6 +87,8 @@ export class StandbySecrets {
    * build cannot open.
    */
   private holding: "retry" | "run" | null = null;
+  /** The card that says what to do while a locked or busy store keeps the values sealed is up. */
+  private waiting = false;
   /** While the taking runs: the change it announces itself is no reason to try again. */
   private adopting = false;
   private readonly now: () => number;
@@ -279,6 +284,7 @@ export class StandbySecrets {
     // Its own store locked or refusing: the lock may open them later.
     if (held === "unavailable") {
       this.holding = "retry";
+      this.sayWaiting();
       return;
     }
     if (!held) return;
@@ -310,9 +316,33 @@ export class StandbySecrets {
       this.holding = result === "kept-own" || result === "invalid" ? "run" : "retry";
       // Both sets stay until the captain chooses which this first mate uses.
       if (result === "kept-own") this.askWhich(sealed);
+      if (this.holding === "retry") this.sayWaiting();
       return;
     }
+    // The taking replaced the home of Secrets here, which took the card down.
+    this.waiting = false;
     await this.becomeHome(held.publicKey);
+  }
+
+  /**
+   * Values sealed to this computer's lock that its store was locked or busy
+   * to take: one card says what to do here, and its Try again takes them
+   * then. A later change of Secrets tries again too, and a taking that works
+   * replaces the home of Secrets here, which takes every card it raised down.
+   */
+  private sayWaiting(): void {
+    const secrets = this.options.secrets;
+    if (!secrets || this.waiting) return;
+    this.waiting = true;
+    secrets.offer(WAITING_GROUP, STANDBY_WORDS.waitingTitle, STANDBY_WORDS.waitingBody, [
+      {
+        label: STANDBY_WORDS.waitingRetry,
+        run: () => {
+          this.waiting = false;
+          return this.inTurn(() => this.adoptNow());
+        },
+      },
+    ]);
   }
 
   /** This computer is the home now and keeps no copy of its own: its lock leaves the list, and the values are sealed for the others. */

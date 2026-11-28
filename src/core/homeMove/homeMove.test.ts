@@ -34,6 +34,7 @@ import { SecretsSettings } from "../secrets/settings";
 import { readStandbyLock } from "../standby/lock";
 import { makeLock, readSealedSecrets, readStandbyLocks, sealedFor } from "../standby/sealedSecrets";
 import { StandbySecrets } from "../standby/secrets";
+import { STANDBY_WORDS } from "../standby/words";
 import { openDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -1187,8 +1188,9 @@ const MOVED_TOKEN = "ya29.invented-moved-token";
 /** A first mate's Secrets on one computer, as Settings drives them, with a calendar broker that records what it sends. */
 function secretsAt(dir: string, custody: DisposableCustody) {
   const sent: string[] = [];
-  const cards: { actions: { label: string; effect?: unknown }[] }[] = [];
-  const confirmation = { answer: true, reasons: [] as string[] };
+  const cards: { title: string; actions: { label: string; effect?: unknown }[] }[] = [];
+  const withdrawn: string[] = [];
+  const confirmation = { answer: true, available: true, reasons: [] as string[] };
   const settings = new SecretsSettings({
     open: (initialize) =>
       ProtectedSecrets.open({
@@ -1197,7 +1199,7 @@ function secretsAt(dir: string, custody: DisposableCustody) {
         initialize,
         environment: () => ({}),
         authentication: {
-          available: async () => true,
+          available: async () => confirmation.available,
           confirm: async (reason) => {
             confirmation.reasons.push(reason);
             return confirmation.answer;
@@ -1207,7 +1209,9 @@ function secretsAt(dir: string, custody: DisposableCustody) {
     raise: (card) => {
       cards.push(card);
     },
-    withdraw: () => {},
+    withdraw: (id) => {
+      withdrawn.push(id);
+    },
     changed: () => {},
     taskTitle: () => "Plan the week",
   });
@@ -1259,7 +1263,17 @@ function secretsAt(dir: string, custody: DisposableCustody) {
     await settings.decide(effect.arg);
     await settings.takeBrokerResult(receipt.request);
   };
-  return { settings, sent, put, use, cards, confirmation };
+  /** Presses a card's button, as the captain's click does. */
+  const press = async (title: string, label: string) => {
+    const effect = cards
+      .findLast((card) => card.title === title)
+      ?.actions.find((a) => a.label === label)?.effect as
+      | { kind: string; arg?: string }
+      | undefined;
+    if (effect?.kind !== "host" || !effect.arg) throw new Error(`No ${label} on ${title}.`);
+    await settings.decide(effect.arg);
+  };
+  return { settings, sent, put, use, cards, withdrawn, press, confirmation };
 }
 
 /** The old home with one secret kept, the destination with its own lock's custody, and the move between them. */
@@ -1307,7 +1321,7 @@ describe("Secrets crossing in a move", () => {
     });
     expect(await finished(progress)).toMatchObject({
       stage: "moved",
-      text: HOME_MOVE_WORDS.moved("Mac mini"),
+      text: HOME_MOVE_WORDS.movedSecretsWent("Mac mini"),
     });
     expect(oldSecrets.confirmation.reasons.slice(asked)).toEqual([
       HOME_MOVE_WORDS.secretsReason("Mac mini"),
@@ -1420,11 +1434,23 @@ describe("Secrets crossing in a move", () => {
     expect(orders).not.toContain("inf:home:lock");
   });
 
-  it("asks nothing of a computer whose version does not take the Secrets, or that keeps no lock, and says they stay", async () => {
-    for (const overrides of [
-      { moveSecrets: undefined },
-      { speaksSecrets: false },
-      { lockless: true },
+  it("asks nothing of a computer whose version does not take the Secrets, or that keeps no lock, and says why they stay", async () => {
+    for (const [overrides, line, started] of [
+      [
+        { moveSecrets: undefined },
+        HOME_MOVE_WORDS.secrets("Mac mini"),
+        HOME_MOVE_WORDS.started("Mac mini"),
+      ],
+      [
+        { speaksSecrets: false },
+        HOME_MOVE_WORDS.secretsStay("Mac mini", "older"),
+        HOME_MOVE_WORDS.startedSecretsStay("Mac mini"),
+      ],
+      [
+        { lockless: true },
+        HOME_MOVE_WORDS.secretsStay("Mac mini", "no-lock"),
+        HOME_MOVE_WORDS.startedSecretsStay("Mac mini"),
+      ],
     ] as const) {
       const moving = await secretsMove();
       if ("moveSecrets" in overrides)
@@ -1448,15 +1474,124 @@ describe("Secrets crossing in a move", () => {
       const asked = moving.oldSecrets.confirmation.reasons.length;
       expect(
         (await moving.outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text,
-      ).toBe(HOME_MOVE_WORDS.secrets("Mac mini"));
-      expect(await moving.outgoing.start("mini")).toEqual({
-        ok: true,
-        text: HOME_MOVE_WORDS.started("Mac mini"),
-      });
+      ).toBe(line);
+      expect(await moving.outgoing.start("mini")).toEqual({ ok: true, text: started });
       expect(moving.oldSecrets.confirmation.reasons.length).toBe(asked);
       expect(await readStandbyLock(moving.lock)).toBeUndefined();
       expect(readSealedSecrets(moving.old.userData)).toBeUndefined();
     }
+  });
+
+  it("says why the Secrets stay when they are not open here or this computer cannot confirm the captain, and asks nothing", async () => {
+    const closed = await secretsMove();
+    closed.outgoing = move(closed.old, closed.to, {
+      secretsKept: () => true,
+      moveSecrets: {
+        ...moveSecretsHost(closed.old.userData, closed.oldSecrets.settings, () => true),
+        ready: async () => "closed",
+      },
+    }).outgoing;
+    expect(
+      (await closed.outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text,
+    ).toBe(HOME_MOVE_WORDS.secretsStay("Mac mini", "closed"));
+    const headless = await secretsMove();
+    headless.oldSecrets.confirmation.available = false;
+    expect(
+      (await headless.outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text,
+    ).toBe(HOME_MOVE_WORDS.secretsStay("Mac mini", "no-confirm"));
+    expect(await headless.outgoing.start("mini")).toEqual({
+      ok: true,
+      text: HOME_MOVE_WORDS.startedSecretsStay("Mac mini"),
+    });
+    expect(headless.oldSecrets.confirmation.reasons).toEqual([]);
+    expect(headless.orders).not.toContain("inf:home:lock");
+  });
+
+  it("says in its first and last steps that the Secrets stayed when Move now could not ask for them after the Ready list said they go", async () => {
+    for (const cut of ["no-lock", "no-confirm"] as const) {
+      const { oldSecrets, lock, old, outgoing, progress } = await secretsMove();
+      expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
+        HOME_MOVE_WORDS.secretsMove("Mac mini", false),
+      );
+      // Between the Ready list and the click, the lock there or the way to confirm here went.
+      if (cut === "no-lock") lock.state = "unavailable";
+      else oldSecrets.confirmation.available = false;
+      expect(await outgoing.start("mini")).toEqual({
+        ok: true,
+        text: HOME_MOVE_WORDS.startedSecretsStay("Mac mini"),
+      });
+      expect(progress[0]).toMatchObject({
+        stage: "copying",
+        text: HOME_MOVE_WORDS.startedSecretsStay("Mac mini"),
+      });
+      expect(await finished(progress)).toMatchObject({
+        stage: "moved",
+        text: HOME_MOVE_WORDS.movedSecretsStayed("Mac mini"),
+      });
+      expect(oldSecrets.confirmation.reasons).toEqual([]);
+      expect(sealedFor(old.userData, "mini")).toBe(false);
+    }
+  });
+
+  it("ends the pass and drops the lock when the captain cancels after confirming, before the stop, and seals nothing", async () => {
+    let moveId = "";
+    const { oldSecrets, lock, old, to, outgoing, progress } = await secretsMove({
+      localTasks: async () => [
+        { id: "task-1", handle: 'INF-1 "Fix the footer"', movable: true, moving: { to: "mini" } },
+      ],
+    });
+    const answer = to.incoming.answer.bind(to.incoming);
+    to.incoming.answer = (channel, args) => {
+      if (channel === "inf:home:lock") moveId = (args as [{ move: string }])[0].move;
+      return answer(channel, args);
+    };
+    expect((await outgoing.start("mini")).ok).toBe(true);
+    expect(await readStandbyLock(lock)).toMatchObject({ publicKey: expect.any(String) });
+    await vi.waitFor(() => expect(progress.at(-1)?.stage).toBe("tasks"));
+    expect(outgoing.cancel().ok).toBe(true);
+    expect(await finished(progress)).toMatchObject({ stage: "cancelled" });
+    await vi.waitFor(async () => expect(await readStandbyLock(lock)).toBeUndefined());
+    expect(readSealedSecrets(old.userData)).toBeUndefined();
+    // Read once: a seal that works spends the pass, so asking again proves nothing.
+    const owner = await oldSecrets.settings.moveOwner();
+    expect(moveId).not.toBe("");
+    expect(await owner?.sealForMove(moveId, () => "sealed")).toBe("unavailable");
+  });
+
+  it("says on the new home what to do while its keychain keeps the Secrets sealed, and takes them once it opens", async () => {
+    const { lock, to, outgoing, progress } = await secretsMove();
+    await outgoing.start("mini");
+    expect(await finished(progress)).toMatchObject({ stage: "moved" });
+    const newSecrets = secretsAt(join(to.homeData, "secrets"), disposableCustody());
+    const taken = new StandbySecrets({
+      userData: to.homeData,
+      secrets: newSecrets.settings,
+      ownLock: lock,
+      speaks: () => true,
+      ask: async () => {
+        throw new Error("out of reach");
+      },
+      listed: () => [],
+      changed: () => {},
+      log: () => {},
+    });
+    lock.state = "locked";
+    await taken.adopt();
+    expect(newSecrets.cards.map((card) => card.title)).toEqual([STANDBY_WORDS.waitingTitle]);
+    // A later failed try asks nothing again while the card is up.
+    await taken.seal();
+    expect(newSecrets.cards.map((card) => card.title)).toEqual([STANDBY_WORDS.waitingTitle]);
+    // Try again while it is still locked says so once more.
+    await newSecrets.press(STANDBY_WORDS.waitingTitle, STANDBY_WORDS.waitingRetry);
+    await vi.waitFor(() => expect(newSecrets.cards).toHaveLength(2));
+    // Unlocked, the next change of Secrets there takes them and the card goes.
+    lock.state = "open";
+    const before = newSecrets.withdrawn.length;
+    await taken.seal();
+    expect(newSecrets.withdrawn.slice(before)).toEqual(["card-secrets-standby-waiting"]);
+    await newSecrets.use("after-unlock");
+    expect(newSecrets.sent).toEqual([`Bearer ${MOVED_TOKEN}`]);
+    taken.dispose();
   });
 
   it("says before the move that the first mate there asks which Secrets to use, where it keeps its own", async () => {

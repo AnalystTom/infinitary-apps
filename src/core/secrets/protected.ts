@@ -145,6 +145,11 @@ export type RecoveryRestore =
  * secret is not the record the row showed, `unknown` when the writer failed
  * after the copy was journaled.
  */
+/** What a move asks of the owner on the old home (docs/devices.md, "Secrets in a move"). */
+export type MoveOwner = Pick<
+  ProtectedSecrets,
+  "canConfirm" | "confirmMove" | "sealForMove" | "endMove"
+>;
 export type SecretCopy = "copied" | "refused" | "changed" | "unavailable" | "unknown";
 /** A start-over's outcome; `unneeded` when storage does not read lost or tampered. */
 export type SecretsStartOver =
@@ -1332,6 +1337,8 @@ export class ProtectedSecrets implements SecretsBackend {
     this.movePass = undefined;
     if (!this.ready || this.retired || this.recovering) return "unavailable";
     if (!(await this.ready.local.available())) return "unavailable";
+    // No way to confirm here is no answer at all, never the captain's no.
+    if (!(await this.canConfirm())) return "unavailable";
     let confirmed = false;
     try {
       confirmed = (await this.options.authentication?.confirm(reason)) === true;
@@ -1341,6 +1348,11 @@ export class ProtectedSecrets implements SecretsBackend {
     if (!confirmed) return "refused";
     this.movePass = { move, lock: { device: lock.device, key: lock.key } };
     return "confirmed";
+  }
+
+  /** A move that did not happen: its pass, if unspent, ends with it. */
+  endMove(move: string): void {
+    if (this.movePass?.move === move) this.movePass = undefined;
   }
 
   /**

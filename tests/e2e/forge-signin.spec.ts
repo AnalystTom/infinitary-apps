@@ -91,13 +91,13 @@ import { promptInput } from "./prompt";
 import { served } from "./providerRequest";
 import { putInLine } from "./rails";
 import {
+  approveBuildRowLater,
   copiesOf,
   crewmateTurnTools,
   expectBuildRowFiled,
   expectBuildRowNotice,
   expectBuildRowShown,
   firstmateTurnWith,
-  pickBuildRowLater,
   READER_RUNTIMES,
   readerMarked,
 } from "./readerJourney";
@@ -1110,11 +1110,7 @@ for (const runtime of READER_RUNTIMES) {
     }
     await pressKey(rows.nth(1).getByRole("checkbox"), " ");
     await expect(rows.nth(1).getByRole("checkbox")).not.toBeChecked();
-    await pickBuildRowLater(cardBody(page, cardTitle));
-    await pressKey(
-      card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.once, exact: true }),
-      "Enter",
-    );
+    await approveBuildRowLater(card, cardBody(page, cardTitle));
     await expect
       .poll(() => github.requests().filter((entry) => entry === issue), { timeout: 20_000 })
       .toEqual([issue]);

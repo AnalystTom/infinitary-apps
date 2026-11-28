@@ -448,7 +448,7 @@ export type BatchStatus = {
   words: string;
   /** The batch's pull request. */
   link?: string;
-  /** Left out of its batch: a failed kind that asks for no repair of the change's own code. */
+  /** Left out of its batch, rather than failed by its batch's checks; its words say why. */
   leftOut?: true;
 };
 

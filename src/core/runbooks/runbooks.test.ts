@@ -754,14 +754,12 @@ describe("runbooks over existing prompt and skill doors", () => {
         personal,
         (offer) => (offer === "batched-pull-requests" ? [...batching] : []),
       );
-    // Computer cleanup, on by default, offers a choice of its own; this case reads batches alone.
-    const batched = (books: Runbooks) => books.offers().has("batched-pull-requests");
     const fresh = open();
-    expect(batched(fresh)).toBe(false);
+    expect(fresh.offers()).toEqual(new Set([CLEANUP_LOOK_OFFER]));
     fresh.keepOffersInUse();
     expect(new SettingsStore(db).getRunbookStates()).toEqual({});
     fresh.set("batches", true);
-    expect(batched(fresh)).toBe(true);
+    expect(fresh.offers()).toEqual(new Set(["batched-pull-requests", CLEANUP_LOOK_OFFER]));
     fresh.set("batches", false);
     // An update finds a project already on batched pull requests with the switch never saved.
     new SettingsStore(db).setRunbookStates({});
@@ -769,7 +767,7 @@ describe("runbooks over existing prompt and skill doors", () => {
     const updated = open();
     updated.keepOffersInUse();
     expect(new SettingsStore(db).getRunbookStates()).toEqual({ batches: true });
-    expect(batched(updated)).toBe(true);
+    expect(updated.offers()).toEqual(new Set(["batched-pull-requests", CLEANUP_LOOK_OFFER]));
     batching.add("docs");
     expect(() => updated.set("batches", false)).toThrow(
       "website and docs still use batched pull requests. Choose another way for changes to go in Settings, under Projects, then turn this runbook off.",
@@ -781,10 +779,10 @@ describe("runbooks over existing prompt and skill doors", () => {
     withCopy.copy("batches", "my-batches", "My batches");
     withCopy.set("my-batches", true);
     expect(withCopy.list().find((book) => book.id === "batches")?.enabled).toBe(false);
-    expect(batched(withCopy)).toBe(true);
+    expect(withCopy.offers()).toEqual(new Set(["batched-pull-requests", CLEANUP_LOOK_OFFER]));
     batching.clear();
     withCopy.set("my-batches", false);
-    expect(batched(withCopy)).toBe(false);
+    expect(withCopy.offers()).toEqual(new Set([CLEANUP_LOOK_OFFER]));
   });
   it("puts only the matched section in the actual crew preset on both backends", () => {
     const { books } = fixture();

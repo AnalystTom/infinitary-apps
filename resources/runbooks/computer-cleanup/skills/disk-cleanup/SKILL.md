@@ -32,7 +32,7 @@ A retired folder keeps its original name with a random suffix, and a task’s te
 Read each owner’s actual status with tasks; age and idleness never mean finished.
 
 Then walk down from the largest folders of the home folder, names and sizes only, as far as finding the short figure takes.
-Skip the places macOS guards, and report them as not measured: Desktop, Documents, Downloads, Pictures, Movies, Music, iCloud Drive (`Library/Mobile Documents`), Mail, Messages, Safari, and other apps’ containers (`Library/Containers`, `Library/Group Containers`).
+Skip the places macOS guards, and report them as not measured: Desktop, Documents, Downloads, Pictures, Movies, Music, iCloud Drive (`Library/Mobile Documents`), Mail, Messages, Safari, and other apps’ containers (`Library/Containers`, `Library/Group Containers`), and synced cloud folders such as Dropbox, OneDrive and Google Drive (`Library/CloudStorage`).
 Never pass a guarded folder, or one that contains it, to a listing; skip any folder whose read is refused, and never make a read that would ask macOS for permission.
 Do not search the whole disk or folders outside the home folder.
 Ask a tool for its own listing only when its service already runs, such as `docker system df` while Docker runs or `xcrun simctl list devices`; never start a service, machine or simulator merely to list it, and report the visibility gap instead.
@@ -43,12 +43,12 @@ Say what a size cannot promise: cloned files on APFS share blocks and can count 
 
 Classify each folder you would name, keeping the ownership evidence and its uncertainty.
 
-1. Finished tasks’ leftovers: a temporary folder or working copy a close did not remove, a folder in the trash whose task is closed, and stray files of a finished task. Offer each, recommended.
-   A closed task’s evidence folder is offered only once you have read that no open task carries its work on, builds on it or retries it; otherwise name the task that holds it and do not offer it. The app removes it a week after its task closes anyway, which the item says.
+1. Finished tasks’ leftovers: a temporary folder or working copy a close did not remove, a folder in the trash whose task is closed, and stray scratch files of a finished task outside the parts the app keeps. Offer each, recommended.
+   A closed task’s evidence folder is offered only once you have read that no open task builds on it, was filed from it, waits on it, carries its work on or retries it on a stronger model, directly or through earlier tasks; otherwise name the task that holds it and do not offer it. The app removes it a week after its task closes anyway, which the item says.
 2. Files a tool makes again: build caches, downloaded packages, the pool of working copies, unused simulators or container images. Offer each, never recommended, with what makes it again and how long that takes, such as the next build downloading its packages again.
 3. Anything else large with no established owner: name it with its size and say what it seems to be, and never offer it.
 
-Never offer, only name: the first mate’s kept record (its conversations, cards and database), a record an earlier move set aside, a kept copy of the record (Stop keeping a copy in Settings, Devices, removes that one), anything of an open task or of a project’s checks, evidence a live task still builds on, a job in `kept`, personal files, and shared disks, images or volumes.
+Never offer, only name: the first mate’s kept record (its conversations, cards and database), the parts of every task’s folder the app keeps for itself, open or closed (`sessions`, `cards`, `card-bodies`, `source-cards`, `placed`, `captures` and `leftovers.json`, and on a computer that runs work also `state.json`, `orders.jsonl` and `outbox.jsonl`), a record an earlier move set aside, a kept copy of the record (Stop keeping a copy in Settings, Devices, removes that one), anything of an open task or of a project’s checks, evidence a live task still builds on, a job in `kept`, personal files, and shared disks, images or volumes.
 Open tasks’ working copies appear as information, with their task, and no control.
 
 ## One card, grouped by kind

@@ -9,7 +9,7 @@
       "picture": {
         "dark": "whats-new-follow-on-x-dark.webp",
         "light": "whats-new-follow-on-x-light.webp",
-        "alt": "The end of a What's new note: the full list of changes, then the lines saying where the notes came from and where to read them again, then a link to follow @getinfinitary for news between releases"
+        "alt": "The end of a What's new note: the full list of changes, then the lines saying where the notes came from and where to read them again, then a line to follow @getinfinitary for news between releases, the handle a link"
       },
       "docsSite": ["get-help"],
       "provenance": { "origin": "change" }

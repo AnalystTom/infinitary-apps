@@ -1,3 +1,4 @@
 {
-  "followOnXLine": "Infinitary est sur X : suivez {handle} pour les nouvelles entre les versions."
+  "followOnXLead": "Infinitary est sur X : suivez ",
+  "followOnXTail": " pour les nouvelles entre les versions."
 }

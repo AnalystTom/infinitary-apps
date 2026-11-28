@@ -332,13 +332,15 @@ describe("the star ask", () => {
 
 /** The closing line the captain chose on INF-7353: a note that lists changes ends by pointing at the project's account on X. */
 describe("the line about the account on X", () => {
-  it("is a link to the account, worded in the reader's language", () => {
+  it("links only the account's handle, the words around it in the reader's language", () => {
     const { body } = note("0.1.25", "0.1.27");
-    const line = /<p><a href="([^"]*)">(<span data-inf-said="[^"]*">[^<]*<\/span>)<\/a><\/p>$/.exec(
-      body,
-    );
-    expect(line?.[1]).toBe("https://x.com/getinfinitary");
-    const german = inLanguage("de", () => wordSaidMarks(line?.[2] ?? ""));
+    const line =
+      /<p>(<span data-inf-said[^>]*>[^<]*<\/span>)<a href="([^"]*)">([^<]*)<\/a>(<span data-inf-said[^>]*>[^<]*<\/span>)<\/p>$/.exec(
+        body,
+      );
+    expect(line?.[2]).toBe("https://x.com/getinfinitary");
+    expect(line?.[3]).toBe("@getinfinitary");
+    const german = inLanguage("de", () => wordSaidMarks(line?.[0] ?? ""));
     expect(text(german)).toBe(
       "Infinitary ist auf X: Folge @getinfinitary für Neuigkeiten zwischen den Releases.",
     );

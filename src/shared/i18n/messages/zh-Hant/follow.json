@@ -1,3 +1,4 @@
 {
-  "followOnXLine": "Infinitary 已進駐 X：追蹤 {handle}，取得版本之間的最新消息。"
+  "followOnXLead": "Infinitary 已進駐 X：追蹤 ",
+  "followOnXTail": "，取得版本之間的最新消息。"
 }

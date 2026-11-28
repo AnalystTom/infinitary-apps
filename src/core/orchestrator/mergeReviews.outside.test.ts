@@ -304,6 +304,23 @@ describe("an outside pull request a batched project's click puts in line", () =>
     expect(approveChange).not.toHaveBeenCalled();
   });
 
+  it("merges alone, approving nothing, when it targets a branch other than the default one", async () => {
+    const { at, enqueue, approveChange, guard } = await batched();
+    at.host.pull = openPull({
+      title: "feat(report): add a total row",
+      headRepo: CONTRIBUTOR,
+      headRepoId: 912,
+      base: "release-2",
+    });
+    const answer = await at.service.checkTool.checkForCrew(at.task.id, { pull: 23 });
+    expect(answer).toContain("The captain's click merges this pull request alone, not in a batch.");
+    const review = at.reviews().find((item) => !item.skips) as MergeReview;
+    expect(review.batch).toBeUndefined();
+    await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(approveChange).not.toHaveBeenCalled();
+  });
+
   it("merges alone, approving nothing, where the project allows no merge commit", async () => {
     const { at, enqueue, approveChange, guard } = await batched({
       squash: true,

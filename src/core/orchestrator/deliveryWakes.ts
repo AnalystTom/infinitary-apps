@@ -406,8 +406,10 @@ function renderBatchSentBack(facts: Extract<WakeFacts, { kind: "batch-sent-back"
       ? ` ${BATCH_SENT_BACK_WORDS.neverRan(facts.notRun)}`
       : "";
   // A change that left the line for a moved project address carries no batch checks:
-  // there is nothing of the batch's to re-prove.
-  const reproof = facts.failed === undefined ? "" : ` ${BATCH_SENT_BACK_WORDS.reproof}`;
+  // there is nothing of the batch's to re-prove. An outside pull request's author repairs it,
+  // and its next version takes a new review, so no repair of the crew's rejoins the batch.
+  const reproof =
+    facts.failed === undefined || facts.outside ? "" : ` ${BATCH_SENT_BACK_WORDS.reproof}`;
   const next = facts.outside
     ? ` ${BATCH_SENT_BACK_WORDS.outside}`
     : facts.approval

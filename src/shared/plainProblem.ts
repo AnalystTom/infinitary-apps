@@ -26,6 +26,9 @@ import { formatTime } from "./i18n/format";
  * the words (sign-in, allowance, slow down) are skipped.
  */
 
+/** A host the git and forge rules below could not reach, by address or by its answer. */
+const HOST_UNREACHED_LINE = "could not reach the project's host - try again";
+
 /**
  * How a forge phrases a host's REST answer (`GitHub answered 409 to PUT
  * /repos/...`, `GitLab answered 422 to PUT /projects/...`, or a self-hosted
@@ -125,7 +128,7 @@ const GIT_RULES: readonly Rule[] = [
     test: (error) =>
       new RegExp(`^could not reach ${FORGE_PLACE}: `).test(error) ||
       answered("50[234]").test(error),
-    line: "could not reach the project's host - try again",
+    line: HOST_UNREACHED_LINE,
   },
   {
     test: (error) =>
@@ -143,7 +146,7 @@ const GIT_RULES: readonly Rule[] = [
       /Could not resolve host: |Failed to connect to \S+ port \d+|error connecting to api\.github\.com/.test(
         error,
       ),
-    line: "could not reach the project's host - try again",
+    line: HOST_UNREACHED_LINE,
   },
   {
     test: (error) => /^The repository has uncommitted changes/m.test(error),
@@ -160,14 +163,14 @@ const GIT_RULES: readonly Rule[] = [
 ];
 
 /** The model's context limit, as the first mate's own failure reads it. */
-const CONTEXT_LIMIT_LINE = "the conversation grew too long for the model - try again";
+const CONVERSATION_FULL_LINE = "the conversation grew too long for the model - try again";
 
 /**
  * The same limit for a crewmate's turn, which never goes again into that
  * conversation: whatever wakes it next opens a new one
  * (`CrewTurns.deliverPendingToTask`).
  */
-const CREW_CONTEXT_LIMIT_LINE =
+const CREW_CONVERSATION_FULL_LINE =
   "the conversation grew too long for the model - it goes on in a new conversation";
 
 const RULES: readonly Rule[] = [
@@ -201,7 +204,7 @@ const RULES: readonly Rule[] = [
       /\b(?:context[_ ]length|context window|maximum context|prompt is too long|context_length_exceeded)\b/i.test(
         error,
       ),
-    line: CONTEXT_LIMIT_LINE,
+    line: CONVERSATION_FULL_LINE,
   },
   {
     test: (error) =>
@@ -314,7 +317,7 @@ const PROVIDER_REFUSAL =
 export function crewProblem(error: string | undefined, typed?: TypedFailure): string {
   if (typed?.refused && !typed.cutOff) return PROVIDER_REFUSED_LINE;
   const line = plainProblem(error, typed);
-  if (line === CONTEXT_LIMIT_LINE) return CREW_CONTEXT_LIMIT_LINE;
+  if (line === CONVERSATION_FULL_LINE) return CREW_CONVERSATION_FULL_LINE;
   return line === PLAIN_PROBLEM_FALLBACK && !typed?.cutOff && PROVIDER_REFUSAL.test(error ?? "")
     ? PROVIDER_REFUSED_LINE
     : line;

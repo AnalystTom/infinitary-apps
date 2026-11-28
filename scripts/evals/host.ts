@@ -194,7 +194,17 @@ export async function approvalHost(
         status: "ready",
         createdAt: Date.now(),
         ...(task.resolution.offer.designOnly ? { designOnly: true as const } : {}),
+        ...(task.resolution.offer.requiredActions
+          ? { requiredActions: task.resolution.offer.requiredActions }
+          : {}),
       });
+      // As the crewmate's plan card keeps them (`keepPlanSteps`), before the captain's choice.
+      if (task.resolution.offer.requiredActions)
+        tasks.delivery.declareRequiredActions(ids[alias]!, {
+          cardId,
+          offerId: cards.get(cardId)?.offerId ?? `offer-${cardId}`,
+          actions: task.resolution.offer.requiredActions,
+        });
       if (closeThroughHost) pendingChoices.push({ cardId, resolution: task.resolution });
       else cards.resolve(cardId, task.resolution.action, task.resolution.answers);
     }

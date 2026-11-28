@@ -12,6 +12,8 @@ What the first mate is now told:
 - `update_task`'s new `start_steps` parameter says what the call does and that it answers the steps' keys, with a second call filing nothing new.
 - HANDOFF's sentence on a captain-only action now leaves out a plan's step already its own task, so its builder does not ask for it again.
 
+- The Heartbeat's standing list marks a linked wait's `stopped_by_captain` true for a step only the captain can do as well as for work they stopped (`TaskStarts.startIsCaptains`, the idle ladder's own check), so the field now means "moving it is theirs alone"; the Heartbeat runbook's guide names such a step beside stopped work, and among what the app already asked about on its own card, so a new row on it is left, never put on the heartbeat card.
+
 Homes: the declaration's shape is `emit_card`'s `required_actions`; the call is `update_task`'s `start_steps`; when to call it, and what the planner names, are HANDOFF's; none is said twice.
 The host decides nothing about approval: it keeps the declaration on the plan and starts the steps only on the first mate's call, which reads whether the captain's choice approved the plan.
 
@@ -21,5 +23,16 @@ The altered sentence, marked:
    - Before: At a captain-only action, its crewmate asks on a card; design-only limits even a filed build.
    - After: At a captain-only action, its crewmate asks on a card, unless it is a plan's step already its own task; design-only limits even a filed build.
    - Mark: kept (says all it did, and leaves out a step the plan's approval already made a task).
+
+The Heartbeat runbook's guide (`resources/runbooks/heartbeat/guide.md`), outside the marked prompt:
+
+2. guide
+   - Before: or a wait only they can end, such as work they stopped (`stopped_by_captain`), has something new about it.
+   - After: or a wait only they can end, such as work they stopped or a step only they can do (`stopped_by_captain`), has something new about it.
+   - Mark: kept (says all it did, and names the step the field now covers).
+3. guide
+   - Before: A part the app has already asked about on its own card, such as the last-part card (`card-last-part-<task>`) for a part the captain stopped that its parent now waits on, open or answered, is already asked: leave it, and never put it on the heartbeat card.
+   - After: A part the app has already asked about on its own card, such as the last-part card (`card-last-part-<task>`) for a part the captain stopped that its parent now waits on, or a step only the captain can do, whose own card asks for it, open or answered, is already asked: leave it, and never put it on the heartbeat card.
+   - Mark: kept (says all it did, and adds the step's own card to what is already asked).
 
 The new words cost the first mate's fixed context about 170 tokens, inside its boundary (`tests/firstmate-fixed-context.test.ts`).

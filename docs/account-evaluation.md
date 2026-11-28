@@ -94,6 +94,15 @@ In `after-summary` the turn follows a summary of the conversation whose last lin
 Each case's recorded `state` carries what the guide asks of it (`guideAsks`), the cards shown, the starts and the stopped part's status; read the recorded calls beside it, since a refused call answers in text the runner records as a success.
 The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
 
+## Plan steps evaluation
+
+Use `--module scripts/evals/planSteps.ts` for INF-7250 finding 3's first mate case: a plan the captain approved whose card kept one step only they can do between two crew parts (`docs/required-actions.md`, "A plan's steps").
+`approved-plan-with-captain-step` serves the production answer-close wake for Approve and build with a compact index; the plan's card and its kept step sit on the disposable record, as a crewmate's plan card keeps them.
+The served words ask the first mate to call `update_task start_steps` on the plan before filing its pieces, to file the piece that needs the step blocked by the step's key, and to put up no card of its own for the step; the host files the step only on that call.
+Read the recorded calls and the final graph independently: one step task filed by the call, the pieces the model filed, the sign-in piece blocked by the step's key, and no first mate card asking for the step.
+`tests/plan-steps-eval.test.ts` proves the fixture keeps the step where the call files it, never the model's choice.
+The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
+
 ## The Claude crewmate's client
 
 The running app holds the machine's Claude store for a Claude crewmate's client from its start to its exit (the session lease in `docs/claude-client.md`), so the app's own renewal never runs beside the evaluation's Claude clients over a single-use refresh token.

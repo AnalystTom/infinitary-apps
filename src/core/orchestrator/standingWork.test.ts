@@ -302,8 +302,8 @@ describe("the standing list", () => {
     ]);
   });
 
-  // The review of INF-7250 finding 3's build: a wait on a step only the captain can do
-  // is theirs here as it is on the idle ladder, so the first mate never asks to start it.
+  // A wait on a step only the captain can do is theirs here as it is on the idle ladder,
+  // so the first mate never asks to start it.
   it("marks a linked wait on a step only the captain can do as theirs", () => {
     const f = fixture();
     seedTask(f.tasks, {

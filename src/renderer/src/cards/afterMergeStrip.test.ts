@@ -41,8 +41,8 @@ describe("afterMergeStrip", () => {
     expect(lead(afterMergeStrip([step]))).toBe(m.cardRequiredActionsLead());
   });
 
-  // The review of INF-7250 finding 3's build: a merge card loses its buttons when the app
-  // merges it on its own, and a past card keeps no button's effect, yet both still merge.
+  // A merge card loses its buttons when the app merges it on its own, and a past card keeps
+  // no button's effect, yet both still merge.
   it("reads a merge card as merging by its button, or by its risk once its buttons are gone", () => {
     const risk = {
       declared: Object.fromEntries(

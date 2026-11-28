@@ -19,8 +19,7 @@ describe("the plan-steps evaluation's fixture", () => {
       expect("steps" in started && started.steps.map((step) => step.title)).toEqual([
         GOOGLE_REQUEST.title,
       ]);
-      // The first live run: with no project, the model named the plan's key prefix as one and
-      // the piece was refused. The plan's project is the one its pieces are filed in.
+      // A plan's pieces are filed in the plan's own project.
       const createTask = host.spec.tools.find((tool) => tool.name === "create_task");
       if (!createTask || !("steps" in started)) throw new Error("no create_task or no step");
       await createTask.run({

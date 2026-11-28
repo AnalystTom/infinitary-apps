@@ -43,6 +43,8 @@ function harness(
     held?: KeyChord[];
     system?: KeyChord[];
     supported?: boolean;
+    /** Whether a program holds exclusive full screen, as Windows reports it; a Mac reports nothing. */
+    exclusive?: () => boolean;
   } = {},
 ) {
   const held = new Set((options.held ?? []).map(overlayAccelerator));
@@ -65,6 +67,7 @@ function harness(
       },
       unregister: (accelerator) => void registered.delete(accelerator),
       systemShortcut: (chord) => system.has(overlayAccelerator(chord)),
+      ...(options.exclusive ? { exclusiveFullScreen: options.exclusive } : {}),
       openPanel: (closed) => {
         const made = panel();
         panels.push(made);
@@ -337,6 +340,38 @@ describe("a panel loaded on a card's notification", () => {
     expect(h.opened(0).did).toEqual(["destroy"]);
     h.press();
     expect(h.panels).toHaveLength(2);
+  });
+});
+
+// Intent: INF-7335's approved plan, the captain's answer to its question 1 - over an exclusive
+// full-screen game on Windows the key opens nothing, since a window over it knocks it out of full
+// screen ("Open nothing; Settings says to set the game to borderless").
+describe("the key over an exclusive full-screen program", () => {
+  it("opens nothing while the program holds full screen, and the panel once it no longer does", () => {
+    let exclusive = true;
+    const h = harness({ saved: ON, exclusive: () => exclusive });
+    h.press();
+    expect(h.panels).toHaveLength(0);
+    exclusive = false;
+    h.press();
+    expect(h.panels).toHaveLength(1);
+  });
+
+  it("leaves a panel loaded on a notification hidden and waiting", () => {
+    let exclusive = false;
+    const h = harness({ saved: ON, exclusive: () => exclusive });
+    h.controller.noticed();
+    const first = h.opened(0);
+    exclusive = true;
+    h.press();
+    h.controller.ready(first.it, true);
+    expect(first.keys.pressed).toBe(0);
+    expect(first.did).toEqual([]);
+    exclusive = false;
+    h.press();
+    h.controller.ready(first.it, true);
+    expect(first.keys.pressed).toBe(1);
+    expect(first.did).toEqual(["show"]);
   });
 });
 

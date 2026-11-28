@@ -1,10 +1,13 @@
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { hostEnv } from "@core/hostEnv";
+import { hostPlatform } from "@core/platform";
 import {
   cardOverlayArgument,
+  type OverlayBox,
   overlayBounds,
   overlayRunsCommand,
+  overlayShape,
   type SavedCardOverlay,
 } from "@shared/cardOverlay";
 import {
@@ -14,6 +17,7 @@ import {
   type WindowCommandId,
 } from "@shared/keyboard";
 import { isMacOwnKey, type SymbolicHotKey, systemHotKeys } from "@shared/macSystemShortcuts";
+import { isWindowsOwnKey } from "@shared/windowsSystemShortcuts";
 import {
   app,
   BrowserWindow,
@@ -42,6 +46,7 @@ import { lockdownNavigation } from "./security/navigation";
 import type { RendererSourceOptions } from "./security/rendererSource";
 import { followWindowSize, type PreferenceSource } from "./windowSize";
 import { markOverlayWindow, openMainWindows } from "./windows";
+import { exclusiveFullScreen, type FrontWindow, frontWindow, giveFrontBack } from "./windowsFront";
 
 /**
  * The card overlay's Electron half (docs/card-overlay.md): the system
@@ -76,8 +81,10 @@ export type CardOverlayHost = {
   set(next: SavedCardOverlay): Promise<ReturnType<CardOverlayController["set"]>>;
   /** The overlay's panel when `sender` is its page now, for the channels only it may use. */
   panelOf(sender: WebContents): OverlayPanel | null;
-  /** The pointer moved onto the card or off it: elsewhere, clicks go to the app behind. */
+  /** On a Mac, the pointer moved onto the card or off it: elsewhere, clicks go to the app behind. */
   pointer(sender: WebContents, over: boolean): void;
+  /** On Windows, the boxes the page draws: the panel takes clicks only there, and elsewhere they go to the app behind. */
+  shape(sender: WebContents, boxes: readonly OverlayBox[]): void;
   /** The card was made large or restored: the panel spans the display's width while it is large. */
   wide(sender: WebContents, wide: boolean): void;
   /** The window's unsent message, lent to the overlay as it opens and handed back as it goes. */
@@ -86,8 +93,12 @@ export type CardOverlayHost = {
 
 /** The Mac menu's keys the overlay holds back: ⌘Q and ⌘W send it away, and none quits, hides or opens the app. */
 const MENU_KEYS = new Set(["q", "w", "h", "m", ","]);
+/** The keys a Windows window takes in a Mac menu's place (./keyboard.ts): Ctrl+Q and Ctrl+W send the overlay away. */
+const WINDOWS_MENU_KEYS = new Set(["q", "w"]);
 
 export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlayHost {
+  // Only a Mac and a Windows PC have the overlay (`supported`); every rule that differs is one of these two.
+  const windows = hostPlatform() === "win32";
   let shown: { win: BrowserWindow; panel: OverlayPanel; workArea: Rectangle } | null = null;
   const boundsOn = (workArea: Rectangle, wide = false) =>
     overlayBounds(
@@ -103,9 +114,12 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
     const displayNow = () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const display = displayNow();
     const win = new BrowserWindow({
-      // A nonactivating panel on every Space, full-screen ones included: it
-      // takes the keys while the game stays the front app (INF-7063's plan).
-      type: "panel",
+      // On a Mac, a nonactivating panel on every Space, full-screen ones
+      // included: it takes the keys while the game stays the front app
+      // (INF-7063's plan). On Windows a tool window, with no taskbar button
+      // or Alt+Tab entry: no app takes keys there while another stays in
+      // front, so the game goes behind it until it goes (INF-7335's plan).
+      type: windows ? "toolbar" : "panel",
       ...boundsOn(display.workArea),
       show: false,
       frame: false,
@@ -130,8 +144,11 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
     // Set on purpose, not left to Chromium's zoom per page address, which the window happens to share.
     followWindowSize(win, options.preferences);
     win.setAlwaysOnTop(true, "floating");
-    // Until the pointer is over the card, the panel's clear area is the game's.
-    win.setIgnoreMouseEvents(true, { forward: true });
+    // Until the page says what it draws, the panel's clear area is the game's. Windows' pointer
+    // forwarding flickers the cursor and can stay click-through in this Electron (fixed in 44), so
+    // there the panel takes clicks only inside the boxes the page draws (`shape`).
+    if (windows) win.setShape(overlayShape([], 1, win.getBounds()));
+    else win.setIgnoreMouseEvents(true, { forward: true });
     // A press on the card can make Infinitary the active app although the panel is nonactivating
     // (seen on macOS 26), and the game then has no keys once the panel goes.
     let pressed = false;
@@ -141,22 +158,33 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
     // The app in front at the press, the game: hiding Infinitary instead would activate whichever
     // app the system orders next, which after a Command-Tab is not the game.
     let behind: ReturnType<typeof frontApp> = Promise.resolve(null);
+    // On Windows the window in front at the press, which the panel always takes the front from.
+    let behindWindow: FrontWindow | null = null;
     // A panel that lost the keys first went because the person moved to another app, Infinitary's
     // own window included, which keeps them. Each way out passes here once while the panel shows.
     const handBack = () => {
-      if (pressed && win.isVisible() && win.isFocused()) void behind.then(activateApp);
+      if (win.isVisible() && win.isFocused()) {
+        if (windows) giveFrontBack(behindWindow);
+        else if (pressed) void behind.then(activateApp);
+      }
       pressed = false;
+      behindWindow = null;
     };
     const panel: OverlayPanel = {
       summoned: () => {
         if (win.isDestroyed()) return;
-        behind = frontApp();
+        if (windows) behindWindow = frontWindow();
+        else behind = frontApp();
         const workArea = displayNow().workArea;
         if (shown?.win === win) shown.workArea = workArea;
         win.setBounds(boundsOn(workArea));
       },
       showWithKeys: () => {
-        if (!win.isDestroyed()) win.show();
+        if (win.isDestroyed()) return;
+        win.show();
+        // The key gave this app the right to take the front (a system hotkey), and show() alone
+        // can leave a Windows tool window shown but not focused.
+        if (windows) win.focus();
       },
       showWithoutKeys: () => {
         if (!win.isDestroyed()) win.showInactive();
@@ -182,12 +210,20 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
       gone();
     });
     win.on("blur", () => controller.blurred(panel));
+    // Windows closes the front window on Alt+F4 itself, before any page or key handler hears it:
+    // the overlay goes as by any other way out, its words settled. Quitting still closes it.
+    if (windows)
+      win.on("close", (event) => {
+        if (quitting) return;
+        event.preventDefault();
+        controller.leave();
+      });
     win.webContents.on("render-process-gone", () => panel.destroy());
     win.webContents.once("did-finish-load", () => {
       void assertSecurityBaseline(win, options.isDev);
     });
     lockdownNavigation(win, options.rendererSource);
-    followOverlayKeys(win, options.keymap, () => controller.leave());
+    followOverlayKeys(win, options.keymap, windows, () => controller.leave());
     if (options.isDev && options.rendererSource.devServerUrl) {
       void win.loadURL(options.rendererSource.devServerUrl);
     } else {
@@ -198,6 +234,10 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
 
   // macOS's own shortcuts as last read; read again before each change of the key (`readHotKeys`).
   let hotKeys: SymbolicHotKey[] = systemHotKeys(null);
+  let quitting = false;
+  app.once("before-quit", () => {
+    quitting = true;
+  });
   const controller = new CardOverlayController(
     {
       supported: options.supported,
@@ -209,7 +249,8 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
         }
       },
       unregister: (accelerator) => globalShortcut.unregister(accelerator),
-      systemShortcut: (chord) => isMacOwnKey(chord, hotKeys),
+      systemShortcut: (chord) => (windows ? isWindowsOwnKey(chord) : isMacOwnKey(chord, hotKeys)),
+      ...(windows ? { exclusiveFullScreen } : {}),
       openPanel,
       later: (run, ms) => setTimeout(run, ms),
       cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
@@ -250,7 +291,7 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
     controller,
     drafts,
     set: async (next) => {
-      if (options.supported) hotKeys = systemHotKeys(await readHotKeys());
+      if (options.supported && !windows) hotKeys = systemHotKeys(await readHotKeys());
       return controller.set(next);
     },
     panelOf: (sender) =>
@@ -260,8 +301,13 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
       shown.win.setBounds(boundsOn(shown.workArea, wide));
     },
     pointer: (sender, over) => {
-      if (!shown || shown.win.isDestroyed() || shown.win.webContents !== sender) return;
+      if (windows || !shown || shown.win.isDestroyed() || shown.win.webContents !== sender) return;
       shown.win.setIgnoreMouseEvents(!over, { forward: true });
+    },
+    shape: (sender, boxes) => {
+      if (!windows || !shown || shown.win.isDestroyed() || shown.win.webContents !== sender) return;
+      const { width, height } = shown.win.getBounds();
+      shown.win.setShape(overlayShape(boxes, sender.getZoomFactor(), { width, height }));
     },
   };
 }
@@ -341,11 +387,13 @@ async function activateApp(app: { asn: string; bundle: string } | null): Promise
 /**
  * The overlay's keys: the shown card's installed keys run as in the window,
  * every other window key does nothing, and the menu's ⌘Q, ⌘W, ⌘H, ⌘M and ⌘,
- * send the overlay away instead of quitting, closing or hiding the app.
+ * send the overlay away instead of quitting, closing or hiding the app - on
+ * Windows, Ctrl+Q and Ctrl+W, which a window there takes in the menu's place.
  */
 function followOverlayKeys(
   win: BrowserWindow,
   keymap: Pick<InstalledKeymap, "bindings" | "panels">,
+  windows: boolean,
   leave: () => void,
 ): void {
   // Heard before the window's commands, so neither they nor the menu see these keys.
@@ -358,9 +406,10 @@ function followOverlayKeys(
       event.preventDefault();
       return;
     }
-    if (input.type !== "keyDown" || !input.meta || input.control || input.alt) return;
+    const command = windows ? input.control && !input.meta : input.meta && !input.control;
+    if (input.type !== "keyDown" || !command || input.alt) return;
     const key = input.key.toLowerCase();
-    if (!MENU_KEYS.has(key)) return;
+    if (!(windows ? WINDOWS_MENU_KEYS : MENU_KEYS).has(key)) return;
     event.preventDefault();
     if (!input.isAutoRepeat && (key === "q" || key === "w")) leave();
   });

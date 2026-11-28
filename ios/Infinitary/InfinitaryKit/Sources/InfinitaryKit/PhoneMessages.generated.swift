@@ -3642,13 +3642,16 @@ public enum PhoneMessages {
     public static func `settingsKeyboardCardOverlayChange`() -> String { PhoneWords.format("settingsKeyboardCardOverlayChange", []) }
     public static func `settingsKeyboardCardOverlayChangeLabel`() -> String { PhoneWords.format("settingsKeyboardCardOverlayChangeLabel", []) }
     public static func `settingsKeyboardCardOverlayDescription`(`key`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlayDescription", [`key`]) }
-    public static func `settingsKeyboardCardOverlayKept`(`kept`: String, `key`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlayKept", [`kept`, `key`]) }
+    public static func `settingsKeyboardCardOverlayDescriptionWindows`(`key`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlayDescriptionWindows", [`key`]) }
+    public static func `settingsKeyboardCardOverlayKept`(`kept`: String, `key`: String, `system`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlayKept", [`kept`, `key`, `system`]) }
     public static func `settingsKeyboardCardOverlayNotAllowed`(`key`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlayNotAllowed", [`key`]) }
+    public static func `settingsKeyboardCardOverlayNotAllowedWindows`(`key`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlayNotAllowedWindows", [`key`]) }
     public static func `settingsKeyboardCardOverlayPress`() -> String { PhoneWords.format("settingsKeyboardCardOverlayPress", []) }
+    public static func `settingsKeyboardCardOverlayPressWindows`() -> String { PhoneWords.format("settingsKeyboardCardOverlayPressWindows", []) }
     public static func `settingsKeyboardCardOverlayRecording`() -> String { PhoneWords.format("settingsKeyboardCardOverlayRecording", []) }
-    public static func `settingsKeyboardCardOverlaySystem`(`key`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlaySystem", [`key`]) }
-    public static func `settingsKeyboardCardOverlaySystemKept`(`kept`: String, `key`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlaySystemKept", [`kept`, `key`]) }
-    public static func `settingsKeyboardCardOverlayTaken`(`key`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlayTaken", [`key`]) }
+    public static func `settingsKeyboardCardOverlaySystem`(`key`: String, `system`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlaySystem", [`key`, `system`]) }
+    public static func `settingsKeyboardCardOverlaySystemKept`(`kept`: String, `key`: String, `system`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlaySystemKept", [`kept`, `key`, `system`]) }
+    public static func `settingsKeyboardCardOverlayTaken`(`key`: String, `system`: String) -> String { PhoneWords.format("settingsKeyboardCardOverlayTaken", [`key`, `system`]) }
     public static func `settingsKeyboardChanged`() -> String { PhoneWords.format("settingsKeyboardChanged", []) }
     public static func `settingsKeyboardClashMovesKeeps`(`clash`: String, `command`: String) -> String { PhoneWords.format("settingsKeyboardClashMovesKeeps", [`clash`, `command`]) }
     public static func `settingsKeyboardClashMovesNoKey`(`clash`: String, `command`: String) -> String { PhoneWords.format("settingsKeyboardClashMovesNoKey", [`clash`, `command`]) }
@@ -8562,13 +8565,16 @@ extension PhoneWords {
         "settingsKeyboardCardOverlayChange": [],
         "settingsKeyboardCardOverlayChangeLabel": [],
         "settingsKeyboardCardOverlayDescription": ["key"],
-        "settingsKeyboardCardOverlayKept": ["kept", "key"],
+        "settingsKeyboardCardOverlayDescriptionWindows": ["key"],
+        "settingsKeyboardCardOverlayKept": ["kept", "key", "system"],
         "settingsKeyboardCardOverlayNotAllowed": ["key"],
+        "settingsKeyboardCardOverlayNotAllowedWindows": ["key"],
         "settingsKeyboardCardOverlayPress": [],
+        "settingsKeyboardCardOverlayPressWindows": [],
         "settingsKeyboardCardOverlayRecording": [],
-        "settingsKeyboardCardOverlaySystem": ["key"],
-        "settingsKeyboardCardOverlaySystemKept": ["kept", "key"],
-        "settingsKeyboardCardOverlayTaken": ["key"],
+        "settingsKeyboardCardOverlaySystem": ["key", "system"],
+        "settingsKeyboardCardOverlaySystemKept": ["kept", "key", "system"],
+        "settingsKeyboardCardOverlayTaken": ["key", "system"],
         "settingsKeyboardChanged": [],
         "settingsKeyboardClashMovesKeeps": ["clash", "command"],
         "settingsKeyboardClashMovesNoKey": ["clash", "command"],

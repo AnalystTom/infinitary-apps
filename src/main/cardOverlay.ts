@@ -36,13 +36,19 @@ export type OverlayPanel = {
 };
 
 export type CardOverlayDeps = {
-  /** Whether this desktop has the overlay: a Mac's alone. */
+  /** Whether this desktop has the overlay: a Mac's and a Windows PC's. */
   supported: boolean;
-  /** Registers a system-wide shortcut; false when the system will not take it (a key another program holds is not refused on a Mac). */
+  /** Registers a system-wide shortcut; false when the system will not take it (a key another program holds is refused on Windows, not on a Mac). */
   register(accelerator: string, run: () => void): boolean;
-  /** Whether the chord is one of the Mac's own keys, which would take it first or stop working everywhere. */
+  /** Whether the chord is one of the system's own keys, which would take it first or stop working everywhere. */
   systemShortcut(chord: KeyChord): boolean;
   unregister(accelerator: string): void;
+  /**
+   * Whether a program holds exclusive full screen now, which any window over
+   * it knocks out of full screen: the key then opens nothing. Only Windows
+   * reports one; a Mac has none.
+   */
+  exclusiveFullScreen?(): boolean;
   /** Makes the panel, hidden, and starts its page; `gone` hears it close, however it closes. */
   openPanel(gone: () => void): OverlayPanel;
   later(run: () => void, ms: number): unknown;
@@ -185,6 +191,11 @@ export class CardOverlayController {
   /** The system shortcut was pressed. */
   summon(): void {
     const phase = this.phase;
+    if ((phase.kind === "closed" || phase.kind === "warm") && this.deps.exclusiveFullScreen?.()) {
+      // i18n-exempt: a timing line for a check, read by no person in the app
+      this.deps.mark?.("pressed over exclusive full screen: opened nothing");
+      return;
+    }
     if (phase.kind === "closed") {
       const since = this.deps.now();
       this.deps.mark?.("pressed");

@@ -110089,9 +110089,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ar":
         return `راسل نائب القبطان`;
       case "de":
-        return `schreib deinem ersten Offizier`;
+        return `an deinen ersten Offizier`;
       case "es":
-        return `escríbele a tu primer oficial`;
+        return `escribe a tu primer oficial`;
       case "fr":
         return `écrivez à votre second`;
       case "ja":
@@ -110099,7 +110099,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ko":
         return `일등항해사에게 메시지 보내기`;
       case "pt-BR":
-        return `envie uma mensagem ao seu imediato`;
+        return `escreva ao seu imediato`;
       case "zh-Hans":
         return `给你的大副发消息`;
       case "zh-Hant":

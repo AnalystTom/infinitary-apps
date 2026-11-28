@@ -154,6 +154,48 @@ describe("a plan's steps for the captain", () => {
     expect(after?.body).toContain("Add the Gemini sign-in waits on this step.");
     expect(h.tasks.get(part.id)?.status).toBe("open");
   });
+
+  // The captain's answer to the review: a step's card is held until the crew finishes the
+  // work it needs, so planned work starts at the right moment, never before it can be done.
+  it("hold a step's card until the part it needs is done, through a second start_steps", async () => {
+    const h = await plannerWithPlanCard();
+    h.supervisor.cardActions.act(h.plan.id, "build");
+    await tick();
+    const started = h.supervisor.startPlanSteps(h.taskId);
+    const step = "steps" in started ? started.steps[0] : undefined;
+    if (!step) throw new Error("the plan's step filed no task");
+    await h.supervisor.watch.sweepGates(Date.now());
+    const stepCard = () => h.cardStore.listOpen().find((shown) => shown.taskId === step.id);
+    expect(stepCard()?.title).toBe(GOOGLE_REQUEST.title);
+
+    const page = seedTask(h.tasks, {
+      id: "privacy-page",
+      title: "Publish the privacy page",
+      status: "queued",
+    });
+    h.tasks.graph.link(page.id, step.id, "blocks", "firstmate");
+    await h.supervisor.watch.sweepGates(Date.now());
+    expect(stepCard()).toBeUndefined();
+
+    h.supervisor.startPlanSteps(h.taskId);
+    // A step activated again with changed words keeps the link the first mate made.
+    h.tasks.delivery.declareRequiredActions(
+      h.taskId,
+      {
+        cardId: h.plan.id,
+        offerId: "offer-reworded",
+        actions: [{ ...GOOGLE_REQUEST, consequence: "Google answers within a week." }],
+      },
+      true,
+    );
+    await h.supervisor.watch.sweepGates(Date.now());
+    expect(h.tasks.graph.blockers(step.id).map((row) => row.id)).toEqual([page.id]);
+    expect(stepCard()).toBeUndefined();
+
+    h.tasks.close(page.id, { status: "done", reason: "merged", actor: "host" });
+    await h.supervisor.watch.sweepGates(Date.now());
+    expect(stepCard()?.title).toBe(GOOGLE_REQUEST.title);
+  });
 });
 
 describe("the first mate's update_task start_steps", () => {
@@ -187,6 +229,10 @@ describe("the first mate's update_task start_steps", () => {
     const { text } = await updateTask.run({ task: "gemini-plan", start_steps: true } as never);
     const step = tasks.list().find((row) => row.delivery?.captainAction);
     expect(text).toContain(`${step?.key}: ${GOOGLE_REQUEST.title} (waiting on the captain)`);
+
+    // The first mate links the part a step needs as blocking the step itself.
+    await updateTask.run({ task: step?.key, blocked_by: ["guard"] } as never);
+    expect(tasks.graph.blockers(step?.id ?? "").map((row) => row.id)).toEqual(["guard"]);
 
     const refused = await updateTask.run({ task: "guard", start_steps: true } as never);
     expect(refused.text).toContain("declared no steps for the captain on a plan card");

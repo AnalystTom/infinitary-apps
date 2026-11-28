@@ -44,7 +44,8 @@ The card's strip leads them with "Steps only you can do", on the phone too, sinc
 
 Whether the captain's choice approved the plan is the first mate's reading (`docs/orchestrator-contract.md`), so its `update_task start_steps` on the plan's key starts them (`startPlanSteps` in `src/core/tasks/planSteps.ts`, which activates the kept declaration as `activateRequiredActions` does a merged one).
 Each step becomes its own `operation` task with its own card, as a merge's required action does; a second call answers the same tasks and files nothing new, and a `sharedId` the first mate's own required action names joins the same task, so a step never goes up twice.
-The answer names each step's key, and the first mate files every piece that waits on a step blocked by it, by the usual `blocks` links.
+The answer names each step's key, and the first mate files every piece that waits on a step blocked by it, by the usual `blocks` links, and links each piece a step needs done first, such as a page a request names, as blocking the step.
+A step's card goes up only once every task blocking it is done (`captainActionReady`); a card already shown when such a link arrives comes back down until that work is done (`holdRequiredAction`), and activating the step again drops only a prerequisite the replaced declaration named, never a link the first mate made.
 A plan saved for later starts its steps only when its build starts, and an abandoned one never does; only a plan, an answer task, takes the call, and a change's required actions still wait for its merge.
 
 A step's card names the open work that waits on it, one catalog line each (`cardRequiredActionWaits`), and the gate sweep redraws the shown card's body when that work changes, since the pieces are filed after the step's card went up.

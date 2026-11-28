@@ -1,5 +1,5 @@
 ---
-source: 14bfa295581f637a
+source: e79c070e2d1e1999
 title: Karten und Entscheidungen
 description: Wie dein erster Offizier und deine Crew dir Antworten und Entscheidungen als Karten bringen und wie du sie beantwortest.
 ---
@@ -158,6 +158,7 @@ Manchmal braucht eine Änderung nach dem Zusammenführen etwas, das nur du tun k
 Die Karte zum Zusammenführen listet es dann ganz oben auf, unter „Nach dem Zusammenführen musst du …“, mit dem, was passiert, wenn du wartest.
 Auch ein Plan kann so einen Schritt brauchen, etwa einen Kauf oder eine Anfrage in deinem Namen.
 Seine Karte listet ihn ganz oben auf, unter „Schritte, die nur du erledigen kannst“, und sobald du den Plan genehmigst, warten die Teile, die den Schritt brauchen, auf ihn.
+Die Karte eines Schritts kommt erst, wenn die Crew die Arbeit erledigt hat, die der Schritt braucht.
 
 Nachdem du die Änderung zusammengeführt oder den Plan genehmigt hast, kommt jedes davon als eigene Karte zurück.
 Tu, was sie sagt, und drück dann ihre Schaltfläche zur Bestätigung.

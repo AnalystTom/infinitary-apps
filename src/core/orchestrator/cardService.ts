@@ -1280,6 +1280,19 @@ export class CardService {
     this.reviseBody(shown.id, next.body);
   }
 
+  /**
+   * A shown step whose card went up before the first mate linked the work it
+   * needs comes down until that work is done; the sweep shows it again then
+   * (docs/required-actions.md, "A plan's steps").
+   */
+  holdRequiredAction(taskId: string): void {
+    const action = this.host.tasks.get(taskId)?.delivery?.captainAction;
+    if (!action || !this.cards.has(action.cardId)) return;
+    if (this.host.tasks.delivery.captainActionReady(taskId)) return;
+    this.host.tasks.delivery.deferCaptainAction(taskId, "blocked");
+    this.takeDown(action.cardId, "waiting-on-work-it-needs");
+  }
+
   /** Presentation state and the card commit together, so a crash cannot lose its first offer. */
   presentRequiredAction(taskId: string): boolean {
     if (!this.host.tasks.delivery.captainActionReady(taskId)) return false;

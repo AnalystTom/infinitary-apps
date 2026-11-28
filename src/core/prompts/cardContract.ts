@@ -250,10 +250,10 @@ const HANDOFF_PARTS: readonly InstructionPart[] = [
   ),
   readBy(
     ["answer"],
-    "A plan card names each step only the captain alone can give, such as a purchase, an account or a request in their name, in required_actions as a merge card does, never a step the crew can do; approval makes each its own task with its own card, so put up no card of your own for one.",
+    "A plan card names each step only the captain alone can give, such as a purchase, an account or a request in their name, in required_actions as a merge card does, never a step the crew can do, and says which parts a step needs done first; approval makes each its own task with its own card, so put up no card of your own for one.",
   ),
   firstmateOnly(
-    "In the approval's turn, before filing its pieces, the first mate calls update_task start_steps on a plan whose card declared steps for the captain, and files each piece waiting on a step blocked by that step's key. A saved plan starts its steps only when its build starts; Abandon starts none. Put up no other card for a declared step.",
+    "In the approval's turn, before filing its pieces, the first mate calls update_task start_steps on a plan whose card declared steps for the captain, files each piece waiting on a step blocked by that step's key, and links each piece a step needs done first with update_task blocked_by on the step's key, so the step's card waits until that work is done. Every piece and step waits on exactly what it needs: it starts as soon as it can be done, never earlier. A saved plan starts its steps only when its build starts; Abandon starts none. Put up no other card for a declared step.",
   ),
   readBy(
     ["answer"],

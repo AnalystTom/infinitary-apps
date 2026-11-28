@@ -863,6 +863,7 @@ for (const card of ["review", "story"] as const) {
       if (!task) throw new Error("The review task was not recorded");
       // The saved-story card's story is the crew's one comment; the batch adds none.
       const comments = github.commentsOn(CONTRIBUTOR_PULL);
+      await regionShot(shown, test.info().outputPath("evidence", `outside-batch-${card}-card.png`));
       await pressKey(page.getByRole("button", { name: MERGE_WORDS.batch, exact: true }), "Enter");
       await expect
         .poll(() => github.reviews(), { timeout: 30_000 })

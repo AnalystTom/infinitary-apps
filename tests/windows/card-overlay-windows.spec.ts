@@ -366,6 +366,29 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
       await gone();
     });
 
+    await test.step("when the person moves to another app while the panel is up, that app keeps the front", async () => {
+      const box = { left: 40, top: 40, width: 360, height: 240, topmost: true };
+      const other = await startStandInGame(
+        join(scratchDir("overlay-other-app-"), "other.log"),
+        "Stand-in other app",
+        box,
+      );
+      try {
+        clickAt(middle.x, middle.y);
+        await gameInFront();
+        await summon();
+        clickAt(box.left + box.width / 2, box.top + box.height / 2);
+        await expect.poll(() => panelWindow(appPid), { timeout: 15_000 }).toBe(null);
+        // The panel is gone, so any hand-back has happened: the app the person chose is in front.
+        expect(frontWindow().pid).toBe(other.pid);
+        expect(app.process.exitCode).toBe(null);
+      } finally {
+        other.end();
+      }
+      clickAt(middle.x, middle.y);
+      await gameInFront();
+    });
+
     for (const [name, keys] of [
       ["Ctrl+Q", [VK.ctrl, VK.q]],
       ["Ctrl+W", [VK.ctrl, VK.w]],

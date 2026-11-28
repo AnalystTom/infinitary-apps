@@ -268,12 +268,17 @@ const GAME = `
   $log = $env:GAME_LOG
   function note($line) { [IO.File]::AppendAllText($log, $line + [Environment]::NewLine) }
   $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  if ($env:GAME_BOUNDS) {
+    $x, $y, $w, $h = $env:GAME_BOUNDS -split ',' | ForEach-Object { [int]$_ }
+    $screen = New-Object System.Drawing.Rectangle $x, $y, $w, $h
+  }
   $form = New-Object System.Windows.Forms.Form
   $form.Text = $env:GAME_TITLE
   $form.FormBorderStyle = 'None'
   $form.StartPosition = 'Manual'
   $form.Bounds = $screen
   $form.KeyPreview = $true
+  $form.TopMost = [bool]$env:GAME_TOPMOST
   $form.BackColor = [System.Drawing.Color]::FromArgb(22, 58, 74)
   $form.Add_Paint({
     $g = $_.Graphics
@@ -311,15 +316,26 @@ function gameEvents(log: string): GameEvent[] {
  * Starts a stand-in game: a window with no border that covers the whole
  * primary display, taskbar included, as a borderless full-screen game's
  * does, writing each key, click and change of focus it gets to `log`.
- * Answers once it shows.
+ * `window` instead places it at a box of the screen, above other windows
+ * when `topmost`, as another app a person switches to. Answers once it shows.
  */
-export async function startStandInGame(log: string, title: string): Promise<StandInGame> {
+export async function startStandInGame(
+  log: string,
+  title: string,
+  window?: { left: number; top: number; width: number; height: number; topmost: boolean },
+): Promise<StandInGame> {
   writeFileSync(log, "");
   const game: ChildProcess = spawn(
     powershellPath,
     ["-NoProfile", "-NonInteractive", "-STA", "-Command", GAME],
     {
-      env: { ...process.env, GAME_LOG: log, GAME_TITLE: title },
+      env: {
+        ...process.env,
+        GAME_LOG: log,
+        GAME_TITLE: title,
+        GAME_BOUNDS: window ? [window.left, window.top, window.width, window.height].join(",") : "",
+        GAME_TOPMOST: window?.topmost ? "1" : "",
+      },
       stdio: ["ignore", "ignore", "pipe"],
       windowsHide: true,
     },

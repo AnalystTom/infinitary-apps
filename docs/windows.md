@@ -149,6 +149,7 @@ Launched with the mock provider and the `tests/windows/overlayCards.ts` scenario
 4. Over a stand-in borderless game, a window with no border covering the whole display that logs every key, click and change of focus it gets, the key opens the panel with the keys: topmost, a tool window with no taskbar button, at the work area's trailing edge and its full height; the card's place belongs to the panel and the clear area beside it to the game.
 5. A reply clicked into and typed in the card reaches the first mate and its answer shows, and no key of it reaches the game.
 6. Escape, a click beside the card (which the game receives), Ctrl+Q, Ctrl+W, Alt+F4 and the key again each send the panel away, the app still running and the game back in front with the keys.
+   A click on another app's window while the panel is up sends it away too, and leaves that app in front.
 7. A key held down as the panel takes the keys, repeating into it, types nothing and leaves the card as it was.
 
 A game in exclusive full screen, a lock, sleep and a lost display are not on this virtual machine's desktop: the controller's unit tests hold what the app does on each (`src/main/cardOverlay.test.ts`), and a PC's own desktop shows them live.

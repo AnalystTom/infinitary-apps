@@ -210,9 +210,6 @@ describe("the batches of a person's own, wired to the task record", () => {
     expect(at.members()).toEqual([PARSER.id]);
   });
 
-  // Intent: INF-7279's approved plan, "The click on a reviewed fork pull request's merge card puts
-  // the reviewed version in line" - the saved-story merge card included, whose kept approval names
-  // the review only by its pull request's number and the contributor's branch.
   // An outside pull request a review task approved on its saved-story card, put in line.
   function outsideApproved(at: ReturnType<typeof home>) {
     const head = "5d4c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a";

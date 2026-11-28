@@ -8,7 +8,8 @@ import { scratchDir } from "./helpers/scratchDirs";
 // with the right dependency chain): the live evaluation serves the first mate a plan whose
 // approved card kept a step only the captain can do, so the start_steps call it is told
 // to make has a step to file. This proves the disposable fixture, never a model's choice.
-describe("the plan-steps evaluation's fixture", () => {
+// Real git for the disposable project the plan belongs to (docs/test-cohorts.md, "Budgets").
+describe("the plan-steps evaluation's fixture", { timeout: 5_000 }, () => {
   it("keeps the approved plan's step for the captain where start_steps files it", async () => {
     const model = { provider: "openai-codex", id: "fixture" };
     const host = await evaluation.host(planStepsCase, scratchDir("eval-plan-steps-"), model, []);

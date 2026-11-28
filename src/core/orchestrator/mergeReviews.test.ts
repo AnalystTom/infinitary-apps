@@ -12,6 +12,7 @@ import {
   setup,
 } from "../../../tests/helpers/prCiHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import type { Batches } from "../batches/batches";
 import {
   type ForgeApi,
   ForgeBaseMoved,
@@ -61,11 +62,13 @@ const SKIPPABLE: ForgeRuleset = {
 async function onGitHub(
   shape?: { delivery_ask: "queue-pr" },
   prepareContribution?: (taskId: string) => Promise<string | undefined>,
+  batches?: () => Batches | undefined,
 ) {
   const forge = new FakeForge();
   const harness = setup({
     forge,
     ...(prepareContribution ? { prepareContribution } : {}),
+    ...(batches ? { batches } : {}),
   });
   await insertDirectPrTask(harness.tasks, harness.repos, {
     ...(shape ? { shape: { kind: "fix", kind_source: "none", ...shape } } : {}),
@@ -147,10 +150,18 @@ async function onGitHub(
  * open_change, with the project's saved disclosure set first when given. The
  * comment stand-in keeps the one comment the story writes and every write.
  */
-async function publishedForkStory(disclosure?: string) {
-  const at = await onGitHub();
+async function publishedForkStory(
+  disclosure?: string,
+  batched?: {
+    batches: () => Batches | undefined;
+    /** The project as it reads before the review, such as its delivery and allowed merges. */
+    before: (at: Awaited<ReturnType<typeof onGitHub>>) => void;
+  },
+) {
+  const at = await onGitHub(undefined, undefined, batched?.batches);
   if (disclosure !== undefined && at.task.repoId)
     at.repos.configure(at.task.repoId, { contributorDisclosure: disclosure });
+  batched?.before(at);
   at.host.pull = openPull({ title: "Fix typo", headRepo: "contributor/y", headRepoId: 912 });
   const review = await at.prepare();
   let comment: { id: number; body: string } | undefined;
@@ -228,6 +239,155 @@ async function publishedForkStory(disclosure?: string) {
   ).toContain("Published the crew's story in a comment");
   return { at, review, writes, comment: () => comment?.body };
 }
+
+// Intent: the captain's question "is there a way to make outside prs join my batches, but we
+// don't end up losing attribution and crediting the contributor", answered by the approved
+// plan with the captain's choice "Your approval": in a batched GitHub project that allows a
+// merge commit, the click puts a reviewed outside pull request in line for the next batch
+// instead of merging it alone, and sends one approving review at the approved version.
+describe("an outside pull request a batched project's click puts in line", () => {
+  const CONTRIBUTOR = "contributor/y";
+
+  async function batched(ways = { squash: true, rebase: true, merge: true }) {
+    const place: { now: ReturnType<Batches["standing"]> } = { now: undefined };
+    const enqueue = vi.fn(
+      async (_repoId: string, _change: Parameters<Batches["enqueue"]>[1]) => {},
+    );
+    const batches = {
+      enqueue,
+      standing: () => place.now,
+    } as unknown as Batches;
+    const at = await onGitHub(undefined, undefined, () => batches);
+    if (!at.task.repoId) throw new Error("the task has no project");
+    at.repos.configure(at.task.repoId, { delivery: "queue-pr" });
+    const approveChange = vi.fn(async (_number: number, _head: string) => {});
+    Object.assign(at.forge, { mergeWays: async () => ways, approveChange });
+    at.host.pull = openPull({
+      title: "feat(report): add a total row",
+      headRepo: CONTRIBUTOR,
+      headRepoId: 912,
+    });
+    const guard: MergeGuard = {
+      head: HEAD,
+      prNumber: 23,
+      unattended: false,
+      beforeDispatch: () => undefined,
+    };
+    return { at, place, enqueue, approveChange, guard };
+  }
+
+  it("puts the clicked version in line, approving it once, and merges nothing alone", async () => {
+    const { at, enqueue, approveChange, guard } = await batched();
+    const answer = await at.service.checkTool.checkForCrew(at.task.id, { pull: 23 });
+    expect(answer).toContain(
+      "The captain's click puts this pull request in line for the project's next batch",
+    );
+    const review = at.reviews().find((item) => !item.skips) as MergeReview;
+    expect(review.batch).toBe(true);
+
+    const first = await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+    expect(first, first.text).toMatchObject({ ok: false, stop: "queue" });
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue.mock.calls[0]?.[1]).toMatchObject({
+      taskId: at.task.id,
+      branch: "fm/task-ab12cd34",
+      head: HEAD,
+      number: 23,
+      fork: CONTRIBUTOR,
+    });
+    expect(approveChange.mock.calls).toEqual([[23, HEAD]]);
+    // A later run of the kept approval puts it in line again and never approves twice.
+    await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+    expect(approveChange).toHaveBeenCalledTimes(1);
+    expect(at.forge.calls.some((call) => call.startsWith("putIn"))).toBe(false);
+  });
+
+  it("puts it in line from its saved-story card's merge, under the crew's story title", async () => {
+    const enqueue = vi.fn(
+      async (_repoId: string, _change: Parameters<Batches["enqueue"]>[1]) => {},
+    );
+    const batches = { enqueue, standing: () => undefined } as unknown as Batches;
+    const approveChange = vi.fn(async (_number: number, _head: string) => {});
+    const { at, review } = await publishedForkStory(undefined, {
+      batches: () => batches,
+      before: (on) => {
+        on.repos.configure(on.task.repoId as string, { delivery: "queue-pr" });
+        Object.assign(on.forge, {
+          mergeWays: async () => ({ squash: true, rebase: true, merge: true }),
+          approveChange,
+        });
+      },
+    });
+    expect(review.batch).toBe(true);
+    const guard: MergeGuard = {
+      head: review.headSha,
+      prNumber: review.number,
+      unattended: false,
+      beforeDispatch: () => undefined,
+    };
+    const merged = await at.service.merges.merge(at.task.id, guard);
+    expect(merged, merged.text).toMatchObject({ ok: false, stop: "queue" });
+    expect(enqueue.mock.calls[0]?.[1]).toMatchObject({
+      number: 23,
+      fork: "contributor/y",
+      head: HEAD,
+      title: "fix: correct the typo",
+    });
+    expect(enqueue.mock.calls[0]?.[1].body).toContain("The word is spelled correctly.");
+    expect(approveChange.mock.calls).toEqual([[23, HEAD]]);
+    expect(at.forge.calls.some((call) => call.startsWith("putIn"))).toBe(false);
+  });
+
+  it("never sends the approving review again once its outcome was unknown", async () => {
+    const { at, approveChange, guard } = await batched();
+    approveChange.mockRejectedValueOnce(new ForgeError("transient", "the connection reset"));
+    await at.service.checkTool.checkForCrew(at.task.id, { pull: 23 });
+    const review = at.reviews().find((item) => !item.skips) as MergeReview;
+    await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+    await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+    expect(approveChange).toHaveBeenCalledTimes(1);
+    expect(at.reviews().find((item) => item.id === review.id)?.approval).toMatchObject({
+      head: HEAD,
+      outcome: "unknown",
+    });
+  });
+
+  it("answers the batch's merge from its place, with the receipt on the review", async () => {
+    const { at, place, guard } = await batched();
+    await at.service.checkTool.checkForCrew(at.task.id, { pull: 23 });
+    const review = at.reviews().find((item) => !item.skips) as MergeReview;
+    place.now = {
+      state: "merged",
+      receipt: { taskId: at.task.id, head: HEAD, number: 41, sha: MERGED, at: 5 },
+    } as ReturnType<Batches["standing"]>;
+    const merged = await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+    expect(merged).toMatchObject({ ok: true, receipt: { head: HEAD, sha: MERGED } });
+    expect(at.reviews().find((item) => item.id === review.id)?.receipt).toMatchObject({
+      head: HEAD,
+      sha: MERGED,
+    });
+  });
+
+  it("merges alone, approving nothing, where the project allows no merge commit", async () => {
+    const { at, enqueue, approveChange, guard } = await batched({
+      squash: true,
+      rebase: true,
+      merge: false,
+    });
+    const answer = await at.service.checkTool.checkForCrew(at.task.id, { pull: 23 });
+    expect(answer).toContain("The captain's click merges this pull request alone, not in a batch.");
+    const review = at.reviews().find((item) => !item.skips) as MergeReview;
+    expect(review.batch).toBeUndefined();
+    expect(await at.service.reviews.mergeReview(at.task.id, review.id, guard)).toMatchObject({
+      ok: true,
+    });
+    expect(at.forge.calls.filter((call) => call.startsWith("putIn"))).toEqual([
+      `putIn ${review.branch} ${HEAD}`,
+    ]);
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(approveChange).not.toHaveBeenCalled();
+  });
+});
 
 describe("preparing a review of a pull request named by its number", () => {
   it("refuses, storing nothing, a number, project, host or pull request it cannot review", async () => {

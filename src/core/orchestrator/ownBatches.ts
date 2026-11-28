@@ -100,9 +100,11 @@ export function createOwnBatches(owners: {
     const record = tasks.get(taskId);
     const top = standingAuthorization(record?.delivery);
     if (!record || TaskService.isClosed(record) || !top) return undefined;
+    // A reviewed outside pull request joins only where its review read that it does.
     return [top, ...(top.queued ?? [])].find(
       (entry) =>
-        !entry.review && entry.target.branch === record.branch && candidateHead(entry) === head,
+        (entry.review ? entry.review.batch === true : entry.target.branch === record.branch) &&
+        candidateHead(entry) === head,
     );
   };
   const named = (repo: RepoView | undefined, entry: BatchSendBack) => {
@@ -152,6 +154,8 @@ export function createOwnBatches(owners: {
         member.branch,
         member.head,
         forge,
+        // An outside pull request's story is kept by its number, its branch being its author's.
+        member.fork !== undefined ? member.number : undefined,
       );
       return { region, projectText: story.projectText ?? "" };
     },
@@ -172,8 +176,9 @@ export function createOwnBatches(owners: {
         facts: {
           kind: "batch-sent-back",
           ...named(repo, sent),
+          ...(change.fork !== undefined ? { outside: true as const } : {}),
           earlier: earlier.map((entry) => named(repo, entry)),
-          ...(front
+          ...(front && change.fork === undefined
             ? {
                 approval: `The captain's merge approval is kept and covers ${candidateHead(front)}. ${coveredNextStep(front, "batch")}`,
               }

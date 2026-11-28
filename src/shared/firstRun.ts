@@ -97,7 +97,7 @@ export type CrewWord = z.infer<typeof crewWordSchema>;
  * the gated line while the pill is disabled.
  */
 export const STANDARD_PLACEHOLDER = "type, or press/hold right ⌥ to talk";
-export const STANDARD_PLACEHOLDER_NO_VOICE = "type a task for a crewmate";
+export const STANDARD_PLACEHOLDER_NO_VOICE = "message your first mate";
 export const FIRST_RUN_PLACEHOLDER = "give your first mate a task, or press/hold right ⌥ to talk";
 export const FIRST_RUN_PLACEHOLDER_NO_VOICE = "give your first mate a task";
 export const GATED_PLACEHOLDER = "connect a subscription first";
@@ -111,7 +111,6 @@ export const GATED_CHECK_PLACEHOLDER = "check your connection first";
  * gated line fits the disabled input whole, which has no Add files button.
  */
 export const STANDARD_PLACEHOLDER_SHORT = "press/hold right ⌥ to talk";
-export const STANDARD_PLACEHOLDER_NO_VOICE_SHORT = "type a task";
 /**
  * The voice hint's shortest form, for an input its shorter form still
  * overflows because the key's name is longer than a Mac's glyph, as

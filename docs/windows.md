@@ -141,6 +141,7 @@ That journey checks, in order:
 
 The job then installs the same checked installer again, silently and without opening it, and runs `tests/windows/card-overlay-windows.spec.ts`, the card overlay's journey (`docs/card-overlay.md`, "On Windows").
 The Git for Windows the first journey installed stays, so the app offers nothing at its launch.
+Before it launches the app, it gives the app an inbound firewall rule, so Windows Firewall never asks about the app's network listener over the window the journey clicks.
 Launched with the mock provider and the `tests/windows/overlayCards.ts` scenario, it checks, through Windows' own input and user32's readings (`tests/windows/overlayDesktop.ts`):
 
 1. Settings → Keyboard shows the overlay's row off, with Ctrl+Shift+O and the Windows description.

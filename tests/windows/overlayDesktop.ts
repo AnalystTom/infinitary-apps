@@ -421,3 +421,32 @@ export async function holdHotKey(
     },
   };
 }
+
+/** The inbound rule's name, so the journey removes only its own. */
+const QUIET_RULE = "Infinitary card overlay check";
+
+/**
+ * Gives the installed app an inbound rule before it starts, so Windows
+ * Firewall never asks about it: a packaged app listens for devices on the
+ * network (docs/devices.md), and Windows' question would sit over the
+ * window the journey clicks. The rule blocks, since nothing here dials in.
+ * It needs the runner's administrator rights, which the fresh machine's
+ * runner account has.
+ */
+export function keepFirewallQuiet(executable: string): { end: () => void } {
+  ps(
+    `
+    $ErrorActionPreference = 'Stop'
+    New-NetFirewallRule -DisplayName $env:RULE_NAME -Direction Inbound -Action Block -Program $env:APP_EXE -Profile Any | Out-Null
+    $true`,
+    { RULE_NAME: QUIET_RULE, APP_EXE: executable },
+  );
+  return {
+    end: () => {
+      ps(
+        "Remove-NetFirewallRule -DisplayName $env:RULE_NAME -ErrorAction SilentlyContinue; $true",
+        { RULE_NAME: QUIET_RULE },
+      );
+    },
+  };
+}

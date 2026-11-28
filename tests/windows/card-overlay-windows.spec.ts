@@ -26,6 +26,7 @@ import {
   frontWindow,
   HOT_KEY_MOD,
   holdHotKey,
+  keepFirewallQuiet,
   keyDown,
   keyRepeats,
   keyUp,
@@ -131,8 +132,10 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
   test.setTimeout(20 * 60_000);
   const [entry] = removalEntries();
   if (!entry) throw new Error("The app is not installed");
-  process.env.INFINITARY_INSTALLED_APP = join(dirname(uninstallerOf(entry)), "Infinitary.exe");
+  const executable = join(dirname(uninstallerOf(entry)), "Infinitary.exe");
+  process.env.INFINITARY_INSTALLED_APP = executable;
 
+  const firewall = keepFirewallQuiet(executable);
   const app = await launchInstalled({ scenarios: [overlayCards] });
   let game: StandInGame | undefined;
   const appPid = app.process.pid ?? 0;
@@ -435,5 +438,6 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
     if (game) keep("game-events.json", JSON.stringify(game.events(), null, 2));
     game?.end();
     await app.close();
+    firewall.end();
   }
 });

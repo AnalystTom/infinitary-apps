@@ -25,6 +25,7 @@ import type {
 import { TaskGraph } from "../tasks/taskGraph";
 import type { TaskService } from "../tasks/taskService";
 import type { PrOutcome } from "./changeMerge";
+import { BATCH_SENT_BACK_WORDS } from "./deliveryWakes";
 import { publicationRepo } from "./publicationRepo";
 import type { WakeBody } from "./wakes";
 
@@ -358,9 +359,15 @@ export const COVERED_BATCH_STEP =
  * a change its batch failed, sent back or left out (FAILED_BATCH_NOTE); or nothing,
  * since the app runs the merge once nothing holds it.
  */
-export function coveredNextStep(kept: MergeAuthorization, failure: CoveredFailure): string {
+export function coveredNextStep(
+  kept: MergeAuthorization,
+  failure: CoveredFailure,
+  outside = false,
+): string {
   if (outstandingGuidance(kept) !== undefined)
     return "Put up no merge card: declare the impact of the captain's newer words with check_change captainGuidance instead.";
+  // An outside pull request's author repairs it; the reply asking them goes on the captain's click.
+  if (failure === "batch" && outside) return BATCH_SENT_BACK_WORDS.outside;
   if (failure === "batch") return COVERED_BATCH_STEP;
   if (failure === "checks")
     return "Put up no merge card: the approval waits for these checks. Push a fix and declare it with check_change conflictRepair, record a rerun with check_change rerun, or, when it is a Merge anyway case, report it naming each failed check and your diagnosis so the first mate records the captain's override; the approval then goes ahead without a new card.";

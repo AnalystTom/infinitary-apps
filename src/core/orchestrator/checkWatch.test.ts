@@ -15,7 +15,8 @@ import {
   checkWatchOnce,
   type WatchedReading,
 } from "./checkWatch";
-import { coveredNextStep, keptApprovalLine } from "./mergeAuthorization";
+import { BATCH_SENT_BACK_WORDS } from "./deliveryWakes";
+import { COVERED_BATCH_STEP, coveredNextStep, keptApprovalLine } from "./mergeAuthorization";
 import { renderWake, type TypedWake } from "./wakes";
 
 /**
@@ -561,6 +562,51 @@ describe("CheckWatcher at a version the captain's approval covers (INF-4018)", (
     expect(said).toContain(coveredNextStep(approval, "batch"));
     expect(said).not.toContain("Merge anyway case");
     expect(kept).toEqual([]);
+  });
+
+  // Intent: INF-7279's approved plan, "If a batch is held because of the outside change's own
+  // code, the change goes back to its review task. That task shows a changes-requested reply on a
+  // card and sends it only on the captain's click" - a failed batch of one included.
+  it("wakes a reviewed outside pull request's task on its failed batch with the reply to its author, not a repair of its own", async () => {
+    const { tasks, answer, at, steers } = setup();
+    approve(tasks);
+    seedDelivery(tasks, "t1", {
+      checkTarget: {
+        id: "review-7",
+        kind: "github",
+        host: "github.com",
+        owner: "octo",
+        name: "meter",
+        number: 7,
+        headSha: HEAD,
+        headRepo: "lin/meter",
+        base: "main",
+        branch: "patch-1",
+        method: "squash",
+        title: "feat(report): add a total row",
+        at: 1,
+        batch: true,
+      },
+      queueStatus: {
+        head: HEAD,
+        kind: "failed",
+        words: BATCH_STATUS_WORDS.failed(["typecheck-lint-build"]),
+      },
+    });
+    answer({
+      kind: "finished",
+      head: HEAD,
+      change: "PR #7",
+      checks: [
+        { name: "typecheck-lint-build", state: "success" },
+        { name: "infinitary/queue", state: "failure" },
+      ],
+    });
+    await at(minutes(1));
+    expect(steers).toHaveLength(1);
+    const said = renderWake(steers[0]!);
+    expect(said).toContain(BATCH_SENT_BACK_WORDS.outside);
+    expect(said).not.toContain(COVERED_BATCH_STEP);
   });
 
   // INF-4161: the pull request merged outside the app while the approval

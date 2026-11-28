@@ -19,6 +19,7 @@ import {
   coveredNextStep,
   standInFront,
   standingAuthorization,
+  taskPull,
 } from "./mergeAuthorization";
 import type { PullComments } from "./pullComments";
 import { TICK_PERIOD_MS, type Ticker } from "./ticker";
@@ -100,12 +101,21 @@ export function createOwnBatches(owners: {
     const record = tasks.get(taskId);
     const top = standingAuthorization(record?.delivery);
     if (!record || TaskService.isClosed(record) || !top) return undefined;
-    // A reviewed outside pull request joins only where its review read that it does.
-    return [top, ...(top.queued ?? [])].find(
-      (entry) =>
-        (entry.review ? entry.review.batch === true : entry.target.branch === record.branch) &&
-        candidateHead(entry) === head,
-    );
+    // A reviewed outside pull request joins only where its review read that it does. A
+    // saved-story card's approval names the review only by its pull request, as selectCovered reads it.
+    const reviewOf = (entry: MergeAuthorization) =>
+      entry.review ??
+      taskPull(record, tasks.changesFor(taskId), entry.target.prNumber, {
+        repoId: entry.target.repoId,
+        branch: entry.target.branch,
+      })?.review;
+    return [top, ...(top.queued ?? [])].find((entry) => {
+      const review = reviewOf(entry);
+      return (
+        (review ? review.batch === true : entry.target.branch === record.branch) &&
+        candidateHead(entry) === head
+      );
+    });
   };
   const named = (repo: RepoView | undefined, entry: BatchSendBack) => {
     const change =

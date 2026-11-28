@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { BatchChange } from "@shared/batches";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -9,6 +10,7 @@ import {
   run,
   write,
 } from "../../../tests/helpers/combineHost";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { combine, LEFT_OUT_WORDS } from "./combine";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -109,6 +111,35 @@ describe("an outside pull request in a batch", () => {
       "feat(report): add a total row\n\n- A report ends with its total.\n\nInfinitary-Outside-Pull-Request: lin/meter#7",
     );
     expect(run(at.home, "diff", "--name-only", own, merge)).toBe("src/report.ts");
+  });
+
+  // A merge commit lands on the project's public history, so a computer with no git name saved
+  // must never put one git guessed from its account and computer names there.
+  it("goes in under the app's name when the computer saves no git name", async () => {
+    const at = host();
+    const outside = outsidePull(at);
+    const empty = scratchDir("infinitary-combine-no-name-");
+    vi.stubEnv("HOME", empty);
+    vi.stubEnv("GIT_CONFIG_GLOBAL", join(empty, ".gitconfig"));
+    vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+    for (const name of ["AUTHOR", "COMMITTER"]) {
+      vi.stubEnv(`GIT_${name}_NAME`, undefined);
+      vi.stubEnv(`GIT_${name}_EMAIL`, undefined);
+    }
+    try {
+      const result = await combine({
+        repoDir: at.home,
+        defaultBranch: "main",
+        changes: [outside.change],
+        at: AT,
+      });
+
+      expect(run(at.home, "log", "-1", "--format=%an <%ae>|%cn <%ce>", result.head ?? "")).toBe(
+        "Infinitary <infinitary@localhost>|Infinitary <infinitary@localhost>",
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("leaves it out when its pull request moved past the approved version", async () => {

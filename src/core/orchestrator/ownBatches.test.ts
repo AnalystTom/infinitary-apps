@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { MergeReview } from "@shared/mergeReview";
 import { describe, expect, it, vi } from "vitest";
 import { BatchHostForge, commitId, standInGit } from "../../../tests/helpers/batchHost";
 import { freshDatabase } from "../../../tests/helpers/database";
@@ -206,6 +207,60 @@ describe("the batches of a person's own, wired to the task record", () => {
     at.tasks.close(EXPORT.id, { status: "dropped", reason: "cancelled", actor: "captain" });
     await at.pass();
     expect(at.members()).toEqual([PARSER.id]);
+  });
+
+  // Intent: INF-7279's approved plan, "The click on a reviewed fork pull request's merge card puts
+  // the reviewed version in line" - the saved-story merge card included, whose kept approval names
+  // the review only by its pull request's number and the contributor's branch.
+  it("carries an outside pull request approved on its saved-story card, whose approval names its review only by number", async () => {
+    const at = home();
+    const head = "5d4c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a";
+    const review = {
+      id: "review-111",
+      kind: "github",
+      host: "github.com",
+      owner: "acme",
+      name: "meter",
+      number: 111,
+      headSha: head,
+      headRepo: "contributor/meter",
+      base: "main",
+      branch: "date-parsing",
+      method: "squash",
+      title: "fix(parser): accept a trailing Z",
+      at: 1,
+      batch: true,
+    } satisfies MergeReview;
+    insertTask(at.tasks, { id: "review01", repoId: REPO, branch: "fm/task-review01" });
+    seedDelivery(at.tasks, "review01", {
+      checkTarget: review,
+      mergeAuthorization: standingApproval({
+        id: "approval-outside",
+        target: {
+          repoId: REPO,
+          host: "github.com",
+          owner: "acme",
+          name: "meter",
+          branch: "date-parsing",
+          prNumber: 111,
+          delivery: "direct-pr",
+          method: "squash",
+        },
+        approvedHead: head,
+      }),
+    });
+    at.enqueue({
+      taskId: "review01",
+      branch: "date-parsing",
+      head,
+      title: review.title,
+      body: "",
+      at: 1,
+      number: 111,
+      fork: "contributor/meter",
+    });
+    await at.pass();
+    expect(at.members()).toEqual(["review01"]);
   });
 
   it("publishes each change's own story on a batch of several", async () => {

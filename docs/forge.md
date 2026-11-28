@@ -1239,18 +1239,19 @@ The approved version goes in line with its number and source repository (`BatchC
 A project that stopped allowing merge commits by the click merges it alone, with no approving review.
 
 The combine reads its approved head from the host's own pull request ref (`refs/pull/<n>/head`) and leaves it out as moved unless the ref is at that version (`combineOutside` in `combine.ts`).
-It writes one merge commit on the batch so far: the batch as its first parent, the approved head as its second, the crew's title and story words and a trailer naming the pull request (`Infinitary-Outside-Pull-Request: owner/name#n`, `OUTSIDE_PULL_TRAILER`), under the name the project folder's own git settings give, as GitHub's merge commits carry their merger's.
+It writes one merge commit on the batch so far: the batch as its first parent, the approved head as its second, the crew's title and story words and a trailer naming the pull request (`Infinitary-Outside-Pull-Request: owner/name#n`, `OUTSIDE_PULL_REQUEST_TRAILER`), under the name the project folder's own git settings give, as GitHub's merge commits carry their merger's.
 None of its author's commits is written again, so each keeps its id, author, message, date and any signature.
 A clash leaves it out as with any change, never rebuilt on the batch, which would put the batch's commits on its author's branch; its review crewmate brings it up to date on the author's branch, where the author allows edits, and declares that update with `check_change conflictRepair`, impact none.
-A combine that reads the project allowing no merge commit leaves it out, and its crewmate reviews it again so a new click merges it alone (`LEFT_OUT_WORDS.outsideNoMergeCommit`).
+A project that stops allowing merge commits while the change waits, even after the combine, has the batch combined again without it (`LEFT_OUT_WORDS.outsideNoMergeCommit`), and its kept approval then merges it alone while the rest of the batch goes on.
 The batch's description names each outside pull request by number, so GitHub shows the batch in its timeline (`BATCH_DESCRIPTION_WORDS.outside`).
 
 A batch holding an outside pull request merges with a merge commit, a batch of one included (`mergeWayFor`): a squash or rebase would write new commits, and GitHub marks a pull request merged when its head commits reach the default branch through another pull request.
 After the merge its pull request is not closed with a note, since GitHub reads it merged; its review task's kept approval reads the batch's receipt and closes as merged.
-A push by its author after the combine leaves the approved commits in the batch and their pull request open with only the newer ones, which need a new review and click.
+A push by its author after the combine leaves the approved commits in the batch and their pull request open with only the newer ones, which need a new review and click: the merge answer tells the review task so, and the task's merge line tells the captain (`ChangeMerge.outsidePlace`).
 A batch its own code fails sends it back to its review task, which drafts a reply asking its author for changes and shows it on a card; the reply goes only on the captain's click (`batch-sent-back` with `outside`).
+The review task's check watch follows the batch as it does a change of the person's own, so a failed batch of one wakes that task with the same step (`coveredNextStep`).
 
-Evidence: `src/core/batches/combine.outside.test.ts` (real git with a pull request ref), `src/shared/batches.test.ts`, `src/core/orchestrator/mergeReviews.test.ts` ("an outside pull request a batched project's click puts in line") and `src/core/forge/providers/github/batches.test.ts` (the approving review).
+Evidence: `src/core/batches/combine.outside.test.ts` (real git with a pull request ref), `src/shared/batches.test.ts`, `src/core/orchestrator/mergeReviews.outside.test.ts` and `src/core/forge/providers/github/batches.test.ts` (the approving review).
 
 ### A generated commit
 

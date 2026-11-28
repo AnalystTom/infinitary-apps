@@ -815,7 +815,7 @@ export class MergeReviews {
         plain: BATCH_MERGE_WORDS.needsCardPlain,
       };
     const batched =
-      review.batch && guard ? this.merges.outsidePlace(taskId, review, guard) : undefined;
+      review.batch && guard ? await this.merges.outsidePlace(taskId, review, guard) : undefined;
     if (batched?.ok)
       return {
         ...batched,

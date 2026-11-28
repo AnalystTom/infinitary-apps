@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { BatchChange, BatchMember } from "@shared/batches";
 import { OUTSIDE_PULL_REQUEST_TRAILER } from "../releaseNotes/catalog";
+import { resolveCommitName } from "../workspace/commitName";
 import {
   APP_GIT_EMAIL,
   APP_GIT_IDENTITY,
@@ -159,7 +160,7 @@ export const LEFT_OUT_WORDS = {
     `it was rebuilt on ${head}, a version of the open batch, and what it changes since that version no longer combines with the batch as it is now; rebuild your branch on the batch's version as it is now and show a new version`,
   // i18n-exempt: a left-out reason is English the crewmate reads, carried in the batch check's English words beside its siblings
   outsideNoMergeCommit:
-    "it is an outside pull request, which a batch carries only as a merge commit, and the project no longer allows merge commits; review it again with check_change pull and show a new merge card, which merges it alone",
+    "it is an outside pull request, which a batch carries only as a merge commit, and the project no longer allows merge commits; the captain's kept approval merges it alone, so nothing is needed from you",
   // i18n-exempt: a left-out reason is English the crewmate reads, carried in the batch check's English words beside its siblings
   clashesBatch:
     "it no longer combines with the changes of the open batch ahead of it, which are not merged yet",
@@ -590,10 +591,7 @@ async function outsideMerge(
   at: number,
   committedAt = at,
 ): Promise<string> {
-  const ident = await git(repoDir, ["var", "GIT_COMMITTER_IDENT"]).catch(() => "");
-  const named = /^(.*?) <([^>]*)>/.exec(ident);
-  const name = named?.[1] || APP_GIT_NAME;
-  const email = named?.[2] || APP_GIT_EMAIL;
+  const { name, email } = await resolveCommitName(repoDir);
   const trailer = `${OUTSIDE_PULL_REQUEST_TRAILER}: ${change.fork}#${change.number}`;
   const words = [change.title, change.body.trim(), trailer].filter(Boolean).join("\n\n");
   return git(repoDir, ["commit-tree", tree, "-p", parent, "-p", change.head, "-m", `${words}\n`], {

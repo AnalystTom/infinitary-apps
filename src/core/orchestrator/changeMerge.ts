@@ -389,7 +389,7 @@ export class ChangeMerge {
           text: BATCH_MERGE_WORDS.needsCard,
           plain: BATCH_MERGE_WORDS.needsCardPlain,
         };
-      const placed = this.outsidePlace(taskId, target, guard);
+      const placed = await this.outsidePlace(taskId, target, guard);
       if (placed) return placed;
     }
     // The change this re-check read, never an earlier one: a stale earlier
@@ -569,7 +569,14 @@ export class ChangeMerge {
         }
       }
       if (fork?.batch && guard) {
-        const lined = await this.outsideInLine(taskId, fork, forge, publishedChange, guard);
+        const lined = await this.outsideInLine(
+          taskId,
+          fork,
+          forge,
+          publishedChange,
+          guard,
+          boundary,
+        );
         if (lined) return lined;
       }
       // The merge the project allows, read where it lives before anything is sent.
@@ -843,14 +850,40 @@ export class ChangeMerge {
    * version (docs/forge.md, "An outside pull request in a batch"): merged
    * with the batch; waiting, left out,
    * sent back or failed, as a change of the person's own reads it. Undefined
-   * while it has no place there.
+   * while it has no place there. A merged one that still reads open at a
+   * newer version had a push from its author after the batch took it: that
+   * version needs a new review and click, told in the answer and on the
+   * task's merge line.
    */
-  outsidePlace(taskId: string, review: MergeReview, guard: MergeGuard): MergeAttempt | undefined {
+  async outsidePlace(
+    taskId: string,
+    review: MergeReview,
+    guard: MergeGuard,
+  ): Promise<MergeAttempt | undefined> {
     const repo = this.context.ownBatch(taskId, "own");
     const batches = this.context.batches;
     const located = this.context.locate(taskId, "check", review);
     if (!repo || !batches || "said" in located) return undefined;
-    return batchPlaceAttempt(located.forge, batches.standing(repo.id, taskId, guard.head), guard);
+    const { forge } = located;
+    const place = batches.standing(repo.id, taskId, guard.head);
+    // Left out once the project stopped allowing merge commits: it no longer joins a batch,
+    // and the kept approval merges it alone.
+    if (place?.state === "left-out" && forge.mergeWays && !(await forge.mergeWays()).merge)
+      return undefined;
+    const placed = batchPlaceAttempt(forge, place, guard);
+    if (!placed?.ok || !forge.pull) return placed;
+    const pull = await forge.pull(review.number).catch(() => undefined);
+    if (!pull || pull.merged || pull.state !== "open" || pull.headSha === guard.head) return placed;
+    const change = numberLabel(forge, review.number);
+    const lineSaid = forge.place
+      ? said("mergedOutsideNewerOpen", { change, place: forge.place })
+      : undefined;
+    return {
+      ...placed,
+      // i18n-exempt: served to the crewmate in the merge answer, stays English
+      text: `${placed.text} ${change} still reads open at ${pull.headSha}: its author pushed after the batch took the approved version ${guard.head}, so that newer version needs a new review with check_change pull and a new merge card. The task's merge line tells the captain.`,
+      ...(lineSaid ? { line: englishOf(lineSaid), lineSaid } : {}),
+    };
   }
 
   /**
@@ -868,6 +901,7 @@ export class ChangeMerge {
     forge: Forge,
     change: ForgeChange,
     guard: MergeGuard,
+    boundary?: MergeBoundary,
   ): Promise<MergeAttempt | undefined> {
     const repo = this.context.ownBatch(taskId, "own");
     const batches = this.context.batches;
@@ -878,7 +912,13 @@ export class ChangeMerge {
     const title = story?.title ?? change.title ?? review.title;
     // i18n-exempt: served to the crewmate in the naming refusal, stays English
     requireNamed(title, "change title", this.options.namingRule?.() ?? null);
-    const withdrawn = guard.beforeDispatch(change.headSha, true);
+    // Read after the last await before the approving review goes out, with the settle's own
+    // last look after the approval's, as mergeInBatch reads them before a change goes in line.
+    const held = guard.held?.();
+    // i18n-exempt: served to the crewmate in the merge answer, stays English
+    if (held) return { ok: false, text: `Cannot merge yet: ${held}.`, stop: "guidance" };
+    const withdrawn =
+      guard.beforeDispatch(change.headSha, true) ?? boundary?.beforeDispatch(change.headSha, true);
     if (withdrawn)
       return {
         ok: false,
@@ -899,6 +939,9 @@ export class ChangeMerge {
       number: review.number,
       fork: review.headRepo ?? "",
     });
+    // As for a change of the person's own: the reading now carries its place in the batch, so
+    // the check watch follows it and wakes the review's crewmate if the batch fails it.
+    await this.checks.run(taskId).catch(() => {});
     return {
       ok: false,
       // i18n-exempt: served to the crewmate in the merge answer, stays English

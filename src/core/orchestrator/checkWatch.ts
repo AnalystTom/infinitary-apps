@@ -1,3 +1,4 @@
+import { isForkReview } from "@shared/mergeReview";
 import { allowanceResetOf, BATCH_CHECK, isRedCheckState } from "../forge";
 import type { InboxStore } from "../storage/inboxStore";
 import type { CiWatch, TaskRecord } from "../storage/taskRecords";
@@ -436,7 +437,12 @@ export class CheckWatcher {
         : red.some((check) => check.name === BATCH_CHECK)
           ? "batch"
           : "checks";
-    return { ...facts, approval: `${keptApprovalLine(kept)} ${coveredNextStep(kept, failure)}` };
+    const target = record?.delivery?.checkTarget;
+    const outside = target?.batch === true && isForkReview(target);
+    return {
+      ...facts,
+      approval: `${keptApprovalLine(kept)} ${coveredNextStep(kept, failure, outside)}`,
+    };
   }
 
   /** Persist the notice identity before enqueue; a restart reads its inbox receipt. */

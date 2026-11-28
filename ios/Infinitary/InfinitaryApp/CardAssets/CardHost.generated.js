@@ -43173,6 +43173,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `A crewmate is on it`;
   }
+  function followOnXLine(input2) {
+    const handle = input2.handle;
+    switch (currentLanguage()) {
+      case "ar":
+        return `Infinitary موجود على X: تابع ${handle} لمعرفة الأخبار بين الإصدارات.`;
+      case "de":
+        return `Infinitary ist auf X: Folge ${handle} für Neuigkeiten zwischen den Releases.`;
+      case "es":
+        return `Infinitary está en X: sigue a ${handle} para enterarte de las novedades entre versiones.`;
+      case "fr":
+        return `Infinitary est sur X : suivez ${handle} pour les nouvelles entre les versions.`;
+      case "ja":
+        return `Infinitary は X にいます。リリースの合間のニュースは ${handle} をフォローしてください。`;
+      case "ko":
+        return `Infinitary가 X에 있어요. 릴리스 사이의 소식은 ${handle} 계정을 팔로우해 받아 보세요.`;
+      case "pt-BR":
+        return `O Infinitary está no X: siga ${handle} para ver as novidades entre as versões.`;
+      case "zh-Hans":
+        return `Infinitary 已入驻 X：关注 ${handle}，获取版本之间的最新消息。`;
+      case "zh-Hant":
+        return `Infinitary 已進駐 X：追蹤 ${handle}，取得版本之間的最新消息。`;
+      case "en-XA":
+        return `[Îñƒîñîţáŕý îš öñ Ẋ: ƒöļļöŵ ${handle} ƒöŕ ñéŵš ƀéţŵééñ ŕéļéášéš. ~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Infinitary is on X: follow ‬${handle}‮ for news between releases.‬`;
+    }
+    return `Infinitary is on X: follow ${handle} for news between releases.`;
+  }
   function handoverQuit() {
     switch (currentLanguage()) {
       case "ar":
@@ -119937,6 +119965,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     firstCrewmateNowWorks,
     firstCrewmatePutAway,
     firstCrewmateTitle,
+    followOnXLine,
     handoverQuit,
     handoverRunBothFolders,
     handoverRunBusy,
@@ -123744,6 +123773,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "firstCrewmateNowWorks": [],
     "firstCrewmatePutAway": [],
     "firstCrewmateTitle": [],
+    "followOnXLine": ["handle"],
     "handoverQuit": [],
     "handoverRunBothFolders": ["from", "to"],
     "handoverRunBusy": ["to"],

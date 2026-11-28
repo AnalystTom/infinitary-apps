@@ -67,6 +67,8 @@ const isolatedUnit = [
   // Reads which Claude Code plugins are on through the Claude SDK's reader.
   "src/core/pi/codingSession.projectResources.test.ts",
   "tests/crewmate-fixed-context.test.ts",
+  // Building the evaluation's host loads the Claude SDK, which writes a process environment variable.
+  "tests/plan-steps-eval.test.ts",
   // Its artifact-expiry fixture pins Date.now while real HTTP timers keep running.
   "src/core/forge/providers/gitlab/workflows.test.ts",
   "src/core/helper/sessionHost.test.ts",

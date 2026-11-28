@@ -350,17 +350,6 @@ struct PhoneBrowsingKeys: UIViewRepresentable {
         // UIKit can restore the active responder after a sheet; sync still never claims it behind one.
         override var canBecomeFirstResponder: Bool { active }
         override func didMoveToWindow() { super.didMoveToWindow(); sync() }
-        // Taking the keys needs the key window, which a return to the app restores with no SwiftUI update to resync; the
-        // card body's web view then held the focus on an iPad and Tab went to the system's focus movement instead.
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            // A selector observer leaves with the view, so nothing removes it.
-            for name in [UIWindow.didBecomeKeyNotification, UIScene.didActivateNotification] {
-                NotificationCenter.default.addObserver(self, selector: #selector(returned), name: name, object: nil)
-            }
-        }
-        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-        @objc private func returned() { sync() }
         func sync() {
             if takesKeys, window != nil, !isFirstResponder { becomeFirstResponder() }
             else if !active, isFirstResponder { resignFirstResponder() }

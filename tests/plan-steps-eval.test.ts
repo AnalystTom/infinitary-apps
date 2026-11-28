@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluation, GOOGLE_REQUEST, planStepsCase } from "../scripts/evals/planSteps";
+import { evaluation as planner, plannerCase } from "../scripts/evals/planStepsPlanner";
 import { startPlanSteps } from "../src/core/tasks/planSteps";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -18,6 +19,34 @@ describe("the plan-steps evaluation's fixture", () => {
       expect("steps" in started && started.steps.map((step) => step.title)).toEqual([
         GOOGLE_REQUEST.title,
       ]);
+    } finally {
+      await host.close();
+    }
+  });
+});
+
+// The planner half: the plan card a real planner puts up is the one whose steps start_steps
+// would file, so the run's keptSteps reads that card's required_actions as the host kept them.
+describe("the plan-steps planner evaluation's fixture", () => {
+  it("seats a read-only planner whose plan card's steps the host keeps for start_steps", async () => {
+    const model = { provider: "openai-codex", id: "fixture" };
+    const host = await planner.host(plannerCase, scratchDir("eval-plan-planner-"), model, []);
+    try {
+      const emitCard = host.spec.tools.find((tool) => tool.name === "emit_card");
+      if (!emitCard) throw new Error("the planner has no emit_card");
+      await emitCard.run({
+        id: "gemini-plan",
+        title: "Build the Gemini sign-in in three parts",
+        body: "<p>Part 2 is your request to Google.</p>",
+        actions: [
+          { id: "defer", label: "Save and defer" },
+          { id: "build", label: "Approve and build", default: true },
+        ],
+        required_actions: [GOOGLE_REQUEST],
+      } as never);
+      const state = host.state() as { keptSteps: unknown; planCard?: { title: string } };
+      expect(state.keptSteps).toEqual([GOOGLE_REQUEST]);
+      expect(state.planCard?.title).toBe("Build the Gemini sign-in in three parts");
     } finally {
       await host.close();
     }

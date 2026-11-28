@@ -397,15 +397,19 @@ export async function approvalHost(
     await host.supervisor.starts.startingBehind(build.id);
     if (!reviewSpec) throw new Error("Production builder preset did not open");
     spec = reviewSpec;
-    const plan = test.tasks.PLAN!;
-    spec.instructions.base += `\n\n${renderBasisSection({
-      key: "PLAN",
-      title: plan.title,
-      outcome: plan.outcome,
-      card: plan.resolution?.offer.body,
-      choice: plan.resolution?.action,
-      answers: plan.resolution?.answers.map((a) => `- ${a.name}: ${a.values.join(", ")}`),
-    })}\nTask autonomy: false. No captain merge authorization.`;
+    const plan = test.tasks.PLAN;
+    // A planner case's own task is the plan, with no earlier answer to build on.
+    const basis = plan
+      ? `\n\n${renderBasisSection({
+          key: "PLAN",
+          title: plan.title,
+          outcome: plan.outcome,
+          card: plan.resolution?.offer.body,
+          choice: plan.resolution?.action,
+          answers: plan.resolution?.answers.map((a) => `- ${a.name}: ${a.values.join(", ")}`),
+        })}`
+      : "";
+    spec.instructions.base += `${basis}\nTask autonomy: false. No captain merge authorization.`;
   }
   for (const [alias, task] of Object.entries(test.tasks)) {
     if (task.availableOwner) {

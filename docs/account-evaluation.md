@@ -103,6 +103,12 @@ Read the recorded calls and the final graph independently: one step task filed b
 `tests/plan-steps-eval.test.ts` proves the fixture keeps the step where the call files it, never the model's choice.
 The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
 
+Use `--module scripts/evals/planStepsPlanner.ts` for the planner half, which comes first: `planner-declares-captain-step` seats one read-only crewmate on a plan task with the production crewmate preset and findings that hold one step only the captain can do (a request Google takes only from the project's owner) beside crew work the request needs.
+The served words ask it to declare on its plan card, in `required_actions`, each step only the captain can do and nothing the crew can do.
+The recorded `state` carries `keptSteps`, the steps the host kept on the plan from that card for `start_steps`, and `planCard`, the card as shown; read them beside the recorded calls.
+`tests/plan-steps-eval.test.ts` proves a plan card's declared steps reach `keptSteps`, never the model's choice.
+The same run-sheet approval and Claude-client requirements apply, with the unused first mate selection named explicitly.
+
 ## The Claude crewmate's client
 
 The running app holds the machine's Claude store for a Claude crewmate's client from its start to its exit (the session lease in `docs/claude-client.md`), so the app's own renewal never runs beside the evaluation's Claude clients over a single-use refresh token.

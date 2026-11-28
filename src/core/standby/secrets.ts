@@ -243,7 +243,11 @@ export class StandbySecrets {
       )
       .digest("hex");
     const current = readSealedSecrets(userData);
-    if (current?.made === made && current.source === state.home) return;
+    if (current?.made === made && current.source === state.home) {
+      // A file sealed before the marker existed has none beside it, though it is this home's own.
+      writeSealedHere(userData, current);
+      return;
+    }
     const at = this.now();
     const sealed = await secrets.sealForStandbys(
       (files, home): SealedSecrets => ({
@@ -282,7 +286,10 @@ export class StandbySecrets {
     const sealed = readSealedSecrets(userData);
     if (!sealed) return;
     const state = await secrets.sealedState();
-    if (state?.home === sealed.source) return;
+    if (state?.home === sealed.source) {
+      writeSealedHere(userData, sealed);
+      return;
+    }
     const held = await readStandbyLock(custody);
     // Its own store locked or refusing: the lock may open them later.
     if (held === "unavailable") {

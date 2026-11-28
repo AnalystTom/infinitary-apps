@@ -36,6 +36,7 @@ import {
   makeLock,
   readSealedSecrets,
   readStandbyLocks,
+  SEALED_HERE_FILE,
   sealedFor,
   writeStandbyLocks,
 } from "../standby/sealedSecrets";
@@ -1637,6 +1638,48 @@ describe("Secrets crossing in a move", () => {
     expect(restarted.cards).toEqual([]);
     again.dispose();
   });
+
+  it.each(["seal", "adopt"] as const)(
+    "raises no waiting card on a locked home whose own file for the copies predates its marker, once it has run open (%s)",
+    async (step) => {
+      const { lock, to, outgoing, progress } = await secretsMove();
+      await outgoing.start("mini");
+      expect(await finished(progress)).toMatchObject({ stage: "moved" });
+      const custody = disposableCustody();
+      const standbys = (secrets: ReturnType<typeof secretsAt>) =>
+        new StandbySecrets({
+          userData: to.homeData,
+          secrets: secrets.settings,
+          ownLock: lock,
+          speaks: () => true,
+          ask: async () => {
+            throw new Error("out of reach");
+          },
+          listed: () => ["studio"],
+          changed: () => {},
+          log: () => {},
+        });
+      const home = standbys(secretsAt(join(to.homeData, "secrets"), custody));
+      await home.adopt();
+      writeStandbyLocks(to.homeData, {
+        locks: [{ device: "studio", key: makeLock().publicKey, at: 1 }],
+      });
+      await home.seal();
+      home.dispose();
+      // A version before the marker sealed this file: it left no marker beside it.
+      rmSync(join(to.homeData, SEALED_HERE_FILE));
+      const open = standbys(secretsAt(join(to.homeData, "secrets"), custody));
+      await open[step]();
+      open.dispose();
+      custody.state = "locked";
+      lock.state = "locked";
+      const restarted = secretsAt(join(to.homeData, "secrets"), custody);
+      const again = standbys(restarted);
+      await again.adopt();
+      expect(restarted.cards).toEqual([]);
+      again.dispose();
+    },
+  );
 
   it("says before the move that the first mate there asks which Secrets to use, where it keeps its own", async () => {
     const { to, outgoing } = await secretsMove();

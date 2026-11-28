@@ -77,6 +77,9 @@ async function plannerWithPlanCard() {
 }
 
 describe("a plan's steps for the captain", () => {
+  const endFirstmateTurn = (h: Awaited<ReturnType<typeof plannerWithPlanCard>>) =>
+    h.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+
   it("are kept on the plan and start nothing until the first mate starts them, then each is its own task with its own card, once", async () => {
     const h = await plannerWithPlanCard();
     expect(h.tasks.get(h.taskId)?.delivery?.requiredActionOffer?.actions).toEqual([GOOGLE_REQUEST]);
@@ -94,7 +97,7 @@ describe("a plan's steps for the captain", () => {
     expect(started.steps.map((step) => step.title)).toEqual([GOOGLE_REQUEST.title]);
     const [step] = started.steps;
     expect(step).toMatchObject({ kind: "operation", status: "open" });
-    await h.supervisor.watch.sweepGates(Date.now());
+    endFirstmateTurn(h);
     const card = h.cardStore.listOpen().find((shown) => shown.taskId === step?.id);
     expect(card?.title).toBe(GOOGLE_REQUEST.title);
 
@@ -137,7 +140,7 @@ describe("a plan's steps for the captain", () => {
     const started = h.supervisor.startPlanSteps(h.taskId);
     const step = "steps" in started ? started.steps[0] : undefined;
     if (!step) throw new Error("the plan's step filed no task");
-    await h.supervisor.watch.sweepGates(Date.now());
+    endFirstmateTurn(h);
     const before = h.cardStore.listOpen().find((shown) => shown.taskId === step.id);
     expect(before?.body).not.toContain("waits on this step");
 
@@ -157,14 +160,41 @@ describe("a plan's steps for the captain", () => {
 
   // The captain's answer to the review: a step's card is held until the crew finishes the
   // work it needs, so planned work starts at the right moment, never before it can be done.
-  it("hold a step's card until the part it needs is done, through a second start_steps", async () => {
+  it("hold a step's card until the first mate's turn ends and the part it needs is done", async () => {
     const h = await plannerWithPlanCard();
     h.supervisor.cardActions.act(h.plan.id, "build");
     await tick();
     const started = h.supervisor.startPlanSteps(h.taskId);
     const step = "steps" in started ? started.steps[0] : undefined;
     if (!step) throw new Error("the plan's step filed no task");
+    const stepCard = () => h.cardStore.listOpen().find((shown) => shown.taskId === step.id);
     await h.supervisor.watch.sweepGates(Date.now());
+    expect(stepCard()).toBeUndefined();
+
+    const page = seedTask(h.tasks, {
+      id: "privacy-page",
+      title: "Publish the privacy page",
+      status: "queued",
+    });
+    h.tasks.graph.link(page.id, step.id, "blocks", "firstmate");
+    endFirstmateTurn(h);
+    await h.supervisor.watch.sweepGates(Date.now());
+    expect(stepCard()).toBeUndefined();
+
+    h.tasks.close(page.id, { status: "done", reason: "merged", actor: "host" });
+    await h.supervisor.watch.sweepGates(Date.now());
+    expect(stepCard()?.title).toBe(GOOGLE_REQUEST.title);
+  });
+
+  // The same answer: a step already shown when a later turn links work it needs comes down.
+  it("take down a shown step's card for work linked later, through a second start_steps", async () => {
+    const h = await plannerWithPlanCard();
+    h.supervisor.cardActions.act(h.plan.id, "build");
+    await tick();
+    const started = h.supervisor.startPlanSteps(h.taskId);
+    const step = "steps" in started ? started.steps[0] : undefined;
+    if (!step) throw new Error("the plan's step filed no task");
+    endFirstmateTurn(h);
     const stepCard = () => h.cardStore.listOpen().find((shown) => shown.taskId === step.id);
     expect(stepCard()?.title).toBe(GOOGLE_REQUEST.title);
 
@@ -188,6 +218,7 @@ describe("a plan's steps for the captain", () => {
       },
       true,
     );
+    endFirstmateTurn(h);
     await h.supervisor.watch.sweepGates(Date.now());
     expect(h.tasks.graph.blockers(step.id).map((row) => row.id)).toEqual([page.id]);
     expect(stepCard()).toBeUndefined();

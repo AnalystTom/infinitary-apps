@@ -986,11 +986,12 @@ export class CrewSupervisor {
 
   /**
    * The first mate's start of an approved plan's steps for the captain
-   * (`startPlanSteps`); each step's card goes up once what it waits on is done.
+   * (`startPlanSteps`); each step's card goes up at the end of the first
+   * mate's turn, once what it waits on is done.
    */
   startPlanSteps(planId: string): ReturnType<typeof startPlanSteps> {
     const started = startPlanSteps(this.options.tasks, planId);
-    if ("steps" in started) void this.watch.sweepGates(this.now());
+    if ("steps" in started) this.cards.holdStepsForTurn(started.steps.map((step) => step.id));
     return started;
   }
 

@@ -14768,7 +14768,13 @@ ${events}` : prompt;
      * that batch's branch: while that batch is open nothing else is asked,
      * since the rebuilt version goes in line behind it.
      */
-    rebuild: object({ head: string(), branch: string() }).optional()
+    rebuild: object({ head: string(), branch: string() }).optional(),
+    /**
+     * An outside pull request left out because the project stopped allowing
+     * merge commits: no batch carries it, so it has no batch check, and its
+     * kept approval merges it alone (docs/forge.md, "An outside pull request in a batch").
+     */
+    alone: literal(true).optional()
   });
   const mergeWaysSchema = object({
     squash: boolean(),

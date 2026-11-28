@@ -121,6 +121,8 @@ export type Combined = {
      * answers it (docs/forge.md, "A change rebuilt on an open batch").
      */
     clash?: true;
+    /** An outside pull request left out once merge commits are not allowed (`BatchLeftOut.alone`). */
+    alone?: true;
   }[];
   /**
    * The changes built on another change's approved version (`after`) whose
@@ -552,8 +554,9 @@ async function combineOutside(
   members: readonly BatchMember[],
   change: BatchChange,
   fetchRef: (from: string, to: string) => Promise<unknown>,
-): Promise<{ commit: string } | { reason: string; ahead?: string }> {
-  if (input.mergeCommits === false) return { reason: LEFT_OUT_WORDS.outsideNoMergeCommit };
+): Promise<{ commit: string } | { reason: string; ahead?: string; alone?: true }> {
+  if (input.mergeCommits === false)
+    return { reason: LEFT_OUT_WORDS.outsideNoMergeCommit, alone: true };
   const fetched =
     change.number === undefined
       ? null

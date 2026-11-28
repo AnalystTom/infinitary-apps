@@ -447,7 +447,12 @@ export class ChangeChecks {
     const fact: BatchCheckFact = {
       head,
       ...(status
-        ? { kind: status.kind, words: status.words, ...(status.link ? { link: status.link } : {}) }
+        ? {
+            kind: status.kind,
+            words: status.words,
+            ...(status.link ? { link: status.link } : {}),
+            ...(status.leftOut ? { leftOut: true as const } : {}),
+          }
         : {}),
       ...(sentBack.length ? { sentBack } : {}),
     };
@@ -913,10 +918,6 @@ export class ChangeChecks {
 
   /** An unread observation survives a restart until it reaches the crew's durable inbox. */
   /**
-   * What the check watch's wake says about a change still waiting in this
-   * person's batch: undefined for any other change, or once its batch failed.
-   */
-  /**
    * The project whose batch carries this branch's version: the task's own
    * branch, or an outside pull request the task reviewed whose click puts it
    * in line (docs/forge.md, "An outside pull request in a batch"), so the
@@ -932,6 +933,10 @@ export class ChangeChecks {
     return branch === record.branch ? this.context.ownBatch(record.id) : undefined;
   }
 
+  /**
+   * What the check watch's wake says about a change still waiting in this
+   * person's batch: undefined for any other change, or once its batch failed.
+   */
   private batchWake(
     batched: RepoView | undefined,
     taskId: string,

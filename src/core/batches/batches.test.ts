@@ -536,7 +536,10 @@ describe("merging a batch of several", () => {
     expect(home.place(outside)).toMatchObject({
       state: "left-out",
       reason: LEFT_OUT_WORDS.outsideNoMergeCommit,
+      alone: true,
     });
+    // No batch carries it now, so its reading has no failed batch check to stop its merge alone.
+    expect(home.batches.status(REPO, outside.taskId, outside.head)).toBeUndefined();
     expect(home.heard.settled).toContainEqual(["t-export"]);
     expect(home.members()).toEqual(["t-parser"]);
   });

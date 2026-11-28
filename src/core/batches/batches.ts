@@ -313,7 +313,8 @@ export class Batches {
   /** A change's place as its batch check says it; undefined when it has none at that version. */
   status(repoId: string, taskId: string, head: string): BatchStatus | undefined {
     const place = this.standing(repoId, taskId, head);
-    if (!place) return undefined;
+    // No batch carries an outside pull request that merges alone, so it has no batch check.
+    if (!place || (place.state === "left-out" && place.alone)) return undefined;
     // In line while the project's batch gap runs: it says when the next batch starts.
     const record = this.record(repoId);
     const next =

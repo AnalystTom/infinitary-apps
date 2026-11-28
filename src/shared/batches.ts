@@ -275,6 +275,12 @@ export const batchLeftOutSchema = z.object({
    * since the rebuilt version goes in line behind it.
    */
   rebuild: z.object({ head: z.string(), branch: z.string() }).optional(),
+  /**
+   * An outside pull request left out because the project stopped allowing
+   * merge commits: no batch carries it, so it has no batch check, and its
+   * kept approval merges it alone (docs/forge.md, "An outside pull request in a batch").
+   */
+  alone: z.literal(true).optional(),
 });
 export type BatchLeftOut = z.infer<typeof batchLeftOutSchema>;
 
@@ -442,6 +448,8 @@ export type BatchStatus = {
   words: string;
   /** The batch's pull request. */
   link?: string;
+  /** Left out of its batch: a failed kind that asks for no repair of the change's own code. */
+  leftOut?: true;
 };
 
 /**
@@ -465,6 +473,7 @@ export type BatchCheckFact = {
   kind?: BatchStatus["kind"];
   words?: string;
   link?: string;
+  leftOut?: true;
   /**
    * Every time the task's change was sent back from its batch, at any
    * version, oldest first: a version not in line yet carries them too.

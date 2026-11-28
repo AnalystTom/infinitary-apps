@@ -1,4 +1,4 @@
-import { BATCH_CHECK, BATCH_STATUS_WORDS } from "@shared/batches";
+import { BATCH_CHECK, BATCH_STATUS_WORDS, EMPTY_BATCH_RECORD } from "@shared/batches";
 import type { MergeReview } from "@shared/mergeReview";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -8,7 +8,7 @@ import {
   openPull,
   publishedForkStory,
 } from "../../../tests/helpers/mergeReviewsHarness";
-import type { Batches } from "../batches/batches";
+import { Batches } from "../batches/batches";
 import { LEFT_OUT_WORDS } from "../batches/combine";
 import { ForgeError } from "../forge";
 import type { MergeGuard } from "./changeMerge";
@@ -119,6 +119,50 @@ describe("an outside pull request a batched project's click puts in line", () =>
     expect(enqueue.mock.calls[0]?.[1].body).toContain("The word is spelled correctly.");
     expect(approveChange.mock.calls).toEqual([[23, HEAD]]);
     expect(at.forge.calls.some((call) => call.startsWith("putIn"))).toBe(false);
+  });
+
+  // The plan: once the project stops allowing merge commits, the combine leaves the outside change
+  // out and its kept approval merges it alone - from the saved-story card too, whose reading
+  // carries the place the app's own batch status gives it.
+  it("merges alone from its saved-story card once its batch left it out because the project stopped allowing merge commits", async () => {
+    const place: { now: ReturnType<Batches["standing"]> } = { now: undefined };
+    const ways = { squash: true, rebase: true, merge: true };
+    const enqueue = vi.fn(
+      async (_repoId: string, _change: Parameters<Batches["enqueue"]>[1]) => {},
+    );
+    const record = {
+      standing: () => place.now,
+      record: () => EMPTY_BATCH_RECORD,
+      options: { repos: { get: () => undefined }, now: () => 0 },
+    };
+    const batches = {
+      enqueue,
+      standing: () => place.now,
+      status: (repoId: string, taskId: string, head: string) =>
+        Batches.prototype.status.call(record as unknown as Batches, repoId, taskId, head),
+      sentBack: () => [],
+    } as unknown as Batches;
+    const approveChange = vi.fn(async (_number: number, _head: string) => {});
+    const { at, review } = await publishedForkStory(undefined, {
+      batches: () => batches,
+      before: (on) => {
+        on.repos.configure(on.task.repoId as string, { delivery: "queue-pr" });
+        Object.assign(on.forge, { mergeWays: async () => ways, approveChange });
+      },
+    });
+    const guard: MergeGuard = {
+      head: review.headSha,
+      prNumber: review.number,
+      unattended: false,
+      beforeDispatch: () => undefined,
+    };
+    expect(await at.service.merges.merge(at.task.id, guard)).toMatchObject({ stop: "queue" });
+    ways.merge = false;
+    place.now = { state: "left-out", reason: LEFT_OUT_WORDS.outsideNoMergeCommit, alone: true };
+    const merged = await at.service.merges.merge(at.task.id, guard);
+    expect(merged, merged.text).toMatchObject({ ok: true });
+    expect(at.forge.calls.filter((call) => call.startsWith("putIn"))).toHaveLength(1);
+    expect(enqueue).toHaveBeenCalledTimes(1);
   });
 
   // The last looks before a public approving review: a hold or new captain words that arrive
@@ -250,7 +294,7 @@ describe("an outside pull request a batched project's click puts in line", () =>
     await at.service.checkTool.checkForCrew(at.task.id, { pull: 23 });
     const review = at.reviews().find((item) => !item.skips) as MergeReview;
     ways.merge = false;
-    place.now = { state: "left-out", reason: LEFT_OUT_WORDS.outsideNoMergeCommit };
+    place.now = { state: "left-out", reason: LEFT_OUT_WORDS.outsideNoMergeCommit, alone: true };
     const merged = await at.service.reviews.mergeReview(at.task.id, review.id, guard);
     expect(merged, merged.text).toMatchObject({ ok: true });
     expect(at.forge.calls.filter((call) => call.startsWith("putIn"))).toEqual([

@@ -850,7 +850,7 @@ export class ChangeMerge {
    * version (docs/forge.md, "An outside pull request in a batch"): merged
    * with the batch; waiting, left out,
    * sent back or failed, as a change of the person's own reads it. Undefined
-   * while it has no place there. A merged one that still reads open at a
+   * while it has no place there or merges alone. A merged one that still reads open at a
    * newer version had a push from its author after the batch took it: that
    * version needs a new review and click, told in the answer and on the
    * task's merge line.
@@ -866,10 +866,8 @@ export class ChangeMerge {
     if (!repo || !batches || "said" in located) return undefined;
     const { forge } = located;
     const place = batches.standing(repo.id, taskId, guard.head);
-    // Left out once the project stopped allowing merge commits: it no longer joins a batch,
-    // and the kept approval merges it alone.
-    if (place?.state === "left-out" && forge.mergeWays && !(await forge.mergeWays()).merge)
-      return undefined;
+    // Left out once the project stopped allowing merge commits: the kept approval merges it alone.
+    if (place?.state === "left-out" && place.alone) return undefined;
     const placed = batchPlaceAttempt(forge, place, guard);
     if (!placed?.ok || !forge.pull) return placed;
     const pull = await forge.pull(review.number).catch(() => undefined);

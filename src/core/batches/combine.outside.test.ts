@@ -174,7 +174,7 @@ describe("an outside pull request in a batch", () => {
 
     expect(result.members).toEqual([]);
     expect(result.leftOut).toEqual([
-      { change: outside.change, reason: LEFT_OUT_WORDS.outsideNoMergeCommit },
+      { change: outside.change, reason: LEFT_OUT_WORDS.outsideNoMergeCommit, alone: true },
     ]);
   });
 

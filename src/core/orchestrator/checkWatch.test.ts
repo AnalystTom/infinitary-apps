@@ -1,6 +1,7 @@
 import { BATCH_STATUS_WORDS } from "@shared/batches";
 import { describe, expect, it } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { LEFT_OUT_WORDS } from "../batches/combine";
 import { openInMemoryDatabase } from "../storage/db";
 import { InboxStore } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
@@ -16,7 +17,12 @@ import {
   type WatchedReading,
 } from "./checkWatch";
 import { BATCH_SENT_BACK_WORDS } from "./deliveryWakes";
-import { COVERED_BATCH_STEP, coveredNextStep, keptApprovalLine } from "./mergeAuthorization";
+import {
+  COVERED_BATCH_STEP,
+  COVERED_OUTSIDE_LEFT_OUT_STEP,
+  coveredNextStep,
+  keptApprovalLine,
+} from "./mergeAuthorization";
 import { renderWake, type TypedWake } from "./wakes";
 
 /**
@@ -564,13 +570,12 @@ describe("CheckWatcher at a version the captain's approval covers (INF-4018)", (
     expect(kept).toEqual([]);
   });
 
-  // Intent: INF-7279's approved plan, "If a batch is held because of the outside change's own
-  // code, the change goes back to its review task. That task shows a changes-requested reply on a
-  // card and sends it only on the captain's click" - a failed batch of one included.
-  it("wakes a reviewed outside pull request's task on its failed batch with the reply to its author, not a repair of its own", async () => {
-    const { tasks, answer, at, steers } = setup();
-    approve(tasks);
-    seedDelivery(tasks, "t1", {
+  // A reviewed outside pull request its click put in line (docs/forge.md, "An outside pull
+  // request in a batch"), with the batch check its last reading kept.
+  function outsideInBatch(queueStatus: { kind: "failed"; words: string; leftOut?: true }) {
+    const watched = setup();
+    approve(watched.tasks);
+    seedDelivery(watched.tasks, "t1", {
       checkTarget: {
         id: "review-7",
         kind: "github",
@@ -587,13 +592,9 @@ describe("CheckWatcher at a version the captain's approval covers (INF-4018)", (
         at: 1,
         batch: true,
       },
-      queueStatus: {
-        head: HEAD,
-        kind: "failed",
-        words: BATCH_STATUS_WORDS.failed(["typecheck-lint-build"]),
-      },
+      queueStatus: { head: HEAD, ...queueStatus },
     });
-    answer({
+    watched.answer({
       kind: "finished",
       head: HEAD,
       change: "PR #7",
@@ -602,11 +603,37 @@ describe("CheckWatcher at a version the captain's approval covers (INF-4018)", (
         { name: "infinitary/queue", state: "failure" },
       ],
     });
+    return watched;
+  }
+
+  // Intent: INF-7279's approved plan, "If a batch is held because of the outside change's own
+  // code, the change goes back to its review task. That task shows a changes-requested reply on a
+  // card and sends it only on the captain's click" - a failed batch of one included.
+  it("wakes a reviewed outside pull request's task on its failed batch with the reply to its author, not a repair of its own", async () => {
+    const { at, steers } = outsideInBatch({
+      kind: "failed",
+      words: BATCH_STATUS_WORDS.failed(["typecheck-lint-build"]),
+    });
     await at(minutes(1));
     expect(steers).toHaveLength(1);
     const said = renderWake(steers[0]!);
     expect(said).toContain(BATCH_SENT_BACK_WORDS.outside);
     expect(said).not.toContain(COVERED_BATCH_STEP);
+  });
+
+  // The same plan keeps the changes-requested reply for a batch failing on the contributor's own
+  // code: one left out, here because their branch moved past the approved version, failed nothing.
+  it("asks the contributor for no changes when its batch left their pull request out", async () => {
+    const { at, steers } = outsideInBatch({
+      kind: "failed",
+      words: BATCH_STATUS_WORDS.leftOut(LEFT_OUT_WORDS.moved),
+      leftOut: true,
+    });
+    await at(minutes(1));
+    expect(steers).toHaveLength(1);
+    const said = renderWake(steers[0]!);
+    expect(said).toContain(COVERED_OUTSIDE_LEFT_OUT_STEP);
+    expect(said).not.toContain(BATCH_SENT_BACK_WORDS.outside);
   });
 
   // INF-4161: the pull request merged outside the app while the approval

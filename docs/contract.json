@@ -3280,6 +3280,10 @@
                           "head",
                           "branch"
                         ]
+                      },
+                      "alone": {
+                        "type": "boolean",
+                        "const": true
                       }
                     },
                     "required": [
@@ -4484,6 +4488,10 @@
                             "head",
                             "branch"
                           ]
+                        },
+                        "alone": {
+                          "type": "boolean",
+                          "const": true
                         }
                       },
                       "required": [
@@ -6036,6 +6044,10 @@
                         "head",
                         "branch"
                       ]
+                    },
+                    "alone": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [
@@ -13275,6 +13287,10 @@
                         "head",
                         "branch"
                       ]
+                    },
+                    "alone": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [

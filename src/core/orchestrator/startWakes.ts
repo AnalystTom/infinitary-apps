@@ -136,6 +136,16 @@ export type StartFacts =
       waits: (WakeKeyedTask & { closed: string })[];
     }
   | {
+      /**
+       * A plan the captain approved with its card's default choice, whose
+       * declared parts start_plan never filed once the first mate's turn on
+       * its close ended (docs/task-graph.md, "An approved plan's chain").
+       */
+      kind: "plan-unfiled";
+      task: WakeKeyedTask;
+      parts: string[];
+    }
+  | {
       /** The ask-first wake: a reasoning class no model can serve now. */
       kind: "reasoning-wait";
       task: WakeTask;
@@ -341,6 +351,9 @@ export const START_WORDS: KindWords<StartFacts> = {
     // i18n-exempt: a wake served to the first mate's model
     return `[fm-op] queued side-effect task ${facts.task.id} ${facts.task.key} "${facts.task.title}" stays unstarted: every task it waits on closed with nothing merged (${waits.join(", ")}), so nothing has shipped for its outside action to tell.`;
   },
+  "plan-unfiled": (facts) =>
+    // i18n-exempt: a wake served to the first mate's model
+    `[fm-op] the captain approved plan ${facts.task.key} "${facts.task.title}" with its card's default choice, and its declared parts (${facts.parts.join(", ")}) and steps were never filed. Call update_task start_plan on ${facts.task.key} now, with changes for any words the captain sent with the approval. If you already filed that work by hand, file nothing more and say so in your next turn's report.`,
   "reasoning-wait": (facts) => {
     const wait = facts.empty
       ? `no model is placed at ${facts.requested}, so no quota reset will start it; it waits until one is placed at ${facts.requested} in Settings → Intelligence → Models`
@@ -383,5 +396,20 @@ export function nothingMergedWake(
       .map((wait) => wait.id)
       .toSorted()
       .join(",")}`,
+  };
+}
+
+/** The one reminder for an approved plan whose chain was never filed. */
+export function planUnfiledWake(
+  record: Pick<TaskRecord, "id" | "key" | "title">,
+  parts: readonly string[],
+): TypedWake & { once: string } {
+  return {
+    facts: {
+      kind: "plan-unfiled",
+      task: { id: record.id, key: record.key || record.id, title: record.title },
+      parts: [...parts],
+    },
+    once: `plan-unfiled:${record.id}`,
   };
 }

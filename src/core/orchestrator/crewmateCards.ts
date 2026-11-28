@@ -67,6 +67,7 @@ import { currentChange } from "../storage/changeProjection";
 import type { CardRefusal, CompletionOffer, TaskRecord } from "../storage/taskRecords";
 import { keptYeses } from "../tasks/alreadyAllowed";
 import { recordValidation as checkValidationTransition } from "../tasks/liveValidation";
+import { planChainRefusal, splitPlanDeclaration } from "../tasks/planChain";
 import { keepPlanSteps } from "../tasks/planSteps";
 import { TaskService } from "../tasks/taskService";
 import { followBase } from "./baseFollow";
@@ -798,7 +799,26 @@ export class CrewmateCards {
         "shape",
         "required_actions is missing",
       );
-    if (input.requiredActions !== undefined)
+    if (input.planParts !== undefined) {
+      if (!this.isAnswerTask(task.id))
+        throw new CardRefusedError(
+          "Card refused: parts are for an answer task's plan card, whose approval files them. File work you found with file_followup instead.",
+          "shape",
+          "parts on a task that is not an answer",
+        );
+      const steps = input.requiredActions ?? [];
+      const split = splitPlanDeclaration(input.planParts, steps);
+      const refusal = planChainRefusal(
+        this.options,
+        task.id,
+        input.planParts,
+        steps.map((step) => step.id),
+        split.chain.stepNeeds,
+      );
+      if (refusal) throw new CardRefusedError(`Card refused: ${refusal}`, "shape", refusal);
+      // A step's part prerequisites wait in the chain; the rest name existing tasks.
+      this.options.tasks.delivery.validateRequiredActions(task.id, split.actions);
+    } else if (input.requiredActions !== undefined)
       this.options.tasks.delivery.validateRequiredActions(task.id, input.requiredActions);
     // A merge the blocks rule would refuse on the click is refused here
     // instead: only Firstmate can clear the wait, so the card would be a
@@ -1052,7 +1072,10 @@ export class CrewmateCards {
         const shownCard = this.host.cards.get(id);
         if (appMerges && shownCard && this.mergeFromCard(task.id, id, declaredMerge))
           this.showMerging(task.id, shownCard);
-      } else keepPlanSteps(this.options.tasks, task.id, this.host.cards.get(id), card);
+      } else {
+        const declared = { requiredActions: card.requiredActions, planParts: input.planParts };
+        keepPlanSteps(this.options.tasks, task.id, this.host.cards.get(id), declared);
+      }
       const since =
         ownMerge || sinceSeen
           ? sinceSeenNotice({

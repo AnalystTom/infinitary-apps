@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  ANYTHING_ELSE_ANSWER,
   type Card,
   type CardMutation,
   isRoutineMergeCard,
@@ -9,6 +10,7 @@ import {
 } from "@shared/cards";
 import type { ChangeReceipt } from "@shared/change";
 import { readyPresentation } from "@shared/changePresentation";
+import type { PlanChange } from "@shared/planParts";
 import { isRepairAssessment } from "@shared/checkRepair";
 import { waitingForMaintainers } from "@shared/contributions";
 import type { CrewSpeed } from "@shared/crewSpeed";
@@ -38,7 +40,7 @@ import type { DuplicateResult } from "../storage/cardStore";
 import { currentChange, currentReceipt, mergingClose } from "../storage/changeProjection";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { CompletionOffer, TaskRecord } from "../storage/taskRecords";
-import { startPlanSteps } from "../tasks/planSteps";
+import { type StartedPlan, startPlan } from "../tasks/planChain";
 import { carryOnWords } from "../tasks/recordActivity";
 import { TaskService } from "../tasks/taskService";
 import { type AskEnding, askEndingOf } from "./askEnding";
@@ -89,6 +91,7 @@ import { contributionStatusLine, hasMergeLine, receiptMergedLine } from "./settl
 import { CrewStarts } from "./starts";
 import { TaskMoves } from "./taskMoves";
 import { TaskPlacement } from "./taskPlacement";
+import { planUnfiledWake } from "./startWakes";
 import type { TypedWake } from "./wakes";
 import { WorkPostures } from "./workPosture";
 import { deliverableOf, taskContributesUpstream } from "./workShape";
@@ -764,6 +767,7 @@ export class CrewSupervisor {
       heldOnItsLevel: (record) => this.starts.reasoning.heldOnItsLevel(record),
       wakeDeadGate: (record, dead) => this.starts.wakeDeadGate(record, dead),
       closeUnhandled: (taskId) => this.intake.closeUnhandled(taskId),
+      remindUnfiledPlans: () => this.remindUnfiledPlans(),
       completeContainers: () => this.intake.completeContainers(),
       broadcastCrewCounts: () => this.facts.broadcastCrewCounts(),
       putOff: (taskId) => this.cards.putOffs.witness(taskId),
@@ -985,14 +989,76 @@ export class CrewSupervisor {
   }
 
   /**
-   * The first mate's start of an approved plan's steps for the captain
-   * (`startPlanSteps`); each step's card goes up at the end of the first
-   * mate's turn, once what it waits on is done.
+   * The first mate's start of an approved plan (`startPlan`): its parts and
+   * steps for the captain, filed in one write with the changes the words
+   * sent with the approval make. The captain's answers on the plan's card
+   * decide its conditional parts and its careful ones. Each step's card goes
+   * up at the end of the first mate's turn, once what it waits on is done,
+   * and one sweep starts each part nothing holds.
    */
-  startPlanSteps(planId: string): ReturnType<typeof startPlanSteps> {
-    const started = startPlanSteps(this.options.tasks, planId);
-    if ("steps" in started) this.cards.holdStepsForTurn(started.steps.map((step) => step.id));
+  startPlan(
+    planId: string,
+    input: { changes?: PlanChange[]; careful?: string[] } = {},
+  ): StartedPlan | { refused: string } {
+    const offer = this.options.tasks.get(planId)?.delivery?.requiredActionOffer;
+    const answers = offer
+      ? (this.cards.newestResolutionForTask(planId, offer.cardId)?.answers ?? [])
+      : [];
+    const started = startPlan(
+      {
+        tasks: this.options.tasks,
+        repos: this.options.repos,
+        file: (filing) => this.intake.plan(filing, undefined, true),
+      },
+      planId,
+      { changes: input.changes ?? [], answers, ...(input.careful ? { careful: input.careful } : {}) },
+    );
+    if ("refused" in started || started.again) return started;
+    this.cards.holdStepsForTurn(
+      started.filed.flatMap((entry) => (entry.kind === "step" ? [entry.task.id] : [])),
+    );
+    this.intake.announcePlanned(
+      started.filed.flatMap((entry) => (entry.kind === "part" ? [entry.task] : [])),
+    );
+    void this.watch.sweepGates(this.now());
     return started;
+  }
+
+  /**
+   * The one reminder for an approved plan whose chain start_plan never
+   * filed (docs/task-graph.md, "An approved plan's chain"): only after a
+   * default-choice approval with no words sent beside it, since any other
+   * choice or words are the first mate's to read, and only once its turn on
+   * the plan's close has ended, since that turn is where it files.
+   */
+  remindUnfiledPlans(): void {
+    for (const plan of this.options.tasks.listUnfiledPlans()) {
+      const offer = plan.delivery?.requiredActionOffer;
+      const chain = offer?.chain;
+      if (!offer || !chain || this.intake.closeUnhandled(plan.id)) continue;
+      const resolution = this.cards.newestResolutionForTask(plan.id, offer.cardId);
+      const actions = resolution?.offer?.actions ?? resolution?.card.actions ?? [];
+      const approved =
+        resolution !== undefined &&
+        actions.find((action) => action.id === resolution.action)?.default === true &&
+        !(resolution.answers ?? []).some(
+          (answer) =>
+            answer.name === ANYTHING_ELSE_ANSWER &&
+            (Boolean(answer.written?.trim()) || answer.values.some((value) => value.trim())),
+        );
+      this.options.tasks.delivery.recordPermissionRecords(plan.id, {
+        requiredActionOffer: { ...offer, chain: { ...chain, remindedAt: this.now() } },
+      });
+      if (approved)
+        this.hooks.notifyOp(
+          planUnfiledWake(
+            plan,
+            chain.parts.map((part) => part.title),
+          ),
+          "agent",
+          plan.id,
+        );
+    }
   }
 
   declareStandaloneRequiredActions(input: EmittedCardInput, cardId: string): void {

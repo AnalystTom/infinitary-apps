@@ -263,6 +263,21 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         '[fm-op] queued side-effect task b9299a73 INF-2697 "Tell issue #78 how it ended" stays unstarted: every task it waits on closed with nothing merged (INF-2695 "Reproduce issue #78" (answered), INF-2696 "Restructure the wakes file" (done)), so nothing has shipped for its outside action to tell.',
     },
   ],
+  "plan-unfiled": [
+    {
+      // The approved plan's chain: a missed start_plan call after a default-choice approval wakes the first mate once.
+      name: "its one wording",
+      wake: {
+        facts: {
+          kind: "plan-unfiled",
+          task: { id: "b9299a73", key: "INF-2697", title: "Plan the phone checks" },
+          parts: ["Fix the shared test helper", "Run the checks on both projects"],
+        },
+      },
+      words:
+        '[fm-op] the captain approved plan INF-2697 "Plan the phone checks" with its card\'s default choice, and its declared parts (Fix the shared test helper, Run the checks on both projects) and steps were never filed. Call update_task start_plan on INF-2697 now, with changes for any words the captain sent with the approval. If you already filed that work by hand, file nothing more and say so in your next turn\'s report.',
+    },
+  ],
   "reasoning-wait": [
     {
       name: "a class no model sits in",

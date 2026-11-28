@@ -4,7 +4,7 @@
  * the right dependency chain setup?"; docs/required-actions.md, "A plan's
  * steps"). The plan card declares each step only the captain can do; the
  * plan keeps it and starts nothing, whatever the captain chose, and the first
- * mate's start_steps makes each its own task with its own card, once.
+ * mate's start_plan makes each its own task with its own card, once.
  */
 import type { RequiredAction } from "@shared/requiredActions";
 import { describe, expect, it } from "vitest";
@@ -16,9 +16,12 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { firstmateSeat } from "../../../tests/helpers/firstmateTools";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { EMIT_CARD_TOOL } from "../pi/cardTool";
 import type { BoundTool } from "../session/tools";
 import { bindTool } from "../session/tools";
+import type { StartedPlan } from "../tasks/planChain";
 import { seedTask } from "../tasks/seedTask";
 import type { CrewmateSpec } from "./crewSession";
 
@@ -36,8 +39,10 @@ const GOOGLE_REQUEST: RequiredAction = {
   completion: { kind: "manual", label: "I submitted it" },
 };
 
-/** A read-only planner whose plan card is up. */
-async function plannerWithPlanCard() {
+/** A read-only planner whose plan card is up, declaring what `first` names. */
+async function plannerWithPlanCard(
+  first: Record<string, unknown> = { required_actions: [GOOGLE_REQUEST] },
+) {
   const crewmate = fakeCrewmate();
   const h = setup(crewmate, {
     classifier: {
@@ -66,14 +71,20 @@ async function plannerWithPlanCard() {
       ],
       ...fields,
     } as never);
-  await planCard({ required_actions: [GOOGLE_REQUEST] });
+  await planCard(first);
   crewmate.emit({ type: "turn_end", taskId });
   crewmate.finishPrompt();
   await tick();
   const plan = h.cardStore.listOpen().find((card) => card.taskId === taskId);
   if (!plan) throw new Error("the plan card is not up");
   const steps = () => h.tasks.list().filter((row) => row.delivery?.captainAction);
-  return { ...h, taskId, plan, steps, planCard };
+  return { ...h, crewmate, taskId, plan, steps, planCard };
+}
+
+/** The step tasks one start_plan call answered. */
+function stepsOf(started: StartedPlan | { refused: string }) {
+  if ("refused" in started) throw new Error(started.refused);
+  return started.filed.flatMap((entry) => (entry.kind === "step" ? [entry.task] : []));
 }
 
 describe("a plan's steps for the captain", () => {
@@ -92,18 +103,18 @@ describe("a plan's steps for the captain", () => {
     expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "answered" });
     expect(h.steps()).toEqual([]);
 
-    const started = h.supervisor.startPlanSteps(h.taskId);
-    if (!("steps" in started)) throw new Error(started.refused);
-    expect(started.steps.map((step) => step.title)).toEqual([GOOGLE_REQUEST.title]);
-    const [step] = started.steps;
+    const steps = stepsOf(h.supervisor.startPlan(h.taskId));
+    expect(steps.map((step) => step.title)).toEqual([GOOGLE_REQUEST.title]);
+    const [step] = steps;
     expect(step).toMatchObject({ kind: "operation", status: "open" });
     endFirstmateTurn(h);
     const card = h.cardStore.listOpen().find((shown) => shown.taskId === step?.id);
     expect(card?.title).toBe(GOOGLE_REQUEST.title);
 
     // A second call answers the same step and files nothing new.
-    const again = h.supervisor.startPlanSteps(h.taskId);
-    expect("steps" in again && again.steps.map((row) => row.id)).toEqual([step?.id]);
+    const again = h.supervisor.startPlan(h.taskId);
+    expect("again" in again && again.again).toBe(true);
+    expect(stepsOf(again).map((row) => row.id)).toEqual([step?.id]);
     expect(h.steps()).toHaveLength(1);
   });
 
@@ -129,7 +140,7 @@ describe("a plan's steps for the captain", () => {
     expect(h.tasks.get(h.taskId)?.delivery?.requiredActionOffer).toBeUndefined();
     h.supervisor.cardActions.act(h.plan.id, "build");
     await tick();
-    expect(h.supervisor.startPlanSteps(h.taskId)).toEqual({ refused: "no-steps" });
+    expect(h.supervisor.startPlan(h.taskId)).toEqual({ refused: "no-chain" });
     expect(h.steps()).toEqual([]);
   });
 
@@ -137,8 +148,7 @@ describe("a plan's steps for the captain", () => {
     const h = await plannerWithPlanCard();
     h.supervisor.cardActions.act(h.plan.id, "build");
     await tick();
-    const started = h.supervisor.startPlanSteps(h.taskId);
-    const step = "steps" in started ? started.steps[0] : undefined;
+    const step = stepsOf(h.supervisor.startPlan(h.taskId))[0];
     if (!step) throw new Error("the plan's step filed no task");
     endFirstmateTurn(h);
     const before = h.cardStore.listOpen().find((shown) => shown.taskId === step.id);
@@ -164,8 +174,7 @@ describe("a plan's steps for the captain", () => {
     const h = await plannerWithPlanCard();
     h.supervisor.cardActions.act(h.plan.id, "build");
     await tick();
-    const started = h.supervisor.startPlanSteps(h.taskId);
-    const step = "steps" in started ? started.steps[0] : undefined;
+    const step = stepsOf(h.supervisor.startPlan(h.taskId))[0];
     if (!step) throw new Error("the plan's step filed no task");
     const stepCard = () => h.cardStore.listOpen().find((shown) => shown.taskId === step.id);
     await h.supervisor.watch.sweepGates(Date.now());
@@ -187,12 +196,11 @@ describe("a plan's steps for the captain", () => {
   });
 
   // The same answer: a step already shown when a later turn links work it needs comes down.
-  it("take down a shown step's card for work linked later, through a second start_steps", async () => {
+  it("take down a shown step's card for work linked later, through a second start_plan", async () => {
     const h = await plannerWithPlanCard();
     h.supervisor.cardActions.act(h.plan.id, "build");
     await tick();
-    const started = h.supervisor.startPlanSteps(h.taskId);
-    const step = "steps" in started ? started.steps[0] : undefined;
+    const step = stepsOf(h.supervisor.startPlan(h.taskId))[0];
     if (!step) throw new Error("the plan's step filed no task");
     endFirstmateTurn(h);
     const stepCard = () => h.cardStore.listOpen().find((shown) => shown.taskId === step.id);
@@ -207,7 +215,7 @@ describe("a plan's steps for the captain", () => {
     await h.supervisor.watch.sweepGates(Date.now());
     expect(stepCard()).toBeUndefined();
 
-    h.supervisor.startPlanSteps(h.taskId);
+    h.supervisor.startPlan(h.taskId);
     // A step activated again with changed words keeps the link the first mate made.
     h.tasks.delivery.declareRequiredActions(
       h.taskId,
@@ -229,7 +237,7 @@ describe("a plan's steps for the captain", () => {
   });
 });
 
-describe("the first mate's update_task start_steps", () => {
+describe("the first mate's update_task start_plan", () => {
   function toolOf(tools: BoundTool[], name: string): BoundTool {
     const tool = tools.find((candidate) => candidate.name === name);
     if (!tool) throw new Error(`the first mate has no ${name}`);
@@ -257,16 +265,320 @@ describe("the first mate's update_task start_steps", () => {
     });
     const updateTask = toolOf(tools, "update_task");
 
-    const { text } = await updateTask.run({ task: "gemini-plan", start_steps: true } as never);
+    const { text } = await updateTask.run({ task: "gemini-plan", start_plan: {} } as never);
     const step = tasks.list().find((row) => row.delivery?.captainAction);
-    expect(text).toContain(`${step?.key}: ${GOOGLE_REQUEST.title} (waiting on the captain)`);
+    expect(text).toContain(
+      `${step?.key} (google-request): ${GOOGLE_REQUEST.title} - its card shows when your turn ends`,
+    );
 
     // The first mate links the part a step needs as blocking the step itself.
     await updateTask.run({ task: step?.key, blocked_by: ["guard"] } as never);
     expect(tasks.graph.blockers(step?.id ?? "").map((row) => row.id)).toEqual(["guard"]);
 
-    const refused = await updateTask.run({ task: "guard", start_steps: true } as never);
-    expect(refused.text).toContain("declared no steps for the captain on a plan card");
+    const refused = await updateTask.run({ task: "guard", start_plan: {} } as never);
+    expect(refused.text).toContain("declared no parts or steps on a plan card");
     expect(tasks.list().filter((row) => row.delivery?.captainAction)).toHaveLength(1);
+  });
+});
+
+/**
+ * An approved plan's chain (INF-7341's approved plan, part 1: "this should be
+ * baked into the infinitary app logic, not written as direction"; docs/task-graph.md,
+ * "An approved plan's chain"). The plan card declares its parts and what each
+ * needs; one start_plan call files every part, step and link in one write.
+ * The parts are the Gemini sign-in plan's, paraphrased from a real one.
+ */
+describe("an approved plan's chain", () => {
+  const PRIVACY = {
+    id: "privacy-page",
+    title: "Publish the privacy page",
+    goal: "Publish the app's privacy page, which Google's verification request names.",
+    needs: [],
+  };
+  const GUARD = {
+    id: "guard",
+    title: "Add the sign-in guard",
+    goal: "Never offer a sign-in Google has not verified.",
+    needs: [],
+  };
+  const SIGN_IN = {
+    id: "sign-in",
+    title: "Add the Gemini sign-in",
+    goal: "Offer the Gemini sign-in once Google has verified the app.",
+    needs: [{ on: "google-request" }, { on: "guard", moment: "merged" }],
+  };
+  const STEP = { ...GOOGLE_REQUEST, prerequisites: ["privacy-page"] };
+  const CHAIN = { parts: [PRIVACY, GUARD, SIGN_IN], required_actions: [STEP] };
+
+  const byTitle = (h: { tasks: { list(): { title: string; id: string }[] } }, title: string) =>
+    h.tasks.list().find((row) => row.title === title);
+  const blockersOf = (h: Awaited<ReturnType<typeof plannerWithPlanCard>>, title: string) =>
+    h.tasks.graph.blockers(byTitle(h, title)?.id ?? "").map((row) => row.title);
+
+  it("files every part, step and link in one call, each waiting on exactly what it needs", async () => {
+    const h = await plannerWithPlanCard(CHAIN);
+    const before = h.tasks.list().length;
+    h.supervisor.cardActions.act(h.plan.id, "build");
+    await tick();
+    expect(h.tasks.list()).toHaveLength(before);
+
+    const started = h.supervisor.startPlan(h.taskId);
+    if ("refused" in started) throw new Error(started.refused);
+    expect(started.filed.map((entry) => [entry.id, entry.kind])).toEqual([
+      ["privacy-page", "part"],
+      ["guard", "part"],
+      ["sign-in", "part"],
+      ["google-request", "step"],
+    ]);
+    expect(h.tasks.list()).toHaveLength(before + 4);
+    expect(blockersOf(h, PRIVACY.title)).toEqual([]);
+    expect(blockersOf(h, GUARD.title)).toEqual([]);
+    expect(blockersOf(h, GOOGLE_REQUEST.title)).toEqual([PRIVACY.title]);
+    expect(blockersOf(h, SIGN_IN.title).toSorted()).toEqual(
+      [GOOGLE_REQUEST.title, GUARD.title].toSorted(),
+    );
+    const signIn = byTitle(h, SIGN_IN.title);
+    const record = h.tasks.get(signIn?.id ?? "");
+    expect(record).toMatchObject({
+      startPolicy: "when-ready",
+      shape: {
+        basis: h.taskId,
+        kind: "implement",
+        needs_merge: [h.tasks.get(byTitle(h, GUARD.title)?.id ?? "")?.key],
+      },
+    });
+    expect(record?.intent?.userWords).toBe(h.tasks.get(h.taskId)?.intent?.userWords);
+    expect(record?.intent?.constraints).toContainEqual(
+      expect.objectContaining({ kind: "free", text: expect.stringContaining("Part sign-in of") }),
+    );
+
+    // A second call files nothing new and answers the same tasks.
+    const again = h.supervisor.startPlan(h.taskId);
+    expect("again" in again && again.again).toBe(true);
+    expect(h.tasks.list()).toHaveLength(before + 4);
+  });
+
+  // The approved plan's picture of done: approving with "drop part 2" files only parts 1 and 3
+  // and the step, in one write, with no wait on part 2 left behind.
+  it("drops a part by the approval's words and hands its needs on, leaving no wait on it", async () => {
+    const h = await plannerWithPlanCard({
+      parts: [
+        {
+          id: "part-1",
+          title: "Keep each part's needs",
+          goal: "Plan cards declare parts.",
+          needs: [],
+        },
+        {
+          id: "part-2",
+          title: "Show the chain on the plan card",
+          goal: "Draw the chain.",
+          needs: [{ on: "part-1" }],
+        },
+        {
+          id: "part-3",
+          title: "Teach the planner the chain",
+          goal: "Served words.",
+          needs: [{ on: "part-2", moment: "merged" }],
+        },
+      ],
+      required_actions: [{ ...GOOGLE_REQUEST, prerequisites: ["part-2"] }],
+    });
+    h.supervisor.cardActions.act(h.plan.id, "build");
+    await tick();
+    const started = h.supervisor.startPlan(h.taskId, { changes: [{ id: "part-2", drop: true }] });
+    if ("refused" in started) throw new Error(started.refused);
+    expect(started.filed.map((entry) => entry.id)).toEqual(["part-1", "part-3", "google-request"]);
+    expect(started.left).toEqual([{ id: "part-2", why: "dropped by the approval's words" }]);
+    expect(byTitle(h, "Show the chain on the plan card")).toBeUndefined();
+    expect(blockersOf(h, "Teach the planner the chain")).toEqual(["Keep each part's needs"]);
+    expect(blockersOf(h, GOOGLE_REQUEST.title)).toEqual(["Keep each part's needs"]);
+    // The dropped part's merged moment carries on to the need it handed over.
+    const part1 = h.tasks.get(byTitle(h, "Keep each part's needs")?.id ?? "");
+    expect(
+      h.tasks.get(byTitle(h, "Teach the planner the chain")?.id ?? "")?.shape?.needs_merge,
+    ).toEqual([part1?.key]);
+  });
+
+  it("files nothing when a change leaves a cycle", async () => {
+    const h = await plannerWithPlanCard(CHAIN);
+    h.supervisor.cardActions.act(h.plan.id, "build");
+    await tick();
+    const before = h.tasks.list().length;
+    const refused = h.supervisor.startPlan(h.taskId, {
+      changes: [{ id: "guard", needs: [{ on: "sign-in", moment: "approved" }] }],
+    });
+    expect(refused).toEqual({ refused: expect.stringContaining("cycle") });
+    expect(h.tasks.list()).toHaveLength(before);
+    expect(h.tasks.get(h.taskId)?.delivery?.requiredActionOffer?.chain?.filed).toBeUndefined();
+  });
+
+  // INF-7341's own approval: a part only for one answer, and the careful answer naming parts.
+  it("files a part with a when only for its answer, include files it anyway, and careful parts are Careful", async () => {
+    const PHONE = {
+      id: "phone",
+      title: "Show the chain on the phone",
+      goal: "The phone draws the chain.",
+      when: { question: "show-chain", values: ["draw"] },
+      needs: [{ on: "guard" }],
+    };
+    const h = await plannerWithPlanCard({ parts: [GUARD, PHONE], required_actions: [] });
+    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+      answers: [
+        { name: "show-chain", values: ["list"], changed: true },
+        { name: "careful", values: ["guard"], changed: true },
+      ],
+    });
+    await tick();
+    const started = h.supervisor.startPlan(h.taskId);
+    if ("refused" in started) throw new Error(started.refused);
+    expect(started.filed.map((entry) => entry.id)).toEqual(["guard"]);
+    expect(started.left).toEqual([
+      { id: "phone", why: "only when show-chain is draw; the captain answered list" },
+    ]);
+    expect(h.tasks.policiesOf(h.tasks.get(byTitle(h, GUARD.title)?.id ?? ""))?.rigor.value).toBe(
+      "reviewed",
+    );
+
+    const h2 = await plannerWithPlanCard({ parts: [GUARD, PHONE], required_actions: [] });
+    h2.supervisor.cardActions.act(h2.plan.id, "build", "chrome", {
+      answers: [{ name: "show-chain", values: ["list"], changed: true }],
+    });
+    await tick();
+    const included = h2.supervisor.startPlan(h2.taskId, {
+      changes: [{ id: "phone", include: true }],
+    });
+    if ("refused" in included) throw new Error(included.refused);
+    expect(included.filed.map((entry) => entry.id)).toEqual(["guard", "phone"]);
+    expect(
+      h2.tasks.policiesOf(h2.tasks.get(byTitle(h2, GUARD.title)?.id ?? ""))?.rigor.value,
+    ).not.toBe("reviewed");
+  });
+
+  it("starts a part at the approval of a need in another project", async () => {
+    const h = await plannerWithPlanCard({ parts: [GUARD], required_actions: [] });
+    const site = h.repos.ensurePersonal(scratchDir("plan-site-"));
+    await h.planCard({
+      parts: [
+        GUARD,
+        {
+          id: "site",
+          title: "Link the sign-in from the site",
+          goal: "The site links it.",
+          repo: site.name,
+          needs: [{ on: "guard" }],
+        },
+      ],
+      required_actions: [],
+    });
+    h.supervisor.cardActions.act(h.plan.id, "build");
+    await tick();
+    const started = h.supervisor.startPlan(h.taskId);
+    if ("refused" in started) throw new Error(started.refused);
+    const guard = h.tasks.get(byTitle(h, GUARD.title)?.id ?? "");
+    const linked = h.tasks.get(byTitle(h, "Link the sign-in from the site")?.id ?? "");
+    expect(linked).toMatchObject({ repoId: site.id, shape: { start_at_approval: guard?.key } });
+  });
+
+  it.each([
+    [
+      "a cycle",
+      [
+        { ...GUARD, needs: [{ on: "sign-in" }] },
+        { ...SIGN_IN, needs: [{ on: "guard" }] },
+      ],
+      "the needs form a cycle: guard -> sign-in -> guard",
+    ],
+    [
+      "an unresolved need",
+      [{ ...GUARD, needs: [{ on: "pi-release" }] }],
+      "part guard needs pi-release, which is no part, step or task",
+    ],
+    [
+      "an unknown project",
+      [{ ...GUARD, repo: "lighthouse" }],
+      "part guard names project lighthouse, which is not a project here",
+    ],
+    [
+      "a part with no needs",
+      [{ id: "guard", title: GUARD.title, goal: GUARD.goal }],
+      "parts 0.needs: Invalid input",
+    ],
+  ])("refuses a plan card whose parts hold %s and keeps nothing", async (_what, parts, words) => {
+    const h = await plannerWithPlanCard();
+    const kept = h.tasks.get(h.taskId)?.delivery?.requiredActionOffer;
+    await expect(h.planCard({ parts, required_actions: [GOOGLE_REQUEST] })).rejects.toThrow(words);
+    expect(h.tasks.get(h.taskId)?.delivery?.requiredActionOffer).toEqual(kept);
+  });
+
+  it("refuses a part that needs its own plan", async () => {
+    const h = await plannerWithPlanCard();
+    const key = h.tasks.get(h.taskId)?.key ?? "";
+    await expect(
+      h.planCard({ parts: [{ ...GUARD, needs: [{ on: key }] }], required_actions: [] }),
+    ).rejects.toThrow(`part guard needs ${key}, which is this plan`);
+  });
+
+  // The approved plan: a missed call after a default-choice approval wakes the first mate once.
+  it("wakes the first mate once when a default-choice approval files nothing", async () => {
+    const h = await plannerWithPlanCard(CHAIN);
+    const reminders = () => h.ops.filter((line) => line.includes("were never filed"));
+    h.supervisor.cardActions.act(h.plan.id, "build");
+    await tick();
+    // While the first mate has not finished a turn on the plan's close, that turn files it.
+    await h.supervisor.watch.sweepGates(Date.now());
+    expect(reminders()).toEqual([]);
+    h.inbox.ack(h.inbox.allFor(FIRSTMATE_RECIPIENT).map((row) => row.id));
+    await h.supervisor.watch.sweepGates(Date.now());
+    await h.supervisor.watch.sweepGates(Date.now());
+    expect(reminders()).toHaveLength(1);
+    expect(reminders()[0]).toContain(
+      `(${PRIVACY.title}, ${GUARD.title}, ${SIGN_IN.title}) and steps were never filed`,
+    );
+    // The reminder files nothing; the first mate's call still does.
+    expect(byTitle(h, GUARD.title)).toBeUndefined();
+    const started = h.supervisor.startPlan(h.taskId);
+    expect("filed" in started && started.filed).toHaveLength(4);
+  });
+
+  it("does not wake the first mate after another choice or words sent with the approval", async () => {
+    const reminded = async (action: string, answers: unknown[]) => {
+      const h = await plannerWithPlanCard(CHAIN);
+      h.supervisor.cardActions.act(h.plan.id, action, "chrome", { answers });
+      await tick();
+      h.inbox.ack(h.inbox.allFor(FIRSTMATE_RECIPIENT).map((row) => row.id));
+      await h.supervisor.watch.sweepGates(Date.now());
+      return h.ops.filter((line) => line.includes("were never filed"));
+    };
+    expect(await reminded("defer", [])).toEqual([]);
+    expect(
+      await reminded("build", [
+        { name: "anything_else", values: ["drop the guard"], changed: true },
+      ]),
+    ).toEqual([]);
+  });
+});
+
+describe("parts on a card that is not a plan's", () => {
+  it("are refused on a task that ships a change", async () => {
+    const crewmate = fakeCrewmate();
+    const h = setup(crewmate);
+    await h.supervisor.intake.commission({
+      title: "Add the sign-in guard",
+      intent: intentOf("add the sign-in guard"),
+    });
+    await tick();
+    const emitCard = bindTool(EMIT_CARD_TOOL, h.specs.at(-1) as CrewmateSpec);
+    await expect(
+      emitCard.run({
+        title: "Which guard",
+        body: "<p>Which guard should it be?</p>",
+        actions: [
+          { id: "strict", label: "Strict", default: true },
+          { id: "loose", label: "Loose" },
+        ],
+        parts: [{ id: "guard", title: "Add the guard", goal: "Guard it.", needs: [] }],
+      } as never),
+    ).rejects.toThrow("parts are for an answer task's plan card");
   });
 });

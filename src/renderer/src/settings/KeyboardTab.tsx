@@ -1078,7 +1078,7 @@ function CardOverlayRow({
             </Button>
             <span data-keyboard-card-overlay="">
               <Switch
-                checked={overlay.on && !arm}
+                checked={overlay.on}
                 aria-label={m.settingsKeyboardCardOverlay()}
                 disabled={saving || arm}
                 onChange={(next) => save(next, overlay.key)}

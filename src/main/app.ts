@@ -230,11 +230,6 @@ let computerLanguages: readonly string[] = [];
 let keyReminders: KeyReminderStore | null = null;
 
 /**
- * What every app page learns from its preload's argv before its first paint:
- * its desktop (src/shared/platform.ts), its language (docs/i18n.md) and the
- * computer's languages (docs/fonts.md).
- */
-/**
  * Why this desktop has no card overlay (docs/card-overlay.md): only a Mac
  * and a Windows PC on x64 have it, and a windowless run shows no window.
  * The x64 build on a Windows PC on Arm runs translated and reports it.
@@ -246,6 +241,11 @@ function cardOverlayAbsence(windowless: boolean): CardOverlayAbsence | null {
   return app.runningUnderARM64Translation || process.arch === "arm64" ? "arm" : null;
 }
 
+/**
+ * What every app page learns from its preload's argv before its first paint:
+ * its desktop (src/shared/platform.ts), its language (docs/i18n.md) and the
+ * computer's languages (docs/fonts.md).
+ */
 function pageArguments(): string[] {
   return [
     platformArgument(hostPlatform()),

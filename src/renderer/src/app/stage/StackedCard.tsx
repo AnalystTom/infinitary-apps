@@ -12,7 +12,6 @@ import {
   firstmateOwnCard,
   isPlayableBody,
   MERGE_CLOSES_MARK,
-  mergeEffectOf,
   splitMergeClosesLine,
 } from "@shared/cards";
 import { carriedWithChoiceWords } from "@shared/choiceCarried";
@@ -35,7 +34,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { AskedLine } from "../../cards/AskedLine";
-import { afterMergeStrip } from "../../cards/afterMergeStrip";
+import { afterMergeStrip, stepsWaitForMerge } from "../../cards/afterMergeStrip";
 import { pressQueuedNote } from "../../cards/annotationBridge";
 import { answersLine } from "../../cards/answersLine";
 import { bridgeActionIds } from "../../cards/bridgeActions";
@@ -732,11 +731,7 @@ export function StackedCard({
           <HtmlCardBody
             cardId={cardTakesReplies(card) ? card.id : undefined}
             // What happens after the merge leads the body and scrolls away with it (INF-3149).
-            lead={afterMergeStrip(
-              card.requiredActions,
-              card.afterMerge,
-              card.actions.some((action) => mergeEffectOf(action)),
-            )}
+            lead={afterMergeStrip(card.requiredActions, card.afterMerge, stepsWaitForMerge(card))}
             body={body}
             reveal={bodyEntrance.reveal}
             onDrawn={() => {

@@ -15,7 +15,7 @@ import { RiskChart, riskBodyInset, riskChartBox } from "../design/cards/RiskChar
 import { RISK_CHART_GAP } from "../design/cards/riskRadar";
 import { useCutWords } from "../design/core/overflowTitle";
 import { NoteAnchor } from "./AnnotationControls";
-import { afterMergeStrip } from "./afterMergeStrip";
+import { afterMergeStrip, stepsWaitForMerge } from "./afterMergeStrip";
 import { MessageList } from "./CardThread";
 import { pastReadingPlaceId, useCardReadingPlace } from "./cardReadingPlace";
 import { footerGroups } from "./footerGroups";
@@ -311,12 +311,7 @@ export function PastCardColumn({
       <div data-past-card={past.id}>
         <HtmlCardBody
           body={past.body}
-          lead={afterMergeStrip(
-            past.requiredActions,
-            past.afterMerge,
-            // A past card keeps no action's effect; a merge card always carried its risk.
-            past.risk !== undefined,
-          )}
+          lead={afterMergeStrip(past.requiredActions, past.afterMerge, stepsWaitForMerge(past))}
           theme={theme}
           title={past.title}
           // Nothing a past body raises is declared, so the bridge refuses it.

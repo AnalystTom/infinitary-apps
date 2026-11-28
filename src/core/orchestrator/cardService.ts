@@ -1277,28 +1277,7 @@ export class CardService {
       shown.createdAt,
       requiredActionProvenance(this.host.tasks),
     );
-    if (next.body === shown.body) return;
-    this.host.tasks.atomic(
-      () => {
-        const stamped = this.evidence.stamp({
-          ...shown,
-          body: next.body,
-          width: decidedCardWidth({ body: next.body }),
-        });
-        this.evidence.write(stamped, {
-          revise: true,
-          basis: "put",
-          source: "host",
-          cause: "revise",
-        });
-        return stamped.card;
-      },
-      (card) => {
-        this.cards.set(card.id, card);
-        this.placed(card);
-        this.scheduleBroadcast();
-      },
-    );
+    this.reviseBody(shown.id, next.body);
   }
 
   /** Presentation state and the card commit together, so a crash cannot lose its first offer. */

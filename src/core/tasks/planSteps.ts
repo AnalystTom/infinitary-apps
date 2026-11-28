@@ -10,17 +10,24 @@ import type { TaskService } from "./taskService";
  * whether the captain's choice approved the plan is the first mate's reading.
  */
 export function keepPlanSteps(
-  tasks: Pick<TaskService, "delivery">,
+  tasks: Pick<TaskService, "get" | "delivery">,
   planId: string,
   shown: { id: string; offerId?: string } | undefined,
-  actions: RequiredAction[],
+  actions: RequiredAction[] | undefined,
 ): void {
   if (!shown?.offerId) return;
-  tasks.delivery.declareRequiredActions(planId, {
-    cardId: shown.id,
-    offerId: shown.offerId,
-    actions,
-  });
+  if (actions !== undefined) {
+    tasks.delivery.declareRequiredActions(planId, {
+      cardId: shown.id,
+      offerId: shown.offerId,
+      actions,
+    });
+    return;
+  }
+  // A revision of the card that declared the steps, now declaring none, takes
+  // them back, so start_steps files only what the approved card showed.
+  if (tasks.get(planId)?.delivery?.requiredActionOffer?.cardId === shown.id)
+    tasks.delivery.recordPermissionRecords(planId, { requiredActionOffer: undefined });
 }
 
 /**

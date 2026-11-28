@@ -1311,8 +1311,9 @@ struct PhoneCardPane: View {
             // INF-3149, the captain's direction C: what happens after the merge leads the body and scrolls away with it.
             PhoneAfterMerge(
                 actions: card.value["requiredActions"].list, steps: card.value["afterMerge"].list,
-                merges: card.actions.contains { action in
-                    // The Mac's mergeEffectOf, older cards' merge shapes included.
+                // The Mac's stepsWaitForMerge: a merge button, or the risk only a merge card carries, which it keeps once
+                // its buttons go (the app merging on its own, a past card).
+                merges: card.value["risk"] != .null || card.actions.contains { action in
                     let effect = action["effect"]
                     return effect["kind"].text == "merge" || effect["kind"].text == "request_merge"
                         || (effect["kind"].text == "settle" && effect["mode"].text == "merge")

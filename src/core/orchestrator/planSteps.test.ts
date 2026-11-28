@@ -54,23 +54,26 @@ async function plannerWithPlanCard() {
   });
   await tick();
   const emitCard = bindTool(EMIT_CARD_TOOL, h.specs.at(-1) as CrewmateSpec);
-  await emitCard.run({
-    title: "Build the Gemini sign-in in three parts",
-    body: "<p>Part 1 adds the guard. Part 2 is your request to Google. Part 3 adds the sign-in once Google answers.</p>",
-    required_actions: [GOOGLE_REQUEST],
-    actions: [
-      { id: "abandon", label: "Abandon" },
-      { id: "defer", label: "Save and defer" },
-      { id: "build", label: "Approve and build", default: true },
-    ],
-  } as never);
+  const planCard = (fields: Record<string, unknown>) =>
+    emitCard.run({
+      id: "gemini-plan",
+      title: "Build the Gemini sign-in in three parts",
+      body: "<p>Part 1 adds the guard. Part 2 is your request to Google. Part 3 adds the sign-in once Google answers.</p>",
+      actions: [
+        { id: "abandon", label: "Abandon" },
+        { id: "defer", label: "Save and defer" },
+        { id: "build", label: "Approve and build", default: true },
+      ],
+      ...fields,
+    } as never);
+  await planCard({ required_actions: [GOOGLE_REQUEST] });
   crewmate.emit({ type: "turn_end", taskId });
   crewmate.finishPrompt();
   await tick();
   const plan = h.cardStore.listOpen().find((card) => card.taskId === taskId);
   if (!plan) throw new Error("the plan card is not up");
   const steps = () => h.tasks.list().filter((row) => row.delivery?.captainAction);
-  return { ...h, taskId, plan, steps };
+  return { ...h, taskId, plan, steps, planCard };
 }
 
 describe("a plan's steps for the captain", () => {
@@ -99,6 +102,21 @@ describe("a plan's steps for the captain", () => {
     const again = h.supervisor.startPlanSteps(h.taskId);
     expect("steps" in again && again.steps.map((row) => row.id)).toEqual([step?.id]);
     expect(h.steps()).toHaveLength(1);
+  });
+
+  // The review of this build: a revision that drops the step must not leave it to be filed.
+  it("are taken back when the plan card is revised to declare none", async () => {
+    const h = await plannerWithPlanCard();
+    await h.planCard({
+      body: "<p>Part 1 adds the guard. Part 2 adds the sign-in; the crew asks Google itself.</p>",
+    });
+    await tick();
+    expect(h.cardStore.listOpen().find((card) => card.taskId === h.taskId)?.id).toBe(h.plan.id);
+    expect(h.tasks.get(h.taskId)?.delivery?.requiredActionOffer).toBeUndefined();
+    h.supervisor.cardActions.act(h.plan.id, "build");
+    await tick();
+    expect(h.supervisor.startPlanSteps(h.taskId)).toEqual({ refused: "no-steps" });
+    expect(h.steps()).toEqual([]);
   });
 
   it("name on the step's card the part filed after it went up to wait on it", async () => {

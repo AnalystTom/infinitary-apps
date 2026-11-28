@@ -36,10 +36,10 @@ The blocked action stays visible in its record, but its card appears only when p
 
 ## A plan's steps
 
-A plan can hold a step only the captain can do, such as a purchase, a new account or a request in their name; INF-7250's finding 3 found one kept only as a line in the first mate's chat, with no card asking for it.
+A plan can hold a step only the captain can do, such as a purchase, a new account or a request in their name (INF-7250, finding 3).
 A plan card declares such steps in `required_actions`, the same shape a merge card uses, and only the steps the captain alone can give: the plan's author names each one, and the app never judges whose a step is.
-The crewmate's card on an answer task keeps the declaration on the plan as its `requiredActionOffer` and starts nothing (`keepPlanSteps`); a revision's declaration replaces it.
-The card's strip leads them with "Steps only you can do", on the phone too, since no merge comes first.
+The crewmate's card on an answer task keeps the declaration on the plan as its `requiredActionOffer` and starts nothing (`keepPlanSteps`); a revision of that card replaces the declaration with its own, and one that declares none takes the steps back, so the first mate starts only what the approved card showed.
+The card's strip leads them with "Steps only you can do", on the phone too, since no merge comes first; a card with a merge button, or the risk chart a merge card keeps once its buttons go, leads them with the merge's words (`stepsWaitForMerge`).
 
 Whether the captain's choice approved the plan is the first mate's reading (`docs/orchestrator-contract.md`), so its `update_task start_steps` on the plan's key starts them (`startPlanSteps` in `src/core/tasks/planSteps.ts`, which activates the kept declaration as `activateRequiredActions` does a merged one).
 Each step becomes its own `operation` task with its own card, as a merge's required action does; a second call answers the same tasks and files nothing new, and a `sharedId` the first mate's own required action names joins the same task, so a step never goes up twice.

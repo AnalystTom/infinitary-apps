@@ -143,7 +143,7 @@ The row sits after the filings, which wake anyway, and before row 3: a crewmate 
 The idle ladder's turn ignores this witness.
 
 **A wait on work the captain stopped is the captain's turn** (INF-6853, the captain's no-hold choice).
-When every task the wait chain reaches that only a start begins is work the captain stopped (`TaskStarts.stoppedByCaptain`) or a step only they can do, whose own card asks them (`docs/required-actions.md`, "A plan's steps"), it is theirs, so the task waits on them as for a put-off (`waitsOnStopped`, never also `waitsOnUnstarted`).
+When every task the wait chain reaches that only a start begins is work the captain stopped or a step only they can do, whose own card asks them (`TaskStarts.startIsCaptains`; `docs/required-actions.md`, "A plan's steps"), it is theirs, so the task waits on them as for a put-off (`waitsOnStopped`, never also `waitsOnUnstarted`).
 A report sorts `waits-stopped` with no wake, unless it finished, filed follow-ups, owes the captain a card, left recovery findings or answered an internal step, and the ladder neither nudges, wakes nor raises its card unless that card is owed; its posture stays `dependency`, so its row still reads as waiting on that work.
 So a `blocks` link alone models a wait on work that waits for the captain's word, and the first mate needs no hold beside it: a hold is only for a time, an outside event or an app update.
 The Heartbeat's standing list names the wait instead ("The standing list" below), and the work's close resumes the task as for any wait.
@@ -486,7 +486,7 @@ It has five kinds of row, one per task, read in this order for a started task:
   Work the captain stopped under a task that delivers an answer is an idea for later and never a row, as in the next-move check.
 - **A held task** (`held`): a started task out of the backlog whose gate is the first mate's `at-time` hold, set more than a day before its time (`TaskTurns.holdSetAt` reads the newest status line that wrote a gate, which must be the first mate's with the gate's time), so a check-back or a short hold is no row.
   Its fields are its key and title, when the hold was set as its since, the hold's time, its reason between reader-data marks, and whether an Automation event or an app update ends it sooner.
-- **A linked wait** (`linked-wait`): a started, idle task out of the backlog with no gate whose waits end only in work nobody has started (`IdleLadder.unstartedWaits`), work the captain stopped included, read through `CrewSupervisor.waits`.
+- **A linked wait** (`linked-wait`): a started, idle task out of the backlog with no gate whose waits end only in work nobody has started (`IdleLadder.unstartedWaits`), work the captain stopped included, read through `CrewSupervisor.waits`; each wait's `stopped_by_captain` reads the same check as the idle ladder (`TaskStarts.startIsCaptains`), so a step only the captain can do is marked theirs too.
   A wait on work underway beside them makes it no row: that work's close wakes the task.
   Its fields are its key and title, its newest live `blocks` link's time as its since (or when it went idle, for a wait no link names), and each waited task's key, title and whether the captain stopped it (`TaskStarts.stoppedByCaptain`).
 - **An open-ended wait** (`open-ended-wait`): a started, idle task out of the backlog with no gate, whose newest report declared a work wait with no `end` ("Self-resolving work waits" above), once the idle ladder has reached rung 3.

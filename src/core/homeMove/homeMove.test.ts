@@ -1147,12 +1147,7 @@ async function secretsMove(
   const moving = move(old, to, {
     secretsKept: () => true,
     secretsGoTo: () => false,
-    moveSecrets: moveSecretsHost(
-      old.userData,
-      oldSecrets.settings,
-      () => true,
-      () => false,
-    ),
+    moveSecrets: moveSecretsHost(old.userData, oldSecrets.settings, () => true),
     ...overrides,
   });
   return { old, oldSecrets, lock, to, ...moving };
@@ -1186,7 +1181,7 @@ describe("Secrets crossing in a move", () => {
     const asked = oldSecrets.confirmation.reasons.length;
 
     expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
-      HOME_MOVE_WORDS.secretsMove("Mac mini", false, "none"),
+      HOME_MOVE_WORDS.secretsMove("Mac mini", false, "devices"),
     );
     expect(await outgoing.start("mini")).toEqual({
       ok: true,
@@ -1197,7 +1192,7 @@ describe("Secrets crossing in a move", () => {
       text: HOME_MOVE_WORDS.movedSecretsWent("Mac mini"),
     });
     expect(oldSecrets.confirmation.reasons.slice(asked)).toEqual([
-      HOME_MOVE_WORDS.secretsReason("Mac mini", false),
+      HOME_MOVE_WORDS.secretsReason("Mac mini"),
     ]);
     expect(orders.filter((order) => order === "inf:home:lock")).toEqual(["inf:home:lock"]);
     // The move's lock is never one a copy is sealed to.
@@ -1205,8 +1200,6 @@ describe("Secrets crossing in a move", () => {
     const held = await readStandbyLock(lock);
     if (!held || held === "unavailable") throw new Error("The mini kept no lock.");
     expect(readSealedSecrets(to.homeData)?.keys.map((each) => each.device)).toEqual(["mini"]);
-    // Its version takes no approving devices (part 2), so none go beside them.
-    expect(readSealedSecrets(to.homeData)?.approvers).toBeUndefined();
 
     // The first mate there takes them, asking nobody there.
     const newSecrets = secretsAt(join(to.homeData, "secrets"), disposableCustody());
@@ -1215,6 +1208,8 @@ describe("Secrets crossing in a move", () => {
     expect(newSecrets.confirmation.reasons).toEqual([]);
     await newSecrets.use("after-move");
     expect(newSecrets.sent).toEqual([`Bearer ${MOVED_TOKEN}`]);
+    // The old home approved from no device, so none start there.
+    expect((await newSecrets.settings.view()).devices).toEqual([]);
     taken.dispose();
   });
 
@@ -1327,18 +1322,12 @@ describe("Secrets crossing in a move", () => {
             moving.old.userData,
             moving.oldSecrets.settings,
             () => false,
-            () => false,
           ),
         }).outgoing;
       if ("lockless" in overrides)
         moving.outgoing = move(moving.old, destination(), {
           secretsKept: () => true,
-          moveSecrets: moveSecretsHost(
-            moving.old.userData,
-            moving.oldSecrets.settings,
-            () => true,
-            () => false,
-          ),
+          moveSecrets: moveSecretsHost(moving.old.userData, moving.oldSecrets.settings, () => true),
         }).outgoing;
       const asked = moving.oldSecrets.confirmation.reasons.length;
       expect(
@@ -1356,12 +1345,7 @@ describe("Secrets crossing in a move", () => {
     closed.outgoing = move(closed.old, closed.to, {
       secretsKept: () => true,
       moveSecrets: {
-        ...moveSecretsHost(
-          closed.old.userData,
-          closed.oldSecrets.settings,
-          () => true,
-          () => false,
-        ),
+        ...moveSecretsHost(closed.old.userData, closed.oldSecrets.settings, () => true),
         ready: async () => "closed",
       },
     }).outgoing;
@@ -1385,7 +1369,7 @@ describe("Secrets crossing in a move", () => {
     for (const cut of ["no-lock", "no-confirm"] as const) {
       const { oldSecrets, lock, old, outgoing, progress } = await secretsMove();
       expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
-        HOME_MOVE_WORDS.secretsMove("Mac mini", false, "none"),
+        HOME_MOVE_WORDS.secretsMove("Mac mini", false, "devices"),
       );
       // Between the Ready list and the click, the lock there or the way to confirm here went.
       if (cut === "no-lock") lock.state = "unavailable";
@@ -1520,7 +1504,7 @@ describe("Secrets crossing in a move", () => {
     mkdirSync(join(to.homeData, "secrets"), { recursive: true });
     writeFileSync(join(to.homeData, "secrets", "root.json"), "the mini's own Secrets");
     expect((await outgoing.ready("mini")).gaps.find((gap) => gap.id === "secrets")?.text).toBe(
-      HOME_MOVE_WORDS.secretsMove("Mac mini", true, "none"),
+      HOME_MOVE_WORDS.secretsMove("Mac mini", true, "devices"),
     );
   });
 
@@ -1584,13 +1568,7 @@ describe("approving devices crossing in a move", () => {
     const { outgoing, progress } = move(old, to, {
       secretsKept: () => true,
       secretsGoTo: () => false,
-      moveSecrets: moveSecretsHost(
-        old.userData,
-        oldSecrets.settings,
-        () => true,
-        () => true,
-        approver,
-      ),
+      moveSecrets: moveSecretsHost(old.userData, oldSecrets.settings, () => true, approver),
     });
     const phone = phoneKey();
     await oldSecrets.settings.enroll({ device: PHONE, label: "Pocket phone", key: phone.key });
@@ -1610,7 +1588,7 @@ describe("approving devices crossing in a move", () => {
     expect((await outgoing.start("mini")).ok).toBe(true);
     expect(await finished(progress)).toMatchObject({ stage: "moved" });
     expect(oldSecrets.confirmation.reasons.slice(asked)).toEqual([
-      HOME_MOVE_WORDS.secretsReason("Mac mini", true),
+      HOME_MOVE_WORDS.secretsReason("Mac mini"),
     ]);
     const self = await readApproverKey(approver);
     if (!self) throw new Error("This computer kept no approval key.");

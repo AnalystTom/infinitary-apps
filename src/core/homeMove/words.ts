@@ -69,22 +69,17 @@ export const HOME_MOVE_WORDS = {
    * goes along of who may approve a use (docs/devices.md, "Secrets in a
    * move" and "Approving devices in a move").
    */
-  secretsMove: (name: string, own: boolean, approvers: "none" | "devices" | "here") =>
+  secretsMove: (name: string, own: boolean, approvers: "devices" | "here") =>
     own
       ? m.settingsDevicesMoveSecretsGoOwn({ device: name })
       : approvers === "here"
         ? m.settingsDevicesMoveSecretsGoApproversHere({ device: name })
-        : approvers === "devices"
-          ? m.settingsDevicesMoveSecretsGoApprovers({ device: name })
-          : m.settingsDevicesMoveSecretsGo({ device: name }),
+        : m.settingsDevicesMoveSecretsGoApprovers({ device: name }),
   get secretsRefused() {
     return m.settingsDevicesMoveSecretsRefused();
   },
   /** What this computer's own confirmation dialog says before the Secrets go. */
-  secretsReason: (name: string, approvers: boolean) =>
-    approvers
-      ? m.secretsMoveReasonApprovers({ device: name })
-      : m.secretsMoveReason({ device: name }),
+  secretsReason: (name: string) => m.secretsMoveReasonApprovers({ device: name }),
   startedSecretsStay: (name: string) => m.settingsDevicesMoveStartedSecretsStay({ device: name }),
   movedSecretsStayed: (name: string) => m.settingsDevicesMoveMovedSecretsStayed({ device: name }),
   movedSecretsWent: (name: string) => m.settingsDevicesMoveMovedSecretsWent({ device: name }),

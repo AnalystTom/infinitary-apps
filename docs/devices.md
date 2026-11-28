@@ -978,7 +978,7 @@ A computer about to take over gathers the newest copy over it (below, "The newes
 A move carries the first mate's Secrets to any computer that runs work and can keep a lock, under the contract change `home-move-secrets` (`src/shared/contract-changes/home-move-secrets.md`).
 The answer to `inf:home:ready` says whether that computer can keep a lock and whether it keeps Secrets of its own (`homeMoveFactsSchema`).
 When it can, the old home's Secrets are open, and no copy's sealed file already names it, the Ready list says the Secrets go along once the captain confirms on this computer at Move now; where it keeps Secrets of its own, it adds that the first mate there asks which to use.
-Where its version also takes the approving devices (below, "Approving devices in a move"), the line says they go along too, and that this computer becomes one where it can keep an approval key of its own.
+The line also says the approving devices go along (below, "Approving devices in a move"), and that this computer becomes one where it can keep an approval key of its own.
 Otherwise the line says the Secrets stay and why (`secretsStay`, `src/core/homeMove/words.ts`): that computer runs an older version, it has no keychain to keep a lock, the Secrets are not open here, or this computer has no way to confirm the captain.
 None of these asks anything of that computer.
 A computer that keeps a copy whose sealed file already holds its key moves as before, with no question (below, "Secrets on a computer that keeps a copy").
@@ -1001,7 +1001,8 @@ Saved choices start empty on the new home, as after a restore.
 
 ### Approving devices in a move
 
-A move also carries who may approve a Secrets use from elsewhere (`docs/secrets.md`, "Remote decisions"), to a computer whose version takes them, under the contract change `home-move-approvers` (`src/shared/contract-changes/home-move-approvers.md`); a computer from before takes the values alone, as above.
+A move that seals the Secrets for its destination also carries who may approve a Secrets use from elsewhere (`docs/secrets.md`, "Remote decisions").
+A move to a computer that already keeps the Secrets with its copy seals nothing at Move now, so it carries none: the first mate there starts with no approving devices, as its Ready line says (below, "Secrets on a computer that keeps a copy").
 The same confirmation at Move now covers them, and its reason says the approving devices go too; nothing more is asked anywhere.
 When the old home seals the values (`sealSecretsForMove`), it seals beside them every device that approves there now, at the generation it holds, and the old computer itself.
 The old computer is one because, from then on, it is a window of the new home: it approves with its own approval key, the one its window makes when asked (`MacApprover`, `src/main/view/macApprover.ts`), made at the seal when it keeps none, under its own name and its window's device id there.

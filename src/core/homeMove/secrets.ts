@@ -92,16 +92,15 @@ function moveMade(move: string): string {
  * the stop and before the record's last pass: the protected owner spends the
  * captain's pass and hands the archive's fresh key, which is sealed to the
  * one lock the captain confirmed and again to each copy's lock, in the file
- * the copies' Secrets already live in. With `approvers`, for a computer
- * whose version takes them, the approving devices go beside the values,
- * sealed for that one lock. Answers whether it was written.
+ * the copies' Secrets already live in. The approving devices go beside the
+ * values, sealed for that one lock. Answers whether it was written.
  */
 export async function sealSecretsForMove(
   userData: string,
   owner: MoveSealer,
   move: string,
   now: number,
-  approvers?: MoveApprovers,
+  approvers: MoveApprovers = {},
 ): Promise<boolean> {
   const locks = readStandbyLocks(userData).locks;
   const sealed = await owner.sealForMove(
@@ -119,7 +118,7 @@ export async function sealSecretsForMove(
           .map((each) => sealKeyTo(each, files.archive, files.key)),
         sealKeyTo(lock, files.archive, files.key),
       ],
-      ...(approvers ? sealedApprovers(files, lock.key, devices, approvers) : {}),
+      ...sealedApprovers(files, lock.key, devices, approvers),
     }),
   );
   if (sealed === "unavailable") return false;
@@ -145,34 +144,29 @@ export function dropSecretsMoveKey(userData: string, move: string, deviceId: str
 /**
  * The old home's side of a move's Secrets, on this run's own Secrets
  * (`OutgoingHost.moveSecrets`): `speaks` says whether the destination's
- * version takes them, `carries` whether it takes the approving devices too,
- * and `approver` is this computer's own custody for its approval key, where
- * it can approve as a window of another computer (`nativeApprover`).
+ * version takes them, and `approver` is this computer's own custody for its
+ * approval key, where it can approve as a window of another computer
+ * (`nativeApprover`).
  */
 export function moveSecretsHost(
   userData: string,
   secrets: Pick<SecretsSettings, "shown" | "sealedState" | "moveOwner">,
   speaks: (deviceId: string) => boolean,
-  carries: (deviceId: string) => boolean,
   approver?: SecretCustody,
 ): NonNullable<OutgoingHost["moveSecrets"]> {
   return {
     speaks,
-    approvers: (deviceId) => (!carries(deviceId) ? "none" : approver ? "here" : "devices"),
+    approvers: approver ? "here" : "devices",
     ready: async () => {
       if (!secrets.shown() || (await secrets.sealedState()) === undefined) return "closed";
       return (await (await secrets.moveOwner())?.canConfirm()) ? "ready" : "no-confirm";
     },
     confirm: async (move, lock, name) =>
-      (await secrets.moveOwner())?.confirmMove(
-        move,
-        lock,
-        HOME_MOVE_WORDS.secretsReason(name, carries(lock.device)),
-      ) ?? "unavailable",
-    seal: async (move, to, self) => {
+      (await secrets.moveOwner())?.confirmMove(move, lock, HOME_MOVE_WORDS.secretsReason(name)) ??
+      "unavailable",
+    seal: async (move, self) => {
       const owner = await secrets.moveOwner();
       if (!owner) return false;
-      if (!carries(to)) return sealSecretsForMove(userData, owner, move, Date.now());
       const key = approver ? await ownApproverKey(approver) : undefined;
       return sealSecretsForMove(userData, owner, move, Date.now(), {
         ...(key ? { self: { device: key.device, publicKey: key.publicKey, ...self } } : {}),

@@ -64460,34 +64460,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `give kept keys to a program once to bring secrets on ${home}`;
   }
-  function secretsMoveReason(input2) {
-    const device = input2.device;
-    switch (currentLanguage()) {
-      case "ar":
-        return `نقل أسرار نائب القبطان إلى ${device}، مختومة بحيث لا يفتحها إلا ${device}.`;
-      case "de":
-        return `Die Geheimnisse deines ersten Offiziers auf ${device} übertragen, so versiegelt, dass nur ${device} sie öffnen kann.`;
-      case "es":
-        return `Mudar los Secretos de tu primer oficial a ${device}, sellados para que solo ${device} pueda abrirlos.`;
-      case "fr":
-        return `Déplacer les Secrets de votre second vers ${device}, scellés pour que seul ${device} puisse les ouvrir.`;
-      case "ja":
-        return `一等航海士のシークレットを ${device} へ移し、${device} だけが開けるように封をします。`;
-      case "ko":
-        return `일등항해사의 비밀 정보를 ${device}(으)로 옮기고 ${device}만 열 수 있게 봉인해요.`;
-      case "pt-BR":
-        return `Mudar os Segredos do seu imediato para ${device}, selados para que só ${device} possa abri-los.`;
-      case "zh-Hans":
-        return `把你的大副的机密搬到 ${device}，密封后只有 ${device} 能打开。`;
-      case "zh-Hant":
-        return `把你的大副的機密搬到 ${device}，密封後只有 ${device} 能打開。`;
-      case "en-XA":
-        return `[Ṁöṽé ýöûŕ ƒîŕšţ ɱáţé'š Šéçŕéţš ţö ${device}, šéáļéð šö öñļý ${device} çáñ öþéñ ţĥéɱ. ~~~~~~~~~~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Move your first mate's Secrets to ‬${device}‮, sealed so only ‬${device}‮ can open them.‬`;
-    }
-    return `Move your first mate's Secrets to ${device}, sealed so only ${device} can open them.`;
-  }
   function secretsMoveReasonApprovers(input2) {
     const device = input2.device;
     switch (currentLanguage()) {
@@ -76292,34 +76264,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Your first mate pauses for a moment while its whole record crosses, then runs on ‬${device}‮. This computer then controls it and keeps running work, and your other devices follow on their own.‬`;
     }
     return `Your first mate pauses for a moment while its whole record crosses, then runs on ${device}. This computer then controls it and keeps running work, and your other devices follow on their own.`;
-  }
-  function settingsDevicesMoveSecretsGo(input2) {
-    const device = input2.device;
-    switch (currentLanguage()) {
-      case "ar":
-        return `تنتقل أسرارك أيضًا، مختومة بقفل ${device} الخاص، بعد أن تؤكد على هذا الحاسوب عند «النقل الآن». تبدأ القرارات المحفوظة والأجهزة التي توافق فارغة هناك.`;
-      case "de":
-        return `Deine Geheimnisse ziehen mit, versiegelt mit dem eigenen Schloss von ${device}, sobald du auf diesem Computer bei „Jetzt umziehen“ bestätigst. Gespeicherte Entscheidungen und freigebende Geräte beginnen dort leer.`;
-      case "es":
-        return `Tus Secretos se mudan también, sellados con el propio candado de ${device}, cuando confirmes en esta computadora al pulsar Mudar ahora. Las decisiones guardadas y los dispositivos que aprueban empiezan vacíos allí.`;
-      case "fr":
-        return `Vos Secrets suivent, scellés avec le verrou propre à ${device}, une fois que vous confirmez sur cet ordinateur avec Déplacer maintenant. Les choix enregistrés et les appareils d’approbation repartent de zéro là-bas.`;
-      case "ja":
-        return `「今すぐ移す」でこのコンピューターで確認すると、シークレットも ${device} 自身の鍵で封をして一緒に移ります。保存された判断と承認するデバイスは、そこでは空から始まります。`;
-      case "ko":
-        return `지금 옮기기에서 이 컴퓨터로 확인하면 비밀 정보도 ${device} 자체 잠금으로 봉인되어 함께 옮겨져요. 저장된 선택과 승인 기기는 그곳에서 비어 있는 상태로 시작해요.`;
-      case "pt-BR":
-        return `Seus Segredos vão junto, selados com o próprio cadeado de ${device}, assim que você confirmar neste computador em Mudar agora. Escolhas salvas e dispositivos que aprovam começam vazios lá.`;
-      case "zh-Hans":
-        return `你在这台电脑上点“立即搬移”并确认后，你的机密也会一起搬过去，用 ${device} 自己的锁密封。已保存的决定和批准设备在那里从空开始。`;
-      case "zh-Hant":
-        return `你在這台電腦上按「立即搬移」並確認後，你的機密也會一起搬過去，用 ${device} 自己的鎖密封。已儲存的決定和核准裝置在那裡從空開始。`;
-      case "en-XA":
-        return `[Ýöûŕ Šéçŕéţš ĝö áļöñĝ, šéáļéð ŵîţĥ ${device}'š öŵñ ļöçķ, öñçé ýöû çöñƒîŕɱ öñ ţĥîš çöɱþûţéŕ áţ Ṁöṽé ñöŵ. Šáṽéð çĥöîçéš áñð áþþŕöṽîñĝ ðéṽîçéš šţáŕţ éɱþţý ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Your Secrets go along, sealed with ‬${device}‮'s own lock, once you confirm on this computer at Move now. Saved choices and approving devices start empty there.‬`;
-    }
-    return `Your Secrets go along, sealed with ${device}'s own lock, once you confirm on this computer at Move now. Saved choices and approving devices start empty there.`;
   }
   function settingsDevicesMoveSecretsGoApprovers(input2) {
     const device = input2.device;
@@ -123925,7 +123869,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     secretsKeySaveMessage,
     secretsKeySaveTitle,
     secretsMacConfirmBring,
-    secretsMoveReason,
     secretsMoveReasonApprovers,
     secretsMoveReplaceReason,
     secretsMoveWaitingBody,
@@ -124340,7 +124283,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsDevicesMoveNow,
     settingsDevicesMoveQuestion,
     settingsDevicesMoveSay,
-    settingsDevicesMoveSecretsGo,
     settingsDevicesMoveSecretsGoApprovers,
     settingsDevicesMoveSecretsGoApproversHere,
     settingsDevicesMoveSecretsGoOwn,
@@ -127844,7 +127786,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "secretsKeySaveMessage": [],
     "secretsKeySaveTitle": [],
     "secretsMacConfirmBring": ["home"],
-    "secretsMoveReason": ["device"],
     "secretsMoveReasonApprovers": ["device"],
     "secretsMoveReplaceReason": [],
     "secretsMoveWaitingBody": [],
@@ -128259,7 +128200,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsDevicesMoveNow": [],
     "settingsDevicesMoveQuestion": ["device"],
     "settingsDevicesMoveSay": ["device"],
-    "settingsDevicesMoveSecretsGo": ["device"],
     "settingsDevicesMoveSecretsGoApprovers": ["device"],
     "settingsDevicesMoveSecretsGoApproversHere": ["device"],
     "settingsDevicesMoveSecretsGoOwn": ["device"],

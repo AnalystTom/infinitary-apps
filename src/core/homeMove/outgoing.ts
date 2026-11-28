@@ -175,20 +175,20 @@ export type OutgoingHost = {
    * protected owner its one pass, the seal that spends it, and a move that
    * did not happen ending its pass and taking its key out. `approvers` says
    * what goes along of who may approve a use (docs/devices.md, "Approving
-   * devices in a move"): nothing, for a version from before; the approving
-   * devices; or those and this computer too. The seal names this computer's
+   * devices in a move"): the approving devices, or those and this computer
+   * too. The seal names this computer's
    * name and its window's device id on the new home, for its own entry.
    */
   moveSecrets?: {
     speaks: (deviceId: string) => boolean;
-    approvers: (deviceId: string) => MoveApproversRoute;
+    approvers: MoveApproversRoute;
     ready: () => Promise<"ready" | "closed" | "no-confirm">;
     confirm: (
       move: string,
       lock: { device: string; key: string },
       name: string,
     ) => Promise<"confirmed" | "refused" | "unavailable">;
-    seal: (move: string, to: string, self: { label: string; paired: string }) => Promise<boolean>;
+    seal: (move: string, self: { label: string; paired: string }) => Promise<boolean>;
     drop: (move: string, deviceId: string) => void;
   };
   /**
@@ -257,7 +257,7 @@ type Running = {
 };
 
 /** What goes along of who may approve a use, with Secrets sealed for the move. */
-export type MoveApproversRoute = "none" | "devices" | "here";
+export type MoveApproversRoute = "devices" | "here";
 /** How the Secrets go to a computer: not at all, sealed already for its copy, or sealed for the move. */
 type SecretsRoute = "stay" | "copy" | "move";
 /** Why the Secrets stay, said on the Ready list's Secrets line. */
@@ -414,7 +414,7 @@ export class OutgoingHomeMove {
               ? words.secretsMove(
                   name,
                   facts.secrets?.own === true,
-                  this.host.moveSecrets?.approvers(deviceId) ?? "none",
+                  this.host.moveSecrets?.approvers ?? "devices",
                 )
               : stay
                 ? words.secretsStay(name, stay)
@@ -634,7 +634,7 @@ export class OutgoingHomeMove {
       movedHome = this.host.addMovedHome(ownName);
       if (typeof running.secrets === "object")
         running.secrets.sealed = await (
-          this.host.moveSecrets?.seal(running.move, running.to, {
+          this.host.moveSecrets?.seal(running.move, {
             label: ownName.slice(0, 160),
             paired: movedHome.deviceId,
           }) ?? Promise.resolve(false)

@@ -9,7 +9,7 @@ import {
 import type { SqlViewName } from "@shared/personal/contracts";
 import { PANEL_READ_NAMES } from "@shared/personal/manifest";
 import type { PutOffUntil } from "@shared/putOff";
-import { type RequiredAction, requiredActionsSchema } from "@shared/requiredActions";
+import { declaredRequiredActionsSchema, type RequiredAction } from "@shared/requiredActions";
 import {
   RISK_DIMENSIONS,
   RISK_WHY_MAX,
@@ -484,7 +484,7 @@ const REQUIRED_ACTIONS_DESCRIPTION =
 const sharedCardParams = {
   required_actions: Type.Optional(
     // The description names every field and the host parses each entry
-    // (`requiredActionsSchema`), so the served schema stays open rather than
+    // (`declaredRequiredActionsSchema`), so the served schema stays open rather than
     // repeating that shape.
     Type.Unsafe<RequiredAction[]>({
       type: "array",
@@ -898,7 +898,7 @@ function savedStoryCopies(params: EmitCardParams): {
       facts: {
         ...(params.risk !== undefined ? { riskDeclaration: riskDeclarationOf(params.risk) } : {}),
         ...(params.required_actions !== undefined
-          ? { requiredActions: requiredActionsSchema.parse(params.required_actions) }
+          ? { requiredActions: declaredRequiredActionsSchema.parse(params.required_actions) }
           : {}),
       },
       names: [
@@ -1108,7 +1108,7 @@ async function emitCard(
       : {}),
     ...(riskDeclaration ? { riskDeclaration } : {}),
     ...(params.required_actions !== undefined
-      ? { requiredActions: requiredActionsSchema.parse(params.required_actions) }
+      ? { requiredActions: declaredRequiredActionsSchema.parse(params.required_actions) }
       : {}),
     ...(params.asking ? { asking: true } : {}),
     ...(params.design_only ? { designOnly: true } : {}),

@@ -32,6 +32,7 @@ A requirement added after completion creates a new operation, never inherits the
 A changed outstanding requirement or code version changes its generation and invalidates the previous confirmation button.
 An otherwise revised offer with identical requirements preserves its deferred state without another card.
 Prerequisites use existing blocks links; dropped prerequisites never clear a wait.
+A card may leave `prerequisites` out of a step that has none, as a plan's step before any of its tasks exist; the app reads it as an empty list (`declaredRequiredActionsSchema`).
 The blocked action stays visible in its record, but its card appears only when prerequisites finish successfully.
 
 ## A plan's steps

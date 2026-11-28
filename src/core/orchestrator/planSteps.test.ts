@@ -104,6 +104,18 @@ describe("a plan's steps for the captain", () => {
     expect(h.steps()).toHaveLength(1);
   });
 
+  // The live planner evaluation: a real planner left prerequisites out of the plan's step,
+  // which has none before any of the plan's tasks exist, and the card was refused.
+  it("are kept with no prerequisites when the plan card leaves them out", async () => {
+    const h = await plannerWithPlanCard();
+    const { prerequisites: _none, ...declared } = GOOGLE_REQUEST;
+    await h.planCard({ required_actions: [declared] });
+    await tick();
+    expect(h.tasks.get(h.taskId)?.delivery?.requiredActionOffer?.actions).toEqual([
+      { ...declared, prerequisites: [] },
+    ]);
+  });
+
   // The review of this build: a revision that drops the step must not leave it to be filed.
   it("are taken back when the plan card is revised to declare none", async () => {
     const h = await plannerWithPlanCard();

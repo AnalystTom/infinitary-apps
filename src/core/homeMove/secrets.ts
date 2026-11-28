@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { makeApproverKey, readApproverKey } from "../secrets/approverKey";
 import type { ApprovalDevice } from "../secrets/authority";
-import { CARRIED_APPROVERS_MAX, sealApprovers } from "../secrets/carriedApprovers";
+import { sealApprovers } from "../secrets/carriedApprovers";
 import type { SecretCustody } from "../secrets/custody";
 import type { RecoveryFiles } from "../secrets/recoveryArchive";
 import type { SecretsSettings } from "../secrets/settings";
@@ -45,7 +45,7 @@ export type MoveApprovers = {
  * one. Never a saved decision.
  */
 function carriedDevices(devices: ApprovalDevice[], self: MoveApprovers["self"]): ApprovalDevice[] {
-  if (!self) return devices.slice(0, CARRIED_APPROVERS_MAX);
+  if (!self) return devices;
   const previous = devices.find((each) => each.device === self.device);
   const generation = !previous
     ? 1
@@ -53,7 +53,7 @@ function carriedDevices(devices: ApprovalDevice[], self: MoveApprovers["self"]):
       ? previous.generation
       : previous.generation + 1;
   return [
-    ...devices.filter((each) => each.device !== self.device).slice(0, CARRIED_APPROVERS_MAX - 1),
+    ...devices.filter((each) => each.device !== self.device),
     {
       device: self.device,
       label: self.label,

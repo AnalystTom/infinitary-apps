@@ -72,7 +72,7 @@ export const sealedSecretsSchema = z.object({
    * move"); a version from before ignores it, and its first mate starts with
    * none.
    */
-  approvers: base64.max(65_536).optional(),
+  approvers: base64.optional(),
 });
 export type SealedSecrets = z.infer<typeof sealedSecretsSchema>;
 

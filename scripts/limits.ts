@@ -106,11 +106,6 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       "four of GitHub's issue bodies; refused in words: the body file is too long to read",
     ),
   },
-  "src/core/secrets/carriedApprovers.ts": {
-    CARRIED_APPROVERS_MAX: physical(
-      "the sealed file's 64 KiB approvers field; a move carries the first 63 devices and the old computer, and the rest set up approvals again",
-    ),
-  },
   "src/core/secrets/bringReaders.ts": {
     BRING_VALUE_MAX_BYTES: outside(
       "Automic Vault holds at most 1 MiB per secret; a larger value arrives unticked as too large and stays where it is",

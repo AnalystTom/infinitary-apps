@@ -25,9 +25,6 @@ const TAG_BYTES = 16;
  */
 export type StandbyFiles = RecoveryFiles & { carried?: { approvers: string; lock: string } };
 
-/** Every authority holds at most what fits here; a longer list is not carried. */
-export const CARRIED_APPROVERS_MAX = 64;
-
 const carriedSchema = z.strictObject({
   format: z.literal(1),
   /** The move's lock, X25519 SPKI DER as base64: the only lock whose first mate takes these devices. */
@@ -42,7 +39,6 @@ const carriedSchema = z.strictObject({
         paired: z.string().min(1).max(200).optional(),
       }),
     )
-    .max(CARRIED_APPROVERS_MAX)
     // One entry per device, as the authority holds them.
     .refine((devices) => new Set(devices.map(({ device }) => device)).size === devices.length),
 });

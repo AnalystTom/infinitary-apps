@@ -654,6 +654,82 @@ test("Secrets go along: one confirmation on the old home at Move now, and the ne
     });
   });
   if (!signIn) throw new Error("Secrets kept no sign-in.");
+  /**
+   * A calendar broker that adds a meeting: not a read, so its card offers
+   * Always allow this. Both homes register the same one, so a decision saved
+   * here would match its uses there.
+   */
+  const addingBroker = (app: LaunchedApp["app"]) =>
+    app.evaluate(async (_electron, ref) => {
+      const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+      fixture.core.services.secrets.registerBroker(
+        fixture.httpBroker({
+          id: "calendar-add",
+          label: "Planning calendar",
+          resolve: () => ({
+            url: "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+            method: "POST",
+            body: JSON.stringify({ summary: "Planning" }),
+            credentials: {
+              access: {
+                ref,
+                delivery: { kind: "header", name: "authorization", prefix: "Bearer " },
+              },
+            },
+            operation: "Add a planning meeting",
+            read: false,
+            result: "The new meeting's id to the trusted owner only",
+          }),
+          send: async (_url, options) => {
+            const probe = fixture.readProbe;
+            if (probe) {
+              probe.deliveries += 1;
+              probe.credentialMatched &&=
+                new Headers(options?.headers).get("authorization") ===
+                "Bearer ya29.invented-moved-calendar";
+            }
+            return new Response(JSON.stringify({ id: "meeting-1" }));
+          },
+        }),
+      );
+    }, SECRET.ref);
+  const brokered = (app: LaunchedApp["app"], id: string, broker: string) =>
+    app.evaluate(
+      async (_electron, { id, broker }) =>
+        (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.broker(
+          { id, reason: "Plan the week", broker, input: { calendar: "primary" } },
+          "",
+        ),
+      { id, broker },
+    );
+  const useState = (app: LaunchedApp["app"], request: string) =>
+    app.evaluate(async (_electron, request) => {
+      const view = await (
+        globalThis as SecretsJourneyGlobal
+      ).secretsJourney.core.services.secrets.view();
+      return view.uses.find((one) => one.request === request)?.state;
+    }, request);
+  // A decision saved here, Always allow this on adding a meeting, which never crosses.
+  await addingBroker(pro.app);
+  const savedHere = await brokered(pro.app, "add-before-move", "calendar-add");
+  expect(savedHere.state).toBe("waiting");
+  const addTitle = SECRET_APPROVAL_CARD_WORDS.title(
+    secretsNamed([secretName([SECRET], SECRET.ref)]),
+    null,
+  );
+  const adding = shownCard(pro.page, addTitle);
+  await expect(adding).toBeVisible();
+  await runFromSearch(pro.app, pro.page, "focus.card-actions");
+  await pressKey(adding.getByRole("button", { name: SECRETS_WORDS.always, exact: true }), "Enter");
+  await expect.poll(() => useState(pro.app, savedHere.request)).toBe("completed");
+  expect(
+    await pro.app.evaluate(
+      async () =>
+        (await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.view())
+          .rules.length,
+    ),
+  ).toBe(1);
+
   // A phone approves Secrets uses here, enrolled through the code card.
   await pro.app.evaluate(async (_electron, { device, label, key }) => {
     const settings = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets;
@@ -893,23 +969,7 @@ test("Secrets go along: one confirmation on the old home at Move now, and the ne
     await regionShot(approving, test.info().outputPath("home-move-approving-devices.png"));
     if (test.info().repeatEachIndex === 0 && process.env.INFINITARY_TASK_EVIDENCE_DIR)
       await heroShot(app, page, { region: approving, name: "approvals-carry-in-a-move" });
-    /** One use waiting there, and a device's signed Allow on it, as a phone sends it. */
-    const use = (id: string) =>
-      app.evaluate(
-        async (_electron, id) =>
-          (
-            await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.broker(
-              {
-                id,
-                reason: "Read the next planning meeting",
-                broker: "calendar-after-move",
-                input: { calendar: "primary" },
-              },
-              "",
-            )
-          ).request,
-        id,
-      );
+    /** A device's signed Allow on one waiting use, as a phone sends it. */
     const allow = async (request: string, device: string, privateKey: KeyObject) => {
       const approvals = await app.evaluate(
         async (_electron, device) =>
@@ -937,23 +997,19 @@ test("Secrets go along: one confirmation on the old home at Move now, and the ne
       );
     };
     const completed = (request: string) =>
-      expect
-        .poll(() =>
-          app.evaluate(async (_electron, request) => {
-            const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
-            const view = await fixture.core.services.secrets.view();
-            return view.uses.find((one) => one.request === request)?.state;
-          }, request),
-        )
-        .toBe("completed");
-    const byPhone = await use("phone-after-move");
+      expect.poll(() => useState(app, request)).toBe("completed");
+    // The decision saved on the old home stayed there: the same use waits here.
+    await addingBroker(app);
+    const added = await brokered(app, "phone-after-move", "calendar-add");
+    expect(added.state).toBe("waiting");
+    const byPhone = added.request;
     expect(await allow(byPhone, phone.device, approvalKey().privateKey)).toBe("waiting");
     expect(await allow(byPhone, randomUUID(), phone.privateKey)).toBe("waiting");
     expect(["executing", "completed"]).toContain(
       await allow(byPhone, phone.device, phone.privateKey),
     );
     await completed(byPhone);
-    const byOldMac = await use("old-mac-after-move");
+    const byOldMac = (await brokered(app, "old-mac-after-move", "calendar-after-move")).request;
     expect(["executing", "completed"]).toContain(await allow(byOldMac, own.device, own.privateKey));
     await completed(byOldMac);
     expect(

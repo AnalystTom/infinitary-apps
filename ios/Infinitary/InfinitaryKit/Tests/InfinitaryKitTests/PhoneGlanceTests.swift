@@ -215,6 +215,18 @@ struct PhoneGlanceTests {
         #expect(app == none)
     }
 
+    /// INF-7419 and the plan's "clears the record when a computer is left or forgotten": forgetting a computer the app
+    /// does not show empties the push slot only when it names that computer.
+    @Test func forgettingAComputerNotShownEmptiesOnlyItsPushRecord() throws {
+        let other = PhoneGlance.Computer(pin: "4b7e02a9", name: "Office")
+        var pushed: PhoneGlance? = glance(other, at: 200)
+        #expect(try !PhoneGlanceStore.forgetPushed(of: mac.pin, kept: { pushed }, forget: { pushed = nil }))
+        #expect(pushed == glance(other, at: 200))
+        #expect(try PhoneGlanceStore.forgetPushed(of: other.pin, kept: { pushed }, forget: { pushed = nil }))
+        #expect(pushed == nil)
+        #expect(try !PhoneGlanceStore.forgetPushed(of: other.pin, kept: { pushed }, forget: { pushed = nil }))
+    }
+
     // The plan's links carry ids only and open the card, the task, Home ready to type, or Home.
     @Test func theLinksCarryIdsOnly() {
         #expect(PhoneGlanceLink.card(id: "card-1", computer: "9f2c41d0").url.absoluteString == "infinitary://open/card/card-1?computer=9f2c41d0")

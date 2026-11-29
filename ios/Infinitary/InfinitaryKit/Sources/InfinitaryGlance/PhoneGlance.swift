@@ -254,6 +254,20 @@ public enum PhoneGlanceStore {
         try saveApp(none)
     }
 
+    /// INF-7419: a computer the app does not show was forgotten: the push slot is emptied when it names that computer,
+    /// so its card and task titles leave the Keychain, and kept when it names another. True when it emptied the slot.
+    @discardableResult public static func forgetPushed(of pin: String) throws -> Bool {
+        try forgetPushed(of: pin, kept: { try read(.push) }, forget: { try forget(.push) })
+    }
+
+    /// `forgetPushed(of:)` over any slot's read and emptying.
+    @discardableResult public static func forgetPushed(of pin: String, kept: () throws -> PhoneGlance?,
+                                                       forget: () throws -> Void) throws -> Bool {
+        guard try kept()?.computer?.pin == pin else { return false }
+        try forget()
+        return true
+    }
+
     /// Empties the slot; it throws unless the Keychain confirmed the slot holds nothing.
     public static func forget(_ slot: PhoneGlance.Slot) throws {
         let status = SecItemDelete(query(slot) as CFDictionary)

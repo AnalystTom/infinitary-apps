@@ -12,13 +12,16 @@ import WidgetKit
     private(set) var colors: PhoneGlance.Colors?
     private let save: (PhoneGlance) throws -> Void
     private let forgetPushed: () throws -> Void
+    private let forgetPushedOf: (String) throws -> Void
     private let redraw: () -> Void
 
     init(save: @escaping (PhoneGlance) throws -> Void = { try PhoneGlanceStore.save($0, in: .app) },
          forgetPushed: @escaping () throws -> Void = { try PhoneGlanceStore.forget(.push) },
+         forgetPushedOf: @escaping (String) throws -> Void = { _ = try PhoneGlanceStore.forgetPushed(of: $0) },
          redraw: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() }) {
         self.save = save
         self.forgetPushed = forgetPushed
+        self.forgetPushedOf = forgetPushedOf
         self.redraw = redraw
     }
 
@@ -37,6 +40,12 @@ import WidgetKit
     func none(now: Date = Date()) {
         keep { try PhoneGlanceStore.showNone(.none(at: now.timeIntervalSince1970, colors: colors), saveApp: save,
                                              forgetPushed: forgetPushed) }
+    }
+
+    /// A computer the app does not show was forgotten: its push record leaves the Keychain (`PhoneGlanceStore.forgetPushed`).
+    /// The widget never draws it, so nothing is drawn again; one the Keychain refuses now is replaced by the next push of the computer shown or emptied by `none`.
+    func forgot(computer pin: String) {
+        try? forgetPushedOf(pin)
     }
 
     private func keep(_ glance: PhoneGlance) {

@@ -54,7 +54,7 @@ import { TaskService } from "../tasks/taskService";
 import { escapeCardText } from "./cardText";
 import { checkVerdicts } from "./checkVerdicts";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
-import { reviewCoversHead } from "./reviewCarry";
+import { reviewCoversHead, reviewPassesUnpushed } from "./reviewCarry";
 
 /**
  * What a settle card carries from the record rather than its author's words
@@ -472,11 +472,7 @@ export class SettleFacts {
           review.reviewVerdict === "pass" &&
           offered !== undefined &&
           !reviewCoversHead(review, offered);
-        const newer =
-          uncovered &&
-          review.unpushed?.pushed === offered &&
-          review.reviewSha !== undefined &&
-          review.unpushed.commits.includes(review.reviewSha);
+        const newer = uncovered && reviewPassesUnpushed(review, offered);
         const earlier = uncovered && !newer;
         // A pass a takeover carries names the task that earned it.
         const carried = review.reviewVerdict === "pass" ? review.reviewFrom : undefined;

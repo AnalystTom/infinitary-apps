@@ -34,6 +34,7 @@ import {
 import { gitRepo, KeptForge } from "../../../tests/helpers/crewHarnessGit";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type ChangeDelivery, createChangeDelivery } from "./changeDelivery";
+import { CHECK_REFRESH_MS } from "./checkWatch";
 
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
@@ -49,84 +50,107 @@ const text = (html: string) =>
 const merges = (card: Card | undefined) =>
   (card?.actions ?? []).filter((action) => mergeEffectOf(action) !== undefined);
 
+/**
+ * A direct-pr task in a real project whose crewmate pushed version A and
+ * showed its merge card for it.
+ */
+async function shownAtA() {
+  const forge = new KeptForge();
+  const crewmate = fakeCrewmate();
+  const reviewer = fakeCrewmate();
+  let delivery: ChangeDelivery | undefined;
+  const service = () => {
+    if (!delivery) throw new Error("check service not ready");
+    return delivery;
+  };
+  const h = setup(crewmate, {
+    realWorkspace: true,
+    crewmates: [reviewer],
+    checkCi: (id) => service().checks.readForOffer(id),
+    mergePullRequest: (id, guard, beforeDispatch) =>
+      service().merges.merge(id, guard, beforeDispatch),
+    mergeReview: (id, reviewId, guard) => service().reviews.mergeReview(id, reviewId, guard),
+    reviewGate: (id, reviewId) => service().reviews.reviewGate(id, reviewId),
+    readPull: (id, prNumber, mergeTask, place) =>
+      service().merges.pullState(id, prNumber, mergeTask, place),
+    mergedStory: (id, pull) => service().merges.mergedStory(id, pull),
+    openChange: (id, input) => service().publication.open(id, input),
+    checkChange: (id, input) => service().checkTool.checkForCrew(id, input),
+    readCheckWatch: (id) => service().checks.readWatched(id),
+  });
+  delivery = createChangeDelivery({
+    tasks: h.tasks,
+    repos: h.repos,
+    forgeFor: () => forge,
+    validateRange: async () => {},
+  });
+
+  const project = gitRepo("meter");
+  const bare = scratchDir("infinitary-origin-");
+  execFileSync("git", ["init", "--bare", "--quiet", bare]);
+  const origin = "https://github.com/o/r.git";
+  execFileSync("git", ["-C", project.dir, "remote", "add", "origin", origin]);
+  execFileSync("git", ["-C", project.dir, "config", `url.${bare}.insteadOf`, origin]);
+  execFileSync("git", ["-C", project.dir, "push", "--quiet", "origin", "main"]);
+  const { repo } = await h.repos.setup({ kind: "adopt", path: project.dir, name: "meter" });
+  h.repos.configure(repo.id, { delivery: "direct-pr", rigor: "quick" });
+
+  const { taskId, started } = await h.supervisor.intake.commission({
+    title: "Ship the meter",
+    intent: intentOf("Ship the meter fix"),
+    repoId: repo.id,
+  });
+  await started;
+  await tick();
+  const task = h.tasks.get(taskId);
+  const worktree = task?.worktreeDir;
+  const branch = task?.branch;
+  if (!worktree || !branch) throw new Error("no working copy");
+  const git = (...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-C", worktree, "-c", "user.name=Test", "-c", "user.email=test@localhost", ...args],
+      { encoding: "utf8" },
+    ).trim();
+
+  // Version A, pushed; the crewmate's merge card is shown for it.
+  writeFileSync(join(worktree, "meter.ts"), "export const meter = 1;\n");
+  git("add", "meter.ts");
+  git("commit", "--quiet", "-m", "fix: read the meter");
+  git("push", "--quiet", "-u", "origin", branch);
+  const A = git("rev-parse", "HEAD");
+  forge.headSha = A;
+  await h.specs[0]?.onCard?.({
+    requiredActions: [],
+    title: "Ready to merge",
+    body: completionBody("<p>The PR is ready.</p><p>CI is green on the tested head.</p>"),
+    actions: [{ id: "merge-pr", label: "Merge PR", default: true, effect: SETTLE_MERGE }],
+  });
+  crewmate.finishPrompt();
+  await tick();
+  const shown = h.cards().find((entry) => entry.title === "Ready to merge") as Card;
+  expect(merges(shown)).toHaveLength(1);
+
+  return {
+    forge,
+    crewmate,
+    reviewer,
+    service,
+    h,
+    project,
+    taskId,
+    worktree,
+    branch,
+    git,
+    A,
+    shown,
+  };
+}
+
 describe("a merge card while its task branch holds unpushed commits (INF-7438)", () => {
-  it("refuses Merge until the newer commits are pushed, and calls their review a newer pass", async () => {
-    const forge = new KeptForge();
-    const crewmate = fakeCrewmate();
-    const reviewer = fakeCrewmate();
-    let delivery: ChangeDelivery | undefined;
-    const service = () => {
-      if (!delivery) throw new Error("check service not ready");
-      return delivery;
-    };
-    const h = setup(crewmate, {
-      realWorkspace: true,
-      crewmates: [reviewer],
-      checkCi: (id) => service().checks.readForOffer(id),
-      mergePullRequest: (id, guard, beforeDispatch) =>
-        service().merges.merge(id, guard, beforeDispatch),
-      mergeReview: (id, reviewId, guard) => service().reviews.mergeReview(id, reviewId, guard),
-      reviewGate: (id, reviewId) => service().reviews.reviewGate(id, reviewId),
-      readPull: (id, prNumber, mergeTask, place) =>
-        service().merges.pullState(id, prNumber, mergeTask, place),
-      mergedStory: (id, pull) => service().merges.mergedStory(id, pull),
-      openChange: (id, input) => service().publication.open(id, input),
-      checkChange: (id, input) => service().checkTool.checkForCrew(id, input),
-      readCheckWatch: (id) => service().checks.readWatched(id),
-    });
-    delivery = createChangeDelivery({
-      tasks: h.tasks,
-      repos: h.repos,
-      forgeFor: () => forge,
-      validateRange: async () => {},
-    });
-
-    const project = gitRepo("meter");
-    const bare = scratchDir("infinitary-origin-");
-    execFileSync("git", ["init", "--bare", "--quiet", bare]);
-    const origin = "https://github.com/o/r.git";
-    execFileSync("git", ["-C", project.dir, "remote", "add", "origin", origin]);
-    execFileSync("git", ["-C", project.dir, "config", `url.${bare}.insteadOf`, origin]);
-    execFileSync("git", ["-C", project.dir, "push", "--quiet", "origin", "main"]);
-    const { repo } = await h.repos.setup({ kind: "adopt", path: project.dir, name: "meter" });
-    h.repos.configure(repo.id, { delivery: "direct-pr", rigor: "quick" });
-
-    const { taskId, started } = await h.supervisor.intake.commission({
-      title: "Ship the meter",
-      intent: intentOf("Ship the meter fix"),
-      repoId: repo.id,
-    });
-    await started;
-    await tick();
-    const task = h.tasks.get(taskId);
-    const worktree = task?.worktreeDir;
-    const branch = task?.branch;
-    if (!worktree || !branch) throw new Error("no working copy");
-    const git = (...args: string[]) =>
-      execFileSync(
-        "git",
-        ["-C", worktree, "-c", "user.name=Test", "-c", "user.email=test@localhost", ...args],
-        { encoding: "utf8" },
-      ).trim();
-
-    // Version A, pushed; the crewmate's merge card is shown for it.
-    writeFileSync(join(worktree, "meter.ts"), "export const meter = 1;\n");
-    git("add", "meter.ts");
-    git("commit", "--quiet", "-m", "fix: read the meter");
-    git("push", "--quiet", "-u", "origin", branch);
-    const A = git("rev-parse", "HEAD");
-    forge.headSha = A;
-    await h.specs[0]?.onCard?.({
-      requiredActions: [],
-      title: "Ready to merge",
-      body: completionBody("<p>The PR is ready.</p><p>CI is green on the tested head.</p>"),
-      actions: [{ id: "merge-pr", label: "Merge PR", default: true, effect: SETTLE_MERGE }],
-    });
-    crewmate.finishPrompt();
-    await tick();
-    const shown = h.cards().find((entry) => entry.title === "Ready to merge") as Card;
-    expect(merges(shown)).toHaveLength(1);
-
+  it("refuses Merge while the newer commits are unpushed, tells the crewmate to push, and calls their review a newer pass", async () => {
+    const { forge, crewmate, reviewer, h, project, taskId, branch, git, A, shown, worktree } =
+      await shownAtA();
     // The captain asks for changes; the crewmate commits six, pushes
     // nothing, answers in the thread and ends its turn.
     h.supervisor.cardActions.replyFromView(
@@ -166,13 +190,16 @@ describe("a merge card while its task branch holds unpushed commits (INF-7438)",
     expect(h.tasks.get(taskId)?.delivery).toMatchObject({ reviewSha: B, headSha: A });
 
     // The card is back without its Merge, saying the commits are not pushed,
-    // and its strip calls B's pass a newer one.
+    // and its strip and the first mate's status line call B's pass a newer one.
     const back = h.cards().find((entry) => entry.id === shown.id);
     const body = text(back?.body ?? "");
     expect(merges(back)).toEqual([]);
     expect(body).toContain(m.mergeHeldUnpushed());
     expect(body).toContain(`Review ${m.recordReviewPassedNewer()}`);
     expect(body).not.toContain(REVIEW_EARLIER_WORDS);
+    expect(h.supervisor.facts.crewStatus(taskId)[0]?.review).toBe(
+      `review passed at ${B.slice(0, 7)} only, a newer version than ${A.slice(0, 7)} on offer that is not pushed`,
+    );
 
     // The captain's click on the Merge the card held is refused, and nothing merges.
     expect(() => h.supervisor.cardActions.act(shown.id, "merge")).toThrow(m.mergeRefusedUnpushed());
@@ -182,6 +209,74 @@ describe("a merge card while its task branch holds unpushed commits (INF-7438)",
     await tick();
     expect(forge.merges).toEqual([]);
     expect(h.tasks.get(taskId)?.closedReason ?? null).toBeNull();
+
+    // The crewmate was told to push the commits, never that the pull request moved.
+    const told = [
+      ...crewmate.promptCalls,
+      ...crewmate.steer.mock.calls.map((call) => call[0]),
+    ].find((line) => line.includes(`Your merge card ${shown.id}`));
+    expect(told).toContain(
+      `holds commits newer than it, up to ${B.slice(0, 7)}, that were never pushed`,
+    );
+    expect(told).toContain("Push them");
+
+    // Once the crewmate pushes, the next read of the change clears the
+    // reading and the card no longer holds Merge for unpushed commits.
+    git("push", "--quiet", "origin", branch);
+    forge.headSha = B;
+    // An earlier pass may still be reading, so each try polls again.
+    await vi.waitFor(async () => {
+      await h.supervisor.watch.pollCheckWatches(Date.now() + CHECK_REFRESH_MS);
+      expect(h.tasks.get(taskId)?.delivery?.headSha).toBe(B);
+    });
+    await vi.waitFor(() => expect(h.tasks.get(taskId)?.delivery?.unpushed).toBeUndefined());
+    const pushedCard = h.cards().find((entry) => entry.id === shown.id) as Card;
+    expect(h.supervisor.cardActions.merges.mergeBehind(pushedCard)?.why).not.toBe("unpushed");
+    expect(text(pushedCard.body)).not.toContain(m.mergeHeldUnpushed());
+    project.dispose();
+  });
+
+  it("holds a Merge that waited for the crewmate's turn while that turn left commits unpushed", async () => {
+    const { forge, crewmate, h, project, taskId, worktree, git, A, shown } = await shownAtA();
+
+    // The captain asks for one more fix, and clicks Merge while the
+    // crewmate works on it: the click waits for the turn to end.
+    h.supervisor.cardActions.replyFromView(
+      shown.id,
+      "Also make the night reading true.",
+      undefined,
+      null,
+    );
+    await tick();
+    const clicked = h.supervisor.cardActions.act(shown.id, "merge");
+    await tick();
+
+    // The turn commits the fix and pushes nothing.
+    writeFileSync(join(worktree, "night.ts"), "export const night = 1;\n");
+    git("add", "night.ts");
+    git("commit", "--quiet", "-m", "fix: night reading");
+    const B = git("rev-parse", "HEAD");
+    await endTurn(crewmate, taskId, "Made the night reading true.");
+
+    await Promise.resolve(clicked);
+
+    // The merge step reads the working copy itself, before the watch has:
+    // the approval waits at A, nothing merges, and the task's record says why.
+    await vi.waitFor(() =>
+      expect(h.tasks.get(taskId)?.delivery?.mergeAuthorization?.waiting).toMatchObject({
+        on: "repair",
+        head: A,
+      }),
+    );
+    expect(forge.merges).toEqual([]);
+    expect(h.tasks.get(taskId)?.closedReason ?? null).toBeNull();
+    const notes = h.tasks
+      .timeline(taskId)
+      .filter((event) => event.kind === "note")
+      .map((event) => event.text);
+    expect(notes.join("\n")).toContain(
+      `the task's branch holds 1 commit past ${A}, the version the captain approved, up to ${B}, that were never pushed`,
+    );
     project.dispose();
   });
 });

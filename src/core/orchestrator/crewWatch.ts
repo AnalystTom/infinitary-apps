@@ -121,7 +121,7 @@ export class CrewWatch {
           readUnpushed: async (taskId) => {
             const record = this.core.options.tasks.get(taskId);
             if (!record || TaskService.isClosed(record)) return;
-            const unpushed = await unpushedCommits(this.core.options, record);
+            const unpushed = await unpushedCommits(record);
             if (!unpushed && !record.delivery?.unpushed) return;
             this.core.options.tasks.delivery.recordChangeEvidence(taskId, { unpushed });
           },

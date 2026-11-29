@@ -220,9 +220,10 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
       await expect(row).toContainText(m.settingsKeyboardCardOverlayPressWindows());
       pressKeys(VK.ctrl, VK.c);
       await expect(alert).toHaveText(
-        m.settingsKeyboardCardOverlaySystem({
+        m.settingsKeyboardCardOverlaySystemKept({
           system: WINDOWS,
           key: chordLabel({ key: "c", ctrl: true }, "ctrl"),
+          kept: KEY,
         }),
       );
       await expect(toggle).toHaveAttribute("aria-checked", "true");

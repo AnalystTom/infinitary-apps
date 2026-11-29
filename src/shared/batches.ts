@@ -331,6 +331,14 @@ export const batchRebuildSchema = z.object({
   members: z.array(z.object({ taskId: z.string(), head: z.string() })),
   at: z.number(),
   /**
+   * Told while the change waited in line, on a practice version of the next
+   * batch (docs/forge.md, "A change rebuilt while it waits"): `on` is the
+   * practice version just ahead of it, published on `branch`, and `members`
+   * the changes it carries, the open batch's first. With no members, it was
+   * told to bring the change up to date with the default branch at `on`.
+   */
+  practice: z.literal(true).optional(),
+  /**
    * That batch merged carrying each of `members` at its version: the rebuild
    * stands, so the clashing version stays out of later batches and its merge
    * waits for the rebuilt version, until the task closes.
@@ -389,6 +397,11 @@ export const batchRecordSchema = z.object({
    * until the task closes.
    */
   rebuilds: z.array(batchRebuildSchema).optional(),
+  /**
+   * The practice versions' branches the app published for a crewmate to
+   * rebuild on, until it deletes each once no told rebuild names it.
+   */
+  practiced: z.array(z.string()).optional(),
 });
 export type BatchRecord = z.infer<typeof batchRecordSchema>;
 

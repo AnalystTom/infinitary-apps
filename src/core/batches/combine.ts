@@ -98,6 +98,17 @@ export type CombineInput = {
    * of it at the same version or merged at it.
    */
   mergedWith?: (taskId: string) => string | undefined;
+  /**
+   * A version this clone holds to combine onto instead of the freshly
+   * fetched default branch: the open batch's version or the default branch
+   * as a practice combine read it (docs/forge.md, "A change rebuilt while it waits").
+   */
+  onto?: string;
+  /**
+   * The ref that keeps the combined version until the next combine of its
+   * kind, so a practice combine never replaces the batch's own.
+   */
+  keep?: string;
 };
 
 export type Combined = {
@@ -167,6 +178,9 @@ export const LEFT_OUT_WORDS = {
   clashesBatch:
     "it no longer combines with the changes of the open batch ahead of it, which are not merged yet",
   // i18n-exempt: a left-out reason is English the crewmate reads, carried in the batch check's English words beside its siblings
+  aheadInLine: (title: string) =>
+    `it clashes with "${title}", an approved change ahead of it in line for the next batch`,
+  // i18n-exempt: a left-out reason is English the crewmate reads, carried in the batch check's English words beside its siblings
   batchMerged: (head: string) =>
     `it clashed with a batch that has since merged, and waits for its version rebuilt on that batch's version ${head}, which goes first in the next batch`,
   behindBase: (head: string) =>
@@ -188,8 +202,12 @@ export async function combine(input: CombineInput): Promise<Combined> {
       network(input.timeoutMs),
     );
   const fetch = (from: string, to: string) => fetchRef(`refs/heads/${from}`, to);
-  await fetch(input.defaultBranch, BASE_REF);
-  const base = await git(input.repoDir, ["rev-parse", "--verify", `${BASE_REF}^{commit}`]);
+  if (input.onto === undefined) await fetch(input.defaultBranch, BASE_REF);
+  const base = await git(input.repoDir, [
+    "rev-parse",
+    "--verify",
+    `${input.onto ?? BASE_REF}^{commit}`,
+  ]);
   let head = base;
   const members: BatchMember[] = [];
   const leftOut: Combined["leftOut"] = [];
@@ -339,7 +357,7 @@ export async function combine(input: CombineInput): Promise<Combined> {
     last.commit = head;
   }
   // Kept until the next combine, so the written commits outlive a cleanup before their push.
-  await git(input.repoDir, ["update-ref", HEAD_REF, head]);
+  await git(input.repoDir, ["update-ref", input.keep ?? HEAD_REF, head]);
   return { base, head, members, leftOut, ...(waiting.length ? { waiting } : {}) };
 }
 
@@ -376,6 +394,36 @@ export async function clashesWithBatch(input: {
   if (fetched !== input.head || !(await sharesHistory(input.repoDir, input.batch, input.head)))
     return undefined;
   return (await mergedTree(input.repoDir, input.batch, input.head)) === null;
+}
+
+/**
+ * Whether two versions this clone holds no longer combine with each other,
+ * read with `merge-tree` from their own merge base.
+ */
+export async function versionsClash(repoDir: string, ours: string, theirs: string) {
+  return (await mergedTree(repoDir, ours, theirs)) === null;
+}
+
+/** The default branch's version where the project lives, fetched into `ref`. */
+export async function fetchDefault(input: {
+  repoDir: string;
+  defaultBranch: string;
+  ref: string;
+  remote?: string;
+  timeoutMs?: number;
+}): Promise<string> {
+  await git(
+    input.repoDir,
+    [
+      "fetch",
+      "--quiet",
+      "--no-tags",
+      input.remote ?? "origin",
+      `+refs/heads/${input.defaultBranch}:${input.ref}`,
+    ],
+    network(input.timeoutMs),
+  );
+  return git(input.repoDir, ["rev-parse", "--verify", `${input.ref}^{commit}`]);
 }
 
 /**

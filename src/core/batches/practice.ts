@@ -1,0 +1,207 @@
+import { randomBytes } from "node:crypto";
+import { BATCH_BRANCH_PREFIX, type BatchChange, type BatchRecord } from "@shared/batches";
+import type { RepoView } from "@shared/repos";
+import type { BatchesOptions } from "./batches";
+import {
+  combine as combineChanges,
+  fetchDefault,
+  LEFT_OUT_WORDS,
+  pushBatch,
+  versionsClash,
+} from "./combine";
+import { carried, practiceTold, rebuildStands, rebuildTold, toldPractice } from "./line";
+import { BATCH_WORDS } from "./words";
+
+/** Where a practice combine keeps the default branch it read and the version it wrote. */
+const PRACTICE_BASE_REF = "refs/infinitary/practice/base";
+const PRACTICE_HEAD_REF = "refs/infinitary/practice/head";
+
+export type PracticeOwner = {
+  options: Pick<
+    BatchesOptions,
+    | "combine"
+    | "forgeFor"
+    | "live"
+    | "merged"
+    | "now"
+    | "push"
+    | "rebuild"
+    | "taskNote"
+    | "unmergedBase"
+  >;
+  record: (repoId: string) => BatchRecord;
+  save: (repoId: string, record: BatchRecord) => BatchRecord;
+  stillAt: (repo: RepoView) => boolean;
+  /** Tell a change's crewmate to rebuild on the open batch's version (`BatchRebuilds.tellRebuild`). */
+  tellOpen: (repoId: string, change: BatchChange, reason: string) => void;
+};
+
+/**
+ * A change rebuilt while it waits (docs/forge.md, "A change rebuilt while it
+ * waits"): while approved changes wait in line, each pass practices the next
+ * batch's combine at home - the same combine, onto the open batch's version
+ * or the default branch, with the whole line in the order the next batch
+ * takes it - and pushes or checks nothing. Each change it leaves out for a
+ * clash has its crewmate told once to rebuild it now: on the default branch
+ * for a clash with it alone, on the open batch's version for a clash with
+ * that batch, and otherwise on the practice version just ahead of it, which
+ * the app publishes under its batch branches only then.
+ */
+export class BatchPractice {
+  /**
+   * The base and line each project's last practice combined, kept in memory
+   * alone: an unchanged line, default branch and open batch combine nothing
+   * again, and after a restart the first pass practices once more.
+   */
+  private readonly practiced = new Map<string, string>();
+
+  constructor(private readonly host: PracticeOwner) {}
+
+  async run(repo: RepoView): Promise<void> {
+    await this.deleteUnnamed(repo);
+    const record = this.host.record(repo.id);
+    const open = record.open?.members.length ? record.open : undefined;
+    // A held or unread batch is its repair's: a version built on it is a fix.
+    if (!this.host.options.rebuild || open?.hold || open?.stale) return;
+    const closed = (taskId: string) => !this.host.options.live(taskId);
+    // The line as the next batch takes it once the open batch is done; a declared fix is the
+    // held batch's own, and a clashing version whose rebuild stands goes in no batch.
+    const line = carried({ ...record, open: undefined }, "none", closed).filter(
+      (change) => !change.fix,
+    );
+    if (line.length === 0) return;
+    const forge = this.host.options.forgeFor(repo);
+    const defaultBranch = await forge.defaultBranch();
+    const remote = repo.origin ? { remote: repo.origin } : {};
+    const main = await fetchDefault({
+      repoDir: repo.path,
+      defaultBranch,
+      ref: PRACTICE_BASE_REF,
+      ...remote,
+    });
+    const onto = open?.head ?? main;
+    const key = [main, onto, ...line.map((c) => `${c.taskId}:${c.head}:${c.onBatch?.head}`)].join();
+    if (this.practiced.get(repo.id) === key) return;
+    const inOpen = (taskId: string) =>
+      open?.members.find((member) => member.taskId === taskId)?.head;
+    const { merged } = this.host.options;
+    const mergedWith = (taskId: string) =>
+      inOpen(taskId) ??
+      record.receipts.find((entry) => entry.taskId === taskId)?.head ??
+      merged?.(taskId);
+    const result = await (this.host.options.combine ?? combineChanges)({
+      repoDir: repo.path,
+      defaultBranch,
+      ...remote,
+      changes: line,
+      at: this.host.options.now(),
+      onto,
+      keep: PRACTICE_HEAD_REF,
+      merged: mergedWith,
+      ...(this.host.options.unmergedBase ? { unmergedBase: this.host.options.unmergedBase } : {}),
+      mergedWith,
+    });
+    const openMembers = (open?.members ?? []).map(({ taskId, head, title }) => ({
+      taskId,
+      head,
+      title,
+    }));
+    // The changes still to be rebuilt ahead of each one, in line order.
+    const clashing: BatchChange[] = [];
+    for (const [index, change] of line.entries()) {
+      const left = result.leftOut.find((entry) => entry.change.taskId === change.taskId);
+      if (!left?.clash) continue;
+      // A part built on another's version and a stacked change keep their own place.
+      if (change.after || change.base) continue;
+      const earlier = [...clashing];
+      clashing.push(change);
+      const current = this.host.record(repo.id);
+      if (rebuildTold(current, change) || rebuildStands(current, change)) continue;
+      const ahead = result.members.filter((member) =>
+        line.slice(0, index).some((entry) => entry.taskId === member.taskId),
+      );
+      const carries = [
+        ...openMembers,
+        ...ahead.map(({ taskId, head, title }) => ({ taskId, head, title })),
+      ];
+      const members = carries.map(({ taskId, head }) => ({ taskId, head }));
+      if (practiceTold(current, change, members)) continue;
+      // A change that also clashes with an earlier one still to be rebuilt waits for that
+      // rebuild, so its crewmate rebuilds once, on a version that carries both.
+      let waits = false;
+      for (const before of earlier)
+        if (await versionsClash(repo.path, before.head, change.head)) {
+          waits = true;
+          break;
+        }
+      if (waits || !this.host.stillAt(repo)) continue;
+      const on = ahead.at(-1)?.commit ?? onto;
+      if (open && on === open.head) {
+        this.host.tellOpen(repo.id, change, LEFT_OUT_WORDS.clashesBatch);
+        continue;
+      }
+      const reason = left.ahead
+        ? LEFT_OUT_WORDS.aheadInLine(ahead.find((m) => m.taskId === left.ahead)?.title ?? "")
+        : left.reason;
+      let branch = defaultBranch;
+      if (members.length) {
+        branch = `${BATCH_BRANCH_PREFIX}practice-${randomBytes(4).toString("hex")}`;
+        // Kept to delete before the push, so a push that never comes back is still deleted.
+        this.host.save(repo.id, {
+          ...current,
+          practiced: [...(current.practiced ?? []), branch],
+        });
+        await (this.host.options.push ?? pushBatch)({
+          repoDir: repo.path,
+          branch,
+          ...remote,
+          head: on,
+          expected: null,
+        });
+      }
+      const told = toldPractice(
+        this.host.record(repo.id),
+        change,
+        { on, branch, members },
+        this.host.options.now(),
+      );
+      this.host.save(repo.id, told.record);
+      this.host.options.taskNote(
+        change.taskId,
+        members.length
+          ? BATCH_WORDS.rebuildWaiting(reason, on)
+          : BATCH_WORDS.rebuildMain(reason, on),
+      );
+      this.host.options.rebuild?.({
+        change,
+        reason,
+        told: told.told,
+        ...(open ? { open } : {}),
+        carries: carries.map(({ taskId, title }) => ({ taskId, title })),
+      });
+    }
+    this.practiced.set(repo.id, key);
+  }
+
+  /** Delete each published practice branch no told rebuild names any more. */
+  private async deleteUnnamed(repo: RepoView): Promise<void> {
+    const record = this.host.record(repo.id);
+    const named = new Set((record.rebuilds ?? []).map((told) => told.branch));
+    const unnamed = (record.practiced ?? []).filter((branch) => !named.has(branch));
+    if (unnamed.length === 0) return;
+    const forge = this.host.options.forgeFor(repo);
+    if (!forge.deleteBranch) return;
+    const deleted: string[] = [];
+    for (const branch of unnamed)
+      await forge.deleteBranch(branch).then(
+        () => deleted.push(branch),
+        // Gone already, or the host is busy: the next pass tries again.
+        () => {},
+      );
+    if (deleted.length === 0) return;
+    const now = this.host.record(repo.id);
+    const practiced = (now.practiced ?? []).filter((branch) => !deleted.includes(branch));
+    const { practiced: _practiced, ...rest } = now;
+    this.host.save(repo.id, practiced.length ? { ...rest, practiced } : rest);
+  }
+}

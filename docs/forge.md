@@ -1290,6 +1290,30 @@ Closing the task drops what it was told.
 
 Evidence: `src/core/batches/combine.test.ts` ("a change rebuilt on an open batch's version", real git), `line.test.ts` ("a change rebuilt on an open batch"), `batches.rebuild.test.ts` (a change left out for a clash with the open batch, the line tried against it, a rebuilt version told again when a change of its batch left, a told change read again when its batch closed unmerged, and the first rebuild standing when its batch merged first), `src/core/orchestrator/ownBatchChange.test.ts` (the merge naming the version to rebuild on) and `wakes.words.batches.test.ts` (the `batch-rebuild` wake's words).
 
+### A change rebuilt while it waits
+
+While approved changes wait in line, each pass practices the next batch's combine at home, so a clash is answered before the batch forms rather than by leaving the change out (INF-7484; `BatchPractice`, `src/core/batches/practice.ts`).
+The practice combine is the batch's own combine, onto the open batch's version or the freshly fetched default branch, with the whole line in the order the next batch takes it (`carried`) and no declared fix; it pushes and checks nothing, and keeps what it wrote under its own ref (`CombineInput.onto`, `keep`).
+It runs again only when the default branch, the open batch's version or a change in line moves, and not while the open batch is held or unread; it needs `rebuild`, as `tryLine` does, and the app turns it on (`BatchesOptions.practice`).
+Each change it leaves out for a clash, other than a part built on another's version or a stacked change, has its crewmate told with the `batch-rebuild` wake:
+
+- a clash with the default branch alone, with no batch open: bring it up to date with the default branch at the version the practice read (`waiting` `main`);
+- a clash with the open batch's version alone: rebuild on it, as "A change rebuilt on an open batch" says;
+- any other clash, with a change ahead in line or a version rebuilt on a batch whose own difference no longer combines: rebuild on the practice version just ahead of it, which carries the open batch's changes and the changes ahead of it in line (`waiting` `line`).
+
+That practice version is published only then, on a branch under the app's batch prefix (`infinitary-batch/practice-…`) with no pull request, so only a project workflow that runs on every pushed branch starts there; this repository's run on task branches and main alone.
+The record keeps each published branch (`BatchRecord.practiced`), and a pass deletes it once no told rebuild names it, so a task that closes or is told again leaves none behind.
+A change that also clashes with an earlier change in line still to be rebuilt is not told yet: it waits for that rebuild, so its crewmate rebuilds once, on a version that carries both.
+The told rebuild is kept as any other, marked `practice` (`toldPractice`, `BatchRebuild.practice`), and its crewmate hears once per version of the change while every change it was told about still stands ahead of it, in the open batch or merged at its version (`practiceTold`); one of them leaving or changing tells it once more.
+The task's timeline says so (`BATCH_WORDS.rebuildWaiting`, `rebuildMain`), and the Batches panel is unchanged.
+
+The rebuild is declared with `conflictRepair`, giving the named version as `newBase`, and a version rebuilt on a practice version goes in line marked as built on it (`onBatch`), as a version rebuilt on an open batch does, waiting in line counting as standing ahead (`batchStands`).
+It goes right behind the changes it carries, in the next batch or the open batch combined again, as its own difference from that version.
+Batches form on time, the captain's choice: when a batch forms before the rebuilt version arrives, the clashing version is left out of it, and while every change its practice version carries is in that batch or merged, its crewmate is told nothing new and its merge names the practice version (`practiceCovers`).
+Once those changes merged, the rebuild stands, as one told on an open batch does (`merged`, `rebuildStands`), and the rebuilt version goes in the next batch.
+
+Evidence: `src/core/batches/practice.test.ts` (real git: two waiting changes that clash, two changes rebuilt on one open batch that clash, a clash with the default branch after a merge, and a chain of three told one at a time) and `wakes.words.batches.test.ts` (the `batch-rebuild` wake's `waiting` words).
+
 ### A held batch
 
 A batch holds when one of its checks fails, when the project allows no merge that keeps its commits, or when the host refuses the merge (`BatchHold`, reasons `checks` and `merge-way`).

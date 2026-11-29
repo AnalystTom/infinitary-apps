@@ -1,0 +1,266 @@
+import {
+  BATCH_BRANCH_PREFIX,
+  type BatchChange,
+  type BatchRebuild,
+  type BatchRecord,
+  EMPTY_BATCH_RECORD,
+} from "@shared/batches";
+import type { RepoView } from "@shared/repos";
+import { describe, expect, it, vi } from "vitest";
+import { AT, change, type Host, host, run, write } from "../../../tests/helpers/combineHost";
+import type { Forge } from "../forge/forge";
+import { combine, LEFT_OUT_WORDS } from "./combine";
+import { combined } from "./line";
+import { BatchPractice } from "./practice";
+import { BATCH_WORDS } from "./words";
+
+// This file chains real git and is not about the utility-QoS clamp, so what
+// the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
+vi.mock("../utilityQos", async (importOriginal) =>
+  (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
+);
+
+// Integration budget (docs/test-cohorts.md): real git against a bare host, as combine.test.ts.
+vi.setConfig({ testTimeout: 10_000 });
+
+// Intent: INF-7484's approved plan, from the captain's ask to use the time approved changes
+// wait for a batch to resolve their clashes: a practice combine of the waiting line finds a
+// clash among waiting changes, among changes rebuilt on one batch, or with the default
+// branch, and tells each clashing change's crewmate once to rebuild now; a change that also
+// clashes with an earlier one still being rebuilt waits for that rebuild first.
+
+const SHARED = "src/report.ts";
+
+/** An approved change that writes the shared report file its own way. */
+const report = (at: Host, taskId: string, rows: string, approvedAt: number, from?: string) =>
+  change(at, {
+    taskId,
+    title: `feat(report): ${taskId}`,
+    files: { [SHARED]: `export const rows = [${rows}];\n` },
+    approvedAt,
+    ...(from ? { from } : {}),
+  });
+
+/** A crewmate's rebuild: its own work again on `on`, fetched from `branch`, with the clash resolved. */
+function rebuild(
+  at: Host,
+  old: BatchChange,
+  branch: string,
+  on: string,
+  rows: string,
+): BatchChange {
+  run(at.work, "fetch", "--quiet", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`);
+  run(at.work, "checkout", "--quiet", "-B", old.branch, on);
+  write(at.work, SHARED, `export const rows = [${rows}];\n`);
+  run(at.work, "commit", "-qam", `wip: ${old.taskId} rebuilt`);
+  run(at.work, "push", "--quiet", "--force", "origin", `HEAD:refs/heads/${old.branch}`);
+  return { ...old, head: run(at.work, "rev-parse", "HEAD"), at: old.at + 10_000 };
+}
+
+type Told = { taskId: string; reason: string; told: BatchRebuild; carries: string[] };
+
+function practiceAt(at: Host, start: Partial<BatchRecord> = {}) {
+  let record: BatchRecord = { ...EMPTY_BATCH_RECORD, ...start };
+  const told: Told[] = [];
+  const notes: { taskId: string; text: string }[] = [];
+  const toldOpen: string[] = [];
+  const forge = {
+    defaultBranch: async () => "main",
+    deleteBranch: async (branch: string) => {
+      run(at.home, "push", "--quiet", "origin", "--delete", branch);
+    },
+  } as unknown as Forge;
+  const repo = { id: "repo-meter", path: at.home, origin: null } as unknown as RepoView;
+  const practice = new BatchPractice({
+    options: {
+      forgeFor: () => forge,
+      live: () => true,
+      now: () => AT,
+      rebuild: ({ change: c, reason, told: t, carries }) =>
+        told.push({ taskId: c.taskId, reason, told: t, carries: carries.map((x) => x.title) }),
+      taskNote: (taskId, text) => notes.push({ taskId, text }),
+    },
+    record: () => record,
+    save: (_id, next) => {
+      record = next;
+      return next;
+    },
+    stillAt: () => true,
+    tellOpen: (_id, c) => toldOpen.push(c.taskId),
+  });
+  return {
+    told,
+    notes,
+    toldOpen,
+    run: () => practice.run(repo),
+    record: () => record,
+    set: (next: Partial<BatchRecord>) => {
+      record = { ...record, ...next };
+    },
+    /** The branches where the project lives that a practice published. */
+    published: () =>
+      run(at.bare, "for-each-ref", "--format=%(refname:short)", `refs/heads/${BATCH_BRANCH_PREFIX}`)
+        .split("\n")
+        .filter(Boolean),
+  };
+}
+
+describe("a practice combine of the changes waiting in line", () => {
+  it("tells the later of two waiting changes that clash to rebuild on the practice version just ahead, once, and carries its rebuilt version right behind", async () => {
+    const at = host();
+    const first = report(at, "task-first", "'date', 'total', 'tax'", 1_000);
+    const second = report(at, "task-second", "'date', 'total', 'fee'", 2_000);
+    const home = practiceAt(at, { line: [first, second] });
+
+    await home.run();
+
+    expect(home.told).toHaveLength(1);
+    const [{ told, reason, carries }] = home.told as [Told];
+    const reasonWords = LEFT_OUT_WORDS.aheadInLine(first.title);
+    expect(reason).toBe(reasonWords);
+    expect(told).toMatchObject({
+      taskId: "task-second",
+      head: second.head,
+      members: [{ taskId: "task-first", head: first.head }],
+      practice: true,
+    });
+    expect(carries).toEqual([first.title]);
+    // The practice version carries the first change on the default branch, published only
+    // now under the app's batch branches.
+    expect(home.published()).toEqual([told.branch]);
+    expect(run(at.bare, "rev-parse", told.branch)).toBe(told.on);
+    expect(run(at.home, "rev-parse", `${told.on}^`)).toBe(run(at.bare, "rev-parse", "main"));
+    expect(run(at.home, "diff", "--name-only", `${told.on}^`, told.on)).toBe(SHARED);
+    expect(home.notes).toEqual([
+      { taskId: "task-second", text: BATCH_WORDS.rebuildWaiting(reasonWords, told.on) },
+    ]);
+
+    // Nothing changed: the next pass tells nothing again.
+    await home.run();
+    expect(home.told).toHaveLength(1);
+
+    // The rebuilt version, carried right behind the first change, combines as its own
+    // difference from the practice version in the batch that forms next.
+    const rebuilt = rebuild(at, second, told.branch, told.on, "'date', 'total', 'tax', 'fee'");
+    const result = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [first, { ...rebuilt, onBatch: { head: told.on, members: told.members } }],
+      at: AT,
+    });
+    expect(result.leftOut).toEqual([]);
+    expect(result.members.map((member) => member.taskId)).toEqual(["task-first", "task-second"]);
+    expect(run(at.home, "show", `${result.head}:${SHARED}`)).toBe(
+      "export const rows = ['date', 'total', 'tax', 'fee'];",
+    );
+
+    // Once no told rebuild names the practice branch, the next pass deletes it.
+    home.set({ rebuilds: [] });
+    await home.run();
+    expect(home.published()).toEqual([]);
+    expect(home.record().practiced).toBeUndefined();
+  });
+
+  it("tells the second of two changes rebuilt on one open batch that clash with each other to rebuild on the first", async () => {
+    const at = host();
+    const member = change(at, {
+      taskId: "task-member",
+      title: "feat(parser): read week numbers",
+      files: { "src/parser.ts": "export const parse = (text: string) => new Date(text, 'w');\n" },
+      approvedAt: 500,
+    });
+    const batch = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [member],
+      at: AT,
+    });
+    const open = combined(EMPTY_BATCH_RECORD, batch, { branch: "infinitary-batch/31", at: AT });
+    run(at.home, "push", "--quiet", "origin", `${batch.head}:refs/heads/infinitary-batch/31`);
+    const onOpen = { head: batch.head, members: [{ taskId: member.taskId, head: member.head }] };
+    const first = { ...report(at, "task-first", "'tax'", 1_000, batch.head), onBatch: onOpen };
+    const second = { ...report(at, "task-second", "'fee'", 2_000, batch.head), onBatch: onOpen };
+    const home = practiceAt(at, { ...open, line: [first, second] });
+
+    await home.run();
+
+    expect(home.toldOpen).toEqual([]);
+    expect(home.told).toHaveLength(1);
+    const [{ told, reason, carries }] = home.told as [Told];
+    expect(reason).toBe(LEFT_OUT_WORDS.batchClash(batch.head));
+    expect(told).toMatchObject({
+      taskId: "task-second",
+      members: [
+        { taskId: "task-member", head: member.head },
+        { taskId: "task-first", head: first.head },
+      ],
+    });
+    expect(carries).toEqual([member.title, first.title]);
+    // The practice version is the first change's own difference on the open batch's version.
+    expect(run(at.home, "rev-parse", `${told.on}^`)).toBe(batch.head);
+  });
+
+  it("tells a waiting change that no longer combines with the default branch once to bring it up to date, even as the default branch moves again", async () => {
+    const at = host();
+    const waiting = report(at, "task-waiting", "'date', 'total', 'tax'", 1_000);
+    const home = practiceAt(at, { line: [waiting] });
+    await home.run();
+    expect(home.told).toEqual([]);
+
+    // A batch merged a change to the same line.
+    run(at.work, "checkout", "--quiet", "-B", "main", "origin/main");
+    write(at.work, SHARED, "export const rows = ['date', 'net'];\n");
+    run(at.work, "commit", "-qam", "feat(report): show the net");
+    run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+    const main = run(at.bare, "rev-parse", "main");
+    await home.run();
+
+    expect(home.told).toHaveLength(1);
+    const [{ told, reason }] = home.told as [Told];
+    expect(reason).toBe(LEFT_OUT_WORDS.conflict);
+    expect(told).toMatchObject({ on: main, branch: "main", members: [], practice: true });
+    expect(home.published()).toEqual([]);
+    expect(home.notes).toEqual([
+      { taskId: "task-waiting", text: BATCH_WORDS.rebuildMain(LEFT_OUT_WORDS.conflict, main) },
+    ]);
+
+    write(at.work, "src/parser.ts", "export const parse = (text: string) => new Date(+text);\n");
+    run(at.work, "commit", "-qam", "fix(parser): read epoch dates");
+    run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+    await home.run();
+    expect(home.told).toHaveLength(1);
+  });
+
+  it("tells a chain of three clashing changes one at a time, each once the one ahead of it was rebuilt", async () => {
+    const at = host();
+    const first = report(at, "task-first", "'tax'", 1_000);
+    const second = report(at, "task-second", "'fee'", 2_000);
+    const third = report(at, "task-third", "'tip'", 3_000);
+    const home = practiceAt(at, { line: [first, second, third] });
+
+    await home.run();
+    // The third clashes with the second as well, so it waits for the second's rebuild.
+    expect(home.told.map((entry) => entry.taskId)).toEqual(["task-second"]);
+    const [{ told }] = home.told as [Told];
+
+    const rebuilt = {
+      ...rebuild(at, second, told.branch, told.on, "'tax', 'fee'"),
+      onBatch: { head: told.on, members: told.members },
+    };
+    home.set({ line: [first, rebuilt, third] });
+    await home.run();
+
+    expect(home.told.map((entry) => entry.taskId)).toEqual(["task-second", "task-third"]);
+    const last = (home.told[1] as Told).told;
+    expect(last.members).toEqual([
+      { taskId: "task-first", head: first.head },
+      { taskId: "task-second", head: rebuilt.head },
+    ]);
+    expect(run(at.home, "show", `${last.on}:${SHARED}`)).toBe(
+      "export const rows = ['tax', 'fee'];",
+    );
+    // The second's rebuilt version is not told again.
+    await home.run();
+    expect(home.told).toHaveLength(2);
+  });
+});

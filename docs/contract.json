@@ -3505,6 +3505,10 @@
                       "at": {
                         "type": "number"
                       },
+                      "practice": {
+                        "type": "boolean",
+                        "const": true
+                      },
                       "merged": {
                         "type": "boolean",
                         "const": true
@@ -3518,6 +3522,12 @@
                       "members",
                       "at"
                     ]
+                  }
+                },
+                "practiced": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
                   }
                 }
               },
@@ -4713,6 +4723,10 @@
                         "at": {
                           "type": "number"
                         },
+                        "practice": {
+                          "type": "boolean",
+                          "const": true
+                        },
                         "merged": {
                           "type": "boolean",
                           "const": true
@@ -4726,6 +4740,12 @@
                         "members",
                         "at"
                       ]
+                    }
+                  },
+                  "practiced": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
                     }
                   }
                 },
@@ -6269,6 +6289,10 @@
                     "at": {
                       "type": "number"
                     },
+                    "practice": {
+                      "type": "boolean",
+                      "const": true
+                    },
                     "merged": {
                       "type": "boolean",
                       "const": true
@@ -6282,6 +6306,12 @@
                     "members",
                     "at"
                   ]
+                }
+              },
+              "practiced": {
+                "type": "array",
+                "items": {
+                  "type": "string"
                 }
               }
             },
@@ -13512,6 +13542,10 @@
                     "at": {
                       "type": "number"
                     },
+                    "practice": {
+                      "type": "boolean",
+                      "const": true
+                    },
                     "merged": {
                       "type": "boolean",
                       "const": true
@@ -13525,6 +13559,12 @@
                     "members",
                     "at"
                   ]
+                }
+              },
+              "practiced": {
+                "type": "array",
+                "items": {
+                  "type": "string"
                 }
               }
             },

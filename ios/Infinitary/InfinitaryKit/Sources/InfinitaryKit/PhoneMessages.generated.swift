@@ -2622,6 +2622,10 @@ public enum PhoneMessages {
     public static func `phoneTasksRestoreHint`() -> String { PhoneWords.format("phoneTasksRestoreHint", []) }
     public static func `phoneTasksSearch`() -> String { PhoneWords.format("phoneTasksSearch", []) }
     public static func `phoneTasksSearchTooLong`() -> String { PhoneWords.format("phoneTasksSearchTooLong", []) }
+    public static func `phoneWidgetDescription`() -> String { PhoneWords.format("phoneWidgetDescription", []) }
+    public static func `phoneWidgetJoin`() -> String { PhoneWords.format("phoneWidgetJoin", []) }
+    public static func `phoneWidgetMore`(`count`: Int) -> String { PhoneWords.format("phoneWidgetMore", [`count`]) }
+    public static func `phoneWidgetWorking`(`count`: Int) -> String { PhoneWords.format("phoneWidgetWorking", [`count`]) }
     public static func `phoneWorkPlaceCompacted`() -> String { PhoneWords.format("phoneWorkPlaceCompacted", []) }
     public static func `phoneWorkPlaceStopped`() -> String { PhoneWords.format("phoneWorkPlaceStopped", []) }
     public static func `phoneWorkStateBacklog`() -> String { PhoneWords.format("phoneWorkStateBacklog", []) }
@@ -7575,6 +7579,10 @@ extension PhoneWords {
         "phoneTasksRestoreHint": [],
         "phoneTasksSearch": [],
         "phoneTasksSearchTooLong": [],
+        "phoneWidgetDescription": [],
+        "phoneWidgetJoin": [],
+        "phoneWidgetMore": ["count"],
+        "phoneWidgetWorking": ["count"],
         "phoneWorkPlaceCompacted": [],
         "phoneWorkPlaceStopped": [],
         "phoneWorkStateBacklog": [],
@@ -10017,6 +10025,8 @@ extension PhoneWords {
         "phoneSceneProgramParts": "count",
         "phoneTaskFactsPartsDoWork": "count",
         "phoneTaskFactsWaitingOnTasks": "count",
+        "phoneWidgetMore": "count",
+        "phoneWidgetWorking": "count",
         "projectsMoveAsks": "count",
         "projectsMoveAutomations": "count",
         "projectsMoveFinishedTasks": "count",

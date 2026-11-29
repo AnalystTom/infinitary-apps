@@ -36,9 +36,10 @@ export type PracticeOwner = {
  * waits"): while approved changes wait in line, each pass practices the next
  * batch's combine at home - the same combine, onto the open batch's version
  * or the default branch, with the whole line in the order the next batch
- * takes it - and pushes or checks nothing. Each change it leaves out for a
- * clash has its crewmate told once to rebuild it now: on the default branch
- * for a clash with it alone, on the open batch's version for a clash with
+ * takes it - and the combine itself pushes or checks nothing. Each change
+ * it leaves out for a clash has its crewmate told once to rebuild it now: on
+ * the default branch for a clash with it while no batch is open, on the open
+ * batch's version for a clash with
  * that batch, and otherwise on the practice version just ahead of it, which
  * the app publishes only then, under a ref that is no branch
  * (`PRACTICE_REF_PREFIX`), and deletes once no told rebuild names it.

@@ -29,10 +29,14 @@ export function phoneNewCards(core: Core) {
   /** INF-7399: while on, the home answers each current-update sighting with an error, as a computer that does not
    * take it would, so the phone's card stays new. */
   let refusesSeen = false;
+  /** The cards whose sighting reached the home, taken or refused: the phone sends one only once the card drew while
+   * shown at rest, a signal the walk reads in place of XCTest's slow reading of the card's web body (INF-1927). */
+  const sighted = new Set<string>();
   return {
-    refuse(channel: string): void {
-      if (refusesSeen && channel === "inf:cards:seen-update")
-        throw new Error("This test home does not take the sighting");
+    refuse(channel: string, args: unknown): void {
+      if (channel !== "inf:cards:seen-update") return;
+      if (Array.isArray(args) && typeof args[0] === "string") sighted.add(args[0]);
+      if (refusesSeen) throw new Error("This test home does not take the sighting");
     },
     async command(command: string, body: string): Promise<unknown> {
       const asked = (body ? JSON.parse(body) : {}) as {
@@ -68,14 +72,14 @@ export function phoneNewCards(core: Core) {
         case "POST refuse-seen":
           refusesSeen = asked.refuse === true;
           return { refusing: refusesSeen };
-        case "GET new-cards-state":
-          // The titles the computer holds as seen at their current update.
+        case "GET new-cards-state": {
+          // The titles the computer holds as seen at their current update, and those whose sighting reached it.
+          const cards = core.services.supervisor.cards.snapshot();
           return {
-            seen: core.services.supervisor.cards
-              .snapshot()
-              .filter((card) => card.currentUpdateSeen === true)
-              .map((card) => card.title),
+            seen: cards.filter((card) => card.currentUpdateSeen === true).map((card) => card.title),
+            sighted: cards.filter((card) => sighted.has(card.id)).map((card) => card.title),
           };
+        }
         default:
           return undefined;
       }

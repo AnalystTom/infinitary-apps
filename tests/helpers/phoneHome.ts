@@ -633,7 +633,7 @@ export async function startPhoneHome(
           ].includes(channel)
         )
           cardRequests.push({ channel, args });
-        newCards.refuse(channel);
+        newCards.refuse(channel, args);
         if (channel === "inf:cards:draft")
           draftChanges.push(structuredClone((args as unknown[])[1]));
         if (TALK_WRITES.includes(channel)) {

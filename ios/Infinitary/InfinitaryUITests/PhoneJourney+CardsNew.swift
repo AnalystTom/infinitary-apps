@@ -58,12 +58,12 @@ extension PhoneJourney {
         let titles = try XCTUnwrap(fixture["titles"] as? [String])
         XCTAssertTrue(cardHeading(titles[0]).waitForPresence(timeout: 15), app.debugDescription)
         XCTAssertTrue(app.buttons["card-new"].waitForPresence(timeout: 10), app.debugDescription)
-        if !slowFirst { waitForShownBodyRevealed() }
+        if !slowFirst { try await waitForSighted(titles[0]) }
         return titles
     }
 
     /// Presses "N new" once for each card after the first, waiting each time for the card it shows to draw at rest,
-    /// and reads the count that card leaves; nil is no count.
+    /// which the home reads as that card's sighting arriving, and reads the count that card leaves; nil is no count.
     private func pressNew(_ titles: [String], counts: [String?], fresh: XCUIElement) async throws {
         let headings = app.staticTexts.matching(identifier: "card-title")
         for (title, count) in zip(titles.dropFirst(), counts) {
@@ -72,7 +72,7 @@ extension PhoneJourney {
             let atRest = NSPredicate { _, _ in headings.count == 1 && headings.firstMatch.label == title }
             XCTAssertEqual(waitForPhonePredicate(atRest, object: nil, timeout: 10), .completed,
                            "N new showed \(headings.allElementsBoundByIndex.map(\.label)), not \(title)")
-            waitForShownBodyRevealed()
+            try await waitForSighted(title)
             let settled = NSPredicate { _, _ in (fresh.exists ? fresh.label : nil) == count }
             XCTAssertEqual(waitForPhonePredicate(settled, object: nil, timeout: 10), .completed,
                            "On \(title) the count read \(fresh.exists ? fresh.label : "nothing"), not \(count ?? "nothing")")
@@ -81,6 +81,17 @@ extension PhoneJourney {
 
     private func seenTitles() async throws -> Set<String> {
         Set(try await home("new-cards-state", method: "GET")["seen"] as? [String] ?? [])
+    }
+
+    private func waitForSighted(_ title: String) async throws {
+        let deadline = Date().addingTimeInterval(10)
+        var sighted: [String] = []
+        repeat {
+            sighted = try await home("new-cards-state", method: "GET")["sighted"] as? [String] ?? []
+            if sighted.contains(title) { return }
+            try await Task.sleep(for: .milliseconds(250))
+        } while Date() < deadline
+        XCTFail("\(title) never drew while shown at rest: the home has sightings of \(sighted.sorted()) only")
     }
 
     private func waitForSeen(_ titles: Set<String>, _ message: String) async throws {

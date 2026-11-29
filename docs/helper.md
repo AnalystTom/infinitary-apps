@@ -684,7 +684,7 @@ A home opens one for a task whose record names this computer (`task_execution.de
   At the deadline the work computer withdraws the request permanently, including from reconnect retries.
   Claude's typed handler timeout also withdraws a waiting request, even when sleep has paused the work computer's own timer.
   The home's stop order for a turn (`inf:session:abort`) ends every tool callback of that task still waiting, and every files, integrations or secrets-list command of the task waiting on the home, even one a background program runs between turns, at once, with the same answer as the tool's own cancellation, so an answer that never comes cannot hold an interrupt; a change says it may already be done and names its check, and the crewmate checks before repeating.
-  The home sends that order for Interrupt, for Cancel, a settle, a stronger model taking over and a purge, and, since a conversation here has no safe stop, for the cost limit's stop and an update's pause of the turn.
+  The home sends that order for Interrupt, for Cancel, a settle, a stronger model taking over and a purge, and, since it has no order that asks a conversation here for its safe stop, for the cost limit's stop and for an update's pause of a computer it could not ask to save its own work ("Saving its work before an update"), such as one out of reach when the update began.
   A late answer to a request it withdrew is dropped, and the home keeps that answer under the call's id as for any request.
   Losing the home, the home restarting and a dropped link leave the request waiting for its real answer.
   Claude carries the give-up signal through its runtime adapter, and each tool passes that signal to the requests it makes, so one tool's cancellation never reaches another's.

@@ -1,5 +1,5 @@
 ---
-source: 01f62a4c8b5a1494
+source: 3ea06cf6e1684e9d
 title: iPhone und iPad
 description: Fordere eine private TestFlight-Einladung für Infinitary auf iPhone und iPad an und verbinde dich dann mit deinem Computer, um Karten zu lesen und Nachrichten zu senden.
 ---
@@ -88,10 +88,10 @@ Deine letzten Nachrichten und die Antworten deines ersten Offiziers erscheinen �
 Füge das Widget von Infinitary hinzu, um zu sehen, was auf dich wartet, ohne die App zu öffnen.
 Halte eine freie Stelle auf deinem Home-Bildschirm gedrückt, tippe auf **Bearbeiten** und dann auf **Widget hinzufügen**, und wähle **Infinitary** in der kleinen, mittleren oder großen Größe.
 
-- Das Widget zählt die Karten, die auf dich warten, und die Aufgaben, die laufen, auf dem Computer, den dein Telefon zeigt, über alle seine Projekte, und nennt die neuesten Karten und laufenden Aufgaben.
-- Tippe auf eine Karte, um sie auf **Home** zu öffnen, oder auf eine laufende Aufgabe, um ihren Verlauf in **Aufgaben** zu öffnen.
+- Das Widget zählt die Aufgaben, die auf dich warten, und die Aufgaben, die laufen, auf dem Computer, den dein Telefon zeigt, über alle seine Projekte, und nennt die neuesten wartenden Karten und laufenden Aufgaben.
+- Tippe auf eine Karte, um sie auf **Übersicht** zu öffnen, oder auf eine laufende Aufgabe, um ihren Verlauf in **Aufgaben** zu öffnen.
   Das kleine Widget öffnet seine erste Karte.
-- Das große Widget hat das Nachrichtenfeld: Tippe darauf, um **Home** bereit zum Schreiben zu öffnen.
+- Das große Widget hat das Nachrichtenfeld: Tippe darauf, um **Übersicht** bereit zum Schreiben zu öffnen.
 - Wartet keine Karte, zeigt das Widget deinen ersten Offizier.
 
 Das Widget zeigt, was Infinitary zuletzt gesehen hat, mit der Uhrzeit, im eigenen Design deines Telefons.

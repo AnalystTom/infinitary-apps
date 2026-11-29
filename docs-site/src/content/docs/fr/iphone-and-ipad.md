@@ -1,5 +1,5 @@
 ---
-source: 01f62a4c8b5a1494
+source: 3ea06cf6e1684e9d
 title: iPhone et iPad
 description: Demandez une invitation TestFlight privée pour Infinitary sur iPhone et iPad, puis rejoignez votre ordinateur pour lire les cartes et envoyer des messages.
 ---
@@ -88,7 +88,7 @@ Vos derniers messages et les réponses de votre second s’affichent au-dessus d
 Ajoutez le widget d’Infinitary pour voir ce qui vous attend sans ouvrir l’app.
 Maintenez le doigt sur un espace libre de votre écran d’accueil, touchez **Modifier** puis **Ajouter un widget**, et choisissez **Infinitary** en petite, moyenne ou grande taille.
 
-- Le widget compte les cartes qui vous attendent et les tâches en cours sur l’ordinateur que montre votre téléphone, dans tous ses projets, et nomme les cartes les plus récentes et les tâches en cours.
+- Le widget compte les tâches qui vous attendent et les tâches en cours sur l’ordinateur que montre votre téléphone, dans tous ses projets, et nomme les cartes en attente les plus récentes et les tâches en cours.
 - Touchez une carte pour l’ouvrir dans **Accueil**, ou une tâche en cours pour ouvrir son historique dans **Tâches**.
   Le petit widget ouvre sa première carte.
 - Le grand widget a la zone de message : touchez-la pour ouvrir **Accueil** prêt à écrire.

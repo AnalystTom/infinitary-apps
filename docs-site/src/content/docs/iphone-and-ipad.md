@@ -87,7 +87,7 @@ Your last messages and your first mate's replies show above the box.
 Add Infinitary's widget to see what waits on you without opening the app.
 Touch and hold an empty spot on your Home Screen, tap **Edit**, then **Add Widget**, and choose **Infinitary** in the small, medium or large size.
 
-- The widget counts the cards waiting on you and the tasks working on the computer your phone shows, across all its projects, and names the newest cards and working tasks.
+- The widget counts the tasks waiting on you and the tasks working on the computer your phone shows, across all its projects, and names the newest waiting cards and working tasks.
 - Tap a card to open it on **Home**, or a working task to open its record in **Tasks**.
   The small widget opens its first card.
 - The large widget has the message box: tap it to open **Home** ready to type.

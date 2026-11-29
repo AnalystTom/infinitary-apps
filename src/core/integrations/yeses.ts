@@ -36,17 +36,18 @@ export function scopeOf(spec: IntegrationActionSpec, input: unknown): Integratio
 /**
  * What Always allow saves for this call (`IntegrationAsk.always`): the
  * whole action (undefined) for a read or an action whose kind names no
- * place; no lasting yes for a forge's removal, a change to a project's own
- * path, or a path outside a project; otherwise the place alone (the
- * captain's pick "The same place only; the whole action stays a Settings
- * choice").
+ * place; no lasting yes for a forge's removal or a change to a project's own
+ * path; otherwise the place alone (the captain's pick "The same place only;
+ * the whole action stays a Settings choice"), which outside a project is the
+ * exact request, method and path (the captain's pick "Let Always allow here
+ * cover that exact account request").
  */
 export function lastingYes(
   spec: IntegrationActionSpec,
   scope: IntegrationScope,
 ): IntegrationAsk["always"] {
   if (spec.effect === "reads" || !spec.scope) return undefined;
-  if (scope.forge && scope.forge.size !== "changes") return "none";
+  if (scope.forge && (scope.forge.removes || scope.forge.size === "project")) return "none";
   return "place";
 }
 

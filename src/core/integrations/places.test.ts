@@ -192,12 +192,12 @@ describe("Always allow here (INF-7339 piece 2)", () => {
     expect(f.writes).toEqual(["task-1 PUT /repos/octo/meterlab/contents/a.csv"]);
   });
 
-  it("offers no lasting yes on a removal, the project itself or a path outside one, and refuses a choice of always there", async () => {
+  it("offers no lasting yes on a removal, the project itself or a removal outside one, and refuses a choice of always there", async () => {
     const f = fixture();
     for (const [method, path] of [
       ["DELETE", "/repos/octo/meterlab/contents/a.csv"],
       ["PATCH", "/repos/octo/meterlab"],
-      ["POST", "/user/repos"],
+      ["DELETE", "/user/keys/42"],
     ] as const) {
       await f.write("task-1", method, path);
       const ask = f.latest();
@@ -211,6 +211,25 @@ describe("Always allow here (INF-7339 piece 2)", () => {
     expect(f.writes).toEqual([]);
     expect(f.service.places().places).toEqual([]);
     expect(f.service.view().integrations[0]?.actions.map((a) => a.rule)).toEqual(["ask", "ask"]);
+  });
+
+  // The captain's answer to INF-7455's F1, "Let Always allow here cover that
+  // exact account request": outside a project the place is the request itself.
+  it("keeps a request outside a project as that exact method and path", async () => {
+    const f = fixture();
+    await f.write("task-1", "POST", "/user/repos");
+    const ask = f.latest();
+    expect(ask).toMatchObject({ always: "place", scope: { key: "POST /user/repos" } });
+    await f.service.sendAsk("task-1", ask.id, "always");
+    expect(await f.write("task-2", "POST", "/user/repos")).not.toHaveProperty("refused");
+    for (const [method, path] of [
+      ["POST", "/user/keys"],
+      ["PATCH", "/user/repos"],
+      ["POST", "/user/repos/extra"],
+    ] as const)
+      expect((await f.write("task-2", method, path)).refused).toBe("refused");
+    expect(f.writes).toEqual(["task-1 POST /user/repos", "task-2 POST /user/repos"]);
+    expect(f.service.places().places.map((place) => place.scope)).toEqual(["POST /user/repos"]);
   });
 
   it("offers the first mate's and a panel's change the same place, and keeps it from their answer", async () => {

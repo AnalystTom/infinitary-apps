@@ -324,7 +324,7 @@ describe("the approval card's Allow for this task (INF-2993, INF-7339)", () => {
 
 // INF-7339 piece 2, the captain's pick "The same place only; the whole action
 // stays a Settings choice": Always allow keeps the ask's place where it may,
-// and a removal, the project itself or a path outside one offers no lasting yes.
+// and a removal or the project itself offers no lasting yes.
 describe("the approval card's Always allow here (INF-7339 piece 2)", () => {
   const scope = {
     key: "changes /repos/octo/meterlab",

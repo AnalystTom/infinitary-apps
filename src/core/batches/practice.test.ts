@@ -5,12 +5,15 @@ import {
   EMPTY_BATCH_RECORD,
 } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
+import { chmodSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { AT, change, type Host, host, run, write } from "../../../tests/helpers/combineHost";
 import type { Forge } from "../forge/forge";
 import { type CombineInput, combine, LEFT_OUT_WORDS, PRACTICE_REF_PREFIX } from "./combine";
-import { combined } from "./line";
+import { combined, toldRebuild } from "./line";
 import { BatchPractice } from "./practice";
+import { BatchRebuilds } from "./rebuild";
 import { BATCH_WORDS } from "./words";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -296,5 +299,85 @@ describe("a practice combine of the changes waiting in line", () => {
     // The second's rebuilt version is not told again.
     await home.run();
     expect(home.told).toHaveLength(2);
+  });
+
+  it("reads a version rebuilt on a practice version, after a retell on the open batch it was built over, as built on the practice version", async () => {
+    const at = host();
+    const member = change(at, {
+      taskId: "task-member",
+      title: "feat(parser): read week numbers",
+      files: { "src/parser.ts": "export const parse = (text: string) => new Date(text, 'w');\n" },
+      approvedAt: 500,
+    });
+    const batch = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [member],
+      at: AT,
+    });
+    const open = combined(EMPTY_BATCH_RECORD, batch, { branch: "infinitary-batch/31", at: AT });
+    run(at.home, "push", "--quiet", "origin", `${batch.head}:refs/heads/infinitary-batch/31`);
+    const onOpen = { head: batch.head, members: [{ taskId: member.taskId, head: member.head }] };
+    const first = { ...report(at, "task-first", "'tax'", 1_000, batch.head), onBatch: onOpen };
+    const second = { ...report(at, "task-second", "'fee'", 2_000, batch.head), onBatch: onOpen };
+    const home = practiceAt(at, { ...open, line: [first, second] });
+    await home.run();
+    const [{ told }] = home.told as [Told];
+
+    // The first change leaves the line, and the second is told again on the open batch, while
+    // its crewmate already pushed a version built on the practice version.
+    home.set({ line: [second] });
+    home.set(toldRebuild(home.record(), second, AT + 1).record);
+    // Approved again, the pushed version waits in line with its place still to be read.
+    const { onBatch: _onBatch, ...rebuilt } = rebuild(
+      at,
+      second,
+      told.branch,
+      told.on,
+      "'tax', 'fee'",
+    );
+    home.set({ line: [rebuilt] });
+    const rebuilds = new BatchRebuilds({
+      options: { now: () => AT, settle: () => {}, taskNote: () => {} },
+      record: () => home.record(),
+      save: (_id, next) => {
+        home.set(next);
+        return next;
+      },
+      stillAt: () => true,
+    });
+    const repo = { id: "repo-meter", path: at.home, origin: null } as unknown as RepoView;
+    const marked = await rebuilds.markRebuilt(repo, home.record());
+
+    expect(marked.line[0]?.onBatch).toEqual({
+      head: told.on,
+      members: [
+        { taskId: member.taskId, head: member.head },
+        { taskId: first.taskId, head: first.head },
+      ],
+    });
+  });
+
+  it("tells nothing when the project's host refuses the practice version, and forgets a ref it never kept", async () => {
+    const at = host();
+    const hook = join(at.bare, "hooks", "pre-receive");
+    write(
+      at.bare,
+      "hooks/pre-receive",
+      '#!/bin/sh\nwhile read old new ref; do case "$ref" in refs/infinitary/*) echo "refs/infinitary is not accepted" >&2; exit 1;; esac; done\n',
+    );
+    chmodSync(hook, 0o755);
+    const first = report(at, "task-first", "'date', 'total', 'tax'", 1_000);
+    const second = report(at, "task-second", "'date', 'total', 'fee'", 2_000);
+    const home = practiceAt(at, { line: [first, second] });
+
+    await home.run();
+    expect(home.told).toEqual([]);
+    expect(home.notes).toEqual([]);
+    expect(home.published()).toEqual([]);
+    expect(home.record().practiced).toHaveLength(1);
+
+    await home.run();
+    expect(home.record().practiced).toBeUndefined();
   });
 });

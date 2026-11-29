@@ -431,8 +431,8 @@ export async function fetchDefault(input: {
 }
 
 /**
- * The first of `versions`, open batch versions, that a change's branch at
- * `head` builds on (docs/forge.md, "A change rebuilt on an open batch"),
+ * The nearest of `versions`, batch or practice versions, that a change's
+ * branch at `head` builds on (docs/forge.md, "A change rebuilt on an open batch"),
  * read from git's history whatever repair was declared: undefined when it
  * builds on none it can read; null when its branch could not be read at
  * `head`, so a later pass reads again. A head this clone does not hold yet
@@ -462,14 +462,18 @@ export async function batchVersionIn(input: {
       .catch(unread);
     if (fetched !== input.head) return null;
   }
+  // The nearest match: a practice version descends from the open batch's version or the
+  // default branch, both also offered, and the version built on it holds them all.
+  let nearest: string | undefined;
   for (const version of input.versions)
     if (
       version !== input.head &&
       (await readable(input.repoDir, version)) &&
-      (await contains(input.repoDir, input.head, version))
+      (await contains(input.repoDir, input.head, version)) &&
+      (nearest === undefined || (await contains(input.repoDir, version, nearest)))
     )
-      return version;
-  return undefined;
+      nearest = version;
+  return nearest;
 }
 
 /** A missing merge base is an expected Git result, unlike an unreadable commit. */

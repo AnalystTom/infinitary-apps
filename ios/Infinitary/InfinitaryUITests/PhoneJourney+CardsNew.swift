@@ -10,6 +10,7 @@ import XCTest
 /// goes away.
 extension PhoneJourney {
     func testNewCardsWalk() async throws {
+        app.launchEnvironment["INFINITARY_TEST_CARD_ROW_PROBE"] = "1"
         try await launchJoined()
         let fresh = app.buttons["card-new"]
         let pager = app.descendants(matching: .any).matching(identifier: "card-pager").firstMatch
@@ -64,10 +65,16 @@ extension PhoneJourney {
 
     /// Presses "N new" once for each card after the first, waiting each time for the card it shows to draw at rest,
     /// which the home reads as that card's sighting arriving, and reads the count that card leaves; nil is no count.
+    /// Each press waits for the bodies beside the shown card to draw first: a body still loading there when the press
+    /// shows it can stay undrawn for longer than these waits, a fault outside "N new" (INF-7511).
     private func pressNew(_ titles: [String], counts: [String?], fresh: XCUIElement) async throws {
         let headings = app.staticTexts.matching(identifier: "card-title")
+        let probe = app.descendants(matching: .any).matching(identifier: "card-row-probe").firstMatch
+        let besideDrawn = NSPredicate { _, _ in probe.exists && probe.label.hasPrefix("beside drawn") }
         for (title, count) in zip(titles.dropFirst(), counts) {
             XCTAssertTrue(fresh.waitForPresence(timeout: 10), "N new went away before \(title) showed")
+            XCTAssertEqual(waitForPhonePredicate(besideDrawn, object: nil, timeout: 30), .completed,
+                           "The bodies beside the shown card never drew before \(title)'s press: \(probe.label)")
             tapOnPhone(fresh)
             let atRest = NSPredicate { _, _ in headings.count == 1 && headings.firstMatch.label == title }
             XCTAssertEqual(waitForPhonePredicate(atRest, object: nil, timeout: 10), .completed,

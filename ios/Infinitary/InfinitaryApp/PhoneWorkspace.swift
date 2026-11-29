@@ -561,6 +561,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             .buttonStyle(.plain).font(PhoneFont.micro).foregroundStyle(PhoneTheme.accent)
             .frame(minHeight: 44).contentShape(Rectangle()).fixedSize()
             .accessibilityIdentifier("leave-sample")
+            .pressedByKeys { leaveSample() }
     }
 
     /// INF-589 item 6, placed by item 16: the pill sits at the top of what it is over, under the bar and beside the sidebar.

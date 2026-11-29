@@ -65,9 +65,11 @@ An invalid pin or invalid address discards only that computer and keeps the othe
 The first screen's **Look around a sample** opens a made-up computer, so a person without Infinitary on a computer yet can see what the app does.
 `PhoneSampleHome` in `InfinitaryKit` answers the same connection a joined computer answers, in this process, through a `PhoneSocket` that stands in for the pinned WebSocket; the app's own views draw its cards, tasks and Activity, so the sample shows nothing a joined computer could not.
 Its words are the catalog's `phoneSample*` messages in the phone's language, its data is a garden club's three cards and four tasks, and it dials nothing and keeps nothing: no key, no kept computer, no notification ask and no server.
-Answering a card takes it off the stack and moves its task to Done; a reply under a card joins its thread; a message to the first mate gets one fixed reply saying it stayed on the phone; any other ask is refused with a line saying the sample cannot do it.
+Answering a card takes it off the stack and moves its task to Done; a reply under a card joins its thread; a message to the first mate gets one fixed reply saying it stayed on the phone; a started task's Crewmate tab reads an empty session; any other ask is refused with a line saying the sample cannot do it.
+Settings → Devices shows no notification section, since the sample sends none.
 A line under the bar says it is a sample with **Leave the sample**, and Your computer shows only the sample with the same control; leaving, or joining a computer, returns to the first screen, and opening it again starts over.
-The `sample` part (`PhoneJourney+Sample.swift`) drives it on the iPhone and the iPad, from the first screen through a message, a card, Tasks, Activity, Settings and both ways out.
+On an iPad's keyboard Tab reaches the first screen's get-Infinitary link, the arrows move between it and the sample row, and Return or Space presses either; Your computer opens with Leave the sample focused, so Return leaves, and the line's Leave the sample and General's privacy link take Tab and Return too.
+The `sample` part (`PhoneJourney+Sample.swift`) drives it on the iPhone and the iPad, from the first screen through a message, a card, a task's Crewmate tab, Tasks, Activity, Settings and both ways out, opening and leaving by keys on the iPad.
 
 ### Several computers
 

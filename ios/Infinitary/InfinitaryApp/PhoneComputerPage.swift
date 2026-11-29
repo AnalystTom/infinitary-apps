@@ -124,7 +124,9 @@ struct PhoneComputerPage: View {
     @ViewBuilder private var computers: some View {
         // The sample is not kept, so its page lists only itself: no other computer to show and none to add.
         if session.isSample {
+            // Its one control, Leave the sample, holds focus from the start, so Return leaves from a keyboard.
             PhoneList { shownComputer }.frame(maxWidth: .infinity, alignment: .leading)
+                .onAppear { focusedRow = Self.leaveSampleRow }
         } else {
             keptComputers
         }
@@ -217,6 +219,7 @@ struct PhoneComputerPage: View {
     }
 
     private static let addRow = "add-computer" // i18n-exempt: a focus name, not shown
+    private static let leaveSampleRow = "leave-sample" // i18n-exempt: a focus name, not shown
 
     private func step(_ rows: [String], from row: String, by offset: Int) -> String {
         guard let index = rows.firstIndex(of: row) else { return row }
@@ -240,6 +243,8 @@ struct PhoneComputerPage: View {
             Button(PhoneMessages.phoneSampleLeave()) { dismiss(); model.leaveSample() }
                 .buttonStyle(PhoneChoiceStyle(.secondary)).fixedSize()
                 .accessibilityIdentifier("leave-sample")
+                .pressedByKeys { dismiss(); model.leaveSample() }
+                .focused($focusedRow, equals: Self.leaveSampleRow)
         } else if session.contact == "in-reach" {
             Button(PhoneMessages.phoneComputerLeaveShort()) { named = session; leaving = true }
                 .buttonStyle(PhoneChoiceStyle(.secondary)).fixedSize()
@@ -274,5 +279,10 @@ extension View {
             action()
             return .handled
         }
+    }
+
+    /// A control a keyboard reaches with Tab or the arrows, and presses with Return or Space.
+    func pressedByKeys(_ action: @escaping () -> Void) -> some View {
+        focusable().onPlainKey(.return, action).onPlainKey(.space, action)
     }
 }

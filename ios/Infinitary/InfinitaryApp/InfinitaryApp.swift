@@ -76,6 +76,9 @@ struct PhoneView: View {
     @State private var settings: PhoneSettingsOpening?
     @State private var filtering = false
     @State private var keyboardVisible = false
+    /// The first screen's get-Infinitary link or sample row, while a keyboard rings it.
+    @FocusState private var firstScreenFocus: String?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
@@ -264,6 +267,9 @@ struct PhoneView: View {
                 if let downloads = URL(string: PhoneContract.downloadsPage) {
                     Link(PhoneMessages.phoneJoinGetInfinitary(), destination: downloads)
                         .foregroundStyle(PhoneTheme.accent).frame(minHeight: 44).accessibilityIdentifier("get-infinitary")
+                        .pressedByKeys { openURL(downloads) }
+                        .focused($firstScreenFocus, equals: "get-infinitary")
+                        .onPlainKey(.downArrow) { firstScreenFocus = "open-sample" }
                 }
             }.font(PhoneFont.caption).multilineTextAlignment(.center)
             if model.busy { ProgressView(PhoneMessages.phoneJoinJoining()).accessibilityIdentifier("joining") }
@@ -285,6 +291,9 @@ struct PhoneView: View {
                 Button { model.openSample() } label: {
                     PhoneRow(symbol: .cards, title: PhoneMessages.phoneSampleOpenTitle(), line: PhoneMessages.phoneSampleOpenLine(), chevron: true)
                 }.accessibilityIdentifier("open-sample")
+                    .pressedByKeys { model.openSample() }
+                    .focused($firstScreenFocus, equals: "open-sample")
+                    .onPlainKey(.upArrow) { firstScreenFocus = "get-infinitary" }
             }.buttonStyle(PhoneRowStyle()).disabled(model.busy)
             // Nearby is one plain line: the way to find a computer, or each computer announcing Infinitary.
             VStack(spacing: 0) {

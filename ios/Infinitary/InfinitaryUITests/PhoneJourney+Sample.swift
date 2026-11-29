@@ -4,8 +4,10 @@ import XCTest
 extension PhoneJourney {
     /// The first screen's sample (docs/ios.md, "The sample"): made-up cards, tasks and Activity drawn by the app's own
     /// views, with no computer joined. Data: the sample's own English words. Completion: an answered card leaves and its
-    /// task is done, a message gets the sample's fixed reply, Settings links the privacy policy, and leaving from the
-    /// line under the bar or from Your computer returns to the first screen. The disposable test home stays unjoined.
+    /// task is done, a started task's Crewmate tab reads, a message gets the sample's fixed reply, Settings links the
+    /// privacy policy and asks for no notifications, and leaving from the line under the bar or from Your computer
+    /// returns to the first screen. On an iPad, the one with a keyboard's focus, the sample opens and leaves by keys
+    /// (docs/keyboard.md, "A new feature"). The disposable test home stays unjoined.
     func testSample() async throws {
         try await launchFresh()
         // The first screen says the app needs Infinitary on a computer, and links where to get it.
@@ -15,7 +17,16 @@ extension PhoneJourney {
         XCTAssertTrue(open.waitForPresence(timeout: 10), app.debugDescription)
         picture("sample-first-screen")
 
-        tapOnPhone(open)
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        if pad {
+            // As PhoneKeys owns, each unmodified key is one actual input with visible-result proof: Tab rings the
+            // get-Infinitary link, Down the sample row, and Return opens it. Xcode emits the physical Return for LF.
+            app.typeKey("\t", modifierFlags: [])
+            app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+            app.typeKey("\n", modifierFlags: [])
+        } else {
+            tapOnPhone(open)
+        }
         let photo = cardHeading("Pick the photo for the garden club’s home page")
         XCTAssertTrue(photo.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.staticTexts["This is a sample with made-up work."].exists, "The line under the bar says it is a sample")
@@ -43,6 +54,15 @@ extension PhoneJourney {
         XCTAssertTrue(newsletter.label.contains("Write the spring newsletter"), newsletter.label)
         XCTAssertFalse(app.buttons["group-waiting"].exists, "Nothing waits on you once the photo card is answered")
         picture("sample-tasks")
+        // A started task's record reads its Crewmate tab with no fault line.
+        tapOnPhone(newsletter)
+        let crewmateTab = app.buttons["record-tab-crewmate"]
+        XCTAssertTrue(crewmateTab.waitForPresence(timeout: 10), app.debugDescription); tapOnPhone(crewmateTab)
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "selected == true"), object: crewmateTab, timeout: 10), .completed)
+        XCTAssertTrue(app.staticTexts["No session lines to show yet."].waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.staticTexts["This crewmate's session could not be read."].exists, app.debugDescription)
+        picture("sample-crewmate")
+        tapOnPhone(app.buttons["close-record"])
         tab("Activity")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'activity-text' AND label CONTAINS %@",
             "Started writing the spring newsletter")).firstMatch.waitForPresence(timeout: 10), app.debugDescription)
@@ -56,13 +76,20 @@ extension PhoneJourney {
         tapOnPhone(general)
         XCTAssertTrue(app.links["privacy-policy"].waitForPresence(timeout: 10), app.debugDescription)
         picture("sample-settings-general")
+        tapOnPhone(app.buttons["phone-settings-back"])
+        let devices = app.buttons["phone-settings-devices"]
+        XCTAssertTrue(devices.waitForPresence(timeout: 10), app.debugDescription); tapOnPhone(devices)
+        XCTAssertTrue(app.staticTexts[pad ? "This iPad" : "This phone"]
+            .waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.otherElements["push-section"].exists, "The sample asks for no notifications: \(app.debugDescription)")
         closeComputerDetails()
         try await pressPhoneKey("i", modifiers: .command, in: app)
         XCTAssertTrue(app.staticTexts["home-name"].waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(app.staticTexts["home-name"].label, "Sample computer")
         XCTAssertFalse(app.buttons["add-computer"].exists, "The sample's page adds no computer")
         let leave = app.buttons.matching(identifier: "leave-sample").firstMatch
-        tapOnPhone(leave)
+        // The page opens with Leave the sample focused, so on an iPad Return leaves.
+        if pad { app.typeKey("\n", modifierFlags: []) } else { tapOnPhone(leave) }
         XCTAssertTrue(app.buttons["paste-link"].waitForPresence(timeout: 10), "Leaving returns to the first screen")
 
         // The line under the bar leaves too, and a sample opened again starts over.

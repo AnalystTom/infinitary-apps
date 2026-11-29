@@ -9,7 +9,7 @@
       "picture": {
         "dark": "waiting-on-others-in-working-dark.webp",
         "light": "waiting-on-others-in-working-light.webp",
-        "alt": "The Tasks panel's Working group with four counted tasks first, two with crew running and two waiting on a clock, then a waiting on others sub-line over three tasks and a put off by you sub-line over one"
+        "alt": "The Tasks panel's Working group with four counted tasks first, two with crew running, one put off until a set time and one waiting on the build server, then a waiting on others sub-line over three tasks and a put off by you sub-line over one"
       },
       "docsSite": ["tasks-and-crewmates"],
       "provenance": { "origin": "change" }

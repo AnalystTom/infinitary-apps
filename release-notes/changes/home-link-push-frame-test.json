@@ -3,7 +3,7 @@
   "exclusions": [
     {
       "id": "home-link-push-frame-test",
-      "reason": "Keep the long-push and leave-behind move tests independent of welcome size and current helper shutdown behavior."
+      "reason": "Keep the long-push, leave-behind move and update tests independent of welcome size and helper shutdown timing."
     }
   ]
 }

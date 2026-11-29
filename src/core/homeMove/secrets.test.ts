@@ -46,8 +46,8 @@ vi.mock("../utilityQos", async (importOriginal) =>
 );
 
 // Real git, SQLite backups and files crossing between two folders: five times
-// the slowest test's fastest measured run (1.3 s), rounded up (docs/test-cohorts.md).
-vi.setConfig({ testTimeout: 10_000 });
+// the slowest test's fastest measured run (2.4 s), rounded up (docs/test-cohorts.md).
+vi.setConfig({ testTimeout: 15_000 });
 
 // Intent: part 1 of INF-7294's approved plan, from the captain's "can we truly
 // not move secrets? that's a huge pain if the user needs to manually move

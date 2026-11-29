@@ -146,11 +146,19 @@ export class BatchPractice {
         this.host.tellOpen(repo.id, change, LEFT_OUT_WORDS.clashesBatch);
         continue;
       }
-      const reason = mainClash
-        ? LEFT_OUT_WORDS.conflict
-        : left.ahead
-          ? LEFT_OUT_WORDS.aheadInLine(ahead.find((m) => m.taskId === left.ahead)?.title ?? "")
-          : left.reason;
+      let reason = mainClash ? LEFT_OUT_WORDS.conflict : left.reason;
+      if (!mainClash && left.ahead)
+        reason = LEFT_OUT_WORDS.aheadInLine(
+          ahead.find((m) => m.taskId === left.ahead)?.title ?? "",
+        );
+      // A version rebuilt on the open batch is left out in the open batch's words, though what
+      // it clashes with here is a change ahead of it in line: name that change instead.
+      else if (!mainClash)
+        for (const member of ahead)
+          if (await versionsClash(repo.path, member.head, change.head)) {
+            reason = LEFT_OUT_WORDS.aheadInLine(member.title);
+            break;
+          }
       let branch = defaultBranch;
       if (members.length) {
         branch = `${PRACTICE_REF_PREFIX}${randomBytes(4).toString("hex")}`;

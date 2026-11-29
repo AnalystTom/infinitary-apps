@@ -189,7 +189,7 @@ describe("a practice combine of the changes waiting in line", () => {
     expect(home.toldOpen).toEqual([]);
     expect(home.told).toHaveLength(1);
     const [{ told, reason, carries }] = home.told as [Told];
-    expect(reason).toBe(LEFT_OUT_WORDS.batchClash(batch.head));
+    expect(reason).toBe(LEFT_OUT_WORDS.aheadInLine(first.title));
     expect(told).toMatchObject({
       taskId: "task-second",
       members: [

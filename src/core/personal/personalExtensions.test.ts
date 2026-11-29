@@ -833,6 +833,42 @@ describe("PersonalExtensions live build loop (Step 4)", () => {
     }
   });
 
+  it("keeps a just-ended turn's panel with its task while that turn's commit waits behind a reconcile", async () => {
+    // The supervisor marks a turn idle before it asks for the commit, so a
+    // reconcile queued just ahead of that commit sees the task idle; the
+    // panel must still go into that task's commit, credited to it.
+    const h = await harness();
+    seedTask(h.tasks, { id: "t-a", title: "Task A revises the clock", status: "idle" });
+    seedTask(h.tasks, { id: "t-b", title: "Task B works elsewhere", status: "running" });
+    const service = await PersonalExtensions.start({ ...h, watch: false });
+    try {
+      h.write(
+        "clock/manifest.json",
+        `${JSON.stringify({ api: 2, title: "Clock", origin: { taskId: "t-a" } }, null, 2)}\n`,
+      );
+      h.write("clock/panel.tsx", PANEL);
+      commitAll(h.workspaceDir, "chore: task A's clock panel");
+      service.beginLiveTask("t-a");
+      service.beginLiveTask("t-b");
+      await service.refresh();
+      h.write("clock/panel.tsx", `${PANEL}\n// task A's revision`);
+      const reconcile = service.refresh();
+      const commit = await service.commitTurn("t-a", "Task A revised the clock.");
+      await reconcile;
+      expect(commit).toMatchObject({ committed: true, touched: ["clock"] });
+      expect(
+        JSON.parse(
+          execFileSync("git", ["-C", h.workspaceDir, "show", "HEAD:clock/manifest.json"], {
+            encoding: "utf8",
+          }),
+        ).origin,
+      ).toEqual({ taskId: "t-a" });
+      expect(await service.touched()).toEqual([]);
+    } finally {
+      service.dispose();
+    }
+  });
+
   it("refuses a removal while a task is building the extension, and allows it once the task closed", async () => {
     const h = await harness();
     seedTask(h.tasks, { id: "t-b", title: "Build clock", status: "running" });

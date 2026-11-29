@@ -43,8 +43,11 @@ struct GlanceFacts {
     var when: String { PhoneFormats.since(Date(timeIntervalSince1970: glance.at), now: now) }
     /// The large widget's corner: the computer's name and the time.
     var place: String { computer.name.isEmpty ? when : "\(computer.name) · \(when)" }
+    /// Cards are listed while any task waits or any card is open, such as a first mate's note that waits with no task.
     var waiting: Bool { glance.waiting > 0 || !glance.cards.isEmpty }
-    var waitingCount: Int { max(glance.waiting, glance.cards.count) }
+    /// The headline is the Filter's total of tasks waiting on you, never the cards listed: one task can wait with
+    /// several cards.
+    var waitingCount: Int { glance.waiting }
 
     func link(_ card: PhoneGlance.Card) -> URL { PhoneGlanceLink.card(id: card.id, computer: computer.pin).url }
     func link(_ task: PhoneGlance.Task) -> URL { PhoneGlanceLink.task(id: task.id, computer: computer.pin).url }

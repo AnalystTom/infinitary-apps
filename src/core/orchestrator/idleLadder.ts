@@ -1139,6 +1139,7 @@ export class IdleLadder {
       this.recordAccountWake(
         onModel,
         wake,
+        // i18n-exempt: the decision ledger's reason, read by no person
         `its model ${model} needs usage credits that are used up, so its lane holds with its guidance kept; the first mate heard it once for the model.`,
         "provider-cut-off",
       );

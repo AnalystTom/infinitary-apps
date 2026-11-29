@@ -276,14 +276,21 @@ type CutOffFacts = Extract<WakeFacts, { kind: "provider-cut-off" }>;
 
 export function cutOffOpening(facts: Pick<CutOffFacts, "class" | "provider" | "model">): string {
   return facts.model
-    ? `${facts.provider} needs usage credits for ${facts.model}, and they are used up, so the crewmates on that model are paused while its other models serve`
+    ? // i18n-exempt: served to the first mate, never shown to a person
+      `${facts.provider} needs usage credits for ${facts.model}, and they are used up, so the crewmates on that model are paused while its other models serve`
     : `${cutOffCause(facts)}, so the crewmates on it are paused`;
 }
 
 export function providerBackOpening(provider: string, model?: string): string {
   return model
-    ? `${provider} serves ${model} again, so the crewmates paused on it go on`
+    ? // i18n-exempt: served to the first mate, never shown to a person
+      `${backAgain(provider, model)}, so the crewmates paused on it go on`
     : `${provider} is answering again, so the crewmates paused on it go on`;
+}
+
+function backAgain(provider: string, model: string): string {
+  // i18n-exempt: served to the first mate, never shown to a person
+  return `${provider} serves ${model} again`;
 }
 
 function cutOffCause(facts: Pick<CutOffFacts, "class" | "provider">): string {
@@ -310,6 +317,7 @@ function cutOffWayBack(facts: CutOffFacts): string {
       return "until the captain signs in again";
     case "no_headroom":
       if (facts.model)
+        // i18n-exempt: served to the first mate, never shown to a person
         return `until a reading shows usage credits again or it resets${
           facts.resetsAt !== undefined ? ` at ${new Date(facts.resetsAt).toISOString()}` : ""
         }`;
@@ -333,5 +341,6 @@ export const OUTAGE_WORDS: KindWords<OutageFacts> = {
   "provider-back": (facts) =>
     facts.tasks.length > 0
       ? `[fm-op] ${providerBackOpening(facts.provider, facts.model)}: ${tasksText(facts.tasks)}. Their kept guidance goes out now.`
-      : `[fm-op] ${facts.model ? `${facts.provider} serves ${facts.model} again` : `${facts.provider} is answering again`}; no crewmate is left waiting on it.`,
+      : // i18n-exempt: served to the first mate, never shown to a person
+        `[fm-op] ${facts.model ? backAgain(facts.provider, facts.model) : `${facts.provider} is answering again`}; no crewmate is left waiting on it.`,
 };

@@ -450,11 +450,14 @@ export function cancelFirewallQuestion(appPid: number, seconds: number): Firewal
     $answered = $false
     do {
       foreach ($top in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
-        if ($top.Current.ProcessId -eq [int]$env:APP_PID) { continue }
-        $cancel = $top.FindFirst($all, (& $named 'Cancel'))
-        if (-not $cancel) { continue }
-        if (-not $top.FindFirst($all, (& $named 'Allow'))) { continue }
-        if (-not $top.FindFirst($all, (& $named 'Infinitary'))) { continue }
+        # A window that closes mid-search throws (PowerShell wraps UIA's ElementNotAvailable, so the catch is untyped); it is not the question.
+        try {
+          if ($top.Current.ProcessId -eq [int]$env:APP_PID) { continue }
+          $cancel = $top.FindFirst($all, (& $named 'Cancel'))
+          if (-not $cancel) { continue }
+          if (-not $top.FindFirst($all, (& $named 'Allow'))) { continue }
+          if (-not $top.FindFirst($all, (& $named 'Infinitary'))) { continue }
+        } catch { continue }
         $cancel.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         $answered = $true
         break
@@ -462,7 +465,10 @@ export function cancelFirewallQuestion(appPid: number, seconds: number): Firewal
       if (-not $answered) { Start-Sleep -Milliseconds 500 }
     } while (-not $answered -and $clock.Elapsed.TotalSeconds -lt [double]$env:WAIT_SECONDS)
     $windows = @($A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
-      ForEach-Object { [pscustomobject]@{ name = $_.Current.Name; className = $_.Current.ClassName; pid = $_.Current.ProcessId } })
+      ForEach-Object {
+        try { [pscustomobject]@{ name = $_.Current.Name; className = $_.Current.ClassName; pid = $_.Current.ProcessId } }
+        catch {}
+      })
     [pscustomobject]@{ cancelled = $answered; windows = $windows }`,
     { WAIT_SECONDS: String(seconds), APP_PID: String(appPid) },
   );

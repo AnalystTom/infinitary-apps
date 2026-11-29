@@ -1,5 +1,5 @@
 ---
-source: 478a4236f64ce1cd
+source: 04e64fc6723b7ef8
 title: 機密
 description: 保存船員需要的密碼和金鑰，在卡片上允許每一次使用，並查看是什麼使用了它們。
 ---

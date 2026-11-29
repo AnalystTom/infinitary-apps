@@ -13,6 +13,7 @@ import { initOverflowDir, MESSAGE_EXCERPT_LIMIT } from "../overflow";
 import { savedDeliveryReader } from "../storage/taskDeliveryFields";
 import type { TaskRecord } from "../storage/taskRecords";
 import { seedProject } from "../workspace/seedProject";
+import { condenseActivity } from "./recordActivity";
 import { reportEntryOf } from "./reportEntry";
 import { seedTask } from "./seedTask";
 import { TaskService } from "./taskService";
@@ -1410,6 +1411,39 @@ describe("guidance kept for a task's next turn", () => {
       data: { delivered: [7] },
     });
     expect(tasks.turns.queuedSteersAmong("t", [7, 8, 9])).toEqual([8]);
+    expect(tasks.turns.queuedSteersAmong("t", [7])).toEqual([]);
+  });
+
+  it("keeps a delivered steer delivered after two timeline folds take its note", () => {
+    const { tasks, tick } = setup();
+    tasks.create({ id: "t", title: "T", prompt: "p", repoId: "r1", status: "active" });
+    const words = "Status check: what are you waiting on?";
+    tick();
+    tasks.turns.recordSteer("t", {
+      text: words,
+      actor: "firstmate",
+      outcome: "queued-next-turn",
+      via: "tool",
+      decision: null,
+      cardId: null,
+      inboxId: 7,
+    });
+    tick();
+    tasks.note("t", "Delivered guidance that waited for its turn to end", {
+      news: false,
+      data: { delivered: [7] },
+    });
+    for (let index = 0; index < TIMELINE_CAP + 2 * (TIMELINE_CAP - TIMELINE_KEEP); index += 1) {
+      tick();
+      tasks.noteProgress("t", `step ${index}`);
+    }
+    const timeline = tasks.timeline("t");
+    expect(timeline.filter((event) => event.kind === "compacted")).toHaveLength(1);
+    expect(timeline.some((event) => event.kind === "note")).toBe(false);
+    const row = condenseActivity(timeline, (model) => model).find((entry) =>
+      entry.text.includes("Status check"),
+    );
+    expect(row?.text).toBe(words);
     expect(tasks.turns.queuedSteersAmong("t", [7])).toEqual([]);
   });
 });

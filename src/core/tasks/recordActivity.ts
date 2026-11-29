@@ -341,7 +341,8 @@ export function condenseActivity(
 /**
  * The steers kept on the lane for the turn after a running one, by event,
  * that no turn has delivered yet: the record says their lane rows reached
- * the session (`CrewTurns.noteKeptGuidance`), and a later report or the task's
+ * the session (`CrewTurns.noteKeptGuidance`, kept on a fold's `compacted`
+ * row), and a later report or the task's
  * close ends the wait too, since nothing still waits on a turn after either.
  */
 function waitingSteers(events: readonly TaskEventView[]): Set<number> {
@@ -349,7 +350,7 @@ function waitingSteers(events: readonly TaskEventView[]): Set<number> {
   let settled = Number.NEGATIVE_INFINITY;
   for (const event of events) {
     const data = event.data ?? {};
-    if (event.kind === "note" && Array.isArray(data.delivered))
+    if ((event.kind === "note" || event.kind === "compacted") && Array.isArray(data.delivered))
       for (const id of data.delivered) if (typeof id === "number") delivered.add(id);
     if (event.kind === "report" || (event.kind === "status" && isClosing(data.status)))
       settled = Math.max(settled, event.id);

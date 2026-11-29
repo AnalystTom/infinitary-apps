@@ -662,7 +662,7 @@ export class TaskEventStore {
 
   /**
    * The inbox rows of steers a task's lane kept for its next turn
-   * (`queued-next-turn`) that no note has named delivered yet.
+   * (`queued-next-turn`) that no note, or fold of notes, has named delivered yet.
    */
   queuedSteerRows(taskId: string): number[] {
     const rows = this.db
@@ -674,7 +674,7 @@ export class TaskEventStore {
            AND json_extract(data_json, '$.inboxId') NOT IN (
              SELECT delivered.value FROM task_events AS noted,
                json_each(json_extract(noted.data_json, '$.delivered')) AS delivered
-             WHERE noted.task_id = ? AND noted.kind = 'note'
+             WHERE noted.task_id = ? AND noted.kind IN ('note', 'compacted')
                AND json_extract(noted.data_json, '$.delivered') IS NOT NULL)`,
       )
       .all(taskId, taskId) as { row: number | null }[];

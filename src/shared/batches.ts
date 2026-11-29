@@ -72,8 +72,30 @@ export const batchChangeSchema = z.object({
 });
 export type BatchChange = z.infer<typeof batchChangeSchema>;
 
-/** A change in the open batch: its own commit on the batch branch. */
-export const batchMemberSchema = batchChangeSchema.extend({ commit: z.string() });
+/** One person a batch's commit credits, as git names them. */
+export const creditPersonSchema = z.object({ name: z.string(), email: z.string() });
+export type CreditPerson = z.infer<typeof creditPersonSchema>;
+
+/**
+ * Who wrote a change's own commits (docs/forge.md, "Credit on a batch's
+ * commit"): the author of the oldest one, and everyone else who authored one
+ * or was named in one's `Co-authored-by` lines, each once, in the order met.
+ */
+export const batchCreditSchema = z.object({
+  author: creditPersonSchema,
+  coAuthors: z.array(creditPersonSchema),
+});
+export type BatchCredit = z.infer<typeof batchCreditSchema>;
+
+/**
+ * A change in the open batch: its own commit on the batch branch, and the
+ * credit that commit carries, absent on records saved before credit was kept
+ * and for an outside pull request, whose own commits keep their names.
+ */
+export const batchMemberSchema = batchChangeSchema.extend({
+  commit: z.string(),
+  credit: batchCreditSchema.optional(),
+});
 export type BatchMember = z.infer<typeof batchMemberSchema>;
 
 /**
@@ -229,6 +251,12 @@ export const batchReceiptSchema = z.object({
   number: z.number().int().positive(),
   url: z.string().nullable().optional(),
   at: z.number(),
+  /**
+   * The credited people the commit that landed no longer names, as its
+   * author or in a `Co-authored-by` line, such as after a host's squash wrote
+   * its own words; absent when every one is there or it could not be read.
+   */
+  creditMissing: z.array(creditPersonSchema).optional(),
 });
 export type BatchReceipt = z.infer<typeof batchReceiptSchema>;
 
@@ -526,11 +554,12 @@ export const SQUASH_ONLY_WORDS =
  * The merge a batch takes, from what the host allows. A batch holding an
  * outside pull request (`outside`) merges with a merge commit alone, a batch
  * of one included: a squash or a rebase would write new commits in place of
- * its author's, and the host would not read that pull request merged. A
- * batch of one otherwise merges as that change's pull request does, by
- * squash, where the project allows it. A batch of several keeps one commit
- * per change: a rebase merge where allowed, a merge commit otherwise.
- * Undefined when no allowed merge fits.
+ * its author's, and the host would not read that pull request merged. Any
+ * other batch keeps the commits the app wrote, with their credit: a rebase
+ * merge where allowed, a merge commit otherwise. A batch of one takes a squash
+ * only where nothing else is allowed, since a squash lets the host pick its
+ * author (docs/forge.md, "Credit on a batch's commit"). Undefined when no
+ * allowed merge fits.
  */
 export function mergeWayFor(
   ways: MergeWays,
@@ -538,10 +567,60 @@ export function mergeWayFor(
   outside = false,
 ): MergeWay | undefined {
   if (outside) return ways.merge ? "merge" : undefined;
-  if (members === 1 && ways.squash) return "squash";
   if (ways.rebase) return "rebase";
   if (ways.merge) return "merge";
+  if (members === 1 && ways.squash) return "squash";
   return undefined;
+}
+
+/**
+ * Whether an address can belong to someone who could be credited: not the
+ * app's own (`infinitary@localhost`), with a dot after the `@`, and not under
+ * a name reserved for examples, tests or a local network (RFC 2606, RFC 6761,
+ * RFC 6762), such as the stand-in names a test or an unset git writes.
+ */
+export function creditable(email: string): boolean {
+  const at = email.lastIndexOf("@");
+  const domain = email.slice(at + 1).toLowerCase();
+  if (at < 1 || !domain.includes(".")) return false;
+  if (RESERVED_DOMAINS.includes(domain)) return false;
+  return !RESERVED_ENDINGS.some((ending) => domain.endsWith(ending));
+}
+
+const RESERVED_DOMAINS: readonly string[] = ["example.com", "example.net", "example.org"];
+const RESERVED_ENDINGS: readonly string[] = [
+  ".example",
+  ".invalid",
+  ".local",
+  ".localhost",
+  ".test",
+];
+
+/** A credited person as a `Co-authored-by` value. */
+export function creditValue(person: CreditPerson): string {
+  return `${person.name} <${person.email}>`;
+}
+
+/**
+ * The trailer paragraph that credits a change's other authors. `everyone`
+ * names the author too, for a squash, where the host picks the author.
+ * Empty when there is no one to name.
+ */
+export function creditTrailer(credit: BatchCredit | undefined, everyone = false): string {
+  if (!credit) return "";
+  const people = everyone ? [credit.author, ...credit.coAuthors] : credit.coAuthors;
+  return people.map((person) => `Co-authored-by: ${creditValue(person)}`).join("\n");
+}
+
+/**
+ * A commit's words with its credit: git reads trailers only from the last
+ * paragraph, so the credit is its own paragraph after any breaking-change
+ * footer.
+ */
+export function withCredit(words: string, trailer: string): string {
+  const trimmed = words.trim();
+  if (!trailer) return trimmed;
+  return trimmed ? `${trimmed}\n\n${trailer}` : trailer;
 }
 
 /**

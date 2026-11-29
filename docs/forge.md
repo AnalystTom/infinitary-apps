@@ -916,7 +916,7 @@ When GitHub says the contributor allows edits by maintainers (`ForgePull.maintai
 The story comment's own section opens with the project's line saying a crewmate wrote it ("Disclosing AI assistance" below), then the crew's title, separate from the contributor's request title.
 Both sit inside the story's markers, so the squash summary never carries them.
 The active naming runbook owns its wording; fork merging adds no conventional-title requirement.
-A merge card's click, for the task's own change or a reviewed pull request, reads the merges the project allows where it lives right before anything is sent (`wayToSend`, `src/core/forge/mergeWays.ts`), and picks one as a batch of one does (`mergeWayFor`): a squash where allowed, otherwise a rebase merge, then a merge commit.
+A merge card's click, for the task's own change or a reviewed pull request, reads the merges the project allows where it lives right before anything is sent (`wayToSend`, `src/core/forge/mergeWays.ts`), and picks one (`changeMergeWay`): a squash where allowed, otherwise a rebase merge, then a merge commit.
 A project that allows none of them holds the merge with nothing sent, and the click's answer names the project's settings to change.
 `putIn` has no way of its own to fall back on: every caller passes the way it read, and GitHub and GitLab refuse one that was not read.
 The verified story supplies the fork's squash commit title, summary and breaking-change footer, without renaming the contributor's request.
@@ -1136,8 +1136,8 @@ The order is the approvals' own: each change stands in line at the time its kept
 A change reaches the line only once its merge run has read its branch where the project lives, and a batch forms from the changes that have reached it.
 So with no batch open, a change approved a few seconds after another can reach the line first, form a batch alone and merge ahead of it, and where the two clash the earlier-approved one is then the one left out.
 The combine fetches the default branch and each change's pushed branch into the project's folder and writes one commit per change on top with git's plumbing alone (`merge-tree --write-tree`, `commit-tree`), so no file and no branch of the folder moves.
-Each commit carries the change's checked title as its subject and, as its body, its story's What changed with the footers the active naming runbook has a commit carry (`presentationCommitMessage`), under the name the change's own last commit carries.
-That is the person's own name wherever the computer that ran the task has one saved, and Infinitary otherwise, since each crewmate session's shell carries that name in `GIT_AUTHOR_*` and `GIT_COMMITTER_*`, which outrank a name a command passes with `-c` or saves; only a command's own `--author` or its own variables outrank it (`src/core/workspace/commitName.ts`).
+Each commit carries the change's checked title as its subject and, as its body, its story's What changed with the footers the active naming runbook has a commit carry (`presentationCommitMessage`), under the change's first author with a `Co-authored-by` line for everyone else who wrote its commits ("Credit on a batch's commit").
+A crew commit carries the person's own name wherever the computer that ran the task has one saved, and Infinitary otherwise, since each crewmate session's shell carries that name in `GIT_AUTHOR_*` and `GIT_COMMITTER_*`, which outrank a name a command passes with `-c` or saves; only a command's own `--author` or its own variables outrank it (`src/core/workspace/commitName.ts`).
 The scratch commits the combine writes only to compute a change's own difference, which never reach the batch branch, carry the app's own identity (`APP_GIT_IDENTITY`, docs/infinitary-rename.md).
 A change built on another task's approved version that has not merged (docs/task-graph.md, "A part that starts at approval") names that task as `after` and its branch as `base` when its approval puts it in line (`ChangeMerge.mergeInBatch`).
 It waits in line, with no left-out note, until that task's change is carried ahead of it, then goes right behind it in the same batch or in a later one, whatever order the approvals came in (`carried`, `inTurn`).
@@ -1189,8 +1189,8 @@ Checks all passed or skipped, with the host reading the pull request as mergeabl
 On GitHub the batch's checks are the runs its pull request and the push of its own branch started, so a project can check a batch by either, telling it by the branch's `infinitary-batch/` prefix (`GitHubChecks.scopeWorkflows`).
 A pull request the host reads as behind or conflicting is combined again onto the default branch as it is now.
 The merge keeps one commit per change (`mergeWayFor`, `src/shared/batches.ts`); a batch holding an outside pull request takes a merge commit ("An outside pull request in a batch").
-A batch of one merges as that change's pull request does, by squash, where the project allows it.
-A batch of several takes a rebase merge where allowed and a merge commit otherwise; on GitLab that is a merge without squash, which keeps every commit under each of its merge methods.
+Any other batch, a batch of one included, takes a rebase merge where allowed and a merge commit otherwise, so the host keeps the commit the app wrote and its credit; on GitLab that is a merge without squash, which keeps every commit under each of its merge methods.
+A batch of one takes a squash only where the project allows nothing else, its words then crediting every author ("Credit on a batch's commit"); a batch of several finds no merge there.
 The merges a project allows are read where it lives (`Forge.mergeWays`): GitHub's merge buttons narrowed by the default branch's rules, the one way of a merge queue among them (`waysUnderRules`, `src/core/forge/mergeWays.ts`), GitLab's squash setting, the merge strategies Bitbucket's main branch allows, and those a Bitbucket Data Center repository enables.
 On Bitbucket a rebase merge rebases the batch's commits onto main and ends in a merge commit, so each change's rewritten commit is read under that merge commit's second parent; Bitbucket Data Center's `rebase-no-ff` does the same.
 Bitbucket Data Center holds its merge to the version read and has no merge queue, so a batch there merges as on GitHub without one.
@@ -1226,6 +1226,30 @@ Another person's pull request is untouched: one the captain reviews merges as it
 The person's own contribution through a fork joins no batch (`ChangeContext.ownBatch`).
 
 Evidence: `src/core/batches/line.test.ts`, `combine.test.ts` and `combine.held.test.ts` (real git against a bare repository) and `batches.test.ts`, `batches.held.test.ts` and `batches.trial.test.ts` (a held batch's early run with its fix); `src/shared/batches.test.ts`; `batches.unconfirmed.test.ts`; `src/core/forge/providers/github/batches.test.ts`, `gitlab/batches.test.ts`, `bitbucket/bitbucketForge.test.ts` and `mergeWays.test.ts`; `src/core/orchestrator/ownBatchChange.test.ts`, `ownBatchChange.held.test.ts`, `ownBatches.test.ts` and `mergeReviews.test.ts` (a pull request named by number); and the journeys `tests/e2e/own-batches.spec.ts` on GitHub, `tests/e2e/gitlab-own-batches.spec.ts` on GitLab and `tests/e2e/bitbucket-own-batches.spec.ts` on Bitbucket, whose last batch goes through Bitbucket's merge queue.
+
+### Credit on a batch's commit
+
+The commit the combine writes for a change names everyone who wrote that change's own commits, so a batch never leaves the default branch with only the name of whoever made the branch's last commit (`changeCredit`, `src/core/batches/combine.ts`).
+A change's own commits are those its approved version holds and the default branch it is combined onto does not (`git log --right-only --cherry-pick <base>...<head>`), less the merges and less every version the combine verified the change builds on: the approved version of the change it was built on (`after`), the open batch's version it was rebuilt on (`onBatch`), the held batch version a fix is carried from (`heldBase`) and the stacked branch's version (`base`).
+So another change's work, a commit someone already put on the default branch with the same patch, and a merge of the default branch into the branch credit nobody.
+Each counted commit gives its author and the people its `Co-authored-by` lines name.
+Names and addresses go through the `.mailmap` the default branch holds, never one checked out in the project's folder, so a project that folds an old address into a current one credits the current one.
+An address nobody can own is passed over: the app's own (`infinitary@localhost`), one with no dot after the `@`, and one under a name reserved for examples, tests or a local network, such as `example.com`, `.test` or `.local` (`creditable`, `src/shared/batches.ts`).
+The oldest counted commit's author is the commit's author, and everyone else gets one `Co-authored-by` line, in the order met, each person once by address.
+The lines are the message's last paragraph, after any `BREAKING CHANGE:` footer, since git reads trailers only from there; the release check finds that footer anywhere in the body.
+A change with no one to credit keeps the name its own last commit carries.
+The credit is kept on the batch's member (`BatchMember.credit`), so a retry that writes the same work again carries the same names.
+An outside pull request writes none: its author's commits keep their own names ("An outside pull request in a batch").
+
+A batch merges in a way that keeps the commit as written ("Batches of your own"): a squash lets the host pick the author, as GitHub does with the account of whoever opened the pull request.
+Where only a squash is allowed, a batch of one's squash words end with a `Co-authored-by` line for every credited person, the first author included.
+A task's own merge card keeps squash first, so delivery outside batches is unchanged (`changeMergeWay`).
+
+After the merge the app reads each member's landed commit and compares its author and `Co-authored-by` lines with the credit it wrote, by address (`missingCredit`), fetching the default branch first when it does not hold the commit.
+A person the landed commit no longer names, such as after a host's merge queue that squashes with words of its own, is kept on that change's receipt (`BatchReceipt.creditMissing`), and the Activity feed says it once, naming the change (`BATCH_WORDS.creditMissing`); no card asks anything, since a merged commit cannot be changed.
+A landed commit that cannot be read reports nothing missing, never guessed.
+
+Evidence: `src/core/batches/combine.credit.test.ts` (real git: the credit, the excluded versions, the `.mailmap` and the check after the merge), `src/shared/batches.test.ts` (the merge way), and `batches.test.ts` (a squash's words and the receipt and Activity line).
 
 ### An outside pull request in a batch
 
@@ -1263,7 +1287,7 @@ When a pass finds the batch branch at a version the record never kept, it takes 
 It writes that commit again with the same files, author and words on the version it holds, pushes it with a lease on the version just read and records it as both `head` and `generated` on the open batch, so the checks the project runs on the app's own push read it.
 Its checks then decide the batch as any version's do, and a failed one holds it.
 A commit that changes any other file, builds on another version, or comes while the batch is held is combined over as any other push, and a batch takes one generated commit per combine.
-After a rebase merge the receipts skip it by its subject, and a squash of a batch of one carries it in that change's commit (`landedCommits`).
+After a rebase merge the receipts skip it by its subject, and a squash of a batch of one, where nothing else is allowed, carries it in that change's commit (`landedCommits`).
 This repository's batch runs the phone's generators and the app parts list's this way (`docs/testing.md`, "The swept batch").
 
 ### A change rebuilt on an open batch

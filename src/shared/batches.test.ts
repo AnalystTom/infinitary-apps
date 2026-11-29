@@ -37,11 +37,12 @@ describe("the merge a batch takes, from what the project's host allows", () => {
     expect(keepsCommits({ squash: false, rebase: false, merge: true })).toBe(true);
   });
 
-  it("merges a batch of one as that change's own pull request merges today, by squash", () => {
-    expect(mergeWayFor(EVERY_WAY, 1)).toBe("squash");
-    // Where squash merges are off, one commit is still one commit.
-    expect(mergeWayFor({ squash: false, rebase: true, merge: true }, 1)).toBe("rebase");
-    expect(mergeWayFor({ squash: false, rebase: false, merge: true }, 1)).toBe("merge");
+  // Intent: INF-7343's approved plan, the captain's pick "Keep the batch's commit as written,
+  // for every one-change batch": a squash lets the host pick the commit's author.
+  it("keeps a batch of one's commit as written, squashing only where nothing else is allowed", () => {
+    expect(mergeWayFor(EVERY_WAY, 1)).toBe("rebase");
+    expect(mergeWayFor({ squash: true, rebase: false, merge: true }, 1)).toBe("merge");
+    expect(mergeWayFor({ squash: true, rebase: false, merge: false }, 1)).toBe("squash");
   });
 
   // Intent: the plan for outside pull requests joining the merge batch: only a merge commit

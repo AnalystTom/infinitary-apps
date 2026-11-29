@@ -7,6 +7,7 @@ import {
   fetchDefault,
   LEFT_OUT_WORDS,
   pushBatch,
+  readable,
   versionsClash,
 } from "./combine";
 import { carried, practiceTold, rebuildStands, rebuildTold, toldPractice } from "./line";
@@ -80,6 +81,8 @@ export class BatchPractice {
       ...remote,
     });
     const onto = open?.head ?? main;
+    // The open batch's version may be missing from this clone, as tryLine finds: nothing to practice on.
+    if (!(await readable(repo.path, onto))) return;
     const key = [main, onto, ...line.map((c) => `${c.taskId}:${c.head}:${c.onBatch?.head}`)].join();
     if (this.practiced.get(repo.id) === key) return;
     const inOpen = (taskId: string) =>

@@ -513,7 +513,8 @@ export async function fixBase(
   return undefined;
 }
 
-async function readable(repoDir: string, version: string): Promise<boolean> {
+/** Whether this clone holds `version` as a commit. */
+export async function readable(repoDir: string, version: string): Promise<boolean> {
   return git(repoDir, ["cat-file", "-e", `${version}^{commit}`]).then(
     () => true,
     () => false,

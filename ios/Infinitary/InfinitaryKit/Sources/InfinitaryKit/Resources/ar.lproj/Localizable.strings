@@ -513,6 +513,11 @@
 "cardLeaveHide" = "إخفاء";
 "cardLeaveHidePanelRest" = "إخفاء · يبقى العرض متاحًا";
 "cardLeaveHideRest" = "إخفاء · تستمر المهمة";
+"cardModelCreditsMove" = "هل تنقل نائب القبطان إلى %1$@ حتى ذلك الحين؟";
+"cardModelCreditsOthers" = "لا يزال لدى نماذجه الأخرى رصيد، ورسائلك محفوظة.";
+"cardModelCreditsSpent" = "يحتاج %2$@ إلى استخدام إضافي، وقد استنفده %1$@";
+"cardModelCreditsTitle" = "يحتاج نموذج نائب القبطان إلى استخدام إضافي";
+"cardModelCreditsWaits" = "رسائلك محفوظة، وسيتابعها نائب القبطان حين يتمكن ذلك النموذج من العمل.";
 "cardNoteAnnotate" = "إضافة ملاحظة";
 "cardNoteCancel" = "إلغاء";
 "cardNoteCommentLabel" = "تعليق على هذا الجزء";

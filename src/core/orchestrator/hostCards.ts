@@ -15,6 +15,7 @@ import {
   forgeSignInTitle,
   LOCAL_PROJECTS_UNAFFECTED,
 } from "@shared/forges";
+import * as m from "@shared/i18n/messages.generated";
 import { cardWordsMark, englishOf, type Said, said, saidMark } from "@shared/i18n/said";
 import { INTEGRATIONS_WORDS } from "@shared/integrations";
 import { SAVED_RESETS_PAGE } from "@shared/quota";
@@ -35,7 +36,7 @@ export const HOST_CARD_PRIORITY = 40;
 const HOST_NOTE_PRIORITY = 25;
 
 /** The paused seat's cards (W1 S9): the move offer, the refusal, and the rest. */
-const FIRSTMATE_MOVE_CARD_ID = "card-fm-flagship-move";
+export const FIRSTMATE_MOVE_CARD_ID = "card-fm-flagship-move";
 const FIRSTMATE_REFUSED_CARD_ID = "card-fm-refused";
 export const FIRSTMATE_BENCH_CARD_ID = "card-fm-no-headroom";
 export const FIRSTMATE_MOVE_BACK_CARD_ID = "card-fm-move-back";
@@ -73,6 +74,8 @@ export type FirstmatePauseCard = {
   providerName: string;
   /** Rung 2: where the seat could move, asked on the card. */
   move?: { providerId: string; providerName: string };
+  /** A spent allowance held on the seat's model alone: its account serves other models. */
+  modelHeld?: boolean;
   /** A spent allowance is being read again: no second recheck is offered. */
   checking?: boolean;
   /**
@@ -192,6 +195,11 @@ export function moveLabel(to: string): string {
   return `Move to ${to}`;
 }
 
+/** A paused seat's card title when only its model is held (`FirstmatePauseCard.modelHeld`). */
+export function firstmateModelCreditsTitle(): string {
+  return m.cardModelCreditsTitle();
+}
+
 /** A paused seat's card title: what stopped it, never how. */
 export function firstmatePauseTitle(pause: SeatPauseClass, providerName: string): string {
   switch (pause) {
@@ -275,7 +283,9 @@ export function firstmatePauseCard(id: string, input: FirstmatePauseCard): HostC
     title:
       input.pause === "signed_out" && input.access
         ? CLAUDE_ACCESS_PAUSE_TITLE
-        : firstmatePauseTitle(input.pause, input.providerName),
+        : input.modelHeld
+          ? firstmateModelCreditsTitle()
+          : firstmatePauseTitle(input.pause, input.providerName),
     meta: FIRSTMATE_CARD_META,
     body: input.body,
     actions: firstmatePauseActions(input),
@@ -288,7 +298,39 @@ function firstmatePauseActions(input: FirstmatePauseCard): CardAction[] {
   // move or Settings stays beside it.
   if (input.pause === "no_headroom" && input.accountId && !input.checking) {
     // Credits the account already has come first: one click keeps it going.
+    // A model held alone leads with the move to another of its models,
+    // which the account still serves; a recheck waits on credits coming back.
     const credits = input.credits !== undefined;
+    if (input.modelHeld && input.move)
+      return [
+        {
+          id: "move-flagship",
+          label: moveLabel(input.move.providerName),
+          variant: "primary",
+          default: true,
+          effect: { kind: "host", op: "move-flagship", arg: input.move.providerId },
+        },
+        {
+          id: "recheck-allowance",
+          label: RECHECK_ALLOWANCE_LABEL,
+          variant: "secondary",
+          effect: { kind: "host", op: "try-again", arg: input.accountId },
+        },
+        ...(input.attempt
+          ? [
+              {
+                id: "try-again",
+                label: tryAgainLabel(input.providerName),
+                variant: "secondary" as const,
+                effect: {
+                  kind: "host" as const,
+                  op: "try-again" as const,
+                  arg: spentAttemptArg(input.accountId),
+                },
+              },
+            ]
+          : []),
+      ];
     return [
       ...(credits ? [keepGoingAction(input.accountId, true)] : []),
       ...(input.savedResets ? [redeemSavedResetAction(input.accountId, false)] : []),

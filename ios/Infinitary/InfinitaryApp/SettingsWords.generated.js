@@ -18735,6 +18735,9 @@ ${events}` : prompt;
       ...unmeasurableWindowIds.length > 0 ? { unmeasurableWindowIds } : {}
     };
   }
+  function boundsNothing(windowId) {
+    return windowId.includes("overage") || windowId.includes("extra_usage");
+  }
   function classifyProviderWindows(quotaId, windows) {
     const bounding = [];
     const scoped = /* @__PURE__ */ new Map();
@@ -18746,7 +18749,7 @@ ${events}` : prompt;
     };
     for (const window of windows) {
       const id = window.id;
-      if (id.includes("overage") || id.includes("extra_usage") || id === "overage") {
+      if (boundsNothing(id)) {
         excluded.push(window);
         continue;
       }

@@ -55,6 +55,14 @@ export function lowestLeft(windows: readonly QuotaWindowView[]): number | undefi
 }
 
 /**
+ * How much of the account's usage credits a reading shows left: Claude's
+ * extra usage window, 0 while it is spent or switched off (no window).
+ */
+export function creditsLeft(windows: readonly QuotaWindowView[]): number {
+  return windows.find((window) => window.id === "extra_usage")?.percentRemaining ?? 0;
+}
+
+/**
  * The reading a Pi provider's spent-allowance refusal is held against, for a
  * cut-off that names no reset. Only xAI's 402 reports that shape; Claude's
  * refusal without a reset stays unheld, as it is.
@@ -85,7 +93,21 @@ export function spentAllowanceHold(
   cutOff: CutOff,
   spent: SpentAllowance | undefined,
   sensedLeft: number | undefined,
-): { cutOff: CutOff; seen?: { leftPercent: number } } {
+  sensedCredits?: number,
+): { cutOff: CutOff; seen?: { leftPercent?: number; creditsLeft?: number } } {
+  if (cutOff.model) {
+    // A refusal that names one model's credits holds that model only while
+    // the sensor reads room in the plan's own allowance; otherwise the
+    // plan is spent too, and the account is held as any spent allowance.
+    if (sensedLeft !== undefined && sensedLeft > 0 && cutOff.resetsAt !== undefined) {
+      return {
+        cutOff,
+        ...(sensedCredits !== undefined ? { seen: { creditsLeft: sensedCredits } } : {}),
+      };
+    }
+    const { model: _model, ...account } = cutOff;
+    return spentAllowanceHold(account, spent, sensedLeft);
+  }
   if (spent)
     return {
       cutOff: { ...cutOff, resetsAt: spent.resetsAt },
@@ -105,6 +127,15 @@ export function sensedLeftOf(
   return view?.status === "ok" ? lowestLeft(view.windows) : undefined;
 }
 
+/** The usage credits left in the account's latest reading (`creditsLeft`); undefined before one. */
+export function sensedCreditsOf(
+  snapshot: QuotaSnapshotView | null | undefined,
+  accountId: string,
+): number | undefined {
+  const view = snapshot?.providers.find((entry) => entry.accountId === accountId);
+  return view?.status === "ok" ? creditsLeft(view.windows) : undefined;
+}
+
 /** What recording a cut-off on this Mac reaches (the vault, the pushed readings, the quota clock). */
 export type SpentAllowanceSeams = {
   providerOf(accountId: string): string | undefined;
@@ -114,8 +145,14 @@ export type SpentAllowanceSeams = {
    * account, before any refusal is laid over it; undefined before one.
    */
   sensedLeft(accountId: string): number | undefined;
+  /** The usage credits left in the sensor's own latest reading (`creditsLeft`); undefined before one. */
+  sensedCredits?(accountId: string): number | undefined;
   /** `AccountVault.noteCutOff`. */
-  hold(accountId: string, cutOff: CutOff, seen?: { leftPercent?: number }): void;
+  hold(
+    accountId: string,
+    cutOff: CutOff,
+    seen?: { leftPercent?: number; creditsLeft?: number },
+  ): void;
   /** Whether a spent allowance stands on the account after `hold`. */
   holding(accountId: string): boolean;
   /** Lay a refused reading for one window over the meter until its reset. */
@@ -140,7 +177,12 @@ export function recordCutOff(
   now: number,
 ): void {
   const spent = heldAgainst(cutOff, seams.providerOf(accountId), seams.latest(), accountId, now);
-  const held = spentAllowanceHold(cutOff, spent, seams.sensedLeft(accountId));
+  const held = spentAllowanceHold(
+    cutOff,
+    spent,
+    seams.sensedLeft(accountId),
+    seams.sensedCredits?.(accountId),
+  );
   seams.hold(accountId, held.cutOff, held.seen);
   if (spent && seams.holding(accountId)) {
     seams.refuse(accountId, { windowId: spent.window.id, resetsAt: spent.resetsAt, at: now });

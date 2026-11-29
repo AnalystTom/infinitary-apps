@@ -187,6 +187,22 @@ describe("recordCutOff", () => {
     ]);
   });
 
+  // Reported: Claude's refusal of a model that needs usage credits paused the
+  // whole account while five-hour and weekly use had room.
+  it("holds a credits-only model's refusal on that model while the plan has room, and the account once it has none", () => {
+    const refusal = { class: "no_headroom", resetsAt: RESET, model: "claude-fable-5-2" } as const;
+    const room = seams("anthropic-claude", undefined, 60);
+    room.seam.sensedCredits = () => 0;
+    recordCutOff(room.seam, "acct_claude", refusal, NOW);
+    expect(room.calls).toEqual([["hold", "acct_claude", refusal, { creditsLeft: 0 }]]);
+
+    const spent = seams("anthropic-claude", undefined, 0);
+    recordCutOff(spent.seam, "acct_claude", refusal, NOW);
+    expect(spent.calls).toEqual([
+      ["hold", "acct_claude", { class: "no_headroom", resetsAt: RESET }, { leftPercent: 0 }],
+    ]);
+  });
+
   it("passes another provider's cut-off through as it was", () => {
     const { seam, calls } = seams("anthropic-claude", snapshot([credits]));
     recordCutOff(seam, "acct_grok", { class: "no_headroom", resetsAt: RESET }, NOW);

@@ -35,10 +35,11 @@ export const systemClipboard: PageClipboard = {
     // Chromium on a Mac reads RTF or the plain words as HTML when the
     // clipboard holds none, and prefixes the HTML it writes with a charset tag
     // it reads back whole: writing what it read would add formatting the
-    // clipboard never held, or a second tag.
+    // clipboard never held, or a second tag. Its has() and availableFormats
+    // name HTML for RTF alone; only the raw type's bytes tell.
     const holdsHtml =
       formats.includes("text/html") &&
-      (hostPlatform() !== "darwin" || clipboard.has(MAC_HTML_TYPE));
+      (hostPlatform() !== "darwin" || clipboard.readBuffer(MAC_HTML_TYPE).length > 0);
     const html = holdsHtml ? clipboard.readHTML().replace(HTML_CHARSET_PREFIX, "") : "";
     const rtf = clipboard.readRTF();
     const image = clipboard.readImage();

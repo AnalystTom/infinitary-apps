@@ -13,21 +13,36 @@ const CHARSET = "<meta charset='utf-8'>";
 const LISTED: Record<string, string> = {
   "public.utf8-plain-text": "text/plain",
   "public.html": "text/html",
+  "public.rtf": "text/rtf",
 };
+const RTF = "public.rtf";
 
 vi.mock("electron", () => ({
   clipboard: {
-    availableFormats: () => [...pasteboard.keys()].flatMap((type) => LISTED[type] ?? []),
-    has: (type: string) => pasteboard.has(type),
+    // As Chromium names forms on a Mac: HTML whenever RTF is there.
+    availableFormats: () => [
+      ...new Set(
+        [...pasteboard.keys()].flatMap((type) =>
+          type === RTF ? ["text/rtf", "text/html"] : (LISTED[type] ?? []),
+        ),
+      ),
+    ],
+    has: (type: string) => pasteboard.has(type) || (type === "public.html" && pasteboard.has(RTF)),
+    readBuffer: (type: string) => Buffer.from(pasteboard.get(type) ?? ""),
     readText: () => pasteboard.get("public.utf8-plain-text") ?? "",
-    // As Chromium reads HTML on a Mac: the plain words when it holds none.
-    readHTML: () => pasteboard.get("public.html") ?? pasteboard.get("public.utf8-plain-text") ?? "",
-    readRTF: () => "",
+    // As Chromium reads HTML on a Mac: the RTF made HTML, else the plain words, when it holds none.
+    readHTML: () =>
+      pasteboard.get("public.html") ??
+      (pasteboard.has(RTF) ? `<p>${pasteboard.get(RTF)}</p>` : undefined) ??
+      pasteboard.get("public.utf8-plain-text") ??
+      "",
+    readRTF: () => pasteboard.get(RTF) ?? "",
     readImage: () => ({ isEmpty: () => true }),
     clear: () => pasteboard.clear(),
-    write: (data: { text?: string; html?: string }) => {
+    write: (data: { text?: string; html?: string; rtf?: string }) => {
       pasteboard.clear();
       if (data.text) pasteboard.set("public.utf8-plain-text", data.text);
+      if (data.rtf) pasteboard.set(RTF, data.rtf);
       // As Chromium writes HTML on a Mac.
       if (data.html) pasteboard.set("public.html", `${CHARSET}${data.html}`);
     },
@@ -60,6 +75,18 @@ describe("a carried copy key's put-back", () => {
     putBack?.();
     expect(Object.fromEntries(pasteboard)).toEqual({
       "public.utf8-plain-text": "line one\nline <two>",
+    });
+  });
+
+  it("puts back rich text with no HTML without adding any", () => {
+    pasteboard.set("public.utf8-plain-text", "meeting at noon");
+    pasteboard.set(RTF, "{\\rtf1 {\\b meeting} at noon}");
+    const putBack = systemClipboard.keep();
+    systemClipboard.clear();
+    putBack?.();
+    expect(Object.fromEntries(pasteboard)).toEqual({
+      "public.utf8-plain-text": "meeting at noon",
+      [RTF]: "{\\rtf1 {\\b meeting} at noon}",
     });
   });
 

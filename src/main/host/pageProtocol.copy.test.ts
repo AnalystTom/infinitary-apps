@@ -14,8 +14,10 @@ import {
  * (docs/task-browser.md, "Copy"). The captain's words: "currently i can't
  * copy some text from within a task browser to my desktop". The review of
  * that fix found a release overtaking the press that waits for its site's
- * grant, a copy key for a window on another computer losing what the page's
- * computer held, and a copy of nothing bringing the old words back as a copy. The engine is a stand-in that answers the protocol
+ * grant, inputs waiting on each other's answers, a copy key for a window on
+ * another computer losing what the page's computer held or reading another
+ * copy key's put-back, and a refused write or a copy of nothing bringing the
+ * old words back as a copy while a write of the same words brought nothing. The engine is a stand-in that answers the protocol
  * as the browser does and tells what the page's guard tells; both real
  * engines are driven by the task's live proof.
  */
@@ -45,13 +47,15 @@ class Clipboard implements PageClipboard {
 }
 
 /**
- * A page whose input commands go to `onInput`, as the engine runs them, and
- * whose site's write grant takes as long as `granting` says.
+ * A page whose input commands go to `onInput`, as the engine runs them,
+ * whose site's write grant takes as long as `holdGrant` says, and whose
+ * engine answers each input once `holdAnswers` lets it.
  */
 function page(onInput: (method: string, params: Record<string, unknown>) => void = () => {}) {
   const clipboard = new Clipboard();
   const dispatched: string[] = [];
   let granting: Promise<void> = Promise.resolve();
+  let answering: Promise<void> = Promise.resolve();
   const grants = new AskGrants(() => granting);
   const events = new Proxy({} as HostPageEvents, { get: () => () => undefined });
   const shared: ProtocolPage = {
@@ -59,6 +63,7 @@ function page(onInput: (method: string, params: Record<string, unknown>) => void
       if (method === "Input.dispatchMouseEvent" || method === "Input.dispatchKeyEvent") {
         dispatched.push(String(params.type));
         onInput(method, params);
+        await answering;
       }
       return {} as T;
     },
@@ -77,6 +82,9 @@ function page(onInput: (method: string, params: Record<string, unknown>) => void
     commands: protocolCommands(shared, state),
     holdGrant: (until: Promise<void>) => {
       granting = until;
+    },
+    holdAnswers: (until: Promise<void>) => {
+      answering = until;
     },
     /** What the page's guard tells the host. */
     guard: (payload: string) =>
@@ -118,6 +126,26 @@ describe("the captain's inputs reach the page in the order they came", () => {
     grant();
     await Promise.all([press, release]);
     expect(dispatched).toEqual(["mousePressed", "mouseReleased"]);
+  });
+
+  it("sends a drag's moves as they come, without waiting for the page to run each", async () => {
+    const { commands, dispatched, holdAnswers } = page();
+    let answer = () => {};
+    holdAnswers(new Promise<void>((resolve) => (answer = resolve)));
+    const move = (x: number): HostBrowserInput => ({
+      kind: "pointer",
+      type: "move",
+      x,
+      y: 60,
+      button: "left",
+      clickCount: 0,
+      modifiers: 0,
+    });
+    const moves = [commands.input(move(50)), commands.input(move(60)), commands.input(move(70))];
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(dispatched).toEqual(["mouseMoved", "mouseMoved", "mouseMoved"]);
+    answer();
+    await Promise.all(moves);
   });
 });
 
@@ -170,6 +198,16 @@ describe("a copy key for a window on another computer", () => {
     expect(await commands.input(COPY_KEY, { carry: true })).toEqual({});
     expect(Object.fromEntries(clipboard.forms)).toEqual({ "image/png": "a chart's picture" });
   });
+
+  it("brings back nothing from two quick copy keys with nothing selected, and puts the words back", async () => {
+    const { commands, clipboard } = page();
+    clipboard.forms.set("text/plain", "words held before");
+    const first = commands.input(COPY_KEY, { carry: true });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const second = commands.input(COPY_KEY, { carry: true });
+    expect(await Promise.all([first, second])).toEqual([{}, {}]);
+    expect(Object.fromEntries(clipboard.forms)).toEqual({ "text/plain": "words held before" });
+  });
 });
 
 describe("a site's copy button for a window on another computer", () => {
@@ -191,6 +229,23 @@ describe("a site's copy button for a window on another computer", () => {
       guard("written");
     });
     expect(answer).toEqual({ copied: "the link it copied" });
+  });
+
+  it("brings back the words its write put there again", async () => {
+    const answer = await pressButton(({ guard, clipboard }) => {
+      guard("write");
+      clipboard.forms.set("text/plain", "words held before");
+      guard("written");
+    });
+    expect(answer).toEqual({ copied: "words held before" });
+  });
+
+  it("brings back nothing when its write was refused", async () => {
+    const answer = await pressButton(({ guard }) => {
+      guard("write");
+      guard("refused");
+    });
+    expect(answer).toEqual({});
   });
 
   it("brings back nothing when its copy command copied nothing", async () => {

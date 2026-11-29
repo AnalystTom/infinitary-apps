@@ -355,7 +355,7 @@ export type ProtocolPage = {
 /** The part of the computer's clipboard a page's paste and copy use (`systemClipboard`). */
 export type PageClipboard = {
   readText: () => string;
-  /** What puts back everything it holds now, or nothing when it holds a form it cannot write back. */
+  /** What puts back every form Electron reads in it now, or nothing when it may hold another form. */
   keep: () => (() => void) | undefined;
   clear: () => void;
   /** It holds nothing, in any form. */
@@ -387,7 +387,20 @@ export type ProtocolState = {
  * their guards tell it: writes still running, whether one ended or a copy
  * ran, and a right click left to the browser.
  */
-type Copying = { writes: number; copied: boolean; menu: boolean; settled?: () => void };
+type Copying = {
+  writes: number;
+  /** A write the page made succeeded. */
+  wrote: boolean;
+  /** The page ran its copy or cut. */
+  copied: boolean;
+  menu: boolean;
+  /** A carried copy key's put-back still waiting, which the next copy key takes over. */
+  putBack?: PutBack;
+  settled?: () => void;
+};
+
+/** What puts back the clipboard a carried copy key emptied. */
+type PutBack = { restore: () => void };
 
 /** A page's own command, sent to its own document. */
 export function pageSend(page: ProtocolPage): ProtocolSend {
@@ -409,7 +422,7 @@ export function protocolState(
     pickerBinding: `b${randomUUID().replaceAll("-", "")}`,
     answerName: `a${randomUUID().replaceAll("-", "")}`,
     asking: new Map(),
-    copying: { writes: 0, copied: false, menu: false },
+    copying: { writes: 0, wrote: false, copied: false, menu: false },
     inputs: Promise.resolve(),
     frames: new PageFrames(
       page.sendTo,
@@ -489,7 +502,7 @@ export function protocolMessage(
       state.copying.settled?.();
     } else if (payload === "written") {
       state.copying.writes = Math.max(0, state.copying.writes - 1);
-      state.copying.copied = true;
+      state.copying.wrote = true;
       state.copying.settled?.();
     } else if (payload === "refused") {
       state.copying.writes = Math.max(0, state.copying.writes - 1);
@@ -977,31 +990,45 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       // What the page does with the clipboard after a press lands: a letting go, a key or a copy.
       const watched = copyKey || (input.kind === "pointer" && input.type === "up") || pressed;
       const carry = options?.carry === true;
-      let putBack: (() => void) | undefined;
+      let putBack: PutBack | undefined;
       let held = "";
+      let ran: Promise<unknown> = Promise.resolve();
+      let synced: Promise<unknown> = Promise.resolve();
       // Inputs reach the page in the order they came, so a release never
-      // overtakes the press that waits for its site's grant.
+      // overtakes the press that waits for its site's grant; each is issued
+      // without waiting for the one before it to run.
       const turn = state.inputs.then(async () => {
         // The site his press reaches may write the clipboard while he holds the browser.
         if (pressed) await page.grants.allowWrites(originOf(page.url())).catch(() => undefined);
-        if (watched) copying.copied = false;
+        if (watched) {
+          copying.copied = false;
+          copying.wrote = false;
+        }
         if (input.kind === "pointer" && input.button === "right" && input.type === "down") {
           copying.menu = false;
         }
         // A copy key for a window on another computer starts from an empty
         // clipboard, so the words after it are the copy's own; a clipboard
-        // holding what could not be put back is never emptied.
+        // holding what could not be put back is never emptied, and a copy key
+        // while an earlier one's put-back waits takes that put-back over.
         if (carry && copyKey) {
-          putBack = page.clipboard.keep();
-          if (putBack) page.clipboard.clear();
+          const earlier = copying.putBack;
+          const restore = earlier?.restore ?? page.clipboard.keep();
+          if (restore) {
+            putBack = { restore };
+            copying.putBack = putBack;
+            page.clipboard.clear();
+          }
         }
         if (carry && watched && !putBack) held = page.clipboard.readText();
-        await dispatchInput(input);
+        ran = dispatchInput(input);
         // What the guard told while the input ran arrives ahead of this answer.
-        if (watched) await send("Runtime.evaluate", { expression: "0" }).catch(() => undefined);
+        if (watched) synced = send("Runtime.evaluate", { expression: "0" }).catch(() => undefined);
       });
       state.inputs = turn.catch(() => undefined);
       await turn;
+      await ran;
+      await synced;
       const answer: HostBrowserInputAnswer = {};
       if (input.kind === "pointer" && input.button === "right" && input.type === "up") {
         if (copying.menu) answer.menu = true;
@@ -1009,30 +1036,39 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       if (!carry || !watched) return answer;
       if (putBack) {
         const text = await copiedText(page.clipboard);
-        // A copy of nothing leaves it empty, and what it held goes back.
-        if (page.clipboard.empty()) putBack();
+        // A copy of nothing leaves it empty, and what it held goes back,
+        // unless a later copy key took the put-back over.
+        if (copying.putBack === putBack) {
+          copying.putBack = undefined;
+          if (page.clipboard.empty()) putBack.restore();
+        }
         if (text && text.length <= TASK_BROWSER_PASTE_MAX) answer.copied = text;
         return answer;
       }
       // A site's copy button may write only once its own work is done.
-      if (!copying.copied && copying.writes === 0) await told(copying, WRITE_START_MS);
-      if (!copying.copied && copying.writes === 0) return answer;
+      const signalled = () => copying.copied || copying.wrote || copying.writes > 0;
+      if (!signalled()) await told(copying, WRITE_START_MS);
+      if (!signalled()) return answer;
       await writesEnd(copying);
       const text = await changedText(page.clipboard, held);
-      // Only words the page put there are its copy, never the words already there.
-      if (copying.copied && text !== held && text && text.length <= TASK_BROWSER_PASTE_MAX) {
-        answer.copied = text;
-      }
+      // A write the page made is its copy whatever its words; a copy event is
+      // one only when it changed the words, since a copy of nothing leaves them.
+      const copied = copying.wrote || (copying.copied && text !== held);
+      if (copied && text && text.length <= TASK_BROWSER_PASTE_MAX) answer.copied = text;
       return answer;
     },
   };
 
-  async function dispatchInput(input: HostBrowserInput): Promise<void> {
+  /**
+   * Issues the input's commands at once and answers when the engine has run
+   * them: the engine runs one session's commands in the order they were sent.
+   */
+  function dispatchInput(input: HostBrowserInput): Promise<unknown> {
     switch (input.kind) {
       case "pointer": {
         // A move with a button held is a drag, which selects words and moves sliders.
         const held = POINTER_BUTTONS[input.button];
-        await send("Input.dispatchMouseEvent", {
+        return send("Input.dispatchMouseEvent", {
           type:
             input.type === "move"
               ? "mouseMoved"
@@ -1046,10 +1082,9 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
           clickCount: input.clickCount,
           modifiers: input.modifiers,
         });
-        return;
       }
       case "wheel":
-        await send("Input.dispatchMouseEvent", {
+        return send("Input.dispatchMouseEvent", {
           type: "mouseWheel",
           x: input.x,
           y: input.y,
@@ -1057,7 +1092,6 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
           deltaY: input.deltaY,
           modifiers: input.modifiers,
         });
-        return;
       case "key": {
         // A paste from a computer whose clipboard holds other words types
         // those words; the page's own paste keeps what only it can read,
@@ -1069,7 +1103,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
           input.clipboard !== page.clipboard.readText()
             ? input.clipboard
             : undefined;
-        await send("Input.dispatchKeyEvent", {
+        const key = send("Input.dispatchKeyEvent", {
           type: input.type === "up" ? "keyUp" : input.text ? "keyDown" : "rawKeyDown",
           key: input.key,
           code: input.code,
@@ -1082,8 +1116,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
             ? { commands: [input.command] }
             : {}),
         });
-        if (typed) await send("Input.insertText", { text: typed });
-        return;
+        return typed ? Promise.all([key, send("Input.insertText", { text: typed })]) : key;
       }
     }
   }

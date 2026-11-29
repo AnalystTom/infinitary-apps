@@ -558,9 +558,9 @@ A copy button inside a frame from another site writes nothing, since the grant i
 
 On the computer the page runs on, the page's copy lands on that computer's own clipboard.
 For a browser on another computer ("On another computer"), the input order carries it back (`carry`, `browser-copy-carried` in `src/shared/contract-changes/`): the page guard says when the page copied or a write succeeded, and the page's computer reads its own clipboard and answers the words the page put there, at most `TASK_BROWSER_PASTE_MAX` characters, as the input's `copied`, which the view writes to the captain's own clipboard.
-A copy key empties that clipboard first, so a copy of the words already there still comes back, but only when every form it holds can be written back (`systemClipboard` in `src/main/host/pageClipboard.ts`), and it puts them back only when the clipboard is still empty a second later.
-A refused write, a copy of nothing, a copy past the cap and a picture alone answer no words, and the page's computer keeps what its clipboard holds.
-The captain's inputs reach each page in the order they came, so a release never overtakes the press that waits for its site's grant.
+A copy key empties that clipboard first, so a copy of the words already there still comes back, but only when every form Electron reads in it can be written back and it lists no other form, nor the concealed or transient marker a password manager or Copy value sets beside a secret (`systemClipboard` in `src/main/host/pageClipboard.ts`); it puts them back only when the clipboard is still empty a second later, and a second copy key in that second takes the put-back over.
+A site's write that succeeded comes back whatever its words; a copy event comes back only when it changed the words, and a refused write, a copy of nothing, a copy past the cap and a picture alone answer no words.
+The captain's inputs reach each page in the order they came, so a release never overtakes the press that waits for its site's grant; each is issued without waiting for the one before it to run.
 
 A right click the page leaves to the browser, one it does not take for its own menu, answers `menu`, and the view shows the window's own Copy, Paste and Select All at the pointer (`inf:window:browser-menu`, `src/main/browserMenu.ts`).
 Copy and Select All send the page the copy and select-all keys; Paste pastes into the window, which the view hears as its own paste ("Paste" above), so the window never reads the clipboard on its own.

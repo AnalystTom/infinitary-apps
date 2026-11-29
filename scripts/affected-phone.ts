@@ -66,7 +66,7 @@ const INPUTS = [
   "tests/helpers/phoneCarried.ts",
   // INF-2820 piece 2: the project-filter part's three projects.
   "tests/helpers/phoneProjectFilter.ts",
-  // INF-7409: the new cards "N new" walks and the switch that refuses their sightings.
+  // INF-7399: the new cards "N new" walks and the switch that refuses their sightings.
   "tests/helpers/phoneNewCards.ts",
   // INF-6865: the cards-revised-scroll part's long card, revised in place.
   "tests/helpers/phoneRevisedCard.ts",

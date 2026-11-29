@@ -1,6 +1,6 @@
 import XCTest
 
-/// INF-7409, from a report of an iPhone Duo whose "N new" went round its new cards without end, skipping some, with its
+/// INF-7399, from a report of an iPhone Duo whose "N new" went round its new cards without end, skipping some, with its
 /// count never falling. Data: four new first mate cards on an emptied stack (`new-cards-fixture`), put up twice.
 /// Completion: with the computer taking each sighting, three presses show the other three cards in order as the count
 /// falls to none; with the computer refusing every sighting (`refuse-seen`), three presses show each of the other three

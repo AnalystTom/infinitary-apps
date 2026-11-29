@@ -429,7 +429,7 @@ struct PhoneCards<Content: View>: View {
     private var canPageNext: Bool { past == nil && stack.count > 1 }
     /// "N new": the first new card in the stack's order besides the shown one, so each later press shows the next. It
     /// passes over the cards earlier presses left or showed (`newShown`), whether or not those sightings reached the
-    /// computer, and once each new card has been shown it goes away rather than going round again (INF-7409): a card
+    /// computer, and once each new card has been shown it goes away rather than going round again (INF-7399): a card
     /// whose sighting the computer did not take stayed new, so going round showed the same cards without end.
     private func showNew() {
         guard let next = unshown.first else { return }

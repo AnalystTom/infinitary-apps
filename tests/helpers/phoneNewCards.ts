@@ -18,10 +18,10 @@ async function putUp(core: Core, titles: string[], id: (index: number) => string
   core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
 }
 
-/** The test home's new cards for "N new" (INF-4541's pager ring, INF-7409's walk) and its switch that refuses
+/** The test home's new cards for "N new" (INF-4541's pager ring, INF-7399's walk) and its switch that refuses
  * sightings. A later round names its cards anew: a closed note is never raised again under its own id. */
 export function phoneNewCards(core: Core) {
-  /** INF-7409: while on, the home answers each current-update sighting with an error, as a computer that does not
+  /** INF-7399: while on, the home answers each current-update sighting with an error, as a computer that does not
    * take it would, so the phone's card stays new. */
   let refusesSeen = false;
   return {
@@ -42,7 +42,7 @@ export function phoneNewCards(core: Core) {
           return { titles };
         }
         case "POST new-cards-fixture": {
-          // INF-7409: four new cards, so "N new" shows the other three in turn.
+          // INF-7399: four new cards, so "N new" shows the other three in turn.
           const titles = [
             "Alpha tide note",
             "Bravo crane note",

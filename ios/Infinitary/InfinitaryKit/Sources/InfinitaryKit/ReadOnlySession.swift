@@ -649,8 +649,8 @@ public struct PhoneNotice: Equatable, Sendable {
     }
 
     private struct OwedSighting: Hashable { let card: String; let lifecycle: String; let update: String }
-    /// Sightings the computer did not take, sent again the next time it comes back in reach (INF-7409): without them
-    /// a card the person read stayed new on the phone, and "N new" kept offering it.
+    /// Sightings the computer did not take, sent again the next time it comes back in reach (INF-7399): without them
+    /// a card the person read stayed new on the phone.
     @ObservationIgnored private var owedSightings: Set<OwedSighting> = []
 
     /// INF-4541: the sighting reads at once, so N new walks on before the home's mark comes back; one the home did not

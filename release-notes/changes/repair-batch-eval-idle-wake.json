@@ -3,7 +3,7 @@
   "exclusions": [
     {
       "id": "repair-batch-eval-idle-wake",
-      "reason": "Restores the account evaluation fixture import and moves the timed-wait wake builder unchanged to satisfy the source-size gate. No app behavior changes."
+      "reason": "Restores the account evaluation fixture import and moves the timed-wait wake builder unchanged to satisfy the source-size gate. The cutover test waits for the preceding click's recorded refusal. No app behavior changes."
     }
   ]
 }

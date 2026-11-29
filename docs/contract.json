@@ -98462,6 +98462,10 @@
                                     },
                                     "resetsAt": {
                                       "type": "number"
+                                    },
+                                    "model": {
+                                      "type": "string",
+                                      "minLength": 1
                                     }
                                   },
                                   "required": [
@@ -100278,6 +100282,10 @@
                                     },
                                     "resetsAt": {
                                       "type": "number"
+                                    },
+                                    "model": {
+                                      "type": "string",
+                                      "minLength": 1
                                     }
                                   },
                                   "required": [
@@ -103158,6 +103166,10 @@
                   },
                   "resetsAt": {
                     "type": "number"
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "required": [

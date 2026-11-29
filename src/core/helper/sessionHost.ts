@@ -1400,7 +1400,8 @@ export class SessionHost {
       if (!signal.aborted && !stopped) throw error;
       const days = PLACED_REQUEST_WAIT_MS / (24 * 60 * 60 * 1000);
       const ended = stopped
-        ? `This computer stopped before ${HOME.the} answered`
+        ? // i18n-exempt: the crewmate's tool answer, served only to a model
+          `This computer stopped before ${HOME.the} answered`
         : controller.signal.aborted
           ? `The request waited ${days} days for ${HOME.the}`
           : `The conversation stopped waiting for ${HOME.the}`;

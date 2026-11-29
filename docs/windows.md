@@ -141,7 +141,7 @@ That journey checks, in order:
 
 The job then installs the same checked installer again, silently and without opening it, and runs `tests/windows/card-overlay-windows.spec.ts`, the card overlay's journey (`docs/card-overlay.md`, "On Windows").
 The Git for Windows the first journey installed stays, so the app offers nothing at its launch.
-As the app launches, before its first real click if the question has not come yet, and after that click if it did not land, the journey answers Cancel to Windows Firewall's question about the app's network listener, so the question never sits over the window it clicks. It searches the windows each top-level window owns too, as UI Automation shows an owned window inside its owner.
+As the app launches, the journey answers no to Windows Firewall's question about the app's network listener, so the question never sits over the window it clicks. Windows 11 shows it as a window UI Automation does not reach, so the journey finds it by its user32 class, brings it in front and presses Escape, or else asks it to close.
 Launched with the mock provider and the `tests/windows/overlayCards.ts` scenario, it checks, through Windows' own input and user32's readings (`tests/windows/overlayDesktop.ts`):
 
 1. Settings → Keyboard shows the overlay's row off, with Ctrl+Shift+O and the Windows description.

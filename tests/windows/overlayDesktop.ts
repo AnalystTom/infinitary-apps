@@ -37,6 +37,9 @@ const DESK = `
     [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint code, uint type);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr window);
+    [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
@@ -115,6 +118,42 @@ const DESK = `
       };
     }
     public static DeskWindow Front() { return Window(GetForegroundWindow()); }
+    /** The first visible top-level window of the class, or none. */
+    public static DeskWindow FirstOf(string className) {
+      DeskWindow found = null;
+      EnumWindows((window, param) => {
+        if (!IsWindowVisible(window)) return true;
+        var name = new StringBuilder(256);
+        GetClassNameW(window, name, name.Capacity);
+        if (name.ToString() != className) return true;
+        found = Window(window);
+        return false;
+      }, IntPtr.Zero);
+      return found;
+    }
+    static bool GoneWithin(IntPtr window, int ms) {
+      for (int waited = 0; waited < ms; waited += 100) {
+        if (!IsWindow(window) || !IsWindowVisible(window)) return true;
+        Thread.Sleep(100);
+      }
+      return false;
+    }
+    /**
+     * Answers a system question no as a person does: brings it in front and
+     * presses Escape, else asks it to close. Windows lets a program bring a
+     * window in front only when it sent the last input, so a Shift press goes first.
+     * Answers how it went: "escape", "close" or "stayed".
+     */
+    public static string Dismiss(long handle) {
+      var window = new IntPtr(handle);
+      Send(new List<Input> { Key(0x10, false), Key(0x10, true) });
+      if (SetForegroundWindow(window) && GetForegroundWindow() == window) {
+        Send(new List<Input> { Key(0x1b, false), Key(0x1b, true) });
+        if (GoneWithin(window, 5000)) return "escape";
+      }
+      PostMessageW(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
+      return GoneWithin(window, 5000) ? "close" : "stayed";
+    }
     /** The top-level window a click at the point reaches, as Windows hit-tests it. */
     public static DeskWindow At(int x, int y) { return Window(GetAncestor(WindowFromPoint(new Point { x = x, y = y }), 2)); }
     /** Every visible top-level window of the processes named, in Windows' order, frontmost first. */
@@ -422,107 +461,32 @@ export async function holdHotKey(
   };
 }
 
-/** What the firewall question's search saw: whether it answered, and the windows on the desktop. */
-export type FirewallQuestion = {
-  cancelled: boolean;
-  windows: { name: string; className: string; pid: number; owner: string }[];
-  /** Every visible top-level window as user32 lists it, which UI Automation may not show. */
-  shown: { title: string; className: string; pid: number; program: string }[];
-};
+/** How the journey met Windows Firewall's question: not at all, or answered no by Escape or by closing it. */
+export type FirewallQuestion = "none" | "escape" | "close";
 
 /**
  * Waits up to `seconds` for Windows Firewall's question about the app
  * ("Do you want to allow public and private networks to access this app?")
- * and answers Cancel through UI Automation, as a person would: a packaged
- * app listens for devices on the network (docs/devices.md), and the question
- * would sit over the window the journey clicks. The runner's account cannot
- * add a firewall rule instead, as that needs an administrator. The question
- * is found by what it holds - the app's name, Allow and Cancel - since its
- * window's own name and class differ between Windows 11 builds. UI Automation
- * shows a window another owns inside its owner, and the question did not show
- * among the desktop's top-level windows, so each top-level window's own
- * windows are searched too.
+ * and answers no, so it never sits over the window the journey clicks: a
+ * packaged app listens for devices on the network (docs/devices.md). The
+ * runner's account cannot add a firewall rule instead, as that needs an
+ * administrator. Windows 11 shows the question as a "Windows Security"
+ * window of PickerHost's that UI Automation does not reach, so it is found
+ * by its user32 class.
  */
-export function cancelFirewallQuestion(appPid: number, seconds: number): FirewallQuestion {
-  return ps<FirewallQuestion>(
-    `
-    $ErrorActionPreference = 'Stop'
-    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-    $A = [System.Windows.Automation.AutomationElement]
-    $all = [System.Windows.Automation.TreeScope]::Descendants
-    $children = [System.Windows.Automation.TreeScope]::Children
-    $any = [System.Windows.Automation.Condition]::TrueCondition
-    $aWindow = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
-    $named = { param($name) New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name) }
-    # Each top-level window with the windows it owns, each beside the top-level window's name.
-    $windows = {
-      foreach ($top in $A::RootElement.FindAll($children, $any)) {
-        # A window that closes mid-search throws (PowerShell wraps UIA's ElementNotAvailable, so the catch is untyped); it is not the question.
-        try {
-          $owner = $top.Current.Name
-          [pscustomobject]@{ element = $top; owned = $false; owner = '' }
-          foreach ($owned in $top.FindAll($children, $aWindow)) { [pscustomobject]@{ element = $owned; owned = $true; owner = $owner } }
-        } catch {}
-      }
+export function cancelFirewallQuestion(seconds: number): FirewallQuestion {
+  const deadline = Date.now() + seconds * 1000;
+  for (;;) {
+    const question = desk<DeskWindow | null>("[Desk]::FirstOf('Shell_SystemDialogProxy')");
+    if (question) {
+      const how = desk<string>("[Desk]::Dismiss([long]$env:DESK_WINDOW)", {
+        DESK_WINDOW: String(question.hwnd),
+      });
+      if (how === "stayed")
+        throw new Error("Windows Firewall's question stayed after Escape and a close");
+      return how as FirewallQuestion;
     }
-    $clock = [Diagnostics.Stopwatch]::StartNew()
-    $answered = $false
-    do {
-      foreach ($window in (& $windows)) {
-        $w = $window.element
-        try {
-          # The app's own window holds no question, and its whole page is slow to search.
-          if (-not $window.owned -and $w.Current.ProcessId -eq [int]$env:APP_PID) { continue }
-          $cancel = $w.FindFirst($all, (& $named 'Cancel'))
-          if (-not $cancel) { continue }
-          if (-not $w.FindFirst($all, (& $named 'Allow'))) { continue }
-          if (-not $w.FindFirst($all, (& $named 'Infinitary'))) { continue }
-        } catch { continue }
-        $cancel.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-        $answered = $true
-        break
-      }
-      if (-not $answered) { Start-Sleep -Milliseconds 500 }
-    } while (-not $answered -and $clock.Elapsed.TotalSeconds -lt [double]$env:WAIT_SECONDS)
-    $seen = @(& $windows | ForEach-Object {
-      try { [pscustomobject]@{ name = $_.element.Current.Name; className = $_.element.Current.ClassName; pid = $_.element.Current.ProcessId; owner = $_.owner } }
-      catch {}
-    })
-    Add-Type -TypeDefinition @'
-    using System;
-    using System.Collections.Generic;
-    using System.Runtime.InteropServices;
-    using System.Text;
-    public static class Listed {
-      delegate bool EnumProc(IntPtr window, IntPtr param);
-      [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr param);
-      [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
-      [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
-      [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr window, StringBuilder text, int size);
-      [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder name, int size);
-      public static string[] Shown() {
-        var found = new List<string>();
-        EnumWindows((window, param) => {
-          if (!IsWindowVisible(window)) return true;
-          uint pid;
-          GetWindowThreadProcessId(window, out pid);
-          var title = new StringBuilder(256);
-          GetWindowTextW(window, title, 256);
-          var name = new StringBuilder(256);
-          GetClassNameW(window, name, 256);
-          found.Add(pid + "\t" + name + "\t" + title);
-          return true;
-        }, IntPtr.Zero);
-        return found.ToArray();
-      }
-    }
-'@
-    $shown = @([Listed]::Shown() | ForEach-Object {
-      $part = $_ -split "\t", 3
-      $program = try { (Get-Process -Id ([int]$part[0])).ProcessName } catch { '' }
-      [pscustomobject]@{ title = $part[2]; className = $part[1]; pid = [int]$part[0]; program = $program }
-    })
-    [pscustomobject]@{ cancelled = $answered; windows = $seen; shown = $shown }`,
-    { WAIT_SECONDS: String(seconds), APP_PID: String(appPid) },
-  );
+    // Each look starts a Windows PowerShell, about a second, so the looks need no pause between.
+    if (Date.now() > deadline) return "none";
+  }
 }

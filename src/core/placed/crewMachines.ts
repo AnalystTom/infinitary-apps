@@ -210,8 +210,12 @@ export type CrewMachines = {
    * answered or while it is out of reach.
    */
   refusingSince?(machine: string): number | undefined;
-  /** Reads that computer's roster now: whether it answered, so `refusingSince` is current. */
-  answers?(machine: string): Promise<boolean>;
+  /**
+   * Reads that computer's roster now so `refusingSince` is current, waiting
+   * a bounded time: a read still unanswered then is left to finish, not
+   * counted as a refusal.
+   */
+  answers?(machine: string): Promise<void>;
   /**
    * Asks the task's computer, while in reach, whether its conversation is
    * working, and ends a turn the home still holds as running there once that

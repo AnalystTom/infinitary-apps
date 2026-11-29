@@ -200,6 +200,12 @@ export class TaskMoves {
    * not said yet what they serve.
    */
   private readonly waitCauses = new Map<string, ModelWaitCause>();
+  /** When each waiting move last asked the computer it leaves whether it answers (`sourceSilent`). */
+  private readonly sourceAsked = new Map<string, number>();
+  /** Waiting moves whose ask of the computer they leave is in flight (`sourceSilent`). */
+  private readonly sourceAsking = new Set<string>();
+  /** Waiting moves whose last pack on the computer they leave failed, so it is asked next. */
+  private readonly packFailedThere = new Set<string>();
   /** Tasks whose move to another computer is being carried out now (`runComputerMove`). */
   private readonly computerMoving = new Set<string>();
   /** Tasks whose moved-off or unfinished copy is being removed now (`retireMovedSource`, `undoMovedDestination`). */
@@ -1279,35 +1285,58 @@ export class TaskMoves {
   }
 
   /**
-   * A waiting move that cannot go on asks the computer it leaves whether it
-   * answers; one in reach that refuses is said once, on the move and its
-   * timeline, with the choice to move without what only it holds
-   * (`waitsOnAwaySource`), so the move never waits silently.
+   * Whether a waiting move off a computer in reach that answers nothing - it
+   * refuses its roster read, or has caught up for no answer past
+   * `ANSWER_BOUND` - stops here rather than packing there. That computer is
+   * asked again while it refuses, after a pack there failed, and once per
+   * `ANSWER_BOUND` past that bound from the ask. Its notice is said once,
+   * on the move and its timeline, with the choice to move without what only
+   * it holds (`waitsOnAwaySource`), and goes once that computer answers.
    */
-  private async askSource(move: ComputerMove, taskId: string): Promise<void> {
-    if (move.from === RUNS_ON_THIS_MAC) return;
-    if (!this.eligibility.isAway(move.from, taskId))
-      await this.options.machines?.answers?.(move.from);
-    const record = this.options.tasks.get(taskId);
-    const now = record?.shape?.computer_move;
-    if (!record || now?.phase !== "waiting" || now.at !== move.at || now.away) return;
+  private async sourceSilent(move: ComputerMove, taskId: string): Promise<boolean> {
+    if (move.away || move.from === RUNS_ON_THIS_MAC) return false;
+    // A sweep meanwhile waits for the ask in flight rather than packing past it.
+    if (this.sourceAsking.has(taskId)) return true;
     const machines = this.options.machines;
-    if (!this.waitsOnAwaySource(record)) return;
-    // Out of reach, the move's own footer already says so.
+    const now = this.host.now();
+    const last = this.sourceAsked.get(taskId);
     if (
-      machines?.refusingSince?.(move.from) === undefined &&
-      machines?.catchingUpSince?.(move.from, taskId) === undefined
-    )
-      return;
-    const problem = englishOf(
-      said("crewmateMoveSourceSilent", { computer: this.computerName(move.from) }),
-    );
-    if (now.problem === problem) return;
-    this.options.tasks.placement.setComputerMove(
-      taskId,
-      { ...now, problem },
-      { text: problem, actor: "host" },
-    );
+      machines?.refusingSince?.(move.from) !== undefined ||
+      this.packFailedThere.delete(taskId) ||
+      (now - move.at >= ANSWER_BOUND && (last === undefined || now - last >= ANSWER_BOUND))
+    ) {
+      this.sourceAsked.set(taskId, now);
+      this.sourceAsking.add(taskId);
+      try {
+        await machines?.answers?.(move.from);
+      } finally {
+        this.sourceAsking.delete(taskId);
+      }
+    }
+    const record = this.options.tasks.get(taskId);
+    const current = record?.shape?.computer_move;
+    if (!record || current?.phase !== "waiting" || current.at !== move.at || current.away)
+      return false;
+    if (this.computerMoving.has(taskId)) return false;
+    const fact = said("crewmateMoveSourceSilent", { computer: this.computerName(move.from) });
+    const notice = englishOf(fact);
+    // Out of reach, the move's own footer already says so.
+    const silent =
+      this.eligibility.isAway(move.from, taskId) &&
+      (machines?.refusingSince?.(move.from) !== undefined ||
+        machines?.catchingUpSince?.(move.from, taskId) !== undefined);
+    if (!silent) {
+      if (current.problem === notice)
+        this.options.tasks.placement.setComputerMove(taskId, { ...current, problem: undefined });
+      return false;
+    }
+    if (current.problem !== notice)
+      this.options.tasks.placement.setComputerMove(
+        taskId,
+        { ...current, problem: notice },
+        { text: notice, said: fact, actor: "host" },
+      );
+    return true;
   }
 
   /** Keep the whole lifetime, not just the task-id exclusion, for the quit to await. */
@@ -1345,12 +1374,15 @@ export class TaskMoves {
       });
     }
     const away = move.away;
-    if (this.eligibility.pauseBlockers(taskId).length) {
-      // Past the bound, a move still waiting asks the computer it leaves.
-      if (!away && this.host.now() - move.at >= ANSWER_BOUND) await this.askSource(move, taskId);
+    if ((await this.sourceSilent(move, taskId)) || this.eligibility.pauseBlockers(taskId).length) {
       this.host.broadcastCrewCounts();
       return;
     }
+    // The ask above waited: a move another call started or changed meanwhile is that call's.
+    const fresh = this.options.tasks.get(taskId)?.shape?.computer_move;
+    if (fresh?.phase !== "waiting" || fresh.at !== move.at) return;
+    if (this.computerMoving.has(taskId) || this.host.disposed()) return;
+    this.sourceAsked.delete(taskId);
     this.computerMoving.add(taskId);
     const machines = this.options.machines;
     const attempt = String(this.host.now());
@@ -1426,7 +1458,7 @@ export class TaskMoves {
           ...move,
           problem: `its work could not be packed: ${errorText(caught)}`,
         });
-        if (!away) await this.askSource(move, taskId);
+        this.packFailedThere.add(taskId);
         this.host.broadcastCrewCounts();
         return;
       }

@@ -48,14 +48,15 @@ placedWorldHooks({
   },
 });
 
-async function stuckStopping(options: { restartHome: boolean; turnRunning?: boolean }) {
+/** A task started on the computer, idle, its branch's commit brought home. */
+async function startedThere() {
   const project = await gitProject();
   const at = await world(() => project.forge(Buffer.from("")), {
     runsHere: true,
     signedInTo: [computerAccount("acct_placed_there", PROVIDER)],
     served: [{ accountId: "acct_placed_there", models: [{ provider: PROVIDER, id: MODEL }] }],
   });
-  let home = at.home();
+  const home = at.home();
   const { repo } = await adoptHere(home.repos, project.home);
   model([{ text: "Started on the footer." }]);
   await at.start("t-stuck", "Make the footer blue.", repo.id);
@@ -66,6 +67,13 @@ async function stuckStopping(options: { restartHome: boolean; turnRunning?: bool
     .poll(() => home.tasks.get("t-stuck")?.shape?.home_copy?.sha)
     .toBe(await git(there, ["rev-parse", "HEAD"]));
   const held = home.tasks.get("t-stuck")?.shape?.home_copy?.sha ?? "";
+  return { at, home, held };
+}
+
+async function stuckStopping(options: { restartHome: boolean; turnRunning?: boolean }) {
+  const started = await startedThere();
+  const { at, held } = started;
+  let { home } = started;
   if (options.turnRunning) {
     // A second turn there, its model answer held, so the turn is under way when the stop starts.
     const answer = gate();
@@ -106,13 +114,24 @@ async function stuckStopping(options: { restartHome: boolean; turnRunning?: bool
 
 const MINUTES = 60 * 1000;
 
-async function tick(home: Awaited<ReturnType<typeof stuckStopping>>["home"], by: number) {
+type Home = Awaited<ReturnType<typeof startedThere>>["home"];
+
+const NOTICE = "Mac mini is connected but does not answer, so the move cannot go on there";
+
+/** The timeline's lines saying the computer does not answer, each with its saved fact. */
+const notices = (home: Home) =>
+  home.tasks
+    .timeline("t-stuck")
+    .filter((event) => event.text === NOTICE)
+    .map((event) => (event.data as { said?: { m?: string } } | undefined)?.said?.m);
+
+async function tick(home: Home, by: number) {
   ahead += by;
   await home.supervisor.moves.driveComputerMoves();
   await home.supervisor.watch.sweepGates(now());
 }
 
-const leaveBehind = (home: Awaited<ReturnType<typeof stuckStopping>>["home"]) =>
+const leaveBehind = (home: Home) =>
   home.supervisor.moves.requestComputerMove("t-stuck", RUNS_ON_THIS_MAC, "captain", [], true);
 
 describe("a leave-behind move off a connected computer that refuses every order", () => {
@@ -149,19 +168,73 @@ describe("a leave-behind move off a connected computer that refuses every order"
     expect(early?.deviceId).toBe(at.deviceId);
 
     await tick(home, 15 * MINUTES);
-    await expect
-      .poll(() => home.tasks.get("t-stuck")?.shape?.computer_move?.problem)
-      .toBe("Mac mini is connected but does not answer, so the move cannot go on there");
+    await expect.poll(() => home.tasks.get("t-stuck")?.shape?.computer_move?.problem).toBe(NOTICE);
     const record = home.tasks.get("t-stuck");
     if (!record) throw new Error("no task");
     expect(home.supervisor.moves.computerMoveFacts(record).computerMove?.leftBehind).toContain(
       held.slice(0, 7),
     );
-    expect(home.tasks.timeline("t-stuck").map((event) => event.text)).toContain(
-      "Mac mini is connected but does not answer, so the move cannot go on there",
-    );
+    // Said once, as a fact each language words.
+    expect(notices(home)).toEqual(["crewmateMoveSourceSilent"]);
 
     expect((await leaveBehind(home)).ok).toBe(true);
+    await tick(home, MINUTES);
+    await expect.poll(() => home.tasks.get("t-stuck")?.deviceId ?? null).toBeNull();
+  });
+
+  it("says at once that a move off it cannot pack its work there, once over several sweeps", async () => {
+    const { at, home, held } = await stuckStopping({ restartHome: false });
+    expect(
+      (await home.supervisor.moves.requestComputerMove("t-stuck", RUNS_ON_THIS_MAC, "captain")).ok,
+    ).toBe(true);
+    await expect.poll(() => home.tasks.get("t-stuck")?.shape?.computer_move?.problem).toBeDefined();
+    for (let sweep = 0; sweep < 4; sweep += 1) await tick(home, MINUTES);
+    await expect.poll(() => home.tasks.get("t-stuck")?.shape?.computer_move?.problem).toBe(NOTICE);
+    await tick(home, MINUTES);
+    expect(notices(home)).toEqual(["crewmateMoveSourceSilent"]);
+    expect(home.tasks.get("t-stuck")?.deviceId).toBe(at.deviceId);
+    const record = home.tasks.get("t-stuck");
+    if (!record) throw new Error("no task");
+    expect(home.supervisor.moves.computerMoveFacts(record).computerMove?.leftBehind).toContain(
+      held.slice(0, 7),
+    );
+  });
+});
+
+describe("a leave-behind move off a connected computer still catching up", () => {
+  it("counts it as out of reach only once it has caught up for no answer past 15 minutes", async () => {
+    const { at, home, held } = await startedThere();
+    // Back in reach after a drop, its roster read goes unanswered, neither answered nor refused.
+    const unanswered = gate();
+    const ask = home.devices.ask.bind(home.devices);
+    const reading = vi
+      .spyOn(home.devices, "ask")
+      .mockImplementation(async (device, channel, args) => {
+        if (channel === "inf:session:roster") await unanswered.held;
+        return ask(device, channel, args);
+      });
+    stops.push(() => {
+      unanswered.open();
+      reading.mockRestore();
+    });
+    await home.drop();
+    await expect.poll(() => home.devices.inReach(at.deviceId)).toBe(false);
+    await home.listen();
+    await expect.poll(() => home.devices.inReach(at.deviceId), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => home.placed.catchingUpSince(at.deviceId, "t-stuck")).toBeDefined();
+    const record = () => {
+      const now = home.tasks.get("t-stuck");
+      if (!now) throw new Error("no task");
+      return now;
+    };
+    ahead += 14 * MINUTES;
+    expect(home.supervisor.moves.awayFact(record())).toBeUndefined();
+
+    ahead += 2 * MINUTES;
+    expect(home.supervisor.moves.awayFact(record())).toContain(held.slice(0, 7));
+    const asked = await leaveBehind(home);
+    expect(asked.ok).toBe(true);
+    expect(record().shape?.computer_move?.away?.head).toBe(held);
     await tick(home, MINUTES);
     await expect.poll(() => home.tasks.get("t-stuck")?.deviceId ?? null).toBeNull();
   });

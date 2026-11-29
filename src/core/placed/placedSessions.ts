@@ -220,6 +220,9 @@ export type PlacedSessionsOptions = {
 
 const rosterSchema = workOrders["inf:session:roster"].response;
 
+/** How long a check of whether a computer answers waits for its roster (`answers`). */
+const ROSTER_ANSWER_WAIT = 10_000;
+
 const openAnswerSchema = workOrders["inf:session:open"].response;
 
 export class PlacedSessions implements PlacedWork, CrewMachines {
@@ -719,12 +722,19 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     return this.devices.get(machine)?.refusedAt;
   }
 
-  answers(machine: string): Promise<boolean> {
-    if (!this.options.devices.inReach(machine)) return Promise.resolve(false);
-    return this.readRoster(machine).then(
-      () => true,
-      () => false,
+  answers(machine: string): Promise<void> {
+    if (!this.options.devices.inReach(machine)) return Promise.resolve();
+    // An ask settles only on an answer or a cut, so a computer that never
+    // answers is waited for no longer than this; a late answer is no refusal.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const waited = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ROSTER_ANSWER_WAIT);
+    });
+    const read = this.readRoster(machine).then(
+      () => undefined,
+      () => undefined,
     );
+    return Promise.race([read, waited]).finally(() => clearTimeout(timer));
   }
 
   async answer<C extends WorkInvokeChannel>(

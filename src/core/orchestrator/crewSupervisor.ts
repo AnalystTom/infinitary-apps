@@ -648,6 +648,7 @@ export class CrewSupervisor {
       machineOf: (taskId) => this.facts.machineOf(taskId),
       validationHead: (record) => this.reportIntake.validationHead(record),
       keepOffer: (taskId, offers, offer) => this.keepOffer(taskId, offers, offer),
+      eventRefusal: (event) => this.holdRules.eventRefusal(event),
     });
     this.integrationAsks = new IntegrationAsks(options, {
       cards: this.cards,
@@ -730,6 +731,7 @@ export class CrewSupervisor {
     const serveability = serveabilityOf(options);
     this.holdRules = new HoldRules({
       tasks: options.tasks,
+      sweep: () => void this.watch.sweepGates(this.now()),
       endHold: (taskId, ruleId, events) => this.ladder.endHoldOnEvent(taskId, ruleId, events),
       endUpdateHold: (taskId, installed) =>
         this.ladder.endHoldOnEvent(taskId, undefined, installed),
@@ -1013,6 +1015,10 @@ export class CrewSupervisor {
       },
       notifyOp: (wake, origin, ref) => this.hooks.notifyOp(wake, origin, ref),
       sweepGates: () => void this.watch.sweepGates(this.now()),
+      events: {
+        refusal: (event) => this.holdRules.eventRefusal(event),
+        watch: (taskId, event) => this.holdRules.watchStart(taskId, event),
+      },
       now: () => this.now(),
     };
   }

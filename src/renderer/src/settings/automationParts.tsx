@@ -101,12 +101,14 @@ export function useListenable(): Listenable[] {
 }
 
 /**
- * The app's own events in the person's language; the core keeps each label
- * in English for the agents (src/core/integrations/appEvents.ts).
+ * The app's own events, and an integration's where the catalog holds them,
+ * in the person's language; the core keeps each label in English for the
+ * agents (src/core/integrations/appEvents.ts).
  */
 const APP_EVENT_LABELS: Record<string, (() => string) | undefined> = {
   "tasks/task_closed": m.settingsAutomationEventTaskClosed,
   "tasks/task_released": m.settingsAutomationEventTaskReleased,
+  "github/release_published": m.settingsAutomationEventReleasePublished,
 };
 
 /**
@@ -115,6 +117,8 @@ const APP_EVENT_LABELS: Record<string, (() => string) | undefined> = {
  */
 const FILTER_LABELS: Record<string, (() => string) | undefined> = {
   "google/message_received/search": m.settingsAutomationFilterGmailSearch,
+  "github/release_published/repository": m.settingsAutomationFilterReleaseRepository,
+  "github/release_published/at_least": m.settingsAutomationFilterReleaseAtLeast,
 };
 
 /** The prompt exactly as Firstmate gets it. */

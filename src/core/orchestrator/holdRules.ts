@@ -43,6 +43,8 @@ export type HoldRuleScheduler = {
 
 type HoldRulesHost = {
   tasks: TaskService;
+  /** A gate sweep, so a part whose outside event came starts at once once nothing else holds it. */
+  sweep?: () => void;
   /** End the hold whose gate names the rule, with the events that came (`IdleLadder.endHoldOnEvent`). */
   endHold(taskId: string, ruleId: string, events: string): boolean;
   /** End the task's hold on an app update, saying what was installed (`IdleLadder.endHoldOnEvent`). */
@@ -135,12 +137,7 @@ export class HoldRules {
       return { ok: false, text: "Automation is not running, so no event can end a hold." };
     const refusal = turns.holdRefusal(taskId, hold);
     if (refusal) return { ok: false, text: refusal };
-    const spec: ScheduleSpec = {
-      kind: "event",
-      integration: hold.onEvent.integration.trim(),
-      event: hold.onEvent.event.trim(),
-      ...(hold.onEvent.filter ? { filter: hold.onEvent.filter } : {}),
-    };
+    const spec = eventSpec(hold.onEvent);
     try {
       rules.checkEvent(spec);
     } catch (caught) {
@@ -258,8 +255,95 @@ export class HoldRules {
     }
   }
 
-  /** A hold's rule ran: end the hold it names, if it still stands. */
+  /**
+   * Why Automation cannot watch for an event, checked as a rule's event is,
+   * or undefined: a plan card's part that waits for it is refused with this.
+   */
+  eventRefusal(event: HoldEvent): string | undefined {
+    // i18n-exempt: a card refusal served to the planner, not shown to a person
+    if (!this.rules) return "Automation is not running, so nothing could watch for it.";
+    try {
+      this.rules.checkEvent(eventSpec(event));
+      return undefined;
+    } catch (caught) {
+      return caught instanceof Error ? caught.message : String(caught);
+    }
+  }
+
+  /**
+   * An unstarted part's start that waits for an outside event
+   * (docs/task-graph.md, "A part that waits for an outside event"): start_plan
+   * filed it with an `at-time` gate and no time, and this makes the one-run
+   * event rule tied to it and names that rule in the gate's ref. The rule's
+   * run lifts the gate (`ran`), and the part starts once nothing else holds
+   * it. A rule that cannot be made lifts the gate at once, so the part waits
+   * only on its needs, and the answer says why. The rule's first look is
+   * async, so the gate names it before any event can reach it.
+   */
+  watchStart(taskId: string, event: HoldEvent): { ok: boolean; text: string } {
+    const task = this.host.tasks.get(taskId);
+    const name = task?.key || taskId;
+    const reason = task?.gate?.reason ?? "";
+    if (task?.status !== "open" || task.gate?.kind !== "at-time" || task.gate.until !== undefined)
+      // i18n-exempt: a tool answer served to the first mate, not shown to a person
+      return { ok: false, text: `${name} is not waiting to start, so nothing watches for it.` };
+    const lift = (why: string) => {
+      this.host.tasks.placement.setGate(
+        taskId,
+        null,
+        // i18n-exempt: an English timeline note, as a hold's own lines are
+        `Its start no longer waits for ${reason}: ${why}`,
+      );
+      return {
+        ok: false,
+        // i18n-exempt: a tool answer served to the first mate, not shown to a person
+        text: `${name} does not wait for ${reason}, because ${why}; it starts once its other waits clear.`,
+      };
+    };
+    const rules = this.rules;
+    // i18n-exempt: joins lift's English answer and timeline note
+    if (!rules) return lift("Automation is not running");
+    let ruleId: string;
+    try {
+      ruleId = rules.create(
+        eventSpec(event),
+        // i18n-exempt: the rule's prompt, served to the first mate as a hold's rule prompt is
+        `Let ${name} "${cutText(task.title, 60)}" start when this comes: ${cutText(reason, 120)}`,
+        false,
+        undefined,
+        undefined,
+        { task: taskId },
+      ).id;
+    } catch (caught) {
+      return lift(caught instanceof Error ? caught.message : String(caught));
+    }
+    this.host.tasks.placement.setGate(taskId, { ...task.gate, ref: ruleId });
+    return {
+      ok: true,
+      // i18n-exempt: a tool answer served to the first mate, not shown to a person
+      text: `${name} starts once ${event.event} from ${event.integration} comes (${reason}) and its other waits clear.`,
+    };
+  }
+
+  /**
+   * A rule ran: end the started task's hold it names, or lift the unstarted
+   * part's start wait it names, if either still stands. A part's lift keeps
+   * none of what arrived: its brief already names what it waited for, and
+   * outside words reach a crewmate only fenced, through a hold's steer.
+   */
   ran(taskId: string, ruleId: string, events: string): void {
+    const task = this.host.tasks.get(taskId);
+    if (task?.status === "open") {
+      if (task.gate?.kind !== "at-time" || task.gate.ref !== ruleId) return;
+      this.host.tasks.placement.setGate(
+        taskId,
+        null,
+        // i18n-exempt: an English timeline note, as a hold's own lines are
+        `What its start waited for came: ${task.gate.reason ?? "its outside event"}`,
+      );
+      this.host.sweep?.();
+      return;
+    }
     this.host.endHold(taskId, ruleId, events);
   }
 
@@ -275,11 +359,23 @@ export class HoldRules {
     for (const rule of linked) {
       if (!rule.task || rule.state === "completed" || this.arming.has(rule.id)) continue;
       const task = this.host.tasks.get(rule.task);
+      // A started task's hold, or an unstarted part's start wait (`watchStart`).
       const stands =
-        task?.status === "active" && task.gate?.kind === "at-time" && task.gate.ref === rule.id;
+        (task?.status === "active" || task?.status === "open") &&
+        task.gate?.kind === "at-time" &&
+        task.gate.ref === rule.id;
       if (!stands) rules.cancel(rule.id);
     }
   }
+}
+
+function eventSpec(event: HoldEvent): Extract<ScheduleSpec, { kind: "event" }> {
+  return {
+    kind: "event",
+    integration: event.integration.trim(),
+    event: event.event.trim(),
+    ...(event.filter ? { filter: event.filter } : {}),
+  };
 }
 
 /** Whether the version a computer now runs is the update a hold waits for. */

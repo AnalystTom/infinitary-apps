@@ -17,6 +17,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { freshDatabase } from "../../../tests/helpers/database";
 import { firstmateSeat } from "../../../tests/helpers/firstmateTools";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
@@ -24,10 +25,14 @@ import { EMIT_CARD_TOOL } from "../pi/cardTool";
 import type { BoundTool } from "../session/tools";
 import { bindTool } from "../session/tools";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
+import { ScheduleStore } from "../storage/scheduleStore";
 import type { StartedPlan } from "../tasks/planChain";
+import { queueWaitOf } from "../tasks/queueWait";
 import { seedTask } from "../tasks/seedTask";
 import { queryTasks } from "../tasks/taskQuery";
 import type { CrewmateSpec } from "./crewSession";
+import { Scheduler } from "./scheduler";
+import { lookOnClose, TASK_CLOSED_EVENT, TASK_EVENTS_ID, withTaskEvents } from "./taskEvents";
 import { renderWake } from "./wakes";
 
 fakeCrewTimersEachTest();
@@ -47,6 +52,8 @@ const GOOGLE_REQUEST: RequiredAction = {
 /** A read-only planner whose plan card is up, declaring what `first` names. */
 async function plannerWithPlanCard(
   first: Record<string, unknown> = { required_actions: [GOOGLE_REQUEST] },
+  /** What the home sets up before the plan card goes up, such as Automation; it may name what the card declares. */
+  prepare?: (h: ReturnType<typeof setup>) => Record<string, unknown> | undefined,
 ) {
   const crewmate = fakeCrewmate();
   const h = setup(crewmate, {
@@ -55,6 +62,7 @@ async function plannerWithPlanCard(
         ({ kind: "research", source: "classifier:test", version: "kc1" }) as const,
     },
   });
+  const declared = prepare?.(h) ?? first;
   const { taskId } = await h.supervisor.intake.commission({
     title: "Plan the Gemini sign-in",
     intent: {
@@ -76,7 +84,7 @@ async function plannerWithPlanCard(
       ],
       ...fields,
     } as never);
-  await planCard(first);
+  await planCard(declared);
   crewmate.emit({ type: "turn_end", taskId });
   crewmate.finishPrompt();
   await tick();
@@ -1306,6 +1314,192 @@ describe("an approved plan's chain", () => {
         { name: "anything_else", values: ["drop the guard"], changed: true },
       ]),
     ).toEqual([]);
+  });
+});
+
+/**
+ * INF-7341's plan, part 4, which the captain chose to build now ("Build it now,
+ * as a fourth part"): a part can wait for an outside event, such as another
+ * project's release, and start_plan records that wait so the part starts when
+ * the event comes. Automation is the real Scheduler over a migrated store, with
+ * the app's own task events as the outside event a part waits for.
+ */
+describe("a part that waits for an outside event", () => {
+  /** A plan whose card declares `parts`, with Automation bound as at home and the outside work it waits for. */
+  async function withAutomation(parts: Record<string, unknown>[]) {
+    let scheduler: Scheduler | undefined;
+    let outside: { id: string; key: string } | undefined;
+    const declare = () => ({
+      parts: parts.map((part) =>
+        part.waits_for === "outside"
+          ? {
+              ...part,
+              waits_for: {
+                integration: TASK_EVENTS_ID,
+                event: TASK_CLOSED_EVENT,
+                filter: { task: outside?.key },
+                why: "the runtime library's release",
+              },
+            }
+          : part,
+      ),
+      required_actions: [],
+    });
+    const h = await plannerWithPlanCard({}, (harness) => {
+      const seeded = seedTask(harness.tasks, {
+        id: "library-release",
+        title: "Ship the runtime library release",
+        status: "running",
+      });
+      outside = { id: seeded.id, key: seeded.key || seeded.id };
+      scheduler = new Scheduler({
+        store: new ScheduleStore(freshDatabase()),
+        notify: vi.fn(),
+        broadcastEvent: () => {},
+        now: () => Date.now(),
+        events: withTaskEvents(harness.tasks),
+        endHold: (taskId, ruleId, events) =>
+          harness.supervisor.holdRules.ran(taskId, ruleId, events),
+      });
+      harness.supervisor.holdRules.bindRules(scheduler);
+      lookOnClose(harness.tasks, scheduler);
+      return declare();
+    });
+    if (!scheduler || !outside) throw new Error("Automation is not bound");
+    const rules = scheduler;
+    const release = outside;
+    h.supervisor.cardActions.act(h.plan.id, "build");
+    await tick();
+    const part = (title: string) => {
+      const row = h.tasks.list().find((entry) => entry.title === title);
+      if (!row) throw new Error(`${title} was not filed`);
+      return h.tasks.get(row.id) ?? row;
+    };
+    const waiting = (taskId: string) =>
+      rules.rules().filter((rule) => rule.task === taskId && rule.state !== "completed");
+    const ship = async () => {
+      h.tasks.close(release.id, { status: "done", reason: "finished", actor: "host" });
+      await rules.settled();
+      await tick();
+    };
+    return { ...h, scheduler: rules, part, waiting, ship };
+  }
+
+  const GUARD_PART = { id: "guard", title: "Add the sign-in guard", goal: "Guard it.", needs: [] };
+  const SIGN_IN_PART = {
+    id: "sign-in",
+    title: "Add the provider sign-in",
+    goal: "Offer the sign-in once the library ships it.",
+    needs: [{ on: "guard", moment: "merged" }],
+    waits_for: "outside",
+  };
+  const DOCS_PART = {
+    id: "docs",
+    title: "Document the provider sign-in",
+    goal: "Say how to sign in.",
+    needs: [],
+    waits_for: "outside",
+  };
+
+  it("is filed unstarted, and starts once the event comes and its needs are met, never before", async () => {
+    const h = await withAutomation([GUARD_PART, SIGN_IN_PART, DOCS_PART]);
+    const started = h.supervisor.startPlan(h.taskId);
+    if ("refused" in started) throw new Error(started.refused);
+    await tick();
+    expect(started.watched.map((entry) => [entry.id, entry.ok])).toEqual([
+      ["sign-in", true],
+      ["docs", true],
+    ]);
+    const docs = h.part(DOCS_PART.title);
+    const [rule] = h.waiting(docs.id);
+    // One rule, tied to the part, turned on without the captain: it runs once.
+    expect(rule).toMatchObject({ state: "enabled", task: docs.id, spec: { kind: "event" } });
+    expect(docs.gate).toEqual({
+      kind: "at-time",
+      reason: "the runtime library's release",
+      ref: rule?.id,
+    });
+    expect(h.part(GUARD_PART.title).startedAt).not.toBeNull();
+    expect(docs.startedAt).toBeNull();
+    expect(queueWaitOf(docs, [], [])?.line).toMatch(
+      /^Waiting for the runtime library's release · since /,
+    );
+    expect(h.part(SIGN_IN_PART.title).intent?.constraints).toContainEqual(
+      expect.objectContaining({
+        text: expect.stringContaining("the outside event: the runtime library's release"),
+      }),
+    );
+
+    await h.supervisor.watch.sweepGates(Date.now());
+    await tick();
+    expect(h.part(DOCS_PART.title).startedAt).toBeNull();
+
+    await h.ship();
+    // The event lifted both waits; the docs part needs nothing else, and the sign-in still needs the guard merged.
+    expect(h.part(DOCS_PART.title).gate).toBeNull();
+    expect(h.part(DOCS_PART.title).startedAt).not.toBeNull();
+    expect(h.part(SIGN_IN_PART.title).gate).toBeNull();
+    expect(h.part(SIGN_IN_PART.title).startedAt).toBeNull();
+    expect(h.waiting(docs.id)).toEqual([]);
+  });
+
+  it("refuses a plan card whose part waits for an event Automation cannot watch", async () => {
+    const h = await withAutomation([GUARD_PART]);
+    await expect(
+      h.planCard({
+        parts: [
+          {
+            ...DOCS_PART,
+            waits_for: { integration: "nowhere", event: "anything", why: "something" },
+          },
+        ],
+        required_actions: [],
+      }),
+    ).rejects.toThrow("part docs waits for anything from nowhere, which cannot be watched");
+  });
+
+  it("files a part without its event when the approval's words clear it, and a dropped part's event goes with it", async () => {
+    const h = await withAutomation([GUARD_PART, SIGN_IN_PART, DOCS_PART]);
+    const started = h.supervisor.startPlan(h.taskId, {
+      changes: [
+        { id: "docs", waits_for: null },
+        { id: "sign-in", drop: true },
+      ],
+    });
+    if ("refused" in started) throw new Error(started.refused);
+    await tick();
+    expect(started.left).toEqual([
+      {
+        id: "sign-in",
+        why: "dropped by the approval's words; its wait for the runtime library's release is not handed on",
+      },
+    ]);
+    const docs = h.part(DOCS_PART.title);
+    expect(docs.gate).toBeNull();
+    expect(h.waiting(docs.id)).toEqual([]);
+    expect(docs.startedAt).not.toBeNull();
+  });
+
+  it("lifts on the first mate's hold null, taking its rule away", async () => {
+    const h = await withAutomation([DOCS_PART]);
+    h.supervisor.startPlan(h.taskId);
+    const docs = h.part(DOCS_PART.title);
+    expect(h.waiting(docs.id)).toHaveLength(1);
+    const lifted = await h.supervisor.holdRules.hold(docs.id, null);
+    expect(lifted).toEqual({
+      ok: true,
+      text: `Lifted ${docs.key}'s wait for the runtime library's release; it starts once its other waits clear.`,
+    });
+    expect(h.part(DOCS_PART.title).gate).toBeNull();
+    expect(h.waiting(docs.id)).toEqual([]);
+  });
+
+  it("takes its rule away when the part is dropped before the event comes", async () => {
+    const h = await withAutomation([DOCS_PART]);
+    h.supervisor.startPlan(h.taskId);
+    const docs = h.part(DOCS_PART.title);
+    h.supervisor.intake.dropTask(docs.id, { reason: "the captain dropped it" });
+    expect(h.waiting(docs.id)).toEqual([]);
   });
 });
 

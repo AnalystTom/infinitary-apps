@@ -5,7 +5,8 @@
  * message box, a reply on its own card and the files a choice on its own card
  * carries - and each gets the hint under the pointer. A crewmate, which can
  * open the file, gets none. On a crewmate's card the files go where the
- * choice goes: a choice the app carries out tells the first mate. Each case
+ * choice goes: a choice the app carries out tells the first mate. A builder
+ * grounded on such a task reads the crewmate's copy in its brief. Each case
  * drives the real composer or a real CrewSupervisor through the crew harness.
  */
 import type { Card } from "@shared/cards";
@@ -24,7 +25,9 @@ import { prepareComposerTurn } from "../composerTurn";
 import { CUT_FILE_FIRSTMATE_HINT, initOverflowDir } from "../overflow";
 import { EMIT_CARD_TOOL } from "../pi/cardTool";
 import { bindTool } from "../session/tools";
+import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { CrewmateSpec } from "./crewSession";
+import { renderWake } from "./wakes";
 
 fakeCrewTimersEachTest();
 
@@ -86,6 +89,42 @@ async function crewmateCard(actions: Action[] = LOOK_OR_SKIP) {
   await tick();
   const card = h.cardStore.listOpen().find((entry) => entry.taskId === taskId) as Card;
   return { ...h, crewmate, card };
+}
+
+/** An answer task's crewmate, and a builder grounded on that task once it closes. */
+function answerAndBuilder() {
+  prepared();
+  const answerCrew = fakeCrewmate();
+  const builderCrew = fakeCrewmate();
+  const h = setup(answerCrew, {
+    crewmates: [builderCrew],
+    classifier: {
+      classify: async (input) =>
+        input.title.startsWith("Why")
+          ? ({ kind: "research", source: "classifier:test", version: "kc1" } as const)
+          : ({ kind: "implement", source: "classifier:test", version: "kc1" } as const),
+    },
+  });
+  return {
+    ...h,
+    answer: async () => {
+      const { taskId } = await h.supervisor.intake.commission({
+        title: "Why did the build slow down",
+        intent: { ...intentOf("why is the build slow?"), constraints: [{ kind: "read-only" }] },
+      });
+      await tick();
+      return taskId;
+    },
+    build: async (basis: string) => {
+      await h.supervisor.intake.commission({
+        title: "Speed up page41",
+        intent: intentOf("fix it then"),
+        shape: { basis: h.tasks.get(basis)?.key ?? basis },
+      });
+      await tick();
+      return builderCrew.promptCalls[0] ?? "";
+    },
+  };
 }
 
 function lastHeard(crewmate: ReturnType<typeof fakeCrewmate>): string {
@@ -177,5 +216,66 @@ describe("a cut file's hint goes to the first mate only", () => {
     expect(told).toHaveLength(1);
     expect(told[0]).toMatch(POINTER_THEN_HINT);
     expect(h.crewmate.steer.mock.calls.length).toBe(steers);
+  });
+
+  it("is not in the brief of a builder grounded on an answer task whose closing choice carried a cut file", async () => {
+    const h = answerAndBuilder();
+    const answer = await h.answer();
+    h.specs[0]?.onCard?.({
+      title: "The slow module is page41",
+      body: "<p>Paste the build log if you want me to check more.</p>",
+      actions: [
+        { id: "noted", label: "Got it", default: true },
+        { id: "dig", label: "Dig further" },
+      ],
+    });
+    await tick();
+    const card = h.cardStore.listOpen().find((entry) => entry.taskId === answer) as Card;
+    h.specs[0]?.onReport?.("The answer is ready.");
+    h.supervisor.cardActions.act(card.id, "noted", "chrome", {
+      answers: withAnythingElse([], "Here is the log"),
+      files: [{ name: "build.log", text: LOG }],
+    });
+    await tick();
+    expect(h.tasks.get(answer)).toMatchObject({ status: "done", closedReason: "answered" });
+    // The answer-closed notice is where the first mate reads the files.
+    const closed = h.inbox.pending(FIRSTMATE_RECIPIENT).map((wake) => renderWake(wake));
+    expect(closed.join("\n")).toMatch(POINTER_THEN_HINT);
+    const brief = await h.build(answer);
+    expect(brief).toMatch(/\[truncated \d+ more characters; full text: /);
+    expect(brief).not.toContain(CUT_FILE_FIRSTMATE_HINT);
+  });
+
+  it("is not in the brief of a builder grounded on an answer task whose closed card took a cut file", async () => {
+    const h = answerAndBuilder();
+    const answer = await h.answer();
+    h.specs[0]?.onCard?.({
+      title: "The slow module is page41",
+      body: "<p>Paste the build log if you want me to check more.</p>",
+      actions: [],
+    });
+    await tick();
+    const card = h.cardStore.listOpen().find((entry) => entry.taskId === answer) as Card;
+    h.tasks.close(answer, { status: "done", reason: "answered", actor: "captain" });
+    await tick();
+    // The closed task's card is the first mate's to answer.
+    const converse = vi.fn();
+    h.supervisor.setFirstmateHooks({
+      notifyOp: vi.fn(),
+      retryConverse: vi.fn(),
+      converseAboutCard: converse,
+    });
+    h.supervisor.cardActions.replyToCard(
+      card.id,
+      "Here is the log",
+      undefined,
+      undefined,
+      undefined,
+      [{ name: "build.log", text: LOG }],
+    );
+    expect(converse.mock.calls[0]?.[1]).toMatch(POINTER_THEN_HINT);
+    const brief = await h.build(answer);
+    expect(brief).toMatch(/\[truncated \d+ more characters; full text: /);
+    expect(brief).not.toContain(CUT_FILE_FIRSTMATE_HINT);
   });
 });

@@ -314,7 +314,7 @@ export function SecretsTab() {
         <p role="status">{m.settingsSecretsReading()}</p>
       ) : (
         <>
-          {/* While storage is locked, what the last Unlock said sits in the notice beside it. */}
+          {/* While storage is locked or unavailable, every message sits inside the notice under Unlock instead. */}
           {view.message && (canWrite || recoveryNeeded) && <p role="status">{view.message}</p>}
           {recoveryNeeded ? (
             <div className="fm-secrets-notice">

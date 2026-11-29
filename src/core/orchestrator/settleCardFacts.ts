@@ -47,6 +47,7 @@ import {
   RIGOR_REFERENCE_WORD,
   RIGOR_WORDS,
   RUN_WATCH_WORDS,
+  reviewSameFilesWords,
 } from "@shared/vocabulary";
 import type { EmittedCardInput } from "../session/tools";
 import type { RunWatch, TaskDelivery, TaskRecord } from "../storage/taskRecords";
@@ -54,7 +55,7 @@ import { TaskService } from "../tasks/taskService";
 import { escapeCardText } from "./cardText";
 import { checkVerdicts } from "./checkVerdicts";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
-import { reviewCoversHead, reviewPassesUnpushed } from "./reviewCarry";
+import { reviewCoversHead, reviewPassesUnpushed, reviewSameFilesAt } from "./reviewCarry";
 
 /**
  * What a settle card carries from the record rather than its author's words
@@ -495,8 +496,9 @@ export class SettleFacts {
           // not cover the version on offer, then the reviewer's note on the risk.
           [
             `${capital(REVIEW_WORDS[review.reviewVerdict])}${review.reviewSha ? ` ${review.reviewSha.slice(0, 7)}` : ""}${review.reviewRisk ? ` · risk ${review.reviewRisk}` : ""}${uncovered || review.reviewRiskNote ? "." : ""}`,
-            ...(uncovered
-              ? [`It does not cover ${offered.slice(0, 7)}, the version on offer.`]
+            ...(uncovered ? [`It does not cover ${offered.slice(0, 7)}, the version on offer.`] : []),
+            ...(!uncovered && reviewSameFilesAt(review, offered)
+              ? [reviewSameFilesWords(offered)]
               : []),
             ...(review.reviewRiskNote ? [review.reviewRiskNote] : []),
           ].join(" "),

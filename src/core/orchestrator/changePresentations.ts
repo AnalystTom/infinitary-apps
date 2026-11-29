@@ -68,6 +68,7 @@ import type { StagedChangePresentation } from "../pi/changePresentation";
 import { storyLedgers } from "../storage/changeProjection";
 import type { TaskService } from "../tasks/taskService";
 import { requireNamed } from "../workspace/naming";
+import { sameFilesOf } from "./reviewCarry";
 
 export type PresentationLedger = Pick<TaskService, "get"> & {
   delivery: Pick<
@@ -295,6 +296,7 @@ export class ChangePresentations {
                     this.options.tasks.get(taskId)?.delivery?.liveValidation,
                     staged.head,
                     staged.validationRows,
+                    sameFilesOf(this.options.tasks.get(taskId)?.delivery),
                   ),
                 }
               : {}),
@@ -316,6 +318,7 @@ export class ChangePresentations {
                   this.options.tasks.get(taskId)?.delivery?.liveValidation,
                   story.head,
                   false,
+                  sameFilesOf(this.options.tasks.get(taskId)?.delivery),
                 ),
               ),
               story.views.some((view) => view.map !== undefined)
@@ -881,8 +884,10 @@ export class ChangePresentations {
       if (!record || !newest?.liveValidation || newest.version !== 2) return undefined;
       if (record.publication && record.publication.state !== "confirmed") return undefined;
       if ((await this.options.head(taskId)) !== newest.head) return undefined;
-      const state = this.options.tasks.get(taskId)?.delivery?.liveValidation;
-      const current = liveValidationSummary(state, newest.head, false);
+      const delivery = this.options.tasks.get(taskId)?.delivery;
+      const state = delivery?.liveValidation;
+      const sameFiles = sameFilesOf(delivery);
+      const current = liveValidationSummary(state, newest.head, false, sameFiles);
       if (
         !current?.verdict ||
         (current.revision === newest.liveValidation.revision &&
@@ -892,7 +897,12 @@ export class ChangePresentations {
       const story = changePresentationSchema.parse({
         ...newest,
         revision: newest.revision + 1,
-        liveValidation: presentationValidation(state, newest.head, newest.validationRows),
+        liveValidation: presentationValidation(
+          state,
+          newest.head,
+          newest.validationRows,
+          sameFiles,
+        ),
       });
       await this.save(taskId, branch, (old) => ({
         ...this.required(old),
@@ -1048,10 +1058,12 @@ export class ChangePresentations {
   }
 
   private currentValidation(taskId: string, story: ChangePresentation) {
+    const delivery = this.options.tasks.get(taskId)?.delivery;
     const current = liveValidationSummary(
-      this.options.tasks.get(taskId)?.delivery?.liveValidation,
+      delivery?.liveValidation,
       story.head,
       false,
+      sameFilesOf(delivery),
     );
     if (!current?.verdict) {
       // INF-3883: the captain's recorded override passes the proof hold at
@@ -1061,8 +1073,9 @@ export class ChangePresentations {
       // INF-3717 piece 1: the refusal names which part of acceptance is
       // missing and who supplies it; a new story changes none of them.
       const acceptance = acceptedValidation(
-        this.options.tasks.get(taskId)?.delivery?.liveValidation,
+        delivery?.liveValidation,
         story.head,
+        sameFilesOf(delivery),
       );
       throw new Error(
         `Live validation is not accepted for this version, so preparing the story again changes nothing yet. Missing: ${acceptance.missing ?? acceptance.reason}`,

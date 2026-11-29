@@ -38,6 +38,7 @@ import {
 import { type IdleRule, type IdleTurn, idleTurn, type Witnesses } from "./reportSort";
 import { wakeBuiltOn } from "./reportWakes";
 import { asksAbout } from "./reviewCard";
+import { sameFilesOf } from "./reviewCarry";
 import { nothingMergedWake } from "./startWakes";
 import { waitingGuidance } from "./waitingGuidance";
 import type { TypedWake, WakeFacts, WakeTask } from "./wakes";
@@ -409,7 +410,11 @@ export class IdleLadder {
     if (record.shape?.kind === "review") return undefined;
     return this.reviewReading(record)
       ? undefined
-      : proofAwaitingReader(record.delivery?.liveValidation, record.delivery?.validationHead);
+      : proofAwaitingReader(
+          record.delivery?.liveValidation,
+          record.delivery?.validationHead,
+          sameFilesOf(record.delivery),
+        );
   }
 
   /** Any review of the task still open, an idle one included. */

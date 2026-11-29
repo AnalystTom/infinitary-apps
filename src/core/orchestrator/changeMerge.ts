@@ -437,9 +437,12 @@ export class ChangeMerge {
           stop: "moved",
         };
       }
-      const unpushed = await this.unpushedPast(taskId, guard.head);
-      if (unpushed) return unpushed;
     }
+    // Every merge reads it, an unapproved one sent on the captain's words included.
+    const unpushed =
+      checked &&
+      (await this.unpushedPast(taskId, guard?.head ?? checked.change.headSha, guard !== undefined));
+    if (unpushed) return unpushed;
     // The host's own merge queue took this version: its place there is read
     // before any gate, since the checks and the branch's rules are the
     // queue's to hold now (docs/forge.md, "The host's merge queue").
@@ -654,14 +657,18 @@ export class ChangeMerge {
   }
 
   /**
-   * The approved version, when the task's working copy holds commits past
-   * it that were never pushed (INF-7438): a merge would leave them out, so
-   * it stops as a moved version does and a kept approval waits for the
-   * push. Read fresh here, since a click that waits for the turn's end, a
-   * kept approval and an autonomy merge all reach this step long after the
-   * card was read.
+   * The version a merge would send, when the task's working copy holds
+   * commits past it that were never pushed (INF-7438): a merge would leave
+   * them out, so it stops, under an approval as a moved version does, so a
+   * kept approval waits for the push. Read fresh here, since a click that
+   * waits for the turn's end, a kept approval and an autonomy merge all
+   * reach this step long after the card was read.
    */
-  private async unpushedPast(taskId: string, head: string): Promise<MergeAttempt | undefined> {
+  private async unpushedPast(
+    taskId: string,
+    head: string,
+    approved: boolean,
+  ): Promise<MergeAttempt | undefined> {
     const record = this.options.tasks.get(taskId);
     const unpushed = record ? await unpushedCommits(record, head) : undefined;
     if (!unpushed) return undefined;
@@ -673,9 +680,11 @@ export class ChangeMerge {
     return {
       ok: false,
       // i18n-exempt: served to the crewmate in the merge answer, stays English
-      text: `Cannot merge yet: the task's branch holds ${commits} past ${head}, the version the captain approved, up to ${unpushed.head}, that were never pushed. Push them; a repair of the approved change is declared with check_change conflictRepair.`,
+      text: approved
+        ? `Cannot merge yet: the task's branch holds ${commits} past ${head}, the version the captain approved, up to ${unpushed.head}, that were never pushed. Push them; a repair of the approved change is declared with check_change conflictRepair.`
+        : `Cannot merge yet: the task's branch holds ${commits} past ${head}, the version the pull request is at, up to ${unpushed.head}, that were never pushed. Its crewmate pushes them first, and the merge is of the version that push makes.`,
       plain: "its branch has newer commits that were not pushed",
-      stop: "moved",
+      ...(approved ? { stop: "moved" as const } : {}),
     };
   }
 
@@ -732,7 +741,7 @@ export class ChangeMerge {
         plain: "it changed after the version you approved",
         stop: "moved",
       };
-    const unpushed = await this.unpushedPast(taskId, guard.head);
+    const unpushed = await this.unpushedPast(taskId, guard.head, true);
     if (unpushed) return unpushed;
     const unfinished = reading?.overall === "red" || reading?.overall === "pending";
     const passed =

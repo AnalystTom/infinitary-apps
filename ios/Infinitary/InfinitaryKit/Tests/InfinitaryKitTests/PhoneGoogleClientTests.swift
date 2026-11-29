@@ -55,24 +55,29 @@ import Testing
             health: "ok", client: #"{"kept":true,"endsAt":1792771200000,"mcp":{"refused":"agent","link":"\#(link)"}}"#)
         let state = try #require(PhoneGoogleClientState.of(client, health: health, computer: "Studio Mac"))
         #expect(state.words == "Mark your client for agents")
-        #expect(state.detail.hasSuffix("then choose Check now on the Google row in Settings → Integrations on Studio Mac."))
+        // INF-7536's plan, A7: the phone checks again itself on the way back, so no line sends the person to the computer.
+        #expect(state.detail.hasSuffix("and save. Infinitary checks again when you come back."))
         #expect(state.tone == .warning)
         #expect(state.next == .open(try #require(URL(string: link))))
         #expect(state.nextWords == "Open Google Cloud")
     }
 
-    @Test func aServiceTurnedOffNamesItAndOpensGooglesPageForIt() throws {
-        let link = "https://console.developers.google.com/apis/api/calendarmcp.googleapis.com/overview?project=582093176224"
-        let (one, health) = try row(health: "ok", client: #"{"kept":true,"mcp":{"refused":"service","services":["calendar"],"link":"\#(link)"}}"#)
-        let state = try #require(PhoneGoogleClientState.of(one, health: health, computer: "Studio Mac"))
-        #expect(state.words == "A Google service is off")
-        #expect(state.detail.hasPrefix("The Calendar MCP service is off in your Google Cloud project"))
-        #expect(state.next.link == URL(string: link))
-        let (both, _) = try row(
-            health: "ok",
-            client: #"{"kept":true,"mcp":{"refused":"service","services":["gmail","calendar"],"link":"https://console.cloud.google.com/flows/enableapi?apiid=gmailmcp.googleapis.com,calendarmcp.googleapis.com&project=582093176224"}}"#)
-        let two = try #require(PhoneGoogleClientState.of(both, health: health, computer: "Studio Mac"))
-        #expect(two.detail.hasPrefix("The Gmail and Calendar MCP services are off"))
+    /// INF-7536's ask, "what does this mean? it's unclear what i need to do": the row names what to turn on, what still
+    /// works and the presses on Google's page, in the computer's words.
+    @Test func aServiceTurnedOffNamesWhatToTurnOnWhatWorksAndWhatToPress() throws {
+        let link = "https://console.cloud.google.com/flows/enableapi?apiid=drivemcp.googleapis.com,docsmcp.googleapis.com,sheetsmcp.googleapis.com&project=582093176224"
+        let (three, health) = try row(health: "ok", client: #"{"kept":true,"mcp":{"refused":"service","off":["drive","docs","sheets"],"link":"\#(link)"}}"#)
+        let state = try #require(PhoneGoogleClientState.of(three, health: health, computer: "Studio Mac"))
+        #expect(state.words == "Turn on Drive, Docs and Sheets")
+        #expect(state.detail == "Gmail and Calendar work. Drive, Docs and Sheets are switched off in your Google Cloud project. Press Turn on in Google Cloud, then Next and Enable on Google's page. Infinitary checks again when you come back.")
+        #expect(state.next == .turnOn(try #require(URL(string: link))))
+        #expect(state.nextWords == "Turn on in Google Cloud")
+        let (older, _) = try row(health: "ok", client: #"{"kept":true,"mcp":{"refused":"service","services":["gmail","calendar"],"link":"\#(link)"}}"#)
+        let two = try #require(PhoneGoogleClientState.of(older, health: health, computer: "Studio Mac"))
+        #expect(two.words == "Turn on Gmail and Calendar")
+        #expect(two.detail.hasPrefix("Drive, Docs and Sheets work. Gmail and Calendar are switched off"))
+        let (four, _) = try row(health: "ok", client: #"{"kept":true,"mcp":{"refused":"service","off":["gmail","drive","docs","sheets"],"link":"\#(link)"}}"#)
+        #expect(PhoneGoogleClientState.of(four, health: health, computer: "Studio Mac")?.words == "Turn on Google's services")
     }
 
     @Test func aRefusalLinkThatIsNotHttpsOpensNothing() throws {
@@ -95,9 +100,10 @@ import Testing
     }
 
     @Test func driveOffIsNamedFromTheOffList() throws {
-        let link = "https://console.developers.google.com/apis/api/drivemcp.googleapis.com/overview?project=582093176224"
+        let link = "https://console.cloud.google.com/flows/enableapi?apiid=drivemcp.googleapis.com&project=582093176224"
         let (client, health) = try row(health: "ok", client: #"{"kept":true,"mcp":{"refused":"service","off":["drive"],"link":"\#(link)"}}"#)
         let state = try #require(PhoneGoogleClientState.of(client, health: health, computer: "Studio Mac"))
-        #expect(state.detail.hasPrefix("The Drive MCP service is off in your Google Cloud project"))
+        #expect(state.words == "Turn on Drive")
+        #expect(state.detail.hasPrefix("Gmail, Calendar, Docs and Sheets work. Drive is switched off in your Google Cloud project."))
     }
 }

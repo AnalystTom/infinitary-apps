@@ -13,7 +13,8 @@ extension PhoneJourney {
     /// comes first; a file Google does not give is refused and nothing is kept, and the pasted client file is kept on the
     /// computer, which then asks Google as that client. INF-7009: a sign-in that left Drive unticked keeps Gmail and
     /// Calendar, its row says so quietly with Sign in again, and signing in again with every box ticked adds Drive to the
-    /// computer's sign-in, where the row's line goes back to the date the stand-in's client in Testing stops.
+    /// computer's sign-in, where the row's line goes back to the date the stand-in's client in Testing stops. INF-7536:
+    /// back from Google Cloud, the phone checks again itself and the row says Google takes the client.
     func testGoogleSignInAndOut() async throws {
         try await launchFresh()
         try await join()
@@ -156,9 +157,16 @@ extension PhoneJourney {
         XCTAssertTrue(account.label.contains(who), "The row keeps its sign-in")
         waitForSteadyTarget(next)
         picture("google-agent-refused")
+        // INF-7536's plan, A4 and A6: the row's button opens Google Cloud outside the app; once the person marks the
+        // client there and comes back, the phone asks its computer to check again, and the row says Google takes the
+        // client, with no Check now on the computer.
+        tapOnPhone(next, repeatDiscarded: false)
         let marked = try await home("google-agent-marked")
         XCTAssertTrue(marked["refused"] is NSNull, "Google's next answer clears the line")
-        openIntegrationsAgain()
+        app.activate()
+        let cleared = app.staticTexts["google-client-cleared"]
+        XCTAssertTrue(cleared.waitForPresence(timeout: 30), app.debugDescription)
+        XCTAssertEqual(cleared.label, "Google now takes your client.")
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label == %@", "Set up again"), object: next, timeout: 20),
                        .completed, "The client's own line comes back: \(app.debugDescription)")
 

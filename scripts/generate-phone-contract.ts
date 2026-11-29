@@ -34,6 +34,8 @@ const requests = {
   signInCancel: "inf:integrations:sign-in-cancel", integrationRemove: "inf:integrations:remove",
   // INF-6342: the person's own Google client, kept from its file on the computer (docs/ios.md, "Google in Settings").
   keepClient: "inf:integrations:client",
+  // The Google row's return check: back from Google Cloud, the phone asks the computer to check Google again (docs/ios.md, "Google in Settings").
+  integrationCheck: "inf:integrations:check",
   // INF-3563: the phone's Settings pages read what the computer's Settings reads and change it through the
   // computer's own actions (docs/ios.md, "Settings pages in the computer's words").
   accounts: "inf:accounts:list", quota: "inf:quota:snapshot", providers: "inf:auth:providers",

@@ -1,5 +1,6 @@
 import { createPrivateKey, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import type { CoreInvokeChannel } from "@shared/ipc";
+import type { SecretBringAnswer, SecretBringInput } from "@shared/secretBring";
 import {
   SECRET_MAC_WORDS,
   type SecretApprovals,
@@ -9,6 +10,7 @@ import {
 import { escapeCardText } from "../../core/orchestrator/cardText";
 import {
   approvalCode,
+  type DecisionFields,
   decisionMessage,
   type FreshAuthentication,
 } from "../../core/secrets/approvals";
@@ -188,28 +190,14 @@ export class MacApprover {
       // A failed or cancelled confirmation allows nothing.
     }
     if (!confirmed) return { refusal: SECRET_MAC_WORDS.notConfirmed };
-    const signature = sign(
-      "sha256",
-      Buffer.from(
-        decisionMessage({
-          home: approvals.home,
-          device: held.device,
-          generation: approvals.device.generation,
-          request,
-          digest: waiting.digest,
-          nonce: waiting.nonce,
-          expires: waiting.expires,
-        }),
-      ),
-      {
-        key: createPrivateKey({
-          key: Buffer.from(held.privateKey, "base64"),
-          format: "der",
-          type: "pkcs8",
-        }),
-        dsaEncoding: "der",
-      },
-    ).toString("base64");
+    const signature = this.sign(held, {
+      home: approvals.home,
+      generation: approvals.device.generation,
+      request,
+      digest: waiting.digest,
+      nonce: waiting.nonce,
+      expires: waiting.expires,
+    });
     const decision = (await this.options.invoke("inf:secrets:decide", [
       {
         kind: "allow",
@@ -223,6 +211,76 @@ export class MacApprover {
     return decision.state === "waiting" || decision.state === "unavailable"
       ? { refusal: SECRET_MAC_WORDS.refused(home) }
       : {};
+  }
+
+  /**
+   * Bring into Secrets in this Mac's window. A bring that hands kept keys to
+   * its program (the home's `brings`) goes with this Mac's signed Allow,
+   * after this Mac's own Touch ID or password, so the home asks nothing of
+   * its own; `answer` is what the window hears instead when this Mac cannot
+   * sign. Every other bring goes to the home as it is.
+   */
+  async bring(
+    input: SecretBringInput,
+  ): Promise<{ input: SecretBringInput } | { answer: SecretBringAnswer }> {
+    const home = this.options.home();
+    const refused = (words: string) => ({ answer: { brought: false, words } });
+    const held = this.approver() ? await this.key(false).catch(() => undefined) : undefined;
+    const approvals = (await this.options.invoke("inf:secrets:approvals", [
+      { device: held?.device ?? "unenrolled" },
+    ])) as SecretApprovals;
+    const waiting = approvals.brings?.find((bring) => bring.pass === input.pass);
+    if (!waiting) return { input };
+    if (!this.approver()) return refused(SECRET_MAC_WORDS.cannotApprove(home));
+    if (
+      !held ||
+      !approvals.device ||
+      approvals.device.key !== held.publicKey ||
+      !approvals.home ||
+      !waiting.nonce
+    )
+      return refused(SECRET_MAC_WORDS.notSetUp(home));
+    let confirmed = false;
+    try {
+      confirmed =
+        (await this.approver()?.authentication.confirm(SECRET_MAC_WORDS.confirmBring(home))) ===
+        true;
+    } catch {
+      // A failed or cancelled confirmation gives no key to the program.
+    }
+    if (!confirmed) return refused(SECRET_MAC_WORDS.notConfirmed);
+    const signature = this.sign(held, {
+      home: approvals.home,
+      generation: approvals.device.generation,
+      request: waiting.request,
+      digest: waiting.digest,
+      nonce: waiting.nonce,
+      expires: waiting.expires,
+    });
+    return {
+      input: {
+        pass: input.pass,
+        picked: input.picked,
+        decision: {
+          device: held.device,
+          generation: approvals.device.generation,
+          nonce: waiting.nonce,
+          signature,
+        },
+      },
+    };
+  }
+
+  /** This Mac's signature over one decision: ECDSA P-256, DER, base64, as the home verifies it. */
+  private sign(held: Held, fields: Omit<DecisionFields, "device">): string {
+    return sign("sha256", Buffer.from(decisionMessage({ ...fields, device: held.device })), {
+      key: createPrivateKey({
+        key: Buffer.from(held.privateKey, "base64"),
+        format: "der",
+        type: "pkcs8",
+      }),
+      dsaEncoding: "der",
+    }).toString("base64");
   }
 
   /** This Mac's key: read once from its custody, made and kept there when `create` asks. */

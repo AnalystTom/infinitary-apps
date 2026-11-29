@@ -106,6 +106,10 @@ export type SecretsSettingsOptions = {
   asked?: (task: string | null, ended: SecretAskEnded) => void;
   /** Whether an asking task is still open: a closed task's ask keeps nothing. */
   taskOpen?: (task: string) => boolean;
+  /** The waiting brings that hand kept keys to their program, each with its challenge (`SecretBrings.keyBrings`). */
+  keyBrings?: (
+    nonce: (request: string, digest: string, expires: number) => string | null,
+  ) => SecretApprovals["brings"];
   now?: ProtectedSecretsOptions["now"];
 };
 type Owner = { protected: ProtectedSecrets; requests: SecretRequests };
@@ -869,15 +873,15 @@ export class SecretsSettings {
     const authority = owner?.protected.authority();
     const enrolled = authority?.devices.find((one) => one.device === device);
     const saved = owner ? await savedIdentities(owner) : [];
+    // A use's or a bring's challenge goes only to an enrolled device.
+    const nonceFor = (request: string, digest: string, expires: number) =>
+      (enrolled && owner?.protected.challenge(request, digest, expires)?.nonce) || null;
     const waiting = owner
       ? owner.requests.receipts().flatMap((receipt) => {
           const pending = owner.requests.pending(receipt.request);
           if (!pending) return [];
           const use = this.receiptView(owner, receipt);
           const identities = withUse(saved, use.secrets);
-          const challenge = enrolled
-            ? owner.protected.challenge(receipt.request, pending.digest, pending.expires)
-            : undefined;
           return [
             {
               request: receipt.request,
@@ -886,7 +890,7 @@ export class SecretsSettings {
                 : null,
               digest: pending.digest,
               expires: pending.expires,
-              nonce: challenge?.nonce ?? null,
+              nonce: nonceFor(receipt.request, pending.digest, pending.expires),
               reason: use.reason,
               recipient: use.recipient,
               task: this.ask(owner, receipt.request).task,
@@ -915,6 +919,7 @@ export class SecretsSettings {
       offered: this.offering(`enroll-${device}`),
       asked: !!view && this.askedPhones.has(view),
       waiting,
+      brings: owner ? (this.options.keyBrings?.(nonceFor) ?? []) : [],
     };
   }
 

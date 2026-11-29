@@ -1,6 +1,6 @@
 import type { CutOff } from "@shared/authFailure";
 import type { QuotaSnapshotView, QuotaWindowView } from "@shared/quota";
-import { boundsNothing } from "@shared/quotaSignals";
+import { boundsNothing, classifyProviderWindows } from "@shared/quotaSignals";
 
 /**
  * What a provider's refusal of a spent allowance (xAI's 402, which names no
@@ -63,6 +63,24 @@ export function creditsLeft(windows: readonly QuotaWindowView[]): number {
 }
 
 /**
+ * What a credits-only model's refusal is judged against: the least percent
+ * left among the account-wide windows (a model's own weekly bounds only that
+ * model, so its 0% says nothing of the plan's room), and the credits left.
+ * Only Claude names a refused model, so the windows are read as Claude's.
+ */
+export type SensedRoom = { planLeft?: number; creditsLeft: number };
+
+export function roomOf(windows: readonly QuotaWindowView[]): SensedRoom {
+  const lefts = classifyProviderWindows("claude", [...windows]).bounding.flatMap((window) =>
+    window.percentRemaining === undefined ? [] : [window.percentRemaining],
+  );
+  return {
+    ...(lefts.length > 0 ? { planLeft: Math.min(...lefts) } : {}),
+    creditsLeft: creditsLeft(windows),
+  };
+}
+
+/**
  * The reading a Pi provider's spent-allowance refusal is held against, for a
  * cut-off that names no reset. Only xAI's 402 reports that shape; Claude's
  * refusal without a reset stays unheld, as it is.
@@ -93,17 +111,15 @@ export function spentAllowanceHold(
   cutOff: CutOff,
   spent: SpentAllowance | undefined,
   sensedLeft: number | undefined,
-  sensedCredits?: number,
+  sensedRoom?: SensedRoom,
 ): { cutOff: CutOff; seen?: { leftPercent?: number; creditsLeft?: number } } {
   if (cutOff.model) {
     // A refusal that names one model's credits holds that model only while
-    // the sensor reads room in the plan's own allowance; otherwise the
-    // plan is spent too, and the account is held as any spent allowance.
-    if (sensedLeft !== undefined && sensedLeft > 0 && cutOff.resetsAt !== undefined) {
-      return {
-        cutOff,
-        ...(sensedCredits !== undefined ? { seen: { creditsLeft: sensedCredits } } : {}),
-      };
+    // the sensor reads room in the plan's account-wide allowance; otherwise
+    // the plan is spent too, and the account is held as any spent allowance.
+    const planLeft = sensedRoom?.planLeft;
+    if (planLeft !== undefined && planLeft > 0 && cutOff.resetsAt !== undefined) {
+      return { cutOff, seen: { creditsLeft: sensedRoom?.creditsLeft ?? 0 } };
     }
     const { model: _model, ...account } = cutOff;
     return spentAllowanceHold(account, spent, sensedLeft);
@@ -127,13 +143,13 @@ export function sensedLeftOf(
   return view?.status === "ok" ? lowestLeft(view.windows) : undefined;
 }
 
-/** The usage credits left in the account's latest reading (`creditsLeft`); undefined before one. */
-export function sensedCreditsOf(
+/** The account's room in its latest reading (`roomOf`); undefined before one. */
+export function sensedRoomOf(
   snapshot: QuotaSnapshotView | null | undefined,
   accountId: string,
-): number | undefined {
+): SensedRoom | undefined {
   const view = snapshot?.providers.find((entry) => entry.accountId === accountId);
-  return view?.status === "ok" ? creditsLeft(view.windows) : undefined;
+  return view?.status === "ok" ? roomOf(view.windows) : undefined;
 }
 
 /** What recording a cut-off on this Mac reaches (the vault, the pushed readings, the quota clock). */
@@ -145,8 +161,8 @@ export type SpentAllowanceSeams = {
    * account, before any refusal is laid over it; undefined before one.
    */
   sensedLeft(accountId: string): number | undefined;
-  /** The usage credits left in the sensor's own latest reading (`creditsLeft`); undefined before one. */
-  sensedCredits?(accountId: string): number | undefined;
+  /** The account's room in the sensor's own latest reading (`roomOf`); undefined before one. */
+  sensedRoom?(accountId: string): SensedRoom | undefined;
   /** `AccountVault.noteCutOff`. */
   hold(
     accountId: string,
@@ -181,7 +197,7 @@ export function recordCutOff(
     cutOff,
     spent,
     seams.sensedLeft(accountId),
-    seams.sensedCredits?.(accountId),
+    seams.sensedRoom?.(accountId),
   );
   seams.hold(accountId, held.cutOff, held.seen);
   if (spent && seams.holding(accountId)) {

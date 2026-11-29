@@ -22,8 +22,8 @@ import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
 import { createPiSessionFactory } from "../pi/sessionFactory";
 import {
   heldAgainst,
-  sensedCreditsOf,
   sensedLeftOf,
+  sensedRoomOf,
   spentAllowanceHold,
 } from "../quota/spentAllowance";
 import type { SessionBinding } from "../session/session";
@@ -149,7 +149,7 @@ export function ownAccounts(
             cutOff,
             spent,
             sensedLeftOf(reading, accountId),
-            sensedCreditsOf(reading, accountId),
+            sensedRoomOf(reading, accountId),
           );
           loaded.vault.noteCutOff(accountId, held.cutOff, held.seen);
         })

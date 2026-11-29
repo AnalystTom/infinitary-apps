@@ -8,6 +8,7 @@ import {
   heldAgainst,
   lowestLeft,
   recordCutOff,
+  roomOf,
   type SpentAllowanceSeams,
   spentAllowanceOf,
 } from "./spentAllowance";
@@ -192,15 +193,39 @@ describe("recordCutOff", () => {
   it("holds a credits-only model's refusal on that model while the plan has room, and the account once it has none", () => {
     const refusal = { class: "no_headroom", resetsAt: RESET, model: "claude-fable-5-2" } as const;
     const room = seams("anthropic-claude", undefined, 60);
-    room.seam.sensedCredits = () => 0;
+    room.seam.sensedRoom = () => ({ planLeft: 60, creditsLeft: 0 });
     recordCutOff(room.seam, "acct_claude", refusal, NOW);
     expect(room.calls).toEqual([["hold", "acct_claude", refusal, { creditsLeft: 0 }]]);
 
     const spent = seams("anthropic-claude", undefined, 0);
+    spent.seam.sensedRoom = () => ({ planLeft: 0, creditsLeft: 0 });
     recordCutOff(spent.seam, "acct_claude", refusal, NOW);
     expect(spent.calls).toEqual([
       ["hold", "acct_claude", { class: "no_headroom", resetsAt: RESET }, { leftPercent: 0 }],
     ]);
+  });
+
+  // Review finding: the refused model's own weekly at 0% held the whole
+  // account, though the goal counts only the plan's own windows.
+  it("holds only the model when just that model's own weekly is spent", () => {
+    const body = JSON.parse(
+      readFileSync(
+        join(__dirname, "../../../tests/fixtures/quota-credits/claude-usage.json"),
+        "utf8",
+      ),
+    ) as Record<string, unknown>;
+    // The reading's Fable weekly (`weekly_scoped`), spent; the plan's own weekly stays 61% used.
+    const limits = (body.limits as Record<string, unknown>[]).map((limit) =>
+      limit.kind === "weekly_scoped" ? { ...limit, percent: 100 } : limit,
+    );
+    const read = { ...body, limits };
+    const { windows } = parseClaudeUsage(read, Date.parse("2026-11-13T21:00:00Z"));
+    const refusal = { class: "no_headroom", resetsAt: RESET, model: "claude-fable-5-2" } as const;
+    const { seam, calls } = seams("anthropic-claude", undefined, lowestLeft(windows));
+    seam.sensedRoom = () => roomOf(windows);
+    recordCutOff(seam, "acct_claude", refusal, NOW);
+    expect(lowestLeft(windows)).toBe(0);
+    expect(calls).toEqual([["hold", "acct_claude", refusal, { creditsLeft: 0 }]]);
   });
 
   it("passes another provider's cut-off through as it was", () => {

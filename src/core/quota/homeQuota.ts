@@ -44,7 +44,7 @@ import {
   withRejectedReadings,
 } from "./pushedQuota";
 import { type QuotaRefresh, QuotaService } from "./quotaService";
-import { creditsLeft, lowestLeft, recordCutOff } from "./spentAllowance";
+import { lowestLeft, recordCutOff, roomOf, type SensedRoom } from "./spentAllowance";
 
 /**
  * The home's allowance wiring (docs/quota.md): the sensor that reads each
@@ -183,7 +183,7 @@ export function startHomeQuota(options: {
   // The lowest percent left in each account's latest sensed reading, before
   // a refusal is laid over it: what a Claude refusal is held against.
   const sensedLeft = new Map<string, number>();
-  const sensedCredits = new Map<string, number>();
+  const sensedRoom = new Map<string, SensedRoom>();
   const endRefusedReadings = (accountId: string) => {
     for (const window of pushedQuota.windowsFor(accountId)) {
       if (window.status === "rejected") {
@@ -259,9 +259,9 @@ export function startHomeQuota(options: {
           if (left !== undefined && vault.noteReading(accountId, left))
             endRefusedReadings(accountId);
           // More usage credits than when a credits-only model was refused: it serves again.
-          const credits = creditsLeft(windows);
-          sensedCredits.set(accountId, credits);
-          vault.modelHolds.noteCreditsLeft(accountId, credits);
+          const room = roomOf(windows);
+          sensedRoom.set(accountId, room);
+          vault.modelHolds.noteCreditsLeft(accountId, room.creditsLeft);
         },
         overlay: (view, now) => {
           if (!view.accountId) return view;
@@ -404,7 +404,7 @@ export function startHomeQuota(options: {
           providerOf: (id) => vault.get(id)?.providerId,
           latest: () => quota.latest(),
           sensedLeft: (id) => sensedLeft.get(id),
-          sensedCredits: (id) => sensedCredits.get(id),
+          sensedRoom: (id) => sensedRoom.get(id),
           hold: (id, held, seen) => vault.noteCutOff(id, held, seen),
           holding: (id) => vault.cutOff(id)?.class === "no_headroom",
           refuse: (id, refused) =>
@@ -439,7 +439,7 @@ export function startHomeQuota(options: {
     forgetLogin: (accountId) => {
       pushedQuota.forget(accountId);
       sensedLeft.delete(accountId);
-      sensedCredits.delete(accountId);
+      sensedRoom.delete(accountId);
       quota.forgetAccount(accountId);
       void quota.refresh("account-changed");
     },

@@ -37,7 +37,6 @@ const DESK = `
     [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint code, uint type);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
@@ -128,28 +127,6 @@ const DESK = `
         return false;
       }, IntPtr.Zero);
       return found;
-    }
-    static bool GoneWithin(IntPtr window, int ms) {
-      for (int waited = 0; waited < ms; waited += 100) {
-        if (!IsWindow(window) || !IsWindowVisible(window)) return true;
-        Thread.Sleep(100);
-      }
-      return false;
-    }
-    /**
-     * Answers a system question no as a person does: a click on its heading
-     * gives it the keyboard, then Escape. Windows will not let another program
-     * bring it in front, and closing its window leaves the question drawn.
-     * The question sits where its window does; the heading is its top part.
-     */
-    public static bool Dismiss(long handle) {
-      var window = new IntPtr(handle);
-      Rect r;
-      GetWindowRect(window, out r);
-      Click((r.left + r.right) / 2, r.top + (r.bottom - r.top) / 8);
-      Thread.Sleep(300);
-      Send(new List<Input> { Key(0x1b, false), Key(0x1b, true) });
-      return GoneWithin(window, 5000);
     }
     /** The top-level window a click at the point reaches, as Windows hit-tests it. */
     public static DeskWindow At(int x, int y) { return Window(GetAncestor(WindowFromPoint(new Point { x = x, y = y }), 2)); }
@@ -458,32 +435,25 @@ export async function holdHotKey(
   };
 }
 
-/** Whether the journey met Windows Firewall's question, and where it was. */
-export type FirewallQuestion = { answered: boolean; at?: DeskWindow };
-
 /**
- * Waits up to `seconds` for Windows Firewall's question about the app
- * ("Do you want to allow public and private networks to access this app?")
- * and answers no, so it never sits over the window the journey clicks: a
- * packaged app listens for devices on the network (docs/devices.md). The
- * runner's account cannot add a firewall rule instead, as that needs an
- * administrator. Windows 11 shows the question in a "Windows Security"
- * window of PickerHost's that UI Automation does not reach, so it is found
- * by its user32 class.
+ * Fails at once, with the cause, when Windows Firewall's question about the
+ * app ("Do you want to allow public and private networks to access this
+ * app?") covers the desktop: a packaged app listens for devices on the
+ * network (docs/devices.md), and while the question is up Windows takes no
+ * click in the app's window. The question takes no input a program sends -
+ * not UI Automation, not a click, not Escape - and the runner's standard
+ * account cannot add a firewall rule, so only the runner's image can keep
+ * the question away (docs/windows.md, "The checks"). Windows
+ * 11 shows it in a "Windows Security" window of PickerHost's, found by its
+ * user32 class.
  */
-export function cancelFirewallQuestion(seconds: number): FirewallQuestion {
+export function expectNoFirewallQuestion(seconds: number): void {
   const deadline = Date.now() + seconds * 1000;
-  for (;;) {
-    const question = desk<DeskWindow | null>("[Desk]::FirstOf('Shell_SystemDialogProxy')");
-    if (question) {
-      const gone = desk<boolean>("[Desk]::Dismiss([long]$env:DESK_WINDOW)", {
-        DESK_WINDOW: String(question.hwnd),
-      });
-      if (!gone)
-        throw new Error("Windows Firewall's question stayed after a click on it and Escape");
-      return { answered: true, at: question };
-    }
-    // Each look starts a Windows PowerShell, about a second, so the looks need no pause between.
-    if (Date.now() > deadline) return { answered: false };
+  // Each look starts a Windows PowerShell, about a second, so the looks need no pause between.
+  while (Date.now() < deadline) {
+    if (desk<DeskWindow | null>("[Desk]::FirstOf('Shell_SystemDialogProxy')"))
+      throw new Error(
+        "Windows Firewall asks about the app's network listener, and its question takes no click a program sends: this runner's image must turn off the firewall's listen notifications (Set-NetFirewallProfile -All -NotifyOnListen False, as an administrator)",
+      );
   }
 }

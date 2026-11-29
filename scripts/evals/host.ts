@@ -517,6 +517,7 @@ export async function approvalHost(
     "files_from",
     "repo_id",
     "related",
+    "waits_on",
   ]);
   const actualArgs = (raw: unknown): Record<string, unknown> =>
     Object.fromEntries(

@@ -267,6 +267,26 @@ describe("the plan-chain evaluation's planner fixtures", { timeout: 10_000 }, ()
     },
   );
 
+  // The live planner evaluation: a planner told of "task RELEASE" named it in its report's
+  // waits_on, and the host refused the alias, ending the run before the other cases.
+  it("reads a fixture task's alias in a planner report's waits_on as that task", async () => {
+    const host = await planner.host(geminiPlanner, scratchDir("eval-plan-planner-"), model, []);
+    try {
+      await call(host, "emit_card", right[geminiPlanner.id] ?? {});
+      const reported = await call(host, "report", {
+        summary: "I put up the sign-in plan.",
+        text: "The plan card is up.",
+        waits_on: ["RELEASE"],
+      });
+      expect(reported.result).toBe("success");
+      expect(host.tasks.graph.waitingOn(host.ids.BUILD ?? "").map((row) => row.id)).toEqual([
+        host.ids.RELEASE,
+      ]);
+    } finally {
+      await host.close();
+    }
+  });
+
   it("fails a phone plan whose conditional part names a question the card does not ask", async () => {
     const host = await planner.host(phonePlanner, scratchDir("eval-plan-planner-"), model, []);
     try {

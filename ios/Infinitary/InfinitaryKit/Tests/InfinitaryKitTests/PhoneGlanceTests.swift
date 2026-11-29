@@ -69,18 +69,23 @@ struct PhoneGlanceTests {
         return try JSONDecoder().decode(Fixture.self, from: JSONSerialization.data(withJSONObject: json))
     }
 
-    // INF-7417's live proof: Home keeps a card that ended until it is put aside, but the widget names only cards that
-    // still wait, and counts only those under "+N more".
-    @Test func anEndedCardIsLeftOut() throws {
+    // INF-7417's live proof: Home keeps a card that was answered or that its author ended until it is put aside, but the
+    // widget names only cards that still wait, and counts only those under "+N more".
+    @Test func anAnsweredOrEndedCardIsLeftOut() throws {
         let home = try fixture()
-        var stack = home.cards
-        let ended = try #require(stack.firstIndex { $0.id == "card-1" })
-        guard case .object(var fields) = stack[ended].value else { Issue.record("card-1 is not an object"); return }
-        fields["ending"] = .object(["how": .string("chose"), "label": .string("Apply"), "actionId": .string("apply")])
-        stack[ended] = try PhoneCard(.object(fields))
+        let changes: [String: (String, PhoneJSON)] = [
+            "card-1": ("ending", .object(["how": .string("chose"), "label": .string("Apply"), "actionId": .string("apply")])),
+            "card-5": ("ended", .object(["line": .string("Its crewmate ended this card: done."), "at": .number(1_793_984_400_000)])),
+        ]
+        let stack = try home.cards.map { card -> PhoneCard in
+            guard let (field, value) = changes[card.id] else { return card }
+            guard case .object(var fields) = card.value else { throw CocoaError(.coderInvalidValue) }
+            fields[field] = value
+            return try PhoneCard(.object(fields))
+        }
         let record = PhoneGlance.of(computer: mac, board: home.board, stack: stack, at: Date(timeIntervalSince1970: 1), colors: nil)
-        #expect(record.cards.map(\.id) == ["card-5", "card-fm", "card-6", "card-7"])
-        #expect(record.open == 6)
+        #expect(record.cards.map(\.id) == ["card-fm", "card-6", "card-7", "card-8"])
+        #expect(record.open == 5)
     }
 
     // The plan's working tasks are the most recently written first; the board's order breaks only a tie.

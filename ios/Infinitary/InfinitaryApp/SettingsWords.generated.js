@@ -15446,7 +15446,7 @@ ${events}` : prompt;
     "reconnecting",
     "out-of-reach"
   ]);
-  function awayWord(connecting, updating) {
+  function awayWord(connecting, updating, restarting) {
     if (updating) return devicesAwayUpdating();
     return connecting ? "connecting" : "out of reach";
   }
@@ -15532,6 +15532,13 @@ ${events}` : prompt;
      * list without it.
      */
     updating: literal(true).optional(),
+    /**
+     * The update the home follows (`updating`) is a restart (docs/devices.md,
+     * "Restarting"): every place that names it says restarting. A view that
+     * does not list `computer-restarting` is sent the list without it, and
+     * without `updating` on this computer.
+     */
+    restarting: literal(true).optional(),
     /**
      * Out of reach, and this Mac's address changed since it was last in
      * reach: it still looks for this Mac where it found it then, until it
@@ -17153,6 +17160,8 @@ ${events}` : prompt;
     reach: computerReachSchema,
     /** It is being updated (`DeviceView.updating`): its words say updating rather than out of reach. */
     updating: literal(true).optional(),
+    /** That update is a restart (`DeviceView.restarting`): its words say restarting. */
+    restarting: literal(true).optional(),
     /** What it last said, or null before it said anything since this home started. */
     signIns: computerSignInsSchema.nullable(),
     /** When it last said it, in ms since the epoch. */
@@ -17836,6 +17845,8 @@ ${events}` : prompt;
       }).optional()
     }),
     strictObject({ firstmate: literal("updated"), background: backgroundStateSchema }),
+    /** Its background's run stopped and started again, with nothing changed (`work restart`). */
+    strictObject({ firstmate: literal("restarted") }),
     strictObject({
       firstmate: literal("removed"),
       kept: array(string().max(4096)).max(64),

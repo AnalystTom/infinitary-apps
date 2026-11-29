@@ -36,14 +36,18 @@ import { placedTaskFolders, worktreesDirOf } from "@shared/work";
 import { isBrowserOrderChannel } from "@shared/workBrowsers";
 import {
   downloadOrders,
+  RESTART_FORCE_MS,
+  restartOrders,
   sourceOrders,
   type UpdateProgress,
   updateOrders,
   WORK_DOWNLOAD_ORDER,
   WORK_PROGRESS_ORDER,
+  WORK_RESTART_ORDER,
   WORK_SOURCE_ORDER,
   WORK_UPDATE_ORDER,
   type WorkDownloadAnswer,
+  type WorkRestartAnswer,
   type WorkSourceAnswer,
   type WorkUpdateAnswer,
 } from "@shared/workUpdate";
@@ -79,6 +83,7 @@ import type { ComputerAccounts } from "./accounts";
 import {
   type BackgroundContext,
   readAutomaticStartup,
+  readInstalled,
   retireStrays,
   separateMac,
 } from "./background";
@@ -92,7 +97,13 @@ import { PlacedTasks } from "./placedTasks";
 import { homeDialOptions } from "./route";
 import type { HeldSignIns } from "./signIns";
 import { buildSourceHere, type SourceBuilt } from "./sourceBuild";
-import { type DownloadedHere, downloadHere, type UpdatedHere, updateHere } from "./update";
+import {
+  canRestart,
+  type DownloadedHere,
+  downloadHere,
+  type UpdatedHere,
+  updateHere,
+} from "./update";
 import { endTrial, forgetWentBack, readWentBack } from "./updateTrial";
 import { helperWords, homeLabel } from "./words";
 
@@ -114,9 +125,10 @@ import { helperWords, homeLabel } from "./words";
 /**
  * How a run ended: `removed` when the home took it off its list, `updated`
  * when the home updated Firstmate here and the background starts it again,
- * `stopped` otherwise.
+ * `restarted` when the home asked it to restart and the background starts it
+ * again unchanged, `stopped` otherwise.
  */
-export type HelperEnded = "removed" | "updated" | "stopped";
+export type HelperEnded = "removed" | "updated" | "restarted" | "stopped";
 
 export type HelperRun = {
   state: () => HomeLinkState;
@@ -278,6 +290,8 @@ export type StartHelperOptions = {
    * the run stops part way, which lets the copy go.
    */
   update?: (grant: DeviceGrant, signal: AbortSignal) => Promise<UpdatedHere>;
+  /** How long a restart's end may hang before `ended` resolves anyway; `RESTART_FORCE_MS` unless a test says. */
+  restartForceMs?: number;
   /**
    * The program a download here checks its publisher with (`downloadHere`):
    * this Mac's own codesign unless a development run or a test stands in
@@ -723,6 +737,31 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     return answer;
   };
 
+  // Restarted by its home (docs/helper.md, "Restarted by its home"): the
+  // answer goes, then this run ends as an update ends it, so the background
+  // starts it again from what is kept here, unchanged. An end that hangs is
+  // cut off after `RESTART_FORCE_MS`: `ended` resolves anyway, and the work
+  // mode exits on it, which a stuck stop could not otherwise reach.
+  const restart = async (args: unknown): Promise<WorkRestartAnswer> => {
+    restartOrders[WORK_RESTART_ORDER].request.parse(args);
+    if (downloading || updating || building) return { busy: true };
+    const restarts = await canRestart(
+      { background: options.background ?? null },
+      readInstalled(dataDir).service,
+    );
+    // i18n-exempt: a line in that computer's own log, never shown
+    log("restarting, as the home asked");
+    setImmediate(() => {
+      const forced = setTimeout(() => {
+        // i18n-exempt: a line in that computer's own log, never shown
+        log("the run's end did not finish in time, so it ends now");
+        finish("restarted");
+      }, options.restartForceMs ?? RESTART_FORCE_MS);
+      void end("restarted").finally(() => clearTimeout(forced));
+    });
+    return { restarts };
+  };
+
   // Downloaded by itself (docs/helper.md, "Updated by its home"): the home
   // names where its version is published, and this Mac gets and checks it
   // itself, saying how far it got to the home's progress order. One that
@@ -919,6 +958,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       // Its home is still there: a saved update's wait for it starts over.
       void conversations?.then((held) => held.host.homeAsked()).catch(() => undefined);
       if (channel === WORK_UPDATE_ORDER) return update(args);
+      if (channel === WORK_RESTART_ORDER) return restart(args);
       if (channel === WORK_DOWNLOAD_ORDER) return download(args);
       if (channel === WORK_SOURCE_ORDER) return sourceBuild(args);
       if (channel === WORK_PROGRESS_ORDER) {

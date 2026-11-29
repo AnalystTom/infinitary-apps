@@ -66,8 +66,14 @@ export class BatchRebuilds {
     for (const change of record.line) {
       if (change.onBatch || change.fix || change.after || change.base) continue;
       if (declarationsOf(record, change).length) continue;
-      const told = record.rebuilds?.find((entry) => entry.taskId === change.taskId)?.on;
-      const versions = [...new Set([told, open].filter((version) => version !== undefined))];
+      const told = record.rebuilds?.find((entry) => entry.taskId === change.taskId);
+      const versions = [
+        ...new Set(
+          [told?.on, ...(told?.earlier ?? []).map((entry) => entry.on), open].filter(
+            (version) => version !== undefined,
+          ),
+        ),
+      ];
       if (versions.length === 0) continue;
       const key = `built:${change.taskId}:${change.head}:${versions.join(",")}`;
       if (tried.has(key)) continue;

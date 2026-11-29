@@ -18,7 +18,8 @@ import {
  * default branch, one commit per change. It runs in the project's own
  * folder with git's plumbing alone, so no file of that folder moves and
  * no branch of it changes; the fetched and written commits are kept under
- * `refs/infinitary/batch/`.
+ * `refs/infinitary/batch/`, and a practice combine's under
+ * `refs/infinitary/practice/` (docs/forge.md, "A change rebuilt while it waits").
  */
 
 const BASE_REF = "refs/infinitary/batch/base";
@@ -112,7 +113,10 @@ export type CombineInput = {
 };
 
 export type Combined = {
-  /** The default branch's commit the batch was combined onto. */
+  /**
+   * The commit the batch was combined onto: the default branch's, or the
+   * version given as `CombineInput.onto`.
+   */
   base: string;
   /** The batch's version: the last member's commit, or `base` when nothing combined. */
   head: string;
@@ -188,10 +192,10 @@ export const LEFT_OUT_WORDS = {
 } as const;
 
 /**
- * Fetch the default branch and each change's pushed branch, then write one
- * commit per change on top: the change's title as its subject and its
- * story's words as its body. A change that does not combine is left out
- * with its reason, and the rest go on.
+ * Fetch the default branch, or take `onto`, and each change's pushed
+ * branch, then write one commit per change on top: the change's title as
+ * its subject and its story's words as its body. A change that does not
+ * combine is left out with its reason, and the rest go on.
  */
 export async function combine(input: CombineInput): Promise<Combined> {
   const origin = input.remote ?? "origin";
@@ -710,6 +714,63 @@ export async function pushBatch(input: {
     ],
     network(input.timeoutMs),
   );
+}
+
+/**
+ * Where the project lives, the ref a practice version of the next batch is
+ * published under (docs/forge.md, "A change rebuilt while it waits"): outside
+ * `refs/heads/` and `refs/tags/`, the only refs a host's branch and tag push
+ * triggers watch, so publishing one starts no check run on any project.
+ */
+export const PRACTICE_REF_PREFIX = "refs/infinitary/practice/";
+
+/** Publish `head` at `ref` where the project lives; refused when the ref is there already. */
+export async function pushRef(input: {
+  repoDir: string;
+  ref: string;
+  head: string;
+  remote?: string;
+  timeoutMs?: number;
+}): Promise<void> {
+  await git(
+    input.repoDir,
+    [
+      "push",
+      "--quiet",
+      `--force-with-lease=${input.ref}:`,
+      input.remote ?? "origin",
+      `${input.head}:${input.ref}`,
+    ],
+    network(input.timeoutMs),
+  );
+}
+
+/**
+ * Delete `ref` where the project lives. A ref already gone counts as
+ * deleted; a host that cannot be reached throws, to be tried again.
+ */
+export async function deleteRef(input: {
+  repoDir: string;
+  ref: string;
+  remote?: string;
+  timeoutMs?: number;
+}): Promise<void> {
+  const remote = input.remote ?? "origin";
+  try {
+    await git(
+      input.repoDir,
+      ["push", "--quiet", remote, `:${input.ref}`],
+      network(input.timeoutMs),
+    );
+  } catch (caught) {
+    // git refuses to delete a ref the host no longer has; only a listing that reads it gone says so.
+    const listed = await git(
+      input.repoDir,
+      ["ls-remote", remote, input.ref],
+      network(input.timeoutMs),
+    );
+    if (listed.trim() !== "") throw caught;
+  }
 }
 
 /**

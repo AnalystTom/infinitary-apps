@@ -1,12 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { BATCH_BRANCH_PREFIX, type BatchChange, type BatchRecord } from "@shared/batches";
+import type { BatchChange, BatchRecord } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
 import type { BatchesOptions } from "./batches";
 import {
   combine as combineChanges,
+  deleteRef,
   fetchDefault,
   LEFT_OUT_WORDS,
-  pushBatch,
+  PRACTICE_REF_PREFIX,
+  pushRef,
   readable,
   versionsClash,
 } from "./combine";
@@ -20,15 +22,7 @@ const PRACTICE_HEAD_REF = "refs/infinitary/practice/head";
 export type PracticeOwner = {
   options: Pick<
     BatchesOptions,
-    | "combine"
-    | "forgeFor"
-    | "live"
-    | "merged"
-    | "now"
-    | "push"
-    | "rebuild"
-    | "taskNote"
-    | "unmergedBase"
+    "combine" | "forgeFor" | "live" | "merged" | "now" | "rebuild" | "taskNote" | "unmergedBase"
   >;
   record: (repoId: string) => BatchRecord;
   save: (repoId: string, record: BatchRecord) => BatchRecord;
@@ -46,7 +40,8 @@ export type PracticeOwner = {
  * clash has its crewmate told once to rebuild it now: on the default branch
  * for a clash with it alone, on the open batch's version for a clash with
  * that batch, and otherwise on the practice version just ahead of it, which
- * the app publishes under its batch branches only then.
+ * the app publishes only then, under a ref that is no branch
+ * (`PRACTICE_REF_PREFIX`), and deletes once no told rebuild names it.
  */
 export class BatchPractice {
   /**
@@ -99,6 +94,7 @@ export class BatchPractice {
       changes: line,
       at: this.host.options.now(),
       onto,
+      ...(record.ways ? { mergeCommits: record.ways.merge } : {}),
       keep: PRACTICE_HEAD_REF,
       merged: mergedWith,
       ...(this.host.options.unmergedBase ? { unmergedBase: this.host.options.unmergedBase } : {}),
@@ -120,9 +116,15 @@ export class BatchPractice {
       clashing.push(change);
       const current = this.host.record(repo.id);
       if (rebuildTold(current, change) || rebuildStands(current, change)) continue;
-      const ahead = result.members.filter((member) =>
-        line.slice(0, index).some((entry) => entry.taskId === member.taskId),
-      );
+      // A change that no longer combines with the default branch alone, with no batch to build
+      // on, is brought up to date with it: no version carrying the changes ahead is needed.
+      const mainClash =
+        !open && !change.onBatch && (await versionsClash(repo.path, main, change.head));
+      const ahead = mainClash
+        ? []
+        : result.members.filter((member) =>
+            line.slice(0, index).some((entry) => entry.taskId === member.taskId),
+          );
       const carries = [
         ...openMembers,
         ...ahead.map(({ taskId, head, title }) => ({ taskId, head, title })),
@@ -132,7 +134,7 @@ export class BatchPractice {
       // A change that also clashes with an earlier one still to be rebuilt waits for that
       // rebuild, so its crewmate rebuilds once, on a version that carries both.
       let waits = false;
-      for (const before of earlier)
+      for (const before of mainClash ? [] : earlier)
         if (await versionsClash(repo.path, before.head, change.head)) {
           waits = true;
           break;
@@ -143,24 +145,25 @@ export class BatchPractice {
         this.host.tellOpen(repo.id, change, LEFT_OUT_WORDS.clashesBatch);
         continue;
       }
-      const reason = left.ahead
-        ? LEFT_OUT_WORDS.aheadInLine(ahead.find((m) => m.taskId === left.ahead)?.title ?? "")
-        : left.reason;
+      const reason = mainClash
+        ? LEFT_OUT_WORDS.conflict
+        : left.ahead
+          ? LEFT_OUT_WORDS.aheadInLine(ahead.find((m) => m.taskId === left.ahead)?.title ?? "")
+          : left.reason;
       let branch = defaultBranch;
       if (members.length) {
-        branch = `${BATCH_BRANCH_PREFIX}practice-${randomBytes(4).toString("hex")}`;
+        branch = `${PRACTICE_REF_PREFIX}${randomBytes(4).toString("hex")}`;
         // Kept to delete before the push, so a push that never comes back is still deleted.
         this.host.save(repo.id, {
           ...current,
           practiced: [...(current.practiced ?? []), branch],
         });
-        await (this.host.options.push ?? pushBatch)({
-          repoDir: repo.path,
-          branch,
-          ...remote,
-          head: on,
-          expected: null,
-        });
+        // A host that refuses such a ref tells nothing: the change is left out as the batch forms.
+        const pushed = await pushRef({ repoDir: repo.path, ref: branch, head: on, ...remote }).then(
+          () => true,
+          () => false,
+        );
+        if (!pushed) continue;
       }
       const told = toldPractice(
         this.host.record(repo.id),
@@ -186,19 +189,18 @@ export class BatchPractice {
     this.practiced.set(repo.id, key);
   }
 
-  /** Delete each published practice branch no told rebuild names any more. */
+  /** Delete each published practice version no told rebuild names any more. */
   private async deleteUnnamed(repo: RepoView): Promise<void> {
     const record = this.host.record(repo.id);
     const named = new Set((record.rebuilds ?? []).map((told) => told.branch));
-    const unnamed = (record.practiced ?? []).filter((branch) => !named.has(branch));
+    const unnamed = (record.practiced ?? []).filter((ref) => !named.has(ref));
     if (unnamed.length === 0) return;
-    const forge = this.host.options.forgeFor(repo);
-    if (!forge.deleteBranch) return;
+    const remote = repo.origin ? { remote: repo.origin } : {};
     const deleted: string[] = [];
-    for (const branch of unnamed)
-      await forge.deleteBranch(branch).then(
-        () => deleted.push(branch),
-        // Gone already, or the host is busy: the next pass tries again.
+    for (const ref of unnamed)
+      await deleteRef({ repoDir: repo.path, ref, ...remote }).then(
+        () => deleted.push(ref),
+        // The host cannot be reached now: the next pass tries again.
         () => {},
       );
     if (deleted.length === 0) return;

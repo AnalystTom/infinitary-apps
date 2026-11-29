@@ -193,7 +193,7 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
           reason:
             'it clashes with "feat(meter): show the weekly window", an approved change ahead of it in line for the next batch',
           waiting: "line",
-          branch: "infinitary-batch/practice-3f9a0c1d",
+          branch: "refs/infinitary/practice/3f9a0c1d",
           on: "9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e",
           members: [
             { task: "MTR-12", title: "fix(meter): read the reset date" },
@@ -204,7 +204,7 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
         },
       },
       words:
-        'Your change at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c waits in line for this project\'s next batch of approved changes, and a practice combine of that batch found it clashes with the changes ahead of it: it clashes with "feat(meter): show the weekly window", an approved change ahead of it in line for the next batch. Rebuild it now rather than waiting to be left out of that batch: git fetch origin infinitary-batch/practice-3f9a0c1d, then bring only your own commits onto 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e, a practice version of the next batch, resolve the clash, run your validation again and push. That version carries, in order: MTR-12 "fix(meter): read the reset date", MTR-14 "feat(meter): show the weekly window". Declare that push with check_change conflictRepair, giving 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e as newBase. The captain\'s merge approval is kept and covers 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c: impact none keeps it, with no new card. Once its own checks pass, the rebuilt version goes in line right behind those changes and joins the batch that carries them as one commit of its own difference from 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e; if that batch forms before then, it goes in the next one. If one of those changes leaves the line or changes before then, you are told once to rebuild again.',
+        'Your change at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c waits in line for this project\'s next batch of approved changes, and a practice combine of that batch found it clashes with the changes ahead of it: it clashes with "feat(meter): show the weekly window", an approved change ahead of it in line for the next batch. Rebuild it now rather than waiting to be left out of that batch: git fetch origin refs/infinitary/practice/3f9a0c1d, then bring only your own commits onto 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e, a practice version of the next batch, resolve the clash, run your validation again and push. That version carries, in order: MTR-12 "fix(meter): read the reset date", MTR-14 "feat(meter): show the weekly window". Declare that push with check_change conflictRepair, giving 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e as newBase. The captain\'s merge approval is kept and covers 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c: impact none keeps it, with no new card. Once its own checks pass, the rebuilt version goes in line right behind those changes and joins the batch that carries them as one commit of its own difference from 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e; if that batch forms before then, it goes in the next one. If one of those changes leaves the line or changes before then, you are told once to rebuild again.',
     },
     {
       // INF-7484: a practice combine finds a waiting change no longer combines with the default branch.

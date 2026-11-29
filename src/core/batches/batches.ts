@@ -181,11 +181,14 @@ export type BatchesOptions = {
    */
   addressMoved: (change: BatchChange, reason: string) => void;
   /**
-   * A change that clashes with the open batch, left out of it or waiting in
-   * line (`reason`), and its crewmate rebuilds it on that batch's version
-   * now (docs/forge.md, "A change rebuilt on an open batch"): it hears so
-   * once per version of the change and set of changes in the batch, with
-   * the batch's branch, version and changes. Absent, nobody hears it.
+   * A change that clashes (`reason`), and its crewmate rebuilds it now: on
+   * the open batch's version when it clashes with that batch, left out of
+   * it or waiting in line (docs/forge.md, "A change rebuilt on an open
+   * batch"), or, while it waits in line, on a practice version of the next
+   * batch or the default branch (`BatchRebuild.practice`, "A change rebuilt
+   * while it waits"). It hears so once per version of the change and set of
+   * changes the version to rebuild on carries, with where to fetch that
+   * version and those changes. Absent, nobody hears it.
    */
   rebuild?: (facts: {
     change: Pick<BatchChange, "taskId" | "head">;

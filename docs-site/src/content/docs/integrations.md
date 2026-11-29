@@ -174,7 +174,7 @@ When your first mate or a crewmate uses an action that asks you, Infinitary puts
 The card shows exactly what would run, and the reason it was given.
 
 - **Always allow here**, on an add, change or send in one place, runs it, and your first mate, any crewmate and your panels then run the same action in that place without asking, until you remove it in Settings.
-  On GitHub, GitLab and Bitbucket the place is one project: deleting anything, changing the project itself and anything in another project still ask, and their cards offer no **Always allow**.
+  On GitHub, GitLab and Bitbucket the place is one project: deleting anything, changing the project itself and anything outside a project still ask, and their cards offer no **Always allow**. A change in another project asks too, and its card offers that project as its own place.
 - **Always allow**, on a read or an action with no place, runs it, and that action then runs without asking until you change it in Settings, replace the connection, or the action changes.
 - **Allow for this task**, on a crewmate's ask, runs it and lets that crewmate run the same action in the same place without asking until its task closes.
   The card says what the place is, such as a repository on GitHub or the recipients of a message.

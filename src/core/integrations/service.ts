@@ -58,7 +58,9 @@ import {
   actionSignature,
   IntegrationYeses,
   lastingYes,
+  NO_LASTING_YES,
   type OpenTaskAllowances,
+  PLACE_TOO_LONG,
   scopeOf,
   type YesRow,
 } from "./yeses";
@@ -72,10 +74,6 @@ import {
  * connection a kind's binding has now; its settings - name, paused, which
  * actions are off - are this service's, in `IntegrationSettingsStore`.
  */
-
-/** Why Always allow kept nothing: the card it was clicked on offered no lasting yes for this call. */
-// i18n-exempt: words served to the crew, which stay English
-const NO_LASTING_YES = "The captain's card offered no lasting yes for this call. Nothing ran.";
 
 function yesRow(row: Row): YesRow {
   return { id: row.connection.id, ref: row.ref, actions: row.connection.actions };
@@ -664,7 +662,8 @@ export class IntegrationsService {
       const scope = scopeOf(spec, parsed.data);
       if (lastingYes(spec, scope) !== "place" || scope.key !== ask.scope?.key)
         return done({ kind: "refused", why: NO_LASTING_YES });
-      this.yeses.keepPlace(row.ref, spec, scope, ask.card ?? `integration-ask-${ask.id}`);
+      if (!this.yeses.keepPlace(row.ref, spec, scope, ask.card ?? `integration-ask-${ask.id}`))
+        return done({ kind: "refused", why: PLACE_TOO_LONG });
       this.changed();
     } else if (choice === "always") this.grant(row, spec, true);
     // Allow for the rest of this task is kept before the call runs, as Always allow is.

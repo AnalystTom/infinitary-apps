@@ -166,9 +166,8 @@ export function IntegrationsTab() {
     window.infinitary.integrations
       .places()
       .then((next) => live && setPlaces(next))
-      .catch((caught: unknown) =>
-        setError(caught instanceof Error ? caught.message : String(caught)),
-      );
+      // An older home has no such request; its Settings then lists no places, as it keeps none.
+      .catch(() => {});
     return () => {
       live = false;
     };

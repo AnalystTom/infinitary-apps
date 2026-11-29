@@ -2,8 +2,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { IntegrationAllowance, IntegrationAsk } from "@shared/writeAsk";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { githubIntegration, IntegrationSettingsStore, IntegrationsService } from ".";
+import type { IntegrationActionSpec } from "./binding";
+import { IntegrationYeses } from "./yeses";
 
 /**
  * Always allow here (INF-7339 piece 2, the captain's pick "The same place
@@ -306,5 +309,52 @@ describe("Always allow here (INF-7339 piece 2)", () => {
     f.service.setRule("github", "write", true);
     f.service.setRule("github", "write", false);
     expect(f.service.places().tasks).toEqual([]);
+  });
+});
+
+// INF-7455 review: a place's words have no bound of their own (a Gmail place
+// names every recipient), so one too long to read back must cost only itself.
+describe("a saved place too long to read back", () => {
+  it("loses only itself, and Always allow here keeps no such place", async () => {
+    const f = fixture();
+    await f.write("task-1", "PUT", "/repos/octo/meterlab/contents/a.csv");
+    await f.service.sendAsk("task-1", f.latest().id, "always");
+    const file = join(f.dir, "place-approvals.json");
+    const saved = JSON.parse(readFileSync(file, "utf8")) as Record<
+      string,
+      Record<string, { words: string; scope: string }[]>
+    >;
+    for (const actions of Object.values(saved)) {
+      const [kept] = actions.write ?? [];
+      if (!kept) throw new Error("no place was kept");
+      actions.write = [
+        kept,
+        { ...kept, scope: "changes /repos/octo/meterbox", words: "a".repeat(70_000) },
+      ];
+    }
+    writeFileSync(file, JSON.stringify(saved));
+    expect(await f.write("task-2", "POST", "/repos/octo/meterlab/issues")).not.toHaveProperty(
+      "refused",
+    );
+    expect(f.service.places().places.map((place) => place.scope)).toEqual([PLACE]);
+
+    // GitHub caps a path, so the keeper meets a too-long place only from an
+    // action without such a cap, as a mail send naming every recipient.
+    const [ref] = Object.keys(saved);
+    if (!ref) throw new Error("no connection kept a place");
+    const send: IntegrationActionSpec = {
+      name: "send",
+      label: "Send mail",
+      effect: "changes",
+      description: "Send one message.",
+      input: z.object({ to: z.array(z.string()) }),
+      scope: () => ({ key: "send", words: "send" }),
+    };
+    const recipients = Array.from({ length: 4_000 }, (_, n) => `reader${n}@example.com`).join(", ");
+    const yeses = new IntegrationYeses(f.store, undefined, Date.now);
+    expect(
+      yeses.keepPlace(ref, send, { key: `send to ${recipients}`, words: `To ${recipients}` }, "c"),
+    ).toBe(false);
+    expect(f.service.places().places.map((place) => place.scope)).toEqual([PLACE]);
   });
 });

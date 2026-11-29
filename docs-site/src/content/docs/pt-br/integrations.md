@@ -1,5 +1,5 @@
 ---
-source: 21fd2dd3be18e285
+source: 00b007b9af0c182f
 title: Integrações
 description: Conecte GitHub, GitLab, Bitbucket, Google e servidores MCP para que seu imediato e sua tripulação possam alcançá-los, e escolha o que cada um pode fazer sem perguntar a você.
 ---
@@ -175,7 +175,7 @@ Quando seu imediato ou um tripulante usa uma ação que pergunta a você, o Infi
 O cartão mostra exatamente o que seria executado e o motivo informado.
 
 - **Sempre permitir aqui**, numa adição, alteração ou envio num lugar, a executa, e a partir daí seu imediato, qualquer tripulante e seus painéis rodam a mesma ação nesse lugar sem perguntar, até você removê-la em Ajustes.
-  No GitHub, GitLab e Bitbucket o lugar é um projeto: apagar qualquer coisa, mudar o próprio projeto e qualquer coisa em outro projeto ainda perguntam, e os cartões deles não oferecem **Sempre permitir**.
+  No GitHub, GitLab e Bitbucket o lugar é um projeto: apagar qualquer coisa, mudar o próprio projeto e qualquer coisa fora de um projeto ainda perguntam, e os cartões deles não oferecem **Sempre permitir**. Uma alteração em outro projeto também pergunta, e o cartão dela oferece esse projeto como seu próprio lugar.
 - **Sempre permitir**, numa leitura ou numa ação sem lugar, a executa, e a partir daí essa ação roda sem perguntar até você mudá-la em Ajustes, substituir a conexão ou a ação mudar.
 - **Permitir nesta tarefa**, quando um tripulante pergunta, a executa e deixa esse tripulante executar a mesma ação no mesmo lugar sem perguntar até a tarefa dele ser encerrada.
   O cartão diz qual é o lugar, como um repositório no GitHub ou os destinatários de uma mensagem.

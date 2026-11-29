@@ -1,4 +1,8 @@
-import type { IntegrationPlacesView } from "@shared/integrations";
+import {
+  type IntegrationPlacesView,
+  placeViewSchema,
+  taskYesViewSchema,
+} from "@shared/integrations";
 import type {
   IntegrationAllowance,
   IntegrationAsk,
@@ -45,6 +49,15 @@ export function lastingYes(
   if (scope.forge && scope.forge.size !== "changes") return "none";
   return "place";
 }
+
+/** Why Always allow kept nothing: the card it was clicked on offered no lasting yes for this call. */
+// i18n-exempt: words served to the crew, which stay English
+export const NO_LASTING_YES =
+  "The captain's card offered no lasting yes for this call. Nothing ran.";
+/** Why Always allow here kept nothing: its place is longer than a kept place may be (`PLACE_TEXT_MAX`). */
+// i18n-exempt: words served to the crew, which stay English
+export const PLACE_TOO_LONG =
+  "This place is too long to keep as a lasting yes; Only this time can still run it. Nothing ran.";
 
 /** The most places one action keeps; past it the oldest goes, which only ever asks again. */
 export const PLACES_PER_ACTION = 64;
@@ -138,8 +151,16 @@ export class IntegrationYeses {
     return allowance;
   }
 
-  /** Keep Always allow here: one place of one action, replacing the same place kept before. */
-  keepPlace(ref: string, spec: IntegrationActionSpec, scope: IntegrationScope, card: string): void {
+  /**
+   * Keep Always allow here: one place of one action, replacing the same
+   * place kept before; false, keeping nothing, for a place too long to read back.
+   */
+  keepPlace(
+    ref: string,
+    spec: IntegrationActionSpec,
+    scope: IntegrationScope,
+    card: string,
+  ): boolean {
     const all = this.store.places();
     const actions = all[ref] ?? {};
     const grant: IntegrationPlaceGrant = {
@@ -151,12 +172,14 @@ export class IntegrationYeses {
       at: this.now(),
       card,
     };
+    if (!this.store.placeFits(grant)) return false;
     actions[spec.name] = [
       ...(actions[spec.name] ?? []).filter((kept) => kept.scope !== scope.key),
       grant,
     ].slice(-PLACES_PER_ACTION);
     all[ref] = actions;
     this.store.writePlaces(all);
+    return true;
   }
 
   /** The captain's Remove in Settings: forget one place; true when one was kept. */
@@ -226,7 +249,8 @@ export class IntegrationYeses {
             words: grant.words,
             ...(grant.forge ? { forge: grant.forge } : {}),
             at: grant.at,
-          })),
+          }))
+          .filter((place) => placeViewSchema.safeParse(place).success),
       ),
     );
     const tasks = open.flatMap((task) => {
@@ -234,14 +258,14 @@ export class IntegrationYeses {
         const row = rows.find((entry) => entry.ref === allowance.connection);
         const spec = row?.actions.find((entry) => entry.name === allowance.action);
         if (!row || !spec || !this.live(row.ref, spec, allowance)) return [];
-        return [
-          {
-            integration: row.id,
-            action: spec.name,
-            words: allowance.words,
-            ...(allowance.forge ? { forge: allowance.forge } : {}),
-          },
-        ];
+        // A task yes over a long recipient list is left off the list rather than break it.
+        const yes = taskYesViewSchema.safeParse({
+          integration: row.id,
+          action: spec.name,
+          words: allowance.words,
+          ...(allowance.forge ? { forge: allowance.forge } : {}),
+        });
+        return yes.success ? [yes.data] : [];
       });
       return yeses.length
         ? [{ task: task.task, ...(task.key ? { key: task.key } : {}), title: task.title, yeses }]

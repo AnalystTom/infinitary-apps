@@ -421,6 +421,22 @@ describe("the approval card's Always allow here (INF-7339 piece 2)", () => {
     expect(reach(integrationApprovalCard(older, task))).toContain(
       "<dt>Always allow</dt><dd>Every use of this action, from any task, until removed in Settings</dd>",
     );
+    // The service sends a read's ask without `always`: its Always allow keeps the whole action.
+    const read: IntegrationAsk = {
+      ...older,
+      action: "read",
+      label: "Read from GitHub",
+      effect: "reads",
+      input: JSON.stringify({ method: "GET", path: "/repos/octo/meterlab/contents" }),
+      scope: { key: "GET /repos/octo/meterlab", words: "GET requests to octo/meterlab" },
+    };
+    for (const card of [
+      integrationApprovalCard(read, task),
+      integrationApprovalCard({ ...read, by: "firstmate" }),
+    ]) {
+      expect(labels(card)).toContain("always: Always allow");
+      expect(labels(card)).not.toContain("always: Always allow here");
+    }
   });
 
   it("offers Always allow here on a folded card only when every row keeps a place", () => {

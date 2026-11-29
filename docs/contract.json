@@ -35826,11 +35826,11 @@
                 },
                 "scope": {
                   "type": "string",
-                  "maxLength": 4096
+                  "maxLength": 65536
                 },
                 "words": {
                   "type": "string",
-                  "maxLength": 4096
+                  "maxLength": 65536
                 },
                 "forge": {
                   "type": "object",
@@ -35846,11 +35846,11 @@
                     },
                     "project": {
                       "type": "string",
-                      "maxLength": 1024
+                      "maxLength": 65536
                     },
                     "path": {
                       "type": "string",
-                      "maxLength": 4096
+                      "maxLength": 65536
                     },
                     "removes": {
                       "type": "boolean"
@@ -35910,7 +35910,7 @@
                       },
                       "words": {
                         "type": "string",
-                        "maxLength": 4096
+                        "maxLength": 65536
                       },
                       "forge": {
                         "type": "object",
@@ -35926,11 +35926,11 @@
                           },
                           "project": {
                             "type": "string",
-                            "maxLength": 1024
+                            "maxLength": 65536
                           },
                           "path": {
                             "type": "string",
-                            "maxLength": 4096
+                            "maxLength": 65536
                           },
                           "removes": {
                             "type": "boolean"
@@ -35981,7 +35981,7 @@
           },
           {
             "type": "string",
-            "maxLength": 4096
+            "maxLength": 65536
           }
         ],
         "items": false,
@@ -36007,11 +36007,11 @@
                 },
                 "scope": {
                   "type": "string",
-                  "maxLength": 4096
+                  "maxLength": 65536
                 },
                 "words": {
                   "type": "string",
-                  "maxLength": 4096
+                  "maxLength": 65536
                 },
                 "forge": {
                   "type": "object",
@@ -36027,11 +36027,11 @@
                     },
                     "project": {
                       "type": "string",
-                      "maxLength": 1024
+                      "maxLength": 65536
                     },
                     "path": {
                       "type": "string",
-                      "maxLength": 4096
+                      "maxLength": 65536
                     },
                     "removes": {
                       "type": "boolean"
@@ -36091,7 +36091,7 @@
                       },
                       "words": {
                         "type": "string",
-                        "maxLength": 4096
+                        "maxLength": 65536
                       },
                       "forge": {
                         "type": "object",
@@ -36107,11 +36107,11 @@
                           },
                           "project": {
                             "type": "string",
-                            "maxLength": 1024
+                            "maxLength": 65536
                           },
                           "path": {
                             "type": "string",
-                            "maxLength": 4096
+                            "maxLength": 65536
                           },
                           "removes": {
                             "type": "boolean"

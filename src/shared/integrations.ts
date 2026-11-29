@@ -391,13 +391,42 @@ export const integrationsViewSchema = z
   .strict();
 export type IntegrationsView = z.infer<typeof integrationsViewSchema>;
 
+/**
+ * The longest scope key or words a kept place holds: a Gmail place names
+ * every recipient, with no count of its own, so a longer one is not kept
+ * and asks again (`IntegrationSettingsStore.places`).
+ */
+export const PLACE_TEXT_MAX = 65_536;
+
 /** A forge change's place as typed facts (`ForgePlace`, `writeAsk.ts`). */
-const forgePlaceViewSchema = z
+export const forgePlaceViewSchema = z
   .object({
     size: z.enum(["changes", "removals", "project", "outside"]),
-    project: z.string().max(1024).optional(),
-    path: z.string().max(4096),
+    project: z.string().max(PLACE_TEXT_MAX).optional(),
+    path: z.string().max(PLACE_TEXT_MAX),
     removes: z.boolean(),
+  })
+  .strict();
+
+/** One saved place as Settings lists it. */
+export const placeViewSchema = z
+  .object({
+    integration: integrationIdSchema,
+    action: integrationActionNameSchema,
+    scope: z.string().max(PLACE_TEXT_MAX),
+    words: z.string().max(PLACE_TEXT_MAX),
+    forge: forgePlaceViewSchema.optional(),
+    at: z.number(),
+  })
+  .strict();
+
+/** One open task's yes as Settings lists it. */
+export const taskYesViewSchema = z
+  .object({
+    integration: integrationIdSchema,
+    action: integrationActionNameSchema,
+    words: z.string().max(PLACE_TEXT_MAX),
+    forge: forgePlaceViewSchema.optional(),
   })
   .strict();
 
@@ -412,20 +441,7 @@ const forgePlaceViewSchema = z
  */
 export const integrationPlacesViewSchema = z
   .object({
-    places: z
-      .array(
-        z
-          .object({
-            integration: integrationIdSchema,
-            action: integrationActionNameSchema,
-            scope: z.string().max(4096),
-            words: z.string().max(4096),
-            forge: forgePlaceViewSchema.optional(),
-            at: z.number(),
-          })
-          .strict(),
-      )
-      .max(4096),
+    places: z.array(placeViewSchema).max(4096),
     tasks: z
       .array(
         z
@@ -433,18 +449,7 @@ export const integrationPlacesViewSchema = z
             task: z.string().min(1).max(64),
             key: z.string().max(64).optional(),
             title: z.string().max(1024),
-            yeses: z
-              .array(
-                z
-                  .object({
-                    integration: integrationIdSchema,
-                    action: integrationActionNameSchema,
-                    words: z.string().max(4096),
-                    forge: forgePlaceViewSchema.optional(),
-                  })
-                  .strict(),
-              )
-              .max(256),
+            yeses: z.array(taskYesViewSchema).max(256),
           })
           .strict(),
       )
@@ -454,7 +459,7 @@ export const integrationPlacesViewSchema = z
 export type IntegrationPlacesView = z.infer<typeof integrationPlacesViewSchema>;
 
 /** The scope key of a saved place, as Settings' Remove sends it back. */
-export const integrationPlaceScopeSchema = z.string().max(4096);
+export const integrationPlaceScopeSchema = z.string().max(PLACE_TEXT_MAX);
 
 /**
  * A change to one integration's settings: a new name (null restores the

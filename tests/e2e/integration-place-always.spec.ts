@@ -121,7 +121,12 @@ test("Always allow here on GitHub lets any task change that project, and Remove 
   await expect(place).toContainText(m.settingsIntegrationsPlace());
   await expect(place).toContainText(m.integrationsPlaceChanges({ project: "octo/meterlab" }));
   const yeses = settings.locator('[data-integration-task-yeses="github"]');
-  await expect(yeses.locator('[data-integration-task-yes-action="write"]')).toHaveText(
+  // The yes sits under the task that chose it, and the first task holds none.
+  await expect(yeses.locator("[data-integration-task-yes]")).toHaveCount(1);
+  const laterTask = yeses
+    .locator("[data-integration-task-yes]")
+    .filter({ hasText: GITHUB_LATER_MARKER });
+  await expect(laterTask.locator('[data-integration-task-yes-action="write"]')).toHaveText(
     m.settingsIntegrationsTaskYes({
       action: "Change something on GitHub",
       place: m.integrationsPlaceRemovals({ project: "octo/meterlab" }),

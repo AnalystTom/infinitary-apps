@@ -1,5 +1,5 @@
 ---
-source: 0aa5860edf6da1f1
+source: d81e2a5c8b4e29dd
 title: Tus otras computadoras
 description: Agrega tus otras computadoras para controlar a tu primer oficial desde cualquiera de ellas, dejar que hagan el trabajo de tus proyectos y guardar una copia que pueda tomar el relevo.
 ---
@@ -110,6 +110,7 @@ Cada copia agrega una línea a la Actividad de la tarea, que nombra el archivo y
 En el menú de una computadora que hace trabajo, los tres puntos de su fila, **Mudar aquí a tu primer oficial** muda a tu primer oficial ahí.
 Primero una lista muestra cualquier cosa que lo impida.
 Tus [Secretos](/es/secrets/#when-your-first-mate-moves) se van con él una vez que confirmas en la computadora que deja, y vuelves a iniciar sesión ahí en tus suscripciones.
+Cuando a una computadora le falta el espacio en disco que necesita la mudanza, **Buscar espacio para liberar** bajo esa línea le pide a tu primer oficial que revise ahí; su tarjeta lista lo que se puede quitar, y no se borra nada que no elijas.
 
 ## Guardar una copia en otra computadora {#keep-a-copy-on-another-computer}
 

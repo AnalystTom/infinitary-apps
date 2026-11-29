@@ -25,7 +25,6 @@ import {
   app,
   BrowserWindow,
   type BrowserWindowConstructorOptions,
-  clipboard,
   session as electronSession,
   net,
   type Session,
@@ -35,6 +34,7 @@ import { deferCoreDisposal } from "../lifecycle";
 import { type ChromeEngine, ChromeUnavailable, createChromeEngine } from "./chrome/chromeEngine";
 import { findInstalledBrowser } from "./chrome/findChrome";
 import { installedEngineOrder, openInEngine } from "./engineChoice";
+import { systemClipboard } from "./pageClipboard";
 import {
   AskGrants,
   cookieUrl,
@@ -643,7 +643,7 @@ async function drivePage(
     grants,
     alive: () => !contents.isDestroyed(),
     url: () => (contents.isDestroyed() ? "" : contents.getURL()),
-    clipboard,
+    clipboard: systemClipboard,
   };
   const send = pageSend(shared);
   // The size it lays out at now: its own, until the core resizes it.
@@ -905,7 +905,7 @@ function chromeEngine(browser: InstalledBrowser, options: { kept?: true } = {}):
       `infinitary-task-downloads-${process.pid}-${browser}${options.kept ? "-kept" : ""}`,
     ),
     env: () => hostEnv(),
-    clipboard,
+    clipboard: systemClipboard,
     log: (line) => console.info(line),
     ...options,
   });

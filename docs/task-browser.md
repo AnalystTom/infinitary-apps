@@ -550,13 +550,17 @@ A paste with no words, or past `TASK_BROWSER_PASTE_MAX`, is the page's own paste
 ### Copy
 
 The captain copies from the page as from any browser: a drag on the view's picture selects the page's words, then the copy key, ⌘C on a Mac and Ctrl+C on Linux, or a site's own copy button puts them on the clipboard of the computer whose window the captain used.
-A site may write the clipboard (`navigator.clipboard.write` and `writeText`, and the page's own copy command) only once the captain's press or key reaches it: `HostBrowserPage.allowCopies` at Take control lets the page's next press grant its top page's site the write (`AskGrants.allowWrites`: the built-in engine's `clipboard-sanitized-write` check and Chrome's `clipboard-write` permission), and Return control takes every such grant back with the captain's other permissions, so a page the crewmate drives never writes the clipboard.
+A site may write the clipboard through `navigator.clipboard.write` and `writeText` only once the captain's press or key reaches it: `HostBrowserPage.allowCopies` at Take control, and on a page a sign-in moves to the kept profile, lets the page's next press grant its top page's site the write (`AskGrants.allowWrites`: the built-in engine's `clipboard-sanitized-write` check and Chrome's `clipboard-write` permission), and Return control takes every such grant back with the captain's other permissions.
+The grant is by site, so in Chrome's kept profile it reaches that site in every browser of the profile, another task's included, until Return control.
+A page's own copy command (`document.execCommand("copy")`) needs no grant on either engine, so a crewmate's click on such a button still writes the clipboard of the computer the page runs on.
 A site's write needs no Allow once: it is the captain's own press, as in a person's browser, and the site never reads the clipboard without the captain's yes ("A site's asks").
 A copy button inside a frame from another site writes nothing, since the grant is the top page's.
 
 On the computer the page runs on, the page's copy lands on that computer's own clipboard.
-For a browser on another computer ("On another computer"), the input order carries it back (`carry`, `browser-copy-carried` in `src/shared/contract-changes/`): the page guard says when the page copied or its write settled, the page's computer reads its own clipboard, puts back what it held before a copy key copied nothing, and answers the words, at most `TASK_BROWSER_PASTE_MAX` characters, as the input's `copied`, which the view writes to the captain's own clipboard.
-A copy past the cap, or a picture alone, stays on the page's computer.
+For a browser on another computer ("On another computer"), the input order carries it back (`carry`, `browser-copy-carried` in `src/shared/contract-changes/`): the page guard says when the page copied or a write succeeded, and the page's computer reads its own clipboard and answers the words the page put there, at most `TASK_BROWSER_PASTE_MAX` characters, as the input's `copied`, which the view writes to the captain's own clipboard.
+A copy key empties that clipboard first, so a copy of the words already there still comes back, but only when every form it holds can be written back (`systemClipboard` in `src/main/host/pageClipboard.ts`), and it puts them back only when the clipboard is still empty a second later.
+A refused write, a copy of nothing, a copy past the cap and a picture alone answer no words, and the page's computer keeps what its clipboard holds.
+The captain's inputs reach each page in the order they came, so a release never overtakes the press that waits for its site's grant.
 
 A right click the page leaves to the browser, one it does not take for its own menu, answers `menu`, and the view shows the window's own Copy, Paste and Select All at the pointer (`inf:window:browser-menu`, `src/main/browserMenu.ts`).
 Copy and Select All send the page the copy and select-all keys; Paste pastes into the window, which the view hears as its own paste ("Paste" above), so the window never reads the clipboard on its own.

@@ -57,9 +57,9 @@ const PUBLIC_ADDRESS = "93.184.215.14";
 /** No page here pastes or copies: an empty clipboard that keeps nothing, so the Mac's own is never touched. */
 const NO_CLIPBOARD = {
   readText: () => "",
-  readHTML: () => "",
-  write: () => undefined,
+  keep: () => undefined,
   clear: () => undefined,
+  empty: () => true,
 };
 
 const PAGES: Record<string, string> = {

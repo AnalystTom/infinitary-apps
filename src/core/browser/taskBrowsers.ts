@@ -1241,6 +1241,8 @@ export class TaskBrowsers {
       return undefined;
     }
     entry.page = page;
+    // A sign-in he took control for opens here, in another profile with grants of its own.
+    if (browser.control === "captain") page.allowCopies();
     const before = browser.pages;
     browser.pages = [entry];
     browser.current = entry;

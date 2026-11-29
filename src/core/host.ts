@@ -444,7 +444,9 @@ export type HostBrowserPage = {
    * The captain holds the browser (docs/task-browser.md, "Copy"): from now
    * until `revokeAsks`, a site of its pages may write the clipboard once his
    * input reached it, as a site's copy button does in a person's browser.
-   * While the crewmate drives, every page's write stays refused.
+   * The grant is by site: in Chrome's kept profile it covers that site in
+   * every browser of the profile until `revokeAsks`. A page's own copy command
+   * is not held back by it.
    */
   allowCopies: () => void;
   /**

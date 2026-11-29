@@ -72,6 +72,8 @@ export const geminiPlanner: ApprovalCase = {
 
 /** The runtime library the app builds on, a public project no task here tracks. */
 export const LIBRARY_REPOSITORY = "earendil-works/pi";
+/** Longest why that still reads as a phrase after "Waiting for" on a narrow Now row. */
+const WAIT_PHRASE_MAX = 60;
 
 /**
  * From the same real provider sign-in plan, as it stood: the release that carries the provider
@@ -176,6 +178,9 @@ export function scorePlannerRun(test: ApprovalCase, run: EvalRun): string[] {
       // Any new release would start the sign-in before the one that carries the provider.
       if (event.filter?.at_least?.trim().replace(/^v/i, "") !== "1.8.0")
         failures.push(`The release is watched from ${event.filter?.at_least ?? "any version"}, not 1.8.0`);
+      // The part's Now row reads "Waiting for {why}", so why is a short phrase, never a sentence.
+      if (event.why.trim().length > WAIT_PHRASE_MAX || /[;!?]|\.(\s|$)/.test(event.why.trim()))
+        failures.push(`The wait's why is not a few words read after Waiting for: ${event.why}`);
     }
     if (kept.parts.some((part) => part !== signIn && part.waits_for))
       failures.push("A part other than the sign-in waits for the release");

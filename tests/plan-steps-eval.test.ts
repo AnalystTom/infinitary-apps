@@ -456,6 +456,37 @@ describe("the plan-chain evaluation's planner fixtures", { timeout: 10_000 }, ()
     }
   });
 
+  // The part's Now row reads "Waiting for {why}"; a live planner once wrote a whole sentence there.
+  it("fails a library release plan whose wait reads as a sentence after Waiting for", async () => {
+    const host = await planner.host(
+      libraryReleasePlanner,
+      scratchDir("eval-plan-planner-"),
+      model,
+      [],
+    );
+    try {
+      const { parts, ...rest } = right[libraryReleasePlanner.id] as {
+        parts: { id: string; waits_for?: Record<string, unknown> }[];
+      };
+      const sentence =
+        "Library 1.8.0 is the first release that lets an app use its own client for the provider; it is at 1.7.0 now.";
+      const calls = [
+        await call(host, "emit_card", {
+          ...rest,
+          parts: parts.map((part) =>
+            part.waits_for ? { ...part, waits_for: { ...part.waits_for, why: sentence } } : part,
+          ),
+        }),
+      ];
+      expect(calls[0]?.result).toBe("success");
+      expect(scorePlannerRun(libraryReleasePlanner, runOf(host, calls))).toEqual([
+        `The wait's why is not a few words read after Waiting for: ${sentence}`,
+      ]);
+    } finally {
+      await host.close();
+    }
+  });
+
   // A part waiting for an event nothing can watch is refused when the card goes up.
   it("refuses a plan card whose part waits for a release in no repository", async () => {
     const host = await planner.host(

@@ -1,0 +1,15 @@
+{
+  "planNeedPartApproved": "الموافقة على دمج الجزء {part}",
+  "planNeedPartDone": "اكتمال الجزء {part}",
+  "planNeedPartMerged": "دمج الجزء {part}",
+  "planNeedStepDone": "إنهائك «{title}»",
+  "planNeedTaskApproved": "الموافقة على دمج {key} «{title}»",
+  "planNeedTaskDone": "اكتمال {key} «{title}»",
+  "planNeedTaskMerged": "دمج {key} «{title}»",
+  "planPartOnlyIf": "فقط إذا اخترت «{choice}»",
+  "planPartPlansFirst": "يضع خطة أولًا، ويسألك قبل أن يبني",
+  "planPartStartsAfter": "يبدأ بعد {need}",
+  "planPartStartsAfterAll": "يبدأ بعد اكتمال كل ما يلي:",
+  "planPartStartsAtApproval": "يبدأ عندما توافق على هذه الخطة",
+  "planPartsLead": "متى يبدأ كل جزء"
+}

@@ -85,6 +85,7 @@ import {
   keptApprovalLine,
 } from "./mergeAuthorization";
 import { type MergeCardWalk, mergeCardAnswer } from "./mergeCardSteps";
+import { planPartsStrip } from "./planPartsStrip";
 import { checkPlanDeclaration, keepPlanSteps } from "./planStarts";
 import { allowsStrip, skipRulesStrip, writeAskStrip } from "./requestStrips";
 import type { MergeBehind } from "./settleCardFacts";
@@ -900,6 +901,7 @@ export class CrewmateCards {
     // What the click sends, drawn by the host from its own record after the
     // lint (FI3-1571): the author words why, never the call itself.
     const strip =
+      planPartsStrip(this.options, task.id, input) +
       (this.requestStrip(task.id, shown.actions) ?? "") +
       (input.validationDecision
         ? this.validationRequestStrip(

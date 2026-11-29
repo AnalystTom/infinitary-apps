@@ -94,6 +94,9 @@ When the card goes up the host checks the declaration and refuses the card with 
 `parts` on a task that ships a change is refused too.
 The plan keeps what the card declared on its `requiredActionOffer`, the steps with their task prerequisites and the chain with each step's part prerequisites, and starts nothing (`keepPlanSteps`, `splitPlanDeclaration`); a revision replaces it, and one that declares nothing takes it back.
 
+At the end of such a card's body the host draws when each part starts (`planPartsStrip`, `src/core/orchestrator/planPartsStrip.ts`): one row per part with the moment it starts, at approval, after a step, or after a need it reads by the same merged-or-approved rule `startPlan` files by (`needWaitsForMerge`), plus its `when` condition in the option's own words and whether it plans first.
+Each line is a saved fact, so the Mac and the phone word it in the reader's language; a card that declares no parts gets no strip.
+
 Whether the captain's choice approved the plan, and what words sent with it change, are the first mate's reading.
 Its `update_task start_plan` on the plan's key files the chain in one write (`startPlan`), after applying its `changes`: drop a part or step, file a part its `when` left out (`include`), replace a part's needs, or change a part's title, goal or project.
 A change naming nothing the card declared is refused with a list of the declared part and step ids, and a by-key `tasks` read of the plan shows its declared parts as `plan_parts`; any other change waits for the captain's word on a card.

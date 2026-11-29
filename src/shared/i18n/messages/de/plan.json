@@ -1,0 +1,15 @@
+{
+  "planNeedPartApproved": "Teil {part} zum Zusammenführen freigegeben ist",
+  "planNeedPartDone": "Teil {part} fertig ist",
+  "planNeedPartMerged": "Teil {part} zusammengeführt ist",
+  "planNeedStepDone": "du „{title}“ erledigt hast",
+  "planNeedTaskApproved": "{key} „{title}“ zum Zusammenführen freigegeben ist",
+  "planNeedTaskDone": "{key} „{title}“ fertig ist",
+  "planNeedTaskMerged": "{key} „{title}“ zusammengeführt ist",
+  "planPartOnlyIf": "Nur wenn du „{choice}“ wählst",
+  "planPartPlansFirst": "Plant zuerst und fragt dich, bevor er baut",
+  "planPartStartsAfter": "Startet, sobald {need}",
+  "planPartStartsAfterAll": "Startet, sobald all das erledigt ist:",
+  "planPartStartsAtApproval": "Startet, sobald du diesen Plan freigibst",
+  "planPartsLead": "Wann jeder Teil startet"
+}

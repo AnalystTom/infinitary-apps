@@ -1,0 +1,15 @@
+{
+  "planNeedPartApproved": "第 {part} 部分获准合并",
+  "planNeedPartDone": "第 {part} 部分完成",
+  "planNeedPartMerged": "第 {part} 部分合并",
+  "planNeedStepDone": "你完成“{title}”",
+  "planNeedTaskApproved": "{key}“{title}”获准合并",
+  "planNeedTaskDone": "{key}“{title}”完成",
+  "planNeedTaskMerged": "{key}“{title}”合并",
+  "planPartOnlyIf": "仅当你选择“{choice}”时",
+  "planPartPlansFirst": "先做计划，开始构建前会问你",
+  "planPartStartsAfter": "等{need}后开始",
+  "planPartStartsAfterAll": "以下全部完成后开始：",
+  "planPartStartsAtApproval": "你批准这个计划后开始",
+  "planPartsLead": "各部分何时开始"
+}

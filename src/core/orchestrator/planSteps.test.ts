@@ -6,6 +6,8 @@
  * plan keeps it and starts nothing, whatever the captain chose, and the first
  * mate's start_plan makes each its own task with its own card, once.
  */
+import { inLanguage } from "@shared/i18n/current";
+import { wordSaidMarks } from "@shared/i18n/said";
 import type { RequiredAction } from "@shared/requiredActions";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -500,6 +502,75 @@ describe("an approved plan's chain", () => {
     expect(linked).toMatchObject({ repoId: site.id, shape: { needs_merge: [guard?.key] } });
     expect(linked?.shape?.start_at_approval).toBeUndefined();
     expect(h.tasks.graph.waitingOn(linked?.id ?? "").map((row) => row.id)).toEqual([guard?.id]);
+  });
+
+  // INF-7341's approved plan, part 3, the captain's pick "Yes, the app draws it from what the
+  // card declares": the plan card shows when each part starts, worded where it is drawn.
+  describe("the plan card's strip of when each part starts", () => {
+    const shownBody = (h: Awaited<ReturnType<typeof plannerWithPlanCard>>) =>
+      h.cardStore.listOpen().find((card) => card.taskId === h.taskId)?.body ?? "";
+    const lines = (body: string) =>
+      [...body.matchAll(/<(?:p|span)[^>]*data-inf-said="[^"]*"[^>]*>([^<]*)</g)].map((hit) =>
+        (hit[1] ?? "").replaceAll("&quot;", '"'),
+      );
+    const strip = (body: string) => body.slice(body.indexOf('<section class="inf-plan-parts"'));
+
+    it("names each part's start after the card's own words, by the rule start_plan files by", async () => {
+      const h = await plannerWithPlanCard(CHAIN);
+      const body = shownBody(h);
+      expect(body.startsWith("<p>Part 1 adds the guard.")).toBe(true);
+      expect(lines(strip(body))).toEqual([
+        "Starts when you approve this plan",
+        "Starts when you approve this plan",
+        "Starts after all of these:",
+        "you finish “Ask Google to verify the app's sign-in”",
+        "part 2 merges",
+      ]);
+      expect(strip(body)).toContain(`<strong>${SIGN_IN.title}</strong>`);
+      // The same facts in another language, as the Mac and the phone word them.
+      expect(lines(inLanguage("de", () => wordSaidMarks(strip(body)))).slice(2)).toEqual([
+        "Startet, sobald all das erledigt ist:",
+        "du „Ask Google to verify the app's sign-in“ erledigt hast",
+        "Teil 2 zusammengeführt ist",
+      ]);
+    });
+
+    it("reads an approved need in another project as its merge, and a part's condition by its option's words", async () => {
+      const h = await plannerWithPlanCard({ parts: [GUARD], required_actions: [] });
+      const site = h.repos.ensurePersonal(scratchDir("plan-strip-site-"));
+      await h.planCard({
+        body: '<p>Two parts.</p><fieldset data-inf-options-only><legend>Show it on the phone?</legend><label><input type="radio" name="show-chain" value="draw" data-inf-recommended> Yes, the phone draws it</label><label><input type="radio" name="show-chain" value="list"> No</label></fieldset>',
+        parts: [
+          GUARD,
+          {
+            id: "site",
+            title: "Link the sign-in from the site",
+            goal: "The site links it.",
+            repo: site.name,
+            needs: [{ on: "guard" }],
+          },
+          {
+            id: "phone",
+            title: "Show the chain on the phone",
+            goal: "The phone draws the chain.",
+            when: { question: "show-chain", values: ["draw"] },
+            needs: [{ on: "guard" }],
+          },
+        ],
+        required_actions: [],
+      });
+      expect(lines(strip(shownBody(h)))).toEqual([
+        "Starts when you approve this plan",
+        "Starts after part 1 merges",
+        "Starts after part 1 is approved to merge",
+        "Only if you choose “Yes, the phone draws it”",
+      ]);
+    });
+
+    it("draws nothing on a plan card that declares no parts", async () => {
+      const h = await plannerWithPlanCard();
+      expect(shownBody(h)).not.toContain("inf-plan-parts");
+    });
   });
 
   it.each([

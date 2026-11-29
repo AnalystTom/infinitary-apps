@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "plan-card-part-starts",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "A plan card shows when each of its parts starts",
+      "body": "A plan split into parts now ends with \"When each part starts\": each part with the moment it starts, such as when you approve the plan, once an earlier part is approved or merges, or after a step only you can do. A part offered only for one of your answers says which. The app draws this from what the plan declares, by the same rule it files the parts with, so the card and what happens after you approve always match, on your Mac and your phone, in your language.",
+      "picture": {
+        "dark": "plan-card-part-starts-dark.webp",
+        "light": "plan-card-part-starts-light.webp",
+        "alt": "A plan card ending with When each part starts: four numbered parts, the first starting when you approve the plan and the others after part 1 or part 2"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

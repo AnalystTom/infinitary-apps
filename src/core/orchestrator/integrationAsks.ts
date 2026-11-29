@@ -71,16 +71,7 @@ export class IntegrationAsks {
         )?.card;
     const card = open ?? `integration-ask-${ask.id}`;
     this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
-    // A row of the same request as rows already on the card arrived with them, not while the card waited.
-    const sameRequest =
-      ask.ahead?.request !== undefined &&
-      listedOn(task.delivery?.writeAsks, card).some(
-        (kept) =>
-          kept.id !== ask.id &&
-          kept.kind === "integration" &&
-          kept.ahead?.request === ask.ahead?.request,
-      );
-    this.showAsks(taskId, card, open && !sameRequest ? new Set([ask.id]) : undefined);
+    this.showAsks(taskId, card, open ? this.joinedWith(taskId, card, ask) : undefined);
     return open !== undefined;
   }
 
@@ -121,6 +112,25 @@ export class IntegrationAsks {
     this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
     this.showAsks(taskId, card, open ? new Set([ask.id]) : undefined);
     return open !== undefined;
+  }
+
+  /**
+   * The rows to tag as joined when `ask` joins an open card. A row asked
+   * ahead arrives with every row of its own request, so each redraw tags all
+   * of that request's rows while an earlier request's rows are on the card,
+   * and none while the card holds that request alone.
+   */
+  private joinedWith(
+    taskId: string,
+    cardId: string,
+    ask: IntegrationAsk,
+  ): ReadonlySet<string> | undefined {
+    const request = ask.ahead?.request;
+    if (request === undefined) return new Set([ask.id]);
+    const listed = listedOn(this.options.tasks.get(taskId)?.delivery?.writeAsks, cardId);
+    const same = (kept: WriteAsk) => kept.kind === "integration" && kept.ahead?.request === request;
+    if (listed.every(same)) return undefined;
+    return new Set(listed.filter(same).map((kept) => kept.id));
   }
 
   /**

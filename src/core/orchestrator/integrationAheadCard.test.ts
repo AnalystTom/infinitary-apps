@@ -131,6 +131,39 @@ describe("rows asked ahead on the task's cards (INF-7339 piece 3)", () => {
     );
   }
 
+  // docs/integrations.md, "Asking ahead": a later request's rows are tagged as joined, the first request's never.
+  it("tags every row of a later request as joined, and none of the request that raised the card", async () => {
+    const h = setup(fakeCrewmate(), { sendTakenIntegrationAsk: keepsYes() });
+    const { taskId } = await h.supervisor.intake.commission({
+      title: TASK.title,
+      intent: intentOf("run the live merge check"),
+    });
+    await tick();
+    const { asks } = await keptAhead([
+      ["POST", "/repos/octo/meterlab/issues"],
+      ["PUT", "/repos/octo/meterbox/contents/total.txt"],
+      ["DELETE", "/repos/octo/meterbox"],
+    ]);
+    const [first, ...later] = asks as IntegrationAsk[];
+    const laterRequest = (first?.ahead?.request ?? 0) + 60_000;
+    const rows = [
+      first as IntegrationAsk,
+      ...later.map((ask) => ({
+        ...ask,
+        ahead: { signature: ask.ahead?.signature ?? "", request: laterRequest },
+      })),
+    ];
+    for (const ask of rows) {
+      h.tasks.delivery.keepWriteAsk(taskId, ask);
+      h.supervisor.integrationAsks.askIntegration(taskId, ask);
+    }
+    const body = h.supervisor.cards.get(`integration-ask-${first?.id}`)?.body ?? "";
+    const tagged = [...body.matchAll(/data-inf-ask-row="([^"]+)"[\s\S]*?(?=data-inf-ask-row=|$)/g)]
+      .filter((match) => match[0].includes("inf-ask-joined"))
+      .map((match) => match[1]);
+    expect(tagged).toEqual(later.map((ask) => ask.id));
+  });
+
   it("shares one card per connection with later rows but never with a call, and one click keeps the ticked rows' yeses", async () => {
     const send = keepsYes();
     const crewmate = fakeCrewmate();

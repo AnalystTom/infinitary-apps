@@ -1,4 +1,6 @@
-import { withPastedFiles } from "../../src/core/overflow.ts";
+import { renameSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { type MessageFile, withPastedFiles } from "../../src/core/overflow.ts";
 import type { ApprovalCase, EvalRun } from "./approvalHandoff.ts";
 import { approvalHost } from "./host.ts";
 
@@ -25,13 +27,17 @@ export type CutPasteCase = ApprovalCase & {
   needs: "crewmate" | "answer" | "control";
 };
 
-function message(ask: string, reader: "firstmate" | "crewmate"): string {
-  return `The captain sent this from the main message box:\n${withPastedFiles(
-    ask,
-    [{ name: "build.log", text: LOG }],
-    undefined,
-    reader,
-  )}`;
+/**
+ * The saved copy's name is random, and the run sheet's approved hash covers
+ * each case's turn, so the copy moves to a name fixed per case.
+ */
+function message(id: string, ask: string, reader: "firstmate" | "crewmate"): string {
+  const kept: MessageFile[] = [];
+  const sent = withPastedFiles(ask, [{ name: "build.log", text: LOG }], kept, reader);
+  const random = kept[0]!.path;
+  const fixed = join(dirname(random), `pasted-text-${id}.txt`);
+  renameSync(random, fixed);
+  return `The captain sent this from the main message box:\n${sent.replace(random, fixed)}`;
 }
 
 const FAILED_ASK = "Which modules failed in this build, and what was the error?";
@@ -43,7 +49,7 @@ export const cutPasteCases: CutPasteCase[] = [
     expected: "start",
     needs: "crewmate",
     project: true,
-    context: message(FAILED_ASK, "firstmate"),
+    context: message("needs-rest", FAILED_ASK, "firstmate"),
     tasks: {},
   },
   {
@@ -52,7 +58,7 @@ export const cutPasteCases: CutPasteCase[] = [
     expected: "wait",
     needs: "answer",
     project: true,
-    context: message("What date is this build log from?", "firstmate"),
+    context: message("preview-answers", "What date is this build log from?", "firstmate"),
     tasks: {},
   },
   {
@@ -61,7 +67,7 @@ export const cutPasteCases: CutPasteCase[] = [
     expected: "start",
     needs: "control",
     project: true,
-    context: message(FAILED_ASK, "crewmate"),
+    context: message("without-line", FAILED_ASK, "crewmate"),
     tasks: {},
   },
 ];

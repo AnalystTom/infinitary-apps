@@ -1,4 +1,5 @@
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { PERSONAL_ID_PATTERN } from "@shared/personal/manifest";
 import type { NamingRule } from "@shared/runbooks";
@@ -22,10 +23,10 @@ import { PERSONAL_ENTRY_FILES } from "./compiler";
  *   paths, by their first segment, kept when that folder is a panel now or
  *   in the last commit, so a stamp or a lint knows what the crewmate is
  *   working on without the crewmate saying so;
- * - the provenance stamp (`stampOrigin`): `manifest.json` `origin.taskId`
- *   names the task that built (or last revised) the extension, which is
- *   what lights the running dot while that task is active and what the
- *   record links back from;
+ * - the provenance stamp (`stampOrigin`, whose task `panelHolder` picks):
+ *   `manifest.json` `origin.taskId` names the task that built (or last
+ *   revised) the extension, which is what lights the running dot while
+ *   that task is active and what the record links back from;
  * - the commit at the end of a turn (`commitWorkspace`), under the app's
  *   identity with the crewmate's report as the message, only when the
  *   tree changed - the crewmate never has to commit and a turn that changed
@@ -159,8 +160,40 @@ export async function stampOrigin(
       : {};
   if (origin.taskId === taskId) return false;
   manifest.origin = { ...origin, taskId };
-  await writeFile(path, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  // A whole new file renamed over the old one: `writeFile` alone truncates
+  // before it writes, and a reader in that window - the compiler, or the
+  // turn's `git add` - takes an empty or partial manifest.
+  const temp = join(dir, `.manifest.json.${randomUUID()}.tmp`);
+  try {
+    await writeFile(temp, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+    await rename(temp, path);
+  } catch (error) {
+    await rm(temp, { force: true });
+    throw error;
+  }
   return true;
+}
+
+/**
+ * The live task a panel with uncommitted changes belongs to, from the task
+ * its stamp names (`stamped`). The host cannot see who saved a file, so a
+ * stamp naming a live task holds until that task's turn commits, and no
+ * other live task's stamp or turn takes the panel over. One no live task
+ * holds goes to the turn now ending (`ending`), else to the only live task,
+ * else to the only one whose turn is `underway`, since a crewmate writes
+ * during its own turn; with several underway it stays unclaimed (null) for
+ * a turn's end to take.
+ */
+export function panelHolder(
+  stamped: string | null,
+  live: readonly string[],
+  ending: string | null,
+  underway: (taskId: string) => boolean,
+): string | null {
+  if (stamped && live.includes(stamped)) return stamped;
+  if (ending) return ending;
+  const candidates = live.length === 1 ? live : live.filter(underway);
+  return candidates.length === 1 ? (candidates[0] ?? null) : null;
 }
 
 export async function readStamp(workspaceDir: string, extensionId: string): Promise<string | null> {
@@ -273,19 +306,30 @@ export type WorkspaceCommit = {
 const SUBJECT_WIDTH = 72;
 
 /**
- * Stages everything and commits under the app's identity when the index
- * differs from HEAD. The report's first sentence is the subject, kept when
- * the active naming runbook accepts it and otherwise put in the runbook's
- * form. The rest rides as the body, so the report stays whole in the history.
+ * Stages everything (or `only` those paths), less any `except` folder, and
+ * commits it under the app's identity when it differs from HEAD. The
+ * report's first sentence is the subject, kept when the active naming
+ * runbook accepts it and otherwise put in the runbook's form. The rest rides as the body, so the report stays whole in the history.
  */
 export async function commitWorkspace(
   workspaceDir: string,
   message: string,
-  options: { only?: string[]; namingRule?: NamingRule | null } = {},
+  options: { only?: string[]; except?: string[]; namingRule?: NamingRule | null } = {},
 ): Promise<WorkspaceCommit> {
-  const paths = options.only && options.only.length > 0 ? options.only : undefined;
+  const only = options.only && options.only.length > 0 ? options.only : ["."];
+  const except = (options.except ?? []).map((path) => `:(exclude)${path}`);
+  const paths =
+    (options.only && options.only.length > 0) || except.length > 0
+      ? [...only, ...except]
+      : undefined;
   await git(workspaceDir, ["add", "-A", "--", ...(paths ?? ["."])]);
-  const staged = await git(workspaceDir, ["diff", "--cached", "--name-only"]);
+  const staged = await git(workspaceDir, [
+    "diff",
+    "--cached",
+    "--name-only",
+    "--",
+    ...(paths ?? []),
+  ]);
   const changed = staged
     .split("\n")
     .map((line) => line.trim())

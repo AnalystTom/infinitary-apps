@@ -71,6 +71,7 @@ import {
   commitWorkspace,
   extensionSources,
   isPanelFolder,
+  panelHolder,
   readStamp,
   stampOrigin,
   workingTree,
@@ -361,7 +362,7 @@ export class PersonalExtensions {
   private events: PanelEvents | null = null;
   private disposed = false;
   private readonly log: (message: string) => void;
-  /** The live tasks whose edits every reconcile stamps (Step 4); usually one. */
+  /** The live tasks whose edits a reconcile stamps (Step 4, `holder`); usually one. */
   private readonly liveTasks = new Set<string>();
   /**
    * The working trees a crewmate put on the rails with `place_panel`
@@ -557,17 +558,33 @@ export class PersonalExtensions {
     return changedExtensionIds(this.options.workspaceDir).catch(() => []);
   }
 
+  /** The live task a panel with uncommitted changes belongs to (`panelHolder`). */
+  private async holder(id: string, ending: string | null): Promise<string | null> {
+    const stamped = await readStamp(this.options.workspaceDir, id);
+    return panelHolder(stamped, [...this.liveTasks], ending, (taskId) => {
+      const activity = this.options.tasks.get(taskId)?.activity;
+      return activity === "running" || activity === "starting";
+    });
+  }
+
   /**
    * The end of a live crewmate turn: stamp the task onto what it touched,
    * lint those extensions, commit the workspace with the report as the
-   * message, and reload. A workspace that did not change commits nothing.
+   * message, and reload. A panel another live task holds (`holder`) stays
+   * out of the commit and out of `touched`, for that task's own turn. A
+   * workspace that did not change commits nothing.
    * Two turns can end together - a captain's choice queued behind a turn
    * starts the next one while the last one's commit runs - so the commit
    * waits for any git write still going (`serialWrite`).
    */
   async commitTurn(taskId: string, message: string): Promise<LiveTurnCommit> {
     const { touched, findings, commit } = await this.serialWrite(async () => {
-      const touched = await this.touched();
+      const touched: string[] = [];
+      const others: string[] = [];
+      for (const id of await this.touched()) {
+        if ((await this.holder(id, taskId)) === taskId) touched.push(id);
+        else others.push(id);
+      }
       for (const id of touched) {
         await stampOrigin(this.options.workspaceDir, id, taskId).catch(() => false);
       }
@@ -576,6 +593,7 @@ export class PersonalExtensions {
         findings.push(...(await this.lintFindings(id)));
       }
       const commit = await commitWorkspace(this.options.workspaceDir, message, {
+        except: others,
         namingRule: this.options.namingRule?.() ?? null,
       });
       return { touched, findings, commit };
@@ -1039,12 +1057,17 @@ export class PersonalExtensions {
     // the manifest the load reads already names the task.
     const generation = this.generation;
     if (!this.enabled) return;
-    const touched = await this.touched();
-    for (const taskId of this.liveTasks) {
+    // In the write queue: a stamp landing while a turn's `git add` reads the
+    // manifest would commit whatever half of it was on disk.
+    const touched = await this.serialWrite(async () => {
+      const touched = await this.touched();
+      if (this.liveTasks.size === 0) return touched;
       for (const id of touched) {
-        await stampOrigin(this.options.workspaceDir, id, taskId).catch(() => false);
+        const holder = await this.holder(id, null);
+        if (holder) await stampOrigin(this.options.workspaceDir, id, holder).catch(() => false);
       }
-    }
+      return touched;
+    });
     if (!this.enabled || generation !== this.generation) return;
     const ids = await this.discover();
     // Built apart: what a crewmate is building, the rails take from its

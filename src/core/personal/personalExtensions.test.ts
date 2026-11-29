@@ -733,6 +733,69 @@ describe("PersonalExtensions live build loop (Step 4)", () => {
     }
   });
 
+  it("credits a panel only to the live task whose turn changed it, with a second task live", async () => {
+    // INF-7603's reported steps: a committed panel, two live tasks, task A
+    // revising the panel while task B works elsewhere, their turns ending
+    // in turn. Every reconcile stamped each live task in order (B last), and
+    // B's turn commit stamped B onto A's edits.
+    const h = await harness();
+    seedTask(h.tasks, { id: "t-a", title: "Task A revises the clock", status: "running" });
+    seedTask(h.tasks, { id: "t-b", title: "Task B works elsewhere", status: "idle" });
+    const manifestAt = (rev: string) =>
+      JSON.parse(
+        execFileSync("git", ["-C", h.workspaceDir, "show", `${rev}:clock/manifest.json`], {
+          encoding: "utf8",
+        }),
+      ) as { title?: string; origin?: { taskId?: string } };
+    const working = () =>
+      JSON.parse(readFileSync(join(h.workspaceDir, "clock/manifest.json"), "utf8")) as {
+        origin?: { taskId?: string };
+      };
+    const service = await PersonalExtensions.start({ ...h, watch: false });
+    try {
+      h.write("clock/manifest.json", `${JSON.stringify({ api: 2, title: "Clock" }, null, 2)}\n`);
+      h.write("clock/panel.tsx", PANEL);
+      h.write("clock/notes.txt", "start\n");
+      h.write("records/b.md", "");
+      commitAll(h.workspaceDir, "chore: add the clock panel");
+      service.beginLiveTask("t-a");
+      service.beginLiveTask("t-b");
+      h.write("clock/notes.txt", "start\nline 1\n");
+      await service.refresh();
+      expect(working().origin).toEqual({ taskId: "t-a" });
+
+      const first = await service.commitTurn("t-a", "Turn 1 by t-a.");
+      expect(first).toMatchObject({ committed: true, touched: ["clock"] });
+      expect(manifestAt("HEAD")).toEqual({ api: 2, title: "Clock", origin: { taskId: "t-a" } });
+
+      // A keeps revising while B's turn ends with work of its own outside the panel.
+      h.write("clock/notes.txt", "start\nline 1\nline 2\n");
+      h.write("records/b.md", "B's record\n");
+      await service.refresh();
+      expect(working().origin).toEqual({ taskId: "t-a" });
+      const second = await service.commitTurn("t-b", "Turn 2 by t-b.");
+      expect(second).toMatchObject({ committed: true, touched: [] });
+      expect(
+        execFileSync("git", ["-C", h.workspaceDir, "show", "--name-only", "--format=", "HEAD"], {
+          encoding: "utf8",
+        }).trim(),
+      ).toBe("records/b.md");
+      expect(manifestAt("HEAD").origin).toEqual({ taskId: "t-a" });
+      expect(await service.touched()).toEqual(["clock"]);
+
+      const third = await service.commitTurn("t-a", "Turn 3 by t-a.");
+      expect(third).toMatchObject({ committed: true, touched: ["clock"] });
+      expect(manifestAt("HEAD")).toEqual({ api: 2, title: "Clock", origin: { taskId: "t-a" } });
+      expect(
+        execFileSync("git", ["-C", h.workspaceDir, "show", "HEAD:clock/notes.txt"], {
+          encoding: "utf8",
+        }),
+      ).toBe("start\nline 1\nline 2\n");
+    } finally {
+      service.dispose();
+    }
+  });
+
   it("refuses a removal while a task is building the extension, and allows it once the task closed", async () => {
     const h = await harness();
     seedTask(h.tasks, { id: "t-b", title: "Build clock", status: "running" });

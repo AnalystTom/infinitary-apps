@@ -1,5 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { BUNDLED_NAMING } from "../../../tests/helpers/namingRunbook";
@@ -104,6 +113,40 @@ describe("liveWorkspace", () => {
     expect(await changedExtensionIds(dir)).toEqual([]);
     write("half/panel.tsx", "export default () => null;");
     expect(await changedExtensionIds(dir)).toEqual(["half"]);
+  });
+
+  it("never lets a reader see the manifest empty or partial while it is stamped", async () => {
+    // INF-7603: the stamp truncated manifest.json before writing it, and a
+    // turn's `git add` reading in that window committed it empty.
+    const dir = repo();
+    mkdirSync(join(dir, "clock"));
+    writeFileSync(join(dir, "clock", "panel.tsx"), "export default () => null;");
+    writeFileSync(
+      join(dir, "clock", "manifest.json"),
+      `${JSON.stringify({ api: 2, title: "Clock" }, null, 2)}\n`,
+    );
+    let stamping = true;
+    const torn: string[] = [];
+    let reads = 0;
+    const reader = (async () => {
+      while (stamping) {
+        const text = await readFile(join(dir, "clock", "manifest.json"), "utf8");
+        reads += 1;
+        try {
+          JSON.parse(text);
+        } catch {
+          torn.push(text);
+        }
+      }
+    })();
+    for (let n = 0; n < 400; n += 1) {
+      expect(await stampOrigin(dir, "clock", n % 2 === 0 ? "t-a" : "t-b")).toBe(true);
+    }
+    stamping = false;
+    await reader;
+    expect(reads).toBeGreaterThan(0);
+    expect(torn).toEqual([]);
+    expect(readdirSync(join(dir, "clock")).sort()).toEqual(["manifest.json", "panel.tsx"]);
   });
 
   it("stamps origin.taskId onto the manifest, creating one, leaving broken JSON alone, and is idempotent", async () => {

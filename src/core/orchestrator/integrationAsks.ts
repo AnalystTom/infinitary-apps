@@ -15,6 +15,7 @@ import type { CrewSupervisorOptions, FirstmateHooks } from "./crewSupervisorOpti
 import type { WriteAnswered } from "./deliveryWakes";
 import { readerApprovalCard, readerAskCall } from "./forgeApprovalCard";
 import type { WriteAskSent } from "./githubGateway";
+import { integrationAheadCard } from "./integrationAheadCard";
 import { integrationApprovalCard } from "./integrationApprovalCard";
 import type { TypedWake } from "./wakes";
 
@@ -63,6 +64,8 @@ export class IntegrationAsks {
             kept.id !== ask.id &&
             !kept.confirm &&
             kept.connection === ask.connection &&
+            // Rows asked ahead keep a yes and run nothing, so they never share a card with calls.
+            (kept.ahead === undefined) === (ask.ahead === undefined) &&
             kept.card !== undefined &&
             this.host.cards.get(kept.card) !== undefined,
         )?.card;
@@ -130,10 +133,13 @@ export class IntegrationAsks {
     // crewmate's card lists asks of one kind, each joining only its own.
     const integration = listed.filter((ask): ask is IntegrationAsk => ask.kind === "integration");
     const confirm = integration.length === 1 && integration[0]?.confirm !== undefined;
+    const ahead = integration.length > 0 && integration.every((ask) => ask.ahead !== undefined);
     this.host.cards.put(
       !confirm && (task.shape?.unsafe_data_reader === true || integration.length === 0)
         ? readerApprovalCard(listed, owner, options)
-        : integrationApprovalCard(integration, owner, options),
+        : ahead
+          ? integrationAheadCard(integration, owner, options)
+          : integrationApprovalCard(integration, owner, options),
       revise ? { revise: true } : {},
     );
   }
@@ -283,6 +289,8 @@ export function writeSentLine(sent: WriteAskSent): string {
       return `Sent ${sent.call} to ${sent.place} once, on the captain's click: it answered ${sent.outcome.status}.`;
     case "ran":
       return `Ran ${sent.call} on ${sent.place} once, on the captain's click.`;
+    case "allowed":
+      return `The captain allowed ${sent.call} on ${sent.place} for the rest of this task, asked ahead${sent.allowance ? `, for ${sent.allowance.words}` : ""}. Nothing ran.`;
     case "unknown":
       return `Sent ${sent.call} to ${sent.place} once, on the captain's click; what came of it is unknown (${sent.outcome.why}). It is never sent again.`;
     default:

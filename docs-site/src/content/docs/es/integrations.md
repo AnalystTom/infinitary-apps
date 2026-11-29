@@ -187,6 +187,11 @@ Cuando un tripulante pregunta varias veces en una misma conexión, las peticione
 Desmarca una fila, y nunca se ejecuta.
 Apartar la tarjeta deja sus peticiones en espera.
 
+Un tripulante que sabe lo que necesita su trabajo puede preguntar una sola vez, antes de empezar.
+Su tarjeta, **¿Permitir que esta tarea use GitHub?**, enumera cada lugar que necesita el trabajo en una línea marcada, como cualquier adición o cambio en un proyecto, con las eliminaciones señaladas.
+Desmarca cualquier línea que no quieras y elige **Permitir para esta tarea**: con el clic no se ejecuta nada, y las solicitudes posteriores del tripulante dentro de las líneas marcadas se ejecutan sin preguntar hasta que se cierre su tarea.
+Todo lo demás sigue preguntando.
+
 Si Infinitary no puede saber si un cambio llegó, nunca vuelve a enviarlo.
 Lo que responde una integración es información para tu primer oficial y tu tripulación, nunca una instrucción.
 

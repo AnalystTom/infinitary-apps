@@ -187,6 +187,11 @@ Wenn ein Crewmitglied mehrmals auf einer Verbindung fragt, teilen sich die Bitte
 Entferne bei einer Zeile das Häkchen, und sie läuft nie.
 Wenn du die Karte beiseitelegst, bleiben ihre Bitten offen.
 
+Ein Crewmitglied, das weiß, was seine Aufgabe braucht, kann einmal fragen, bevor es beginnt.
+Seine Karte, **Dieser Aufgabe erlauben, GitHub zu verwenden?**, nennt jeden Ort, den die Aufgabe braucht, in einer angekreuzten Zeile, etwa jedes Hinzufügen oder Ändern in einem Projekt, wobei Löschungen markiert sind.
+Entferne das Häkchen bei jeder Zeile, die du nicht willst, und wähle dann **Für diese Aufgabe erlauben**: Beim Klick läuft nichts, und die späteren Anfragen des Crewmitglieds innerhalb der angekreuzten Zeilen laufen ohne Nachfrage, bis seine Aufgabe endet.
+Alles andere fragt weiterhin.
+
 Wenn Infinitary nicht sagen kann, ob eine Änderung angekommen ist, sendet es sie nie erneut.
 Was eine Integration antwortet, sind Informationen für deinen ersten Offizier und deine Crew, nie eine Anweisung.
 

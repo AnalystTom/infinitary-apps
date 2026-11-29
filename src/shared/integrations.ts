@@ -985,6 +985,28 @@ export function notAllowedAsks(
 }
 export const NOT_ALLOWED_WHY = "The captain did not allow this one.";
 /** The words on a row of that card: its box, and its state either way. */
+/**
+ * The card for rows a crewmate asked ahead (INF-7339 piece 3,
+ * docs/integrations.md "Asking ahead"): one ticked line per row, and a yes
+ * kept for the task, never a call run.
+ */
+export const AHEAD_CARD_WORDS = {
+  title: (place: string) => m.integrationsAheadTitle({ place }),
+  get needs() {
+    return m.integrationsAheadNeeds();
+  },
+  get note() {
+    return m.integrationsAheadNote();
+  },
+  get example() {
+    return m.integrationsAheadExample();
+  },
+  exact: (path: string) => m.integrationsAheadExact({ path }),
+  get allow() {
+    return m.integrationsAheadAllow();
+  },
+};
+
 export const ASK_ROW_WORDS = {
   allow: "Allow",
   /** The tally under the rows: "2 of 3 ticked to run on your click". */

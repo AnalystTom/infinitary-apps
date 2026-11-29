@@ -114,6 +114,11 @@ export const CHANGE_RECOVERY: Partial<
     "it may already have run, or be kept as an ask",
     "Check your task with tasks and read what the action changes before calling it again.",
   ],
+  "inf:work:ask-integrations-ahead": [
+    "asking ahead for these integration calls",
+    "its rows may already wait on the app's approval card",
+    "Check your task's cards with tasks before asking ahead again.",
+  ],
 };
 
 /** The operation's reachable check, shared by crash and unanswered-request recovery. */

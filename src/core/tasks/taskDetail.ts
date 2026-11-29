@@ -99,7 +99,7 @@ export function taskDetailOf(
       kind: event.kind,
       // A receipt reads as the brief it served, not its stored references.
       text: event.kind === "briefed" ? tasks.servedBrief(event) : tasks.capture.eventReceipt(event),
-      data: event.data,
+      data: viewData(event.data),
       ref: event.ref,
       feed: event.feed,
     }));
@@ -154,7 +154,7 @@ export function taskDetailOf(
         actor: event.actor,
         kind: event.kind,
         text: tasks.capture.eventReceipt(event),
-        data: event.data,
+        data: viewData(event.data),
         ref: event.ref,
         feed: event.feed,
         from: {
@@ -425,4 +425,14 @@ function problemOf(events: readonly TaskEventView[]): string | null {
   const error = typeof last.data?.error === "string" ? last.data.error : last.text;
   const words = crewProblem(error, typedFailureOf(last.data ?? {}));
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
+}
+
+/**
+ * An event's data as a view reads it: a steer's kept picture copies stay in
+ * the core, which serves each picture through `inf:pictures:sent`.
+ */
+function viewData(data: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!data || !("pictures" in data)) return data;
+  const { pictures: _kept, ...rest } = data;
+  return rest;
 }

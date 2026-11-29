@@ -9,6 +9,7 @@ import {
   type ApiProject,
   type ForgeApi,
   type ForgeApiResponse,
+  fetchWithin,
   gatewayAnswerBytes,
   nextPagePath,
   parseApiRequest,
@@ -1171,18 +1172,23 @@ export class GitHubForge implements Forge {
     }
     let response: Response;
     try {
-      response = await this.fetcher(`${this.base}${path}`, {
-        method,
-        redirect: "manual",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/vnd.github+json",
-          "X-GitHub-Api-Version": API_VERSION,
-          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      response = await fetchWithin(
+        this.fetcher,
+        REQUEST_TIMEOUT_MS,
+        this.place,
+        `${this.base}${path}`,
+        {
+          method,
+          redirect: "manual",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": API_VERSION,
+            ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+          },
+          ...(body === undefined ? {} : { body }),
         },
-        ...(body === undefined ? {} : { body }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
+      );
       return await this.readAnswer(response);
     } catch (caught) {
       // A lost body is the same transport failure as lost headers. Definite
@@ -1267,7 +1273,7 @@ export class GitHubForge implements Forge {
     beforeSend?.();
     let response: Response;
     try {
-      response = await this.fetcher(url, {
+      response = await fetchWithin(this.fetcher, REQUEST_TIMEOUT_MS, this.place, url, {
         method,
         headers: {
           Authorization: `Bearer ${token}`,
@@ -1276,7 +1282,6 @@ export class GitHubForge implements Forge {
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : String(caught);

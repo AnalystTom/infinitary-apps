@@ -1676,6 +1676,12 @@ The key is the address, the `Accept` and API version headers, and a hash of the 
 It keeps nothing for a write, a ranged or unsigned read, a redirect, or an answer that is not JSON, and forgets the oldest answer past its byte bound (`KEPT_ANSWERS_MAX_BYTES`).
 The app builds a new client for each call, so the store lives in the home's forge wiring (`homeForges.ts`), one for the run.
 
+## Time limits
+
+Every request to where the project lives has a time limit that covers its whole answer, the body included: `fetchWithin` in `src/core/forge/api.ts`, which each provider's request path calls with its own limit (30 seconds for an API call or a download hop, 60 for an evidence upload, 30 minutes for a release file).
+At the limit the request fails as `transient` (the host did not finish answering), and so does a read of its body still under way; only then is the request aborted and its body cancelled.
+It races a timer rather than relying on the fetch signal alone, because a signal does not end a body read that nothing pulls, such as the conditional-read store's copy of an answer, which the store reads before the request answers.
+
 ## Failures are typed
 
 A forge throws `ForgeError` with a `failure`: `transient` (any 5xx or the host unreachable - `ChangeMerge.merge` retries these quietly), `sign-in` (a 401), `permission` (a 403, never retried; a spent hourly allowance, a 403 or 429 with no calls left, is a `ForgeAllowanceSpent` carrying the reset time, which the timed reads wait for), `not-found`, `refused` (a stale head, a default branch that moved on, branch protection), `unsupported`.

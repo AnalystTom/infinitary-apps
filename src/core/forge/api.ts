@@ -205,6 +205,94 @@ export async function gatewayAnswerBytes(response: Response): Promise<Uint8Array
   return bytes;
 }
 
+/** Statuses whose answer the Response constructor refuses a body for. */
+const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
+
+/**
+ * One request to where the project lives, headers and body, within `ms`
+ * (`docs/forge.md`, "Time limits"). At the limit the request rejects as a
+ * transient `ForgeError`, and so does any read of its body still under way;
+ * only then is the request aborted and its body cancelled.
+ *
+ * A timer race, not only the fetch signal: a signal does not end a body read
+ * that nothing pulls, such as a cache's copy of the stream (`tee`) whose
+ * cancel waits on the other copy, and a wrapped `fetcher` may read the body
+ * before it answers.
+ */
+export function fetchWithin(
+  fetcher: typeof fetch,
+  ms: number,
+  place: string,
+  input: string | URL,
+  init: RequestInit = {},
+): Promise<Response> {
+  const abort = new AbortController();
+  const signal = init.signal ? AbortSignal.any([init.signal, abort.signal]) : abort.signal;
+  const late = new ForgeError(
+    "transient",
+    `${place} did not finish answering within ${ms / 1000} seconds.`,
+  );
+  let body: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let inner: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let failHeaders: ((error: ForgeError) => void) | undefined;
+  const timer = setTimeout(() => {
+    failHeaders?.(late);
+    body?.error(late);
+    abort.abort(late);
+    inner?.cancel(late).catch(() => {});
+  }, ms);
+  // An answer whose body nobody reads keeps the timer only until the limit, never the process.
+  timer.unref?.();
+  const sent = fetcher(input, { ...init, signal });
+  // A request answered after its limit settles with nobody waiting.
+  sent.catch(() => {});
+  const headers = new Promise<never>((_, reject) => {
+    failHeaders = reject;
+  });
+  return Promise.race([sent, headers]).then(
+    (response) => {
+      failHeaders = undefined;
+      if (!response.body || NULL_BODY_STATUSES.has(response.status)) {
+        clearTimeout(timer);
+        return response;
+      }
+      const reader = response.body.getReader();
+      inner = reader;
+      const limited = new ReadableStream<Uint8Array>({
+        start(controller) {
+          body = controller;
+        },
+        async pull(controller) {
+          try {
+            const { done, value } = await reader.read();
+            if (done) {
+              clearTimeout(timer);
+              controller.close();
+            } else controller.enqueue(value);
+          } catch (caught) {
+            clearTimeout(timer);
+            throw caught;
+          }
+        },
+        cancel(reason) {
+          clearTimeout(timer);
+          // Never awaited: a copy's cancel can wait on a read that never comes.
+          reader.cancel(reason).catch(() => {});
+        },
+      });
+      return new Response(limited, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    },
+    (caught) => {
+      clearTimeout(timer);
+      throw caught;
+    },
+  );
+}
+
 /** An answer's one list, and the answer with only some of its items. */
 function listIn(
   answer: unknown,

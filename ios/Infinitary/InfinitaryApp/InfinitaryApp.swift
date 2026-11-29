@@ -340,25 +340,26 @@ struct PhoneView: View {
 
     // INF-589 item 11: out of reach is said once, by the reach line under the bar; no strip repeats it.
     private func connected(_ session: ReadOnlySession) -> some View {
-        PhoneWorkspace(session: session,
+        // The sample hands no computer this phone's notifications, so every push site reads none for it.
+        let pushes = session.isSample ? nil : model.pushes
+        return PhoneWorkspace(session: session,
             tasks: PhoneTasks(session: session), composer: MessageComposer(session: session))
             .environment(model.secrets)
             .environment(\.phoneOpenSettings) { place in settings = PhoneSettingsOpening(place: place) }
             .environment(\.phoneOpenComputer) { settings = PhoneSettingsOpening(place: nil, computer: true) }
             .environment(\.phoneOpenFilter) { filtering = true }
             .environment(\.phoneGlanceOpening, model.glanceOpening)
-            .environment(\.phonePushAsking, !session.isSample && model.pushes?.asking == true)
+            .environment(\.phonePushAsking, pushes?.asking == true)
             // The sample's made-up work never reaches the Home Screen widgets, which keep saying no computer is joined.
             .background { if !session.isSample { PhoneGlanceWatch(session: session, writer: model.glance) } }
             .environment(\.phoneLeaveSample) { model.leaveSample() }
             .id(session.mac.deviceID)
             // INF-589 item 12: a soft tap when the computer comes back after it was lost.
             .sensoryFeedback(.phone, trigger: session.returns)
-            // The sample hands no computer this phone's notifications, so it never asks for them.
-            .modifier(PhonePushAsk(pushes: session.isSample ? nil : model.pushes, computer: session.mac.name))
+            .modifier(PhonePushAsk(pushes: pushes, computer: session.mac.name))
             // INF-4794: a notification for a card that left the stage goes too, and one for a card seen anywhere.
             .onChange(of: session.cards.filter { !session.hasSeen($0) }.map(\.id)) {
-                guard !session.isSample, session.contact == "in-reach", let pushes = model.pushes else { return }
+                guard session.contact == "in-reach", let pushes else { return }
                 Task { await pushes.clear(stage: session.cards, seen: session.hasSeen, computer: session.mac.pin) }
             }
     }

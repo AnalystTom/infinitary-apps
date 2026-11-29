@@ -69,6 +69,20 @@ struct PhoneGlanceTests {
         return try JSONDecoder().decode(Fixture.self, from: JSONSerialization.data(withJSONObject: json))
     }
 
+    // INF-7417's live proof: Home keeps a card that ended until it is put aside, but the widget names only cards that
+    // still wait, and counts only those under "+N more".
+    @Test func anEndedCardIsLeftOut() throws {
+        let home = try fixture()
+        var stack = home.cards
+        let ended = try #require(stack.firstIndex { $0.id == "card-1" })
+        guard case .object(var fields) = stack[ended].value else { Issue.record("card-1 is not an object"); return }
+        fields["ending"] = .object(["how": .string("chose"), "label": .string("Apply"), "actionId": .string("apply")])
+        stack[ended] = try PhoneCard(.object(fields))
+        let record = PhoneGlance.of(computer: mac, board: home.board, stack: stack, at: Date(timeIntervalSince1970: 1), colors: nil)
+        #expect(record.cards.map(\.id) == ["card-5", "card-fm", "card-6", "card-7"])
+        #expect(record.open == 6)
+    }
+
     // The plan's working tasks are the most recently written first; the board's order breaks only a tie.
     @Test func theNewestWorkingTasksComeFirst() throws {
         let home = try fixture(changing: ["t-7": ["updatedAt": 1_793_984_400_000], "t-3": ["updatedAt": 1_793_984_390_000]])

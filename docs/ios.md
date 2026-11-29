@@ -953,6 +953,24 @@ Card and task titles show while the phone is unlocked and are marked private, so
 The gallery draws a sample card until the phone joins a computer.
 `PhoneGlanceTests` covers the record's shape and version, its limits, what it holds of a recorded board and in what order, which slot the widget draws, that the push slot keeps only newer facts of the computer shown, and the links; `PhonePushTests` covers the facts each push and withdrawal carries.
 
+## Shortcuts
+
+Infinitary offers three actions to Shortcuts, Siri and Spotlight as App Shortcuts (INF-7404's approved plan, piece 2; `InfinitaryApp/PhoneShortcuts.swift`): Message your first mate, Check what's waiting and Open a waiting card.
+None answers a card, merges or changes work; each declares `requiresLocalDeviceAuthentication`, so iOS asks for Face ID or the passcode before it runs on a locked phone (the captain's pick on INF-7404's plan, unlocked only).
+The actions reach the app's one `PhoneModel` as an App Intents dependency the app registers at launch, and `PhoneModel.shortcutSession()` starts the kept computer's connection when the app is not in front, keeping it through iOS's background time.
+
+- Message your first mate takes one text and runs without opening the app.
+  It sends over the phone's own pinned connection through the message box's send (`PhoneShortcut.send`, a `.converse` change), waiting up to 15 seconds (`PhoneShortcut.sendLimit`) for the computer to be in reach and to answer.
+  It says Sent only after the computer accepted; when the computer stays out of reach, or the send fails before it leaves, it says nothing was sent; when the answer is lost after the message left, or comes after the limit, it says the message may not have arrived and to check before sending again.
+  It never queues or retries.
+- Check what's waiting says how many tasks wait and work on the computer shown, names the waiting cards the record keeps and counts the rest, and shows the medium widget's view of those facts.
+  It tries the computer for up to 8 seconds (`PhoneShortcut.checkLimit`) until every first read has answered and no catch-up is being read (`ReadOnlySession.readsCurrent`), then writes the widget's record from those fresh facts and answers from them; otherwise it answers from the record, saying the computer is out of reach and the time its facts were true.
+- Open a waiting card opens Infinitary on the first waiting card in the record, or one picked from the record's cards, through the widget's card link (`PhoneGlanceLink.card`); with no card waiting it opens Home and says so.
+
+With no computer joined, each action says to open Infinitary and join a computer, as the widget does.
+The actions' fixed words are catalog messages, keyed by message name in the app's own `InfinitaryApp/<tag>.lproj/Localizable.strings`, and their phrases are keyed by the English phrase in `AppShortcuts.strings` (`docs/i18n.md`, "On the phone").
+`PhoneShortcutTests` covers what Check what's waiting says, live and from the record, and what each end of a send says; `PhoneShortcutSendTests` sends through the action's own send to the disposable real-core home and covers a send the computer accepts arriving once, a lost answer saying to check and never sending again, and a send while the computer is out of reach giving up at the limit with nothing arriving afterwards.
+
 ## Google in Settings
 
 Settings → Integrations has a Google row for the computer the phone controls, showing who is signed in, with Sign in and Sign out (INF-3454's phone part, the captain's choices where=settings and how=catch); the list's Integrations line names the signed-in account or says Not signed in.

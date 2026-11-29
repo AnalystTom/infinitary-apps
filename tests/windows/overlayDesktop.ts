@@ -422,34 +422,48 @@ export async function holdHotKey(
   };
 }
 
+/** What the firewall question's search saw: whether it answered, and the windows on the desktop. */
+export type FirewallQuestion = {
+  cancelled: boolean;
+  windows: { name: string; className: string; pid: number }[];
+};
+
 /**
  * Waits up to `seconds` for Windows Firewall's question about the app
  * ("Do you want to allow public and private networks to access this app?")
  * and answers Cancel through UI Automation, as a person would: a packaged
  * app listens for devices on the network (docs/devices.md), and the question
  * would sit over the window the journey clicks. The runner's account cannot
- * add a firewall rule instead, as that needs an administrator. Answers
- * whether the question came.
+ * add a firewall rule instead, as that needs an administrator. The question
+ * is found by what it holds - the app's name, Allow and Cancel - since its
+ * window's own name and class differ between Windows 11 builds.
  */
-export function cancelFirewallQuestion(seconds: number): boolean {
-  return ps<boolean>(
+export function cancelFirewallQuestion(appPid: number, seconds: number): FirewallQuestion {
+  return ps<FirewallQuestion>(
     `
     $ErrorActionPreference = 'Stop'
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
     $A = [System.Windows.Automation.AutomationElement]
+    $all = [System.Windows.Automation.TreeScope]::Descendants
     $named = { param($name) New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name) }
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $answered = $false
-    while (-not $answered -and $clock.Elapsed.TotalSeconds -lt [double]$env:WAIT_SECONDS) {
-      $question = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, (& $named 'Windows Security'))
-      if ($question -and $question.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (& $named 'Infinitary'))) {
-        $cancel = $question.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (& $named 'Cancel'))
-        if (-not $cancel) { throw 'Windows Firewall asked about the app, with no Cancel to press' }
+    do {
+      foreach ($top in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+        if ($top.Current.ProcessId -eq [int]$env:APP_PID) { continue }
+        $cancel = $top.FindFirst($all, (& $named 'Cancel'))
+        if (-not $cancel) { continue }
+        if (-not $top.FindFirst($all, (& $named 'Allow'))) { continue }
+        if (-not $top.FindFirst($all, (& $named 'Infinitary'))) { continue }
         $cancel.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         $answered = $true
-      } else { Start-Sleep -Milliseconds 250 }
-    }
-    $answered`,
-    { WAIT_SECONDS: String(seconds) },
+        break
+      }
+      if (-not $answered) { Start-Sleep -Milliseconds 500 }
+    } while (-not $answered -and $clock.Elapsed.TotalSeconds -lt [double]$env:WAIT_SECONDS)
+    $windows = @($A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
+      ForEach-Object { [pscustomobject]@{ name = $_.Current.Name; className = $_.Current.ClassName; pid = $_.Current.ProcessId } })
+    [pscustomobject]@{ cancelled = $answered; windows = $windows }`,
+    { WAIT_SECONDS: String(seconds), APP_PID: String(appPid) },
   );
 }

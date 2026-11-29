@@ -142,7 +142,8 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
     const { page } = app;
     expect((await page.evaluate(() => window.infinitary.app.healthcheck())).platform).toBe("win32");
     // The app starts listening for devices as it launches, and Windows asks about it once.
-    keep("firewall-question.json", JSON.stringify({ cancelled: cancelFirewallQuestion(30) }));
+    const atLaunch = cancelFirewallQuestion(appPid, 30);
+    keep("firewall-question-at-launch.json", JSON.stringify(atLaunch));
     const row = page.locator('[data-setting="keyboard-card-overlay"]');
     const toggle = row.getByRole("switch", { name: m.settingsKeyboardCardOverlay(), exact: true });
     const alert = row.getByRole("alert");
@@ -189,6 +190,12 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
         name: m.settingsKeyboardCardOverlayChangeLabel(),
         exact: true,
       });
+      // The question can come after the launch's wait, and the first real click goes under it.
+      if (!atLaunch.cancelled)
+        keep(
+          "firewall-question-at-click.json",
+          JSON.stringify(cancelFirewallQuestion(appPid, 10)),
+        );
       // A real click, so Windows puts the window in front and the keys that follow reach it.
       const at = await onScreen(window, change);
       clickAt(at.x, at.y);

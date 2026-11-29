@@ -11,7 +11,8 @@ The Google integration's sign-in, the keys and sign-ins of MCP servers a person 
 ## Threat model and the accepted boundary
 
 Ordinary shells remain unrestricted.
-Task and project context can organize discovery, requests and history, but cannot authenticate a requester or widen secret authority.
+Task and project context can organize discovery, requests and history, but cannot authenticate a requester.
+It widens secret authority in one place only: the task record's project and working copy decide which copies a saved Always allow covers ("A decision that follows the project"), so a same-user program in another copy of that project can run the same unchanged program, files and arguments.
 One task-sized grant exists, Allow for this task ("Allow for this task"): the person, on this computer and under fresh system confirmation, lets one program use exactly these secrets for one task, with any arguments or script.
 Its task is the app's own channel's word for who asked, never an authenticated identity, so a same-user program holding that task's channel file can use the allowance while it lasts; the person accepts that when they press it.
 It widens what that program may run, never which secrets or which program: the program's own path and content stay bound, while the script, its arguments and the files it reads are not checked.

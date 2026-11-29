@@ -2817,14 +2817,13 @@
 "secretsApprovalAlways" = "This exact run, from any task, until removed in Settings";
 "secretsApprovalAlwaysOn" = "This exact run on %1$@, from any task, until removed in Settings";
 "secretsApprovalAskedApp" = "Asked by Infinitary itself, not by a task.";
-"secretsApprovalAskedTask" = "Asked by the crewmate on this task, in its own words.";
+"secretsApprovalChanged" = "Something this request would use changed, so nothing ran. The crewmate can ask again.";
 "secretsApprovalChecked" = "Everything that was checked";
 "secretsApprovalComputer" = "On computer";
 "secretsApprovalConfirm" = "Each yes asks for your fingerprint or password.";
 "secretsApprovalConfirmAlways" = "Allow the exact Secrets use shown in Infinitary now and every time it is asked again.";
 "secretsApprovalConfirmOnce" = "Allow the exact Secrets use shown in Infinitary once.";
 "secretsApprovalConfirmTask" = "Allow the program shown in Infinitary to use these secrets for the rest of its task.";
-"secretsApprovalFolder" = "In folder";
 "secretsApprovalGoesIn" = "goes in as";
 "secretsApprovalGone" = "This request is no longer waiting. Check its current result in Secrets.";
 "secretsApprovalKeepMany" = "What receives them can keep them.";
@@ -2840,6 +2839,7 @@
 "secretsApprovalNotKept" = "This run was allowed, but the saved decision was not kept because your decisions changed while it ran. Nothing else changed.";
 "secretsApprovalOnce" = "This run";
 "secretsApprovalReason" = "Its reason";
+"secretsApprovalReasonCrewmate" = "Crewmate's reason";
 "secretsApprovalRequest" = "Request";
 "secretsApprovalRuns" = "Runs";
 "secretsApprovalSecret" = "Secret";

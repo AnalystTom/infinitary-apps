@@ -75,8 +75,7 @@ The card says exactly what would receive it:
 
 - **Secret**: each secret, and the name the program gets it under.
 - **Runs**: the exact command.
-- **In folder**: where it runs.
-- **Its reason**: the crewmate's reason, in its own words.
+- **Crewmate's reason**: the crewmate's reason, in its own words.
 
 **Everything that was checked** lists what Infinitary checked about the program, and what it could not check.
 Then choose:

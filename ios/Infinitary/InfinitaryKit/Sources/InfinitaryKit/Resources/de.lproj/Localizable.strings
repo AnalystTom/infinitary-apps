@@ -2817,14 +2817,13 @@
 "secretsApprovalAlways" = "Genau dieser Lauf, aus jeder Aufgabe, bis du ihn in den Einstellungen entfernst";
 "secretsApprovalAlwaysOn" = "Genau dieser Lauf auf %1$@, aus jeder Aufgabe, bis du ihn in den Einstellungen entfernst";
 "secretsApprovalAskedApp" = "Von Infinitary selbst erbeten, nicht von einer Aufgabe.";
-"secretsApprovalAskedTask" = "Vom Crewmitglied dieser Aufgabe erbeten, in seinen eigenen Worten.";
+"secretsApprovalChanged" = "Etwas, das diese Anfrage nutzen würde, hat sich geändert, deshalb lief nichts. Das Crewmitglied kann erneut fragen.";
 "secretsApprovalChecked" = "Alles, was überprüft wurde";
 "secretsApprovalComputer" = "Auf Computer";
 "secretsApprovalConfirm" = "Jedes Ja fragt nach deinem Fingerabdruck oder Passwort.";
 "secretsApprovalConfirmAlways" = "Die in Infinitary gezeigte genaue Nutzung der Geheimnisse jetzt und bei jeder erneuten Anfrage erlauben.";
 "secretsApprovalConfirmOnce" = "Die in Infinitary gezeigte genaue Nutzung der Geheimnisse einmal erlauben.";
 "secretsApprovalConfirmTask" = "Erlaube dem in Infinitary gezeigten Programm, diese Geheimnisse für den Rest seiner Aufgabe zu nutzen.";
-"secretsApprovalFolder" = "Im Ordner";
 "secretsApprovalGoesIn" = "geht hinein als";
 "secretsApprovalGone" = "Diese Anfrage wartet nicht mehr. Ihr aktuelles Ergebnis findest du in Geheimnisse.";
 "secretsApprovalKeepMany" = "Was sie empfängt, kann sie behalten.";
@@ -2840,6 +2839,7 @@
 "secretsApprovalNotKept" = "Dieser Lauf wurde erlaubt, aber die gespeicherte Entscheidung wurde nicht behalten, weil sich deine Entscheidungen während des Laufs geändert haben. Sonst hat sich nichts geändert.";
 "secretsApprovalOnce" = "Dieser Lauf";
 "secretsApprovalReason" = "Die Begründung";
+"secretsApprovalReasonCrewmate" = "Grund des Crewmitglieds";
 "secretsApprovalRequest" = "Anfrage";
 "secretsApprovalRuns" = "Führt aus";
 "secretsApprovalSecret" = "Geheimnis";

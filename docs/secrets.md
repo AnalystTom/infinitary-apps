@@ -149,7 +149,7 @@ The revision is derived when metadata is read, without changing existing records
 Metadata includes an environment label, which grants no authority.
 A record an earlier version sealed with project/computer discovery links keeps them inside its authenticated bytes: it still opens, its revision is unchanged, and the links are never read as metadata or written again.
 Replacing such a value writes the record without them.
-Removing or replacing a value invalidates prepared uses, including a reference removed and added again under the same displayed version.
+Removing or replacing a value invalidates the prepared uses of that secret, including a reference removed and added again under the same displayed version (`secretWrites`, each secret's own count of writes); another secret's write leaves them.
 Prepared uses compare the sealed-record revision before consumption and after opening each value; an authentic record substituted at the same version cannot change an already reviewed use.
 A prepared use keeps each secret's name, environment label, reference and version from the record it read, so a later replacement never renames what its approval shows.
 This binds an edit or use to its record; it does not turn the value files into a rollback-proof store.
@@ -199,7 +199,7 @@ A decision is saved only from an approval card: Always allow saves an Allow for 
 A Never or Ask an earlier version saved keeps applying and is listed with Remove, but nothing makes a new one.
 The exact-use card's title names the secrets and the program that receives them, such as "Give the App Store Connect key to python3?", and the task that asked stays in the line above the title; a service's use names the secrets and, in quotes, the task that asked.
 Its body is labelled rows, one fact each, at one width of at most 44rem (`secretApprovalBody` in `approvalCard.ts`, words in `SECRET_APPROVAL_CARD_WORDS`).
-The rows are Secret (each secret's name and the variable it goes in as), Runs (the command as a shell reads it, in single quotes and never with backslashes) and In folder for a program, or Sends to and Request for a service, then Its reason in quotes with who wrote it.
+The rows are Secret (each secret's name and the variable it goes in as), Runs (the command as a shell reads it, in single quotes and never with backslashes) for a program, with the working folder in the fold, or Sends to and Request for a service, then Crewmate's reason in quotes, or, when no task asked, Its reason with a line saying Infinitary itself asked (INF-7339's approved card).
 On a narrow card, 480 pixels and under, each label sits above its value.
 Every checked fact, reference and version folds under one disclosure, what is not checked among them, ending with the sentence that allowing approves no separate action.
 Last, just above the footer, one line beside each allow button's name says how far it reaches (the design skill's choice line, `inf-asks-buttons`): Only this time "This run", Allow for this task "python3 with this secret, running any script", and Always allow "This exact run, from any task, until removed in Settings"; then one muted line says what receives a secret can keep it and each yes asks for the person's fingerprint or password.
@@ -369,7 +369,7 @@ The skill holds the rules - never run a command that prints a value, never open 
 
 The approval card's answers are Only this time, Allow for this task (only on this computer, for a task's ask), Always allow (Allow for 10 minutes for an eligible read instead) and Not now, drawn as Not now, the lasting allow, Allow for this task, then Only this time, so the refusal stands apart from the allows.
 Always allow asks the system once for two proofs (`LocalApprovals.confirmEach`): one for the shown use and one for the next authority revision with an Allow rule naming that use's operation key for each of its secrets.
-The use starts first, because any saved revision ends a use still waiting on the older one; the rule is saved as soon as the program has started (`approve` with `until: "launched"`), while the confirmation is fresh, so a run of any length keeps its decision.
+The use starts first, because the new Allow meets this run and a saved decision that meets a waiting use ends it; the rule is saved as soon as the program has started (`approve` with `until: "launched"`), while the confirmation is fresh, so a run of any length keeps its decision.
 Because Never outranks Ask and Ask outranks Allow, every Ask rule on one of those secrets that covers the run is dropped: one naming the same operation, and one with no operation, which covered every run of that secret.
 If the decisions changed in between, the run stands and the rule is not saved, and Settings says so.
 The rule's note holds the run in words (`runWords`), and the page and its cards say a decision in one sentence (`decisionWords`), such as "Always give Website deployment to /bin/sh deploy.sh --staging."
@@ -390,7 +390,9 @@ A use the restart ended is told to the task its intent names, while that task is
 ### A waiting ask
 
 A task's ask waits for the captain: it ends when it is answered, withdrawn, a bound fact changes or its task closes, never after a lifetime of its own (`SecretRequests`, a `Kept` whose `expires` is null).
-Each confirmation still binds a fresh 300-second window from when it is asked (`SecretRequests.pending`), and the click re-checks every fact before the program starts, so an ask answered an hour later runs only if nothing it binds changed, and otherwise ends `invalidated`.
+Each confirmation still binds a fresh 300-second window from when it is asked (`SecretRequests.pending`), and the click re-checks every fact the use binds before anything is asked (`SecretRequests.recheck`) and again before the program starts, so an ask answered an hour later runs only if nothing it binds changed.
+A waiting use binds only its own facts (INF-7339's plan, piece 4, the captain's answer): its program and files, its secrets' exact records, and the saved decisions that meet its run, evaluated again at each check; another secret's write, such as a sign-in renewing its token, or a decision for another run leaves it waiting.
+One whose facts changed ends `invalidated` at the click without asking for a confirmation, and its card is withdrawn saying something it would use changed, so nothing ran.
 A phone's challenge is reused only while it is unspent and inside its own window; a phone that reads the use after that signs a fresh one.
 A use no task asked for, such as an app service's, keeps its 300-second end.
 A new ask from the same task for exactly the same secrets revises the waiting card in place (`UseCards` in `src/core/secrets/useCards.ts`): the new use takes the card's id, its body and passes replace the old ones, and the earlier ask ends `cancelled`, which its crewmate hears.
@@ -405,7 +407,8 @@ One press asks the system once (`ProtectedSecrets.confirmTaskUse`), for a proof 
 The allowance is held only in the protected owner's memory and binds the task, the program by real path and content, and each secret at its exact version and record.
 It ends when the task closes, the app restarts, a secret it covers is replaced or forgotten, Secrets is restored or started over, or the person presses End access on the secret's row.
 The use on the card runs as the exact run it showed; a later run of the same program with the same secrets from that task needs no card and runs the script where it is, so the files beside it load (`prepareRecipient`'s `inPlace`).
-Such a run still binds the program, interpreter and file arguments by digest, re-checks them before it starts and passes every saved rule first, so a Never or an Ask saved later still applies.
+Such a run binds the program and the interpreter by digest and re-checks them before it starts, and it passes every saved rule first, so a Never or an Ask saved later still applies.
+Its script and file arguments are read as they are when it starts: they run in place and are not re-checked, which is the any-script reach the person allowed.
 Each run under it goes to the history as allowed for its task (`forTask`), with no approval line, since the person confirmed it on the earlier card.
 
 ## Brokered uses and bounded reads
@@ -482,7 +485,7 @@ Its output stays private and is removed with its folder when the use ends; remov
 Opening private output files and rechecking the bound recipient finish before the owner's final synchronous authorization check, with no await between that check and process spawn.
 The operation key a rule names is the digest of these facts.
 Sibling files a script reads while it runs and programs the recipient starts are not bound, a recipient's own children may outlive it, and a program that cannot run from a copy cannot be served this way.
-A run under a task's allowance is the exception: its script and file arguments are digested and run where they are, so a script finds the files beside it ("Allow for this task").
+A run under a task's allowance is the exception: its script and file arguments run where they are, as they are when it starts, so a script finds the files beside it ("Allow for this task").
 
 On Windows the same rules hold, with four differences.
 A program (`.exe` or `.com`) runs where it is, because it needs the libraries beside it: it is bound by digest and hashed again right before it starts, and the card says so ("runs where it is and is checked again right before it starts") wherever it is read, by its path's drive letter, rather than claiming nothing the person runs can change it.
@@ -573,7 +576,7 @@ The same key offered again from a paired phone the home has not linked it to, su
 The card shows eight digits from SHA-256 of the offered key (`approvalCode`), which the phone computes from its own key and shows in its Settings; the captain compares them, and only Confirm and allow on this computer, with this computer's fresh confirmation, saves the device into the authority file at its next generation.
 The phone's own copy of that card says to do it on the computer.
 Settings → Secrets → Access, history & recovery → Approving devices also lists each enrolled device with its code and Stop approvals, which asks the same question on its row and the same system confirmation.
-A change of devices moves the authority revision, so a use already waiting under the earlier authority is invalidated rather than run.
+A change of devices moves the authority revision; a use already waiting stays, and each approval of it is checked against the devices saved at that moment, so a removed device can no longer approve it.
 A restore from a recovery backup keeps no enrolled device ("Recovery boundary"), so each phone sets up approvals again.
 
 On the phone (`ApprovalKey.swift`, `PhoneSecrets.swift`), the key lives in the Secure Enclave with `.privateKeyUsage` and `.userPresence`, on a device with a passcode, and never syncs or leaves it.

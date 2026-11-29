@@ -181,6 +181,20 @@ export function brokerCheckedFacts(
 }
 
 /**
+ * The rule a window adds to a use card to leave out the lines for allows it
+ * does not offer: the lasting ones where it allows one use, every one where
+ * it allows none. Each outranks the card's own `dl.inf-asks-buttons` rules
+ * (0,2,1 and 0,2,2), whatever order the window adds it in.
+ */
+export function secretAllowLinesHidden(offers: "once" | "none"): string {
+  const hidden =
+    offers === "once"
+      ? '.secret-request dl.inf-asks-buttons > [data-secret-allow="lasting"]'
+      : ".secret-request dl.inf-asks-buttons[aria-label]";
+  return `${hidden} { display:none; }`;
+}
+
+/**
  * App-authored presentation only (INF-1690's plan, piece 2; INF-4087's rows;
  * INF-7339's answer-in-footer shape): one labelled row per fact - each secret
  * and the variable it goes in as, what runs and where or what is sent and to
@@ -223,7 +237,6 @@ export function secretApprovalBody(
   const what =
     run.kind === "program"
       ? row(words.runs, `<code class="secret-request-cmd">${text(runWords(run))}</code>`) +
-        row(words.in, `<code>${text(run.cwd)}</code>`) +
         (run.computer ? row(words.on, `<b>${text(run.computer)}</b>`) : "")
       : row(words.sends, `<code class="secret-request-cmd">${text(run.destination)}</code>`) +
         row(words.request, text(run.operation));
@@ -288,7 +301,7 @@ export function secretApprovalBody(
     <dl aria-label="${text(words.listRequest)}">
       ${row(many ? words.secrets : words.secret, secrets)}
       ${what}
-      ${row(words.reason, `“${text(use.reason)}”<small>${text(words.asked(ask.task))}</small>`, true)}
+      ${row(words.reason(ask.task), `“${text(use.reason)}”${ask.task ? "" : `<small>${text(words.askedApp)}</small>`}`, true)}
     </dl>
     <details><summary>${text(words.checked)}</summary>
       <dl class="secret-request-deep" aria-label="${text(words.listChecked)}">${checked}</dl>

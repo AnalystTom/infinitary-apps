@@ -82,15 +82,14 @@ function outsideDetails(body: string): string {
 }
 
 describe("the approval card that asks the person's question", () => {
-  it("says which secrets go in as what, what runs where, and why, one row each", () => {
+  it("says which secrets go in as what, what runs and the crewmate's reason, one row each", () => {
     const body = secretApprovalBody(request, ask, request.secrets);
     const words = SECRET_APPROVAL_CARD_WORDS;
     const open = rows(body, SECRET_APPROVAL_CARD_WORDS.listRequest);
     expect(open.map(([label]) => label)).toEqual([
       words.secrets,
       words.runs,
-      words.in,
-      words.reason,
+      words.reason("Deploy the site"),
     ]);
     const named = region(body, SECRET_APPROVAL_CARD_WORDS.listSecrets);
     expect(DomUtils.getElementsByTagName("li", named, true).map(DomUtils.textContent)).toEqual([
@@ -100,8 +99,8 @@ describe("the approval card that asks the person's question", () => {
     // The captain's review answer: "The program's checked location, so a
     // look-alike script is visible", never the requester's own word for it.
     expect(open[1]?.[1]).toBe("/workspace/website/sh check-website.sh --both");
-    expect(open[2]?.[1]).toBe("/workspace/website");
-    expect(open[3]?.[1]).toBe(`“${request.reason}”${words.asked("Deploy the site")}`);
+    // INF-7339's approved card: the folder sits in the fold, and no line explains who wrote the reason.
+    expect(open[2]?.[1]).toBe(`“${request.reason}”`);
     // The title names the task, so the open body does not repeat it.
     expect(outsideDetails(body)).not.toContain("Deploy the site");
     expect(words.title("the Website deployment secret", ask.task)).toBe(
@@ -150,7 +149,7 @@ describe("the approval card that asks the person's question", () => {
       ],
     };
     const body = secretApprovalBody(three, { ...ask, task: null }, three.secrets);
-    expect(outsideDetails(body)).toContain(SECRET_APPROVAL_CARD_WORDS.asked(null));
+    expect(outsideDetails(body)).toContain(SECRET_APPROVAL_CARD_WORDS.askedApp);
     const listed = region(body, SECRET_APPROVAL_CARD_WORDS.listSecrets);
     const names = DomUtils.findAll((node) => "data-secret-name" in node.attribs, [listed]);
     expect(names.map(DomUtils.textContent)).toEqual([
@@ -207,7 +206,7 @@ describe("the approval card that asks the person's question", () => {
       words.secret,
       words.sends,
       words.request,
-      words.reason,
+      words.reason(service.task),
     ]);
     expect(outsideDetails(readBody)).toContain(
       service.run.kind === "service" ? service.run.destination : "",

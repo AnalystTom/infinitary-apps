@@ -1,5 +1,5 @@
 ---
-source: e8395f53fa4f5cbc
+source: 478a4236f64ce1cd
 title: Geheimnisse
 description: Bewahre die Passwörter und Schlüssel auf, die deine Crew braucht, erlaube jede Nutzung auf einer Karte und sieh, was sie genutzt hat.
 ---
@@ -76,8 +76,7 @@ Die Karte sagt genau, was es erhalten würde:
 
 - **Geheimnis**: jedes Geheimnis und der Name, unter dem das Programm es bekommt.
 - **Führt aus**: der genaue Befehl.
-- **Im Ordner**: wo er läuft.
-- **Die Begründung**: der Grund des Crewmitglieds, in seinen eigenen Worten.
+- **Grund des Crewmitglieds**: der Grund des Crewmitglieds, in seinen eigenen Worten.
 
 **Alles, was überprüft wurde** listet auf, was Infinitary am Programm überprüft hat und was es nicht überprüfen konnte.
 Wähl dann:

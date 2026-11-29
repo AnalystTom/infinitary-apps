@@ -2817,14 +2817,13 @@
 "secretsApprovalAlways" = "Esta ejecución exacta, desde cualquier tarea, hasta que la quites en Configuración";
 "secretsApprovalAlwaysOn" = "Esta ejecución exacta en %1$@, desde cualquier tarea, hasta que la quites en Configuración";
 "secretsApprovalAskedApp" = "Lo pidió el propio Infinitary, no una tarea.";
-"secretsApprovalAskedTask" = "Lo pidió el tripulante de esta tarea, con sus propias palabras.";
+"secretsApprovalChanged" = "Algo que esta solicitud usaría cambió, así que no se ejecutó nada. El tripulante puede volver a pedirlo.";
 "secretsApprovalChecked" = "Todo lo que se comprobó";
 "secretsApprovalComputer" = "En la computadora";
 "secretsApprovalConfirm" = "Cada sí pide tu huella digital o tu contraseña.";
 "secretsApprovalConfirmAlways" = "Permitir el uso exacto de Secretos que muestra Infinitary ahora y cada vez que se vuelva a pedir.";
 "secretsApprovalConfirmOnce" = "Permitir una vez el uso exacto de Secretos que muestra Infinitary.";
 "secretsApprovalConfirmTask" = "Permite que el programa que muestra Infinitary use estos secretos durante el resto de su tarea.";
-"secretsApprovalFolder" = "En la carpeta";
 "secretsApprovalGoesIn" = "entra como";
 "secretsApprovalGone" = "Esta solicitud ya no está esperando. Consulta su resultado actual en Secretos.";
 "secretsApprovalKeepMany" = "Lo que los recibe puede quedárselos.";
@@ -2840,6 +2839,7 @@
 "secretsApprovalNotKept" = "Esta ejecución se permitió, pero la decisión guardada no se conservó porque tus decisiones cambiaron mientras se ejecutaba. Nada más cambió.";
 "secretsApprovalOnce" = "Esta ejecución";
 "secretsApprovalReason" = "Su motivo";
+"secretsApprovalReasonCrewmate" = "Motivo del tripulante";
 "secretsApprovalRequest" = "Solicitud";
 "secretsApprovalRuns" = "Ejecuta";
 "secretsApprovalSecret" = "Secreto";

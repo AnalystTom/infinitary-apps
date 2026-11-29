@@ -197,6 +197,8 @@ export class ProtectedSecrets implements SecretsBackend {
   private readonly taskUses: TaskUses;
   private readEpoch = 0;
   private materialEpoch = 0;
+  /** Each secret's own count of writes and removals, so a use bound to it sees one at once, even one that reuses a version. */
+  private readonly secretWrites = new Map<string, number>();
   private mutation: Promise<unknown> = Promise.resolve();
   private recovering = false;
   private retired = false;
@@ -320,7 +322,6 @@ export class ProtectedSecrets implements SecretsBackend {
   ): Promise<PreparedUse | undefined> {
     if (this.recovering || this.retired) return undefined;
     const ready = this.ready;
-    const epoch = this.materialEpoch;
     if (!ready || !input.cwd || !(await this.custodyCurrent())) return undefined;
     const entries = await this.crewEntries(ready, input.env);
     if (!entries) return undefined;
@@ -347,7 +348,7 @@ export class ProtectedSecrets implements SecretsBackend {
     let recipient = await recipientFor(holds);
     let allowance: TaskUse | undefined;
     if (holds && recipient && !("refused" in recipient)) {
-      allowance = this.allowanceFor(ready, asker, entries, recipient, epoch);
+      allowance = this.allowanceFor(ready, asker, entries, recipient);
       if (!allowance) {
         await recipient.dispose().catch(() => undefined);
         recipient = await recipientFor(false);
@@ -359,7 +360,6 @@ export class ProtectedSecrets implements SecretsBackend {
     }
     return this.offerUse(
       ready,
-      epoch,
       request,
       input,
       entries,
@@ -383,7 +383,6 @@ export class ProtectedSecrets implements SecretsBackend {
     asker: UseAsker | undefined,
     entries: VaultEntry[],
     recipient: PreparedRecipient,
-    epoch: number,
   ): TaskUse | undefined {
     if (!asker) return undefined;
     const saved = ready.authority.evaluate(
@@ -396,7 +395,6 @@ export class ProtectedSecrets implements SecretsBackend {
       asker.task,
       { path: program.path, sha256: program.sha256 },
       entries.map(({ ref, version, revision }) => ({ ref, version, revision })),
-      epoch,
     );
   }
 
@@ -416,7 +414,6 @@ export class ProtectedSecrets implements SecretsBackend {
   ): Promise<PreparedUse | undefined> {
     if (this.recovering || this.retired) return undefined;
     const ready = this.ready;
-    const epoch = this.materialEpoch;
     const input = elsewhereInjection(use);
     if (!ready || !input || !(await this.custodyCurrent())) return undefined;
     const entries = await this.crewEntries(ready, input.env);
@@ -431,7 +428,7 @@ export class ProtectedSecrets implements SecretsBackend {
         authorized() ? use.hand(request, values, authorized, launched) : "changed",
       dispose: async () => {},
     };
-    return this.offerUse(ready, epoch, request, input, entries, recipient, {}, use.computer);
+    return this.offerUse(ready, request, input, entries, recipient, {}, use.computer);
   }
 
   /** Every secret a crew request names, each one the crew may use; nothing when any is not. */
@@ -455,7 +452,6 @@ export class ProtectedSecrets implements SecretsBackend {
    */
   private async offerUse(
     ready: Ready,
-    epoch: number,
     request: string,
     input: Injection,
     entries: VaultEntry[],
@@ -532,9 +528,21 @@ export class ProtectedSecrets implements SecretsBackend {
       recorded = true;
       await ready.journal.append({ kind: "ended", request, state }).catch(() => {});
     };
-    // A run under a task allowance stops if that allowance ended before it started.
+    // A waiting use is bound to its own facts only (INF-7339's plan, piece 4,
+    // the captain's answer): its secrets' records, checked in `current`, and
+    // the saved decisions that meet this run, evaluated again here, so another
+    // secret's write or a rule for another run leaves it waiting. A restore or
+    // start-over retires this owner. A run under a task allowance stops if that
+    // allowance ended before it started.
+    const decided = canonical(saved);
+    const writes = () => refs.map((ref) => this.secretWrites.get(ref) ?? 0).join();
+    const written = writes();
     const authorized = () =>
-      this.authorizationCurrent(epoch, authority.revision) &&
+      !this.recovering &&
+      !this.retired &&
+      this.ready === ready &&
+      writes() === written &&
+      canonical(ready.authority.evaluate(refs, recipient.operation)) === decided &&
       (!covered || this.taskUses.has(covered.id));
     const current = async (): Promise<boolean> => {
       if (!(await this.custodyCurrent()) || !authorized()) return false;
@@ -830,7 +838,6 @@ export class ProtectedSecrets implements SecretsBackend {
     const ready = this.ready;
     if (!ready) return false;
     const epoch = this.readEpoch;
-    const material = this.materialEpoch;
     let device: string | undefined;
     const broker = this.brokered.get(request);
     const shortRead =
@@ -876,12 +883,11 @@ export class ProtectedSecrets implements SecretsBackend {
     if (forTask && script?.forTask) {
       const program = script.facts.interpreter ?? script.facts.executable;
       const versions = await this.boundSecrets(ready, script.secrets);
-      if (!versions || material !== this.materialEpoch) return false;
+      if (!versions || this.recovering || this.retired) return false;
       this.taskUses.grant({
         task: script.forTask,
         program: { path: program.path, sha256: program.sha256 },
         secrets: versions,
-        epoch: material,
       });
     }
     return true;
@@ -921,7 +927,7 @@ export class ProtectedSecrets implements SecretsBackend {
 
   /** The task allowances held now, for Settings; volatile like bounded reads. */
   taskAllowances(): TaskUse[] {
-    return this.taskUses.list().filter((kept) => kept.epoch === this.materialEpoch);
+    return this.taskUses.list();
   }
 
   /** Ends one task allowance by its id, or every allowance one task holds. */
@@ -1031,7 +1037,7 @@ export class ProtectedSecrets implements SecretsBackend {
   }
 
   /**
-   * One confirmation for "Always allow this": a proof for this exact use and a
+   * One confirmation for Always allow: a proof for this exact use and a
    * proof for the exact next authority that saves it, each spent once by its
    * own owner (`approve`, then `saveAuthority`).
    */
@@ -1227,8 +1233,10 @@ export class ProtectedSecrets implements SecretsBackend {
         return undefined;
       // Invalidate already-prepared uses even if a remove/add would reuse a version number.
       this.materialEpoch += 1;
+      this.secretWrites.set(ref, (this.secretWrites.get(ref) ?? 0) + 1);
       this.endReadAccess();
-      this.taskUses.end();
+      // Only the allowances naming this secret end; another secret's write, such as a sign-in renewing its token, leaves them.
+      this.taskUses.end({ ref });
       return this.ready?.vault.put(ref, label, value, options);
     });
   }
@@ -1247,8 +1255,9 @@ export class ProtectedSecrets implements SecretsBackend {
       )
         return false;
       this.materialEpoch += 1;
+      this.secretWrites.set(ref, (this.secretWrites.get(ref) ?? 0) + 1);
       this.endReadAccess();
-      this.taskUses.end();
+      this.taskUses.end({ ref });
       await this.ready?.vault.remove(ref);
       return true;
     });

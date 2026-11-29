@@ -1,11 +1,12 @@
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Card } from "@shared/cards";
-import { SECRETS_WORDS } from "@shared/secrets";
+import { SECRET_APPROVAL_CARD_WORDS, SECRETS_WORDS } from "@shared/secrets";
 import { describe, expect, it, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ProtectedSecrets } from "./protected";
+import type { RecoveryFiles } from "./recoveryArchive";
 import { SECRET_REQUEST_LIFETIME_MS } from "./requests";
 import { SecretsSettings } from "./settings";
 
@@ -29,11 +30,23 @@ function fixture() {
   const dir = scratchDir("secrets-for-task-");
   const cards: Raised[] = [];
   const withdrawn: string[] = [];
+  const reasons = new Map<string, string | undefined>();
   const closed: string[] = [];
   let now = 1000;
   let confirms = 0;
+  let backup: RecoveryFiles | undefined;
   const make = () =>
     new SecretsSettings({
+      recovery: {
+        chooseSave: async () => async (files) => {
+          backup = { archive: Buffer.from(files.archive), key: Buffer.from(files.key) };
+          return "saved";
+        },
+        chooseRestore: async () => {
+          if (!backup) throw new Error("No fixture archive.");
+          return { archive: Buffer.from(backup.archive), key: Buffer.from(backup.key) };
+        },
+      },
       open: (initialize) =>
         ProtectedSecrets.open({
           dir,
@@ -52,8 +65,9 @@ function fixture() {
       raise: (card) => {
         cards.push(card);
       },
-      withdraw: (id) => {
+      withdraw: (id, reason) => {
         withdrawn.push(id);
+        reasons.set(id, reason);
       },
       changed: () => {},
       taskOpen: (task) => !closed.includes(task),
@@ -90,6 +104,7 @@ function fixture() {
     },
     cards,
     withdrawn,
+    reasons,
     closed,
     put,
     click,
@@ -152,7 +167,7 @@ describe("a Secrets ask that waits for the captain", () => {
     expect(await f.state(asked.request)).toBe("completed");
   });
 
-  it("runs nothing when the secret it would get was replaced while it waited", async () => {
+  it("runs nothing when the secret it would get was replaced while it waited, and the card says so", async () => {
     const f = fixture();
     const saved = await f.put("release-key");
     const w = await work();
@@ -162,8 +177,39 @@ describe("a Secrets ask that waits for the captain", () => {
     const entry = saved.entries.find((one) => one.ref === "release-key");
     await f.put("release-key", entry?.version, entry?.revision);
     await f.click(SECRETS_WORDS.once, card);
-    await vi.waitFor(async () => expect(await f.state(asked.request)).toBe("invalidated"));
+    expect(await f.state(asked.request)).toBe("invalidated");
+    // No fingerprint or password is asked for a run that cannot start.
+    expect(f.confirms()).toBe(0);
+    expect(f.reasons.get(card?.id ?? "")).toBe(SECRET_APPROVAL_CARD_WORDS.changed);
     expect(await w.ran()).toEqual([""]);
+  });
+
+  it("still runs after another secret is written or a decision for another secret is saved while it waited", async () => {
+    const f = fixture();
+    await f.put("release-key");
+    const w = await work();
+    const asked = await run(f, w, "upload", ["/bin/sh", w.script("upload.sh"), "--beta"]);
+    const card = f.cards.at(-1);
+    f.advance(SECRET_REQUEST_LIFETIME_MS * 4);
+    // A sign-in renewing its token writes a secret of its own; the captain saves a rule for another one.
+    await f.put("other-key");
+    const owner = await f.settings.ready();
+    if (!owner) throw new Error("Secrets did not open.");
+    const proposal = owner.protected.proposeAuthority({
+      rules: [{ id: "never-other", effect: "never", secret: "other-key" }],
+      devices: owner.protected.authority()?.devices ?? [],
+    });
+    if (!proposal) throw new Error("No proposal.");
+    const proof = await owner.protected.confirmAuthority(
+      proposal.digest,
+      SECRET_REQUEST_LIFETIME_MS * 10,
+      "Save the Never rule",
+    );
+    expect(await owner.protected.saveAuthority(proposal.authority, proof)).toBe("stored");
+    await f.click(SECRETS_WORDS.once, card);
+    await f.settled(asked.request);
+    expect(await f.state(asked.request)).toBe("completed");
+    expect(await w.ran()).toEqual(["--beta"]);
   });
 
   it("a new ask from the same task for the same secret revises the waiting card in place", async () => {
@@ -186,6 +232,20 @@ describe("a Secrets ask that waits for the captain", () => {
     );
     await f.settled(second.request);
     expect(await w.ran()).toEqual(["--final"]);
+  });
+
+  it("a card revised in place leaves when a recovery restore replaces protected storage", async () => {
+    const f = fixture();
+    await f.put("release-key");
+    await f.settings.action({ kind: "backup-recovery" });
+    const w = await work();
+    await run(f, w, "upload-1", ["/bin/sh", w.script("upload.sh"), "--beta"]);
+    const card = f.cards.at(-1)?.id;
+    await run(f, w, "upload-2", ["/bin/sh", w.script("upload.sh"), "--final"]);
+    expect(f.cards.at(-1)?.id).toBe(card);
+    // The restore ends every waiting use first (`pauseForRecovery`), and that end takes the card down.
+    await f.settings.action({ kind: "restore-recovery" });
+    expect(f.withdrawn).toContain(card);
   });
 });
 
@@ -264,6 +324,21 @@ describe("Allow for this task", () => {
     const [kept] = (await f.settings.view()).allowances ?? [];
     await f.settings.action({ kind: "end-allowance", id: kept?.id ?? "" });
     await asks("after-end");
+  });
+
+  it("lasts when another secret is written, such as a sign-in renewing its token", async () => {
+    const f = fixture();
+    await f.put("release-key");
+    const w = await work();
+    const first = await run(f, w, "upload", ["/bin/sh", w.script("upload.sh")]);
+    await f.click(SECRETS_WORDS.task);
+    await f.settled(first.request);
+    await f.put("other-key");
+    const cards = f.cards.length;
+    const again = await run(f, w, "check", ["/bin/sh", w.script("check.sh")]);
+    await f.settled(again.request);
+    expect(await f.state(again.request)).toBe("completed");
+    expect(f.cards).toHaveLength(cards);
   });
 
   it("a closed task's waiting ask ends with it", async () => {

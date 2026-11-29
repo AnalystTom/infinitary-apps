@@ -2817,14 +2817,13 @@
 "secretsApprovalAlways" = "この実行そのもの。どのタスクからでも、設定で削除するまで";
 "secretsApprovalAlwaysOn" = "%1$@ でのこの実行そのもの。どのタスクからでも、設定で削除するまで";
 "secretsApprovalAskedApp" = "タスクではなく、Infinitary 自身が頼んでいます。";
-"secretsApprovalAskedTask" = "このタスクの乗組員が、自分の言葉で頼んでいます。";
+"secretsApprovalChanged" = "このリクエストが使うものが変わったため、何も実行されませんでした。乗組員はもう一度依頼できます。";
 "secretsApprovalChecked" = "確認したことすべて";
 "secretsApprovalComputer" = "コンピューター";
 "secretsApprovalConfirm" = "どの許可も、指紋かパスワードを求めます。";
 "secretsApprovalConfirmAlways" = "Infinitary に表示されたシークレットの使い方を、今回と、今後同じ依頼が来るたびに許可します。";
 "secretsApprovalConfirmOnce" = "Infinitary に表示されたシークレットの使い方を、そのまま1回だけ許可します。";
 "secretsApprovalConfirmTask" = "Infinitary に表示されたプログラムに、このタスクが終わるまでこれらのシークレットの使用を許可します。";
-"secretsApprovalFolder" = "フォルダー";
 "secretsApprovalGoesIn" = "渡し先";
 "secretsApprovalGone" = "このリクエストはもう待機していません。現在の結果はシークレットで確認してください。";
 "secretsApprovalKeepMany" = "受け取った側はそれらを保持できます。";
@@ -2840,6 +2839,7 @@
 "secretsApprovalNotKept" = "この実行は許可されましたが、実行中に判断が変わったため、保存された判断は残しませんでした。ほかは何も変わっていません。";
 "secretsApprovalOnce" = "今回の実行";
 "secretsApprovalReason" = "理由";
+"secretsApprovalReasonCrewmate" = "乗組員の理由";
 "secretsApprovalRequest" = "リクエスト";
 "secretsApprovalRuns" = "実行";
 "secretsApprovalSecret" = "シークレット";

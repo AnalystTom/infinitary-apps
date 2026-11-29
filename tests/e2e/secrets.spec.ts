@@ -244,7 +244,13 @@ test("secure entry and an exact command meet at the app's trusted approval", asy
       `${LABEL} ${SECRET_APPROVAL_CARD_WORDS.goesIn} SERVICE_TOKEN`,
     );
     await expect(open(SECRET_APPROVAL_CARD_WORDS.runs)).toHaveText(`${shPath} check.sh`);
-    await expect(open(SECRET_APPROVAL_CARD_WORDS.in)).toHaveText(cwd);
+    // INF-7339's plan, piece 4: the folder left the open rows, and the reason is the crewmate's.
+    await expect(body.locator('dl[aria-label="The request"] > div > dt')).toHaveText([
+      SECRET_APPROVAL_CARD_WORDS.secret,
+      SECRET_APPROVAL_CARD_WORDS.runs,
+      SECRET_APPROVAL_CARD_WORDS.reason(USING_TASK.title),
+    ]);
+    await expect(open(SECRET_APPROVAL_CARD_WORDS.reason(USING_TASK.title))).toContainText(REASON);
     // Answer 5: Don't allow stands apart, left of the two allows.
     const left = async (name: string) =>
       (await card.getByRole("button", { name, exact: true }).boundingBox())?.x ?? Number.NaN;
@@ -1032,7 +1038,8 @@ printf '%s' "$SERVICE_TOKEN"
       },
     );
     await askFirstmate(page, PROTECTED_USE_PROMPT);
-    // INF-1690's card names the secret and the task that asked, and says who asks.
+    // INF-1690's card names the secret and the task that asked, and says who asks:
+    // since INF-7339's plan, piece 4, the reason's label names the crewmate.
     const title = approvalTitle(
       [{ ref: REFERENCE, label: LABEL, environment: "Disposable" }],
       PROTECTED_USE_TITLE,
@@ -1040,7 +1047,7 @@ printf '%s' "$SERVICE_TOKEN"
     const approval = shownCard(page, title);
     await expect(approval).toBeVisible();
     await expect(cardBody(page, title).locator("body")).toContainText(
-      SECRET_APPROVAL_CARD_WORDS.asked(PROTECTED_USE_TITLE),
+      SECRET_APPROVAL_CARD_WORDS.reason(PROTECTED_USE_TITLE),
     );
     await pressKey(
       approval.getByRole("button", { name: SECRETS_WORDS.once, exact: true }),

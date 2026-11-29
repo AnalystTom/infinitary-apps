@@ -2817,14 +2817,13 @@
 "secretsApprovalAlways" = "完全相同的这次运行，来自任何任务，直到在设置中移除";
 "secretsApprovalAlwaysOn" = "%1$@ 上完全相同的这次运行，来自任何任务，直到在设置中移除";
 "secretsApprovalAskedApp" = "由 Infinitary 自己提出，而不是某个任务。";
-"secretsApprovalAskedTask" = "由这个任务的船员用自己的话提出。";
+"secretsApprovalChanged" = "此请求要用到的内容已更改，因此没有运行任何内容。船员可以再次请求。";
 "secretsApprovalChecked" = "检查过的全部内容";
 "secretsApprovalComputer" = "所在电脑";
 "secretsApprovalConfirm" = "每次允许都会要求你的指纹或密码。";
 "secretsApprovalConfirmAlways" = "允许 Infinitary 中显示的这次机密使用，现在以及之后每次再被请求时。";
 "secretsApprovalConfirmOnce" = "允许一次 Infinitary 中显示的这次机密使用。";
 "secretsApprovalConfirmTask" = "允许 Infinitary 中显示的程序在其任务剩余期间使用这些机密。";
-"secretsApprovalFolder" = "所在文件夹";
 "secretsApprovalGoesIn" = "传入为";
 "secretsApprovalGone" = "此请求已不再等待。请在机密中查看它当前的结果。";
 "secretsApprovalKeepMany" = "接收它们的一方可以保留它们。";
@@ -2840,6 +2839,7 @@
 "secretsApprovalNotKept" = "这次运行已允许，但由于你的决定在运行期间有变，已保存的决定没有保留。其他都没有变。";
 "secretsApprovalOnce" = "本次运行";
 "secretsApprovalReason" = "理由";
+"secretsApprovalReasonCrewmate" = "船员的理由";
 "secretsApprovalRequest" = "请求";
 "secretsApprovalRuns" = "运行";
 "secretsApprovalSecret" = "机密";

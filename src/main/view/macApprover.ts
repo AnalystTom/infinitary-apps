@@ -8,6 +8,7 @@ import {
   secretUseAnswerOf,
 } from "@shared/secrets";
 import { escapeCardText } from "../../core/orchestrator/cardText";
+import { secretAllowLinesHidden } from "../../core/secrets/approvalCard";
 import {
   approvalCode,
   type DecisionFields,
@@ -182,11 +183,9 @@ export class MacApprover {
    */
   private noteUnderUse(): string {
     const home = this.options.home();
-    const hidden = this.approves
-      ? '.secret-request .inf-asks-buttons > [data-secret-allow="lasting"]'
-      : ".secret-request .inf-asks-buttons";
+    const hidden = secretAllowLinesHidden(this.approves ? "once" : "none");
     const words = this.approves ? SECRET_MAC_WORDS.saveOnHome(home) : this.notApproving(home);
-    return `<style>${hidden} { display:none; } .secret-request-window { max-width:44rem; }</style><p class="inf-muted secret-request-window">${escapeCardText(words)}</p>`;
+    return `<style>${hidden} .secret-request-window { max-width:44rem; }</style><p class="inf-muted secret-request-window">${escapeCardText(words)}</p>`;
   }
 
   /** Why this window offers no Allow: where to set it up, or, with no approver here at all, where to answer. */

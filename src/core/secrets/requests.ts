@@ -486,6 +486,26 @@ export class SecretRequests {
   }
 
   /**
+   * Whether a waiting use still binds what it checked, read before the person
+   * is asked to confirm: one whose facts changed ends `invalidated` now, so no
+   * fingerprint or password is asked for a run that cannot start.
+   */
+  recheck(request: string): Promise<boolean> {
+    return this.paused ? Promise.resolve(false) : this.track(this.recheckNow(request));
+  }
+
+  private async recheckNow(request: string): Promise<boolean> {
+    const kept = this.requests.get(request);
+    if (!kept?.prepared || this.view(kept).state !== "waiting") return false;
+    if (await kept.prepared.current()) return true;
+    if (this.view(kept).state !== "waiting") return false;
+    kept.receipt.state = "invalidated";
+    await this.dispose(kept);
+    this.notify(kept);
+    return false;
+  }
+
+  /**
    * Called by trusted app chrome/native authentication only, never through AXI.
    * `until: "started"` answers once the proof passed and the use began, for a
    * caller on another device that hears the end through Secrets' own change;

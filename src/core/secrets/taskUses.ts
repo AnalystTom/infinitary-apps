@@ -13,8 +13,6 @@ export type TaskUse = {
   task: string;
   program: { path: string; sha256: string };
   secrets: TaskUseSecret[];
-  /** The owner's material epoch it was granted under; a restore or start-over ends it. */
-  epoch: number;
   since: number;
 };
 
@@ -57,18 +55,17 @@ export class TaskUses {
 
   /**
    * The allowance that covers this run: the same task, program by path and
-   * content, the same set of secrets at the same records, under this epoch.
+   * content, the same set of secrets at the same records. A secret's version
+   * and revision change when it is replaced, so a replaced secret matches none.
    */
   find(
     task: string,
     program: { path: string; sha256: string },
     secrets: readonly TaskUseSecret[],
-    epoch: number,
   ): TaskUse | undefined {
     const found = [...this.allowances.values()].find(
       (kept) =>
         kept.task === task &&
-        kept.epoch === epoch &&
         kept.program.path === program.path &&
         kept.program.sha256 === program.sha256 &&
         kept.secrets.length === secrets.length &&
@@ -92,13 +89,18 @@ export class TaskUses {
     return [...this.allowances.values()].map((kept) => structuredClone(kept));
   }
 
-  /** Ends one allowance, every allowance of one task, or all of them. */
-  end(which?: { id: string } | { task: string }): void {
+  /** Ends one allowance, every allowance of one task, every one naming one secret, or all. */
+  end(which?: { id: string } | { task: string } | { ref: string }): void {
     if (!which) this.allowances.clear();
     else if ("id" in which) this.allowances.delete(which.id);
     else
       for (const kept of [...this.allowances.values()])
-        if (kept.task === which.task) this.allowances.delete(kept.id);
+        if (
+          "task" in which
+            ? kept.task === which.task
+            : kept.secrets.some((secret) => secret.ref === which.ref)
+        )
+          this.allowances.delete(kept.id);
   }
 }
 

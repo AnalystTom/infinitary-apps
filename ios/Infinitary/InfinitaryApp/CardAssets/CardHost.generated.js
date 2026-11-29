@@ -61437,32 +61437,32 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Asked by Infinitary itself, not by a task.`;
   }
-  function secretsApprovalAskedTask() {
+  function secretsApprovalChanged() {
     switch (currentLanguage()) {
       case "ar":
-        return `طلبه فرد الطاقم في هذه المهمة، بكلماته.`;
+        return `تغيّر شيء سيستخدمه هذا الطلب، لذلك لم يُشغَّل أي شيء. يمكن لفرد الطاقم أن يطلب مرة أخرى.`;
       case "de":
-        return `Vom Crewmitglied dieser Aufgabe erbeten, in seinen eigenen Worten.`;
+        return `Etwas, das diese Anfrage nutzen würde, hat sich geändert, deshalb lief nichts. Das Crewmitglied kann erneut fragen.`;
       case "es":
-        return `Lo pidió el tripulante de esta tarea, con sus propias palabras.`;
+        return `Algo que esta solicitud usaría cambió, así que no se ejecutó nada. El tripulante puede volver a pedirlo.`;
       case "fr":
-        return `Demandé par l’équipier de cette tâche, dans ses propres mots.`;
+        return `Quelque chose que cette demande utiliserait a changé, donc rien n’a été exécuté. L’équipier peut redemander.`;
       case "ja":
-        return `このタスクの乗組員が、自分の言葉で頼んでいます。`;
+        return `このリクエストが使うものが変わったため、何も実行されませんでした。乗組員はもう一度依頼できます。`;
       case "ko":
-        return `이 작업의 선원이 직접 쓴 말로 요청했어요.`;
+        return `이 요청이 사용할 항목이 바뀌어 아무것도 실행하지 않았어요. 선원이 다시 요청할 수 있어요.`;
       case "pt-BR":
-        return `Pedido pelo tripulante desta tarefa, com as próprias palavras.`;
+        return `Algo que este pedido usaria mudou, então nada foi executado. O tripulante pode pedir de novo.`;
       case "zh-Hans":
-        return `由这个任务的船员用自己的话提出。`;
+        return `此请求要用到的内容已更改，因此没有运行任何内容。船员可以再次请求。`;
       case "zh-Hant":
-        return `由這項任務的船員用自己的話提出。`;
+        return `此請求要用到的內容已變更，因此沒有執行任何內容。船員可以再次請求。`;
       case "en-XA":
-        return `[Åšķéð ƀý ţĥé çŕéŵɱáţé öñ ţĥîš ţášķ, îñ îţš öŵñ ŵöŕðš. ~~~~~~~~~~~~~~~~~~]`;
+        return `[Šöɱéţĥîñĝ ţĥîš ŕéǫûéšţ ŵöûļð ûšé çĥáñĝéð, šö ñöţĥîñĝ ŕáñ. Ţĥé çŕéŵɱáţé çáñ ášķ áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Asked by the crewmate on this task, in its own words.‬`;
+        return `‮Something this request would use changed, so nothing ran. The crewmate can ask again.‬`;
     }
-    return `Asked by the crewmate on this task, in its own words.`;
+    return `Something this request would use changed, so nothing ran. The crewmate can ask again.`;
   }
   function secretsApprovalChecked() {
     switch (currentLanguage()) {
@@ -61721,33 +61721,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Allow the program shown in Infinitary to use these secrets for the rest of its task.`;
   }
-  function secretsApprovalFolder() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `في المجلد`;
-      case "de":
-        return `Im Ordner`;
-      case "es":
-        return `En la carpeta`;
-      case "fr":
-        return `Dans le dossier`;
-      case "ja":
-        return `フォルダー`;
-      case "ko":
-        return `폴더`;
-      case "pt-BR":
-        return `Na pasta`;
-      case "zh-Hans":
-        return `所在文件夹`;
-      case "zh-Hant":
-        return `所在資料夾`;
-      case "en-XA":
-        return `[Îñ ƒöļðéŕ ~~~]`;
-      case "ar-XB":
-        return `‮In folder‬`;
-    }
-    return `In folder`;
-  }
   function secretsApprovalGoesIn() {
     switch (currentLanguage()) {
       case "ar":
@@ -61788,7 +61761,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ja":
         return `このリクエストはもう待機していません。現在の結果はシークレットで確認してください。`;
       case "ko":
-        return `이 요청은 더 이상 기다리지 않습니다. 현재 결과는 비밀 정보에서 확인하세요.`;
+        return `이 요청은 더 이상 기다리지 않아요. 현재 결과는 비밀 정보에서 확인하세요.`;
       case "pt-BR":
         return `Este pedido não está mais aguardando. Veja o resultado atual em Segredos.`;
       case "zh-Hans":
@@ -61977,7 +61950,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ja":
         return `この使用はまだ待機しています。システムのシークレット保管庫のロックを解除してから、もう一度確認してください。`;
       case "ko":
-        return `이 사용은 아직 기다리고 있습니다. 시스템의 비밀 정보 저장소를 잠금 해제한 다음 다시 검토하세요.`;
+        return `이 사용은 아직 기다리고 있어요. 시스템의 비밀 정보 저장소를 잠금 해제한 다음 다시 검토하세요.`;
       case "pt-BR":
         return `Este uso ainda está aguardando. Desbloqueie o armazenamento de segredos do sistema e revise de novo.`;
       case "zh-Hans":
@@ -62344,6 +62317,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Its reason`;
   }
+  function secretsApprovalReasonCrewmate() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `سبب فرد الطاقم`;
+      case "de":
+        return `Grund des Crewmitglieds`;
+      case "es":
+        return `Motivo del tripulante`;
+      case "fr":
+        return `Raison de l’équipier`;
+      case "ja":
+        return `乗組員の理由`;
+      case "ko":
+        return `선원의 이유`;
+      case "pt-BR":
+        return `Motivo do tripulante`;
+      case "zh-Hans":
+        return `船员的理由`;
+      case "zh-Hant":
+        return `船員的理由`;
+      case "en-XA":
+        return `[Çŕéŵɱáţé'š ŕéášöñ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Crewmate's reason‬`;
+    }
+    return `Crewmate's reason`;
+  }
   function secretsApprovalRequest() {
     switch (currentLanguage()) {
       case "ar":
@@ -62663,7 +62663,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ja":
         return `確認は受け付けられませんでした。このリクエストはまだ待機しています。`;
       case "ko":
-        return `확인이 받아들여지지 않았습니다. 이 요청은 아직 기다리고 있습니다.`;
+        return `확인이 받아들여지지 않았어요. 이 요청은 아직 기다리고 있어요.`;
       case "pt-BR":
         return `Nenhuma confirmação foi aceita. Este pedido ainda está aguardando.`;
       case "zh-Hans":
@@ -123516,7 +123516,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     secretsApprovalAlways,
     secretsApprovalAlwaysOn,
     secretsApprovalAskedApp,
-    secretsApprovalAskedTask,
+    secretsApprovalChanged,
     secretsApprovalChecked,
     secretsApprovalComputer,
     secretsApprovalConfirm,
@@ -123524,7 +123524,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     secretsApprovalConfirmOnce,
     secretsApprovalConfirmRead,
     secretsApprovalConfirmTask,
-    secretsApprovalFolder,
     secretsApprovalGoesIn,
     secretsApprovalGone,
     secretsApprovalKeepMany,
@@ -123542,6 +123541,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     secretsApprovalOnce,
     secretsApprovalRead,
     secretsApprovalReason,
+    secretsApprovalReasonCrewmate,
     secretsApprovalRequest,
     secretsApprovalRuns,
     secretsApprovalSecret,
@@ -127431,7 +127431,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "secretsApprovalAlways": [],
     "secretsApprovalAlwaysOn": ["computer"],
     "secretsApprovalAskedApp": [],
-    "secretsApprovalAskedTask": [],
+    "secretsApprovalChanged": [],
     "secretsApprovalChecked": [],
     "secretsApprovalComputer": [],
     "secretsApprovalConfirm": [],
@@ -127439,7 +127439,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "secretsApprovalConfirmOnce": [],
     "secretsApprovalConfirmRead": ["minutes", "uses"],
     "secretsApprovalConfirmTask": [],
-    "secretsApprovalFolder": [],
     "secretsApprovalGoesIn": [],
     "secretsApprovalGone": [],
     "secretsApprovalKeepMany": [],
@@ -127457,6 +127456,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "secretsApprovalOnce": [],
     "secretsApprovalRead": ["uses"],
     "secretsApprovalReason": [],
+    "secretsApprovalReasonCrewmate": [],
     "secretsApprovalRequest": [],
     "secretsApprovalRuns": [],
     "secretsApprovalSecret": [],

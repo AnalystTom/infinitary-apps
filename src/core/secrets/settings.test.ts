@@ -1101,7 +1101,7 @@ describe("trusted Secrets settings", () => {
   }
   const STAGING = SECRET_APPROVAL_CARD_WORDS.titleProgram(["Website deployment"], "sh");
 
-  it("Always allow this runs the shown use now and saves it, under one confirmation", async () => {
+  it("Always allow runs the shown use now and saves it, under one confirmation", async () => {
     const f = fixture();
     const { run, cwd } = await deployRun(f);
     const first = await run("deploy-1", ["--staging"]);
@@ -1123,7 +1123,7 @@ describe("trusted Secrets settings", () => {
       "ghost",
       "ghost",
     ]);
-    expect(card?.body).toContain(SECRET_APPROVAL_CARD_WORDS.asked("Deploy the site"));
+    expect(card?.body).toContain(SECRET_APPROVAL_CARD_WORDS.reason("Deploy the site"));
     // The checked program's own path (the captain's review answer), not the request's word.
     const run1 = `${await realpath("/bin/sh")} deploy.sh --staging`;
     expect(card?.body).toContain(run1);
@@ -1157,7 +1157,7 @@ describe("trusted Secrets settings", () => {
     // naming the run the approval card showed.
     const shown = await f.settings.view();
     const saved = shown.rules[0];
-    if (!saved) throw new Error("Always allow this saved no decision");
+    if (!saved) throw new Error("Always allow saved no decision");
     const removing = (await f.settings.action({ kind: "save-rules", rules: [] })).question;
     expect(removing?.about).toEqual({ kind: "rule", rule: saved.id });
     expect(removing?.title).toBe(SAVED_DECISION_WORDS.removeTitle);
@@ -1172,7 +1172,7 @@ describe("trusted Secrets settings", () => {
 
   // Review of INF-1690 piece 2: the decision was saved only after the run ended,
   // by when its confirmation could have expired. A run that outlasts it keeps the decision.
-  it("Always allow this saves the decision once the run starts, however long the run takes", async () => {
+  it("Always allow saves the decision once the run starts, however long the run takes", async () => {
     const f = fixture();
     const { cwd } = await deployRun(f);
     const release = join(cwd, "release");
@@ -1211,7 +1211,7 @@ describe("trusted Secrets settings", () => {
     }
   });
 
-  it("Always allow this saves nothing and runs nothing when confirmation fails", async () => {
+  it("Always allow saves nothing and runs nothing when confirmation fails", async () => {
     const f = fixture();
     const { run } = await deployRun(f);
     const first = await run("deploy-1", ["--staging"]);

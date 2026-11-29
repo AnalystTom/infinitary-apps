@@ -2955,7 +2955,7 @@ public enum PhoneMessages {
     public static func `secretsApprovalAlways`() -> String { PhoneWords.format("secretsApprovalAlways", []) }
     public static func `secretsApprovalAlwaysOn`(`computer`: String) -> String { PhoneWords.format("secretsApprovalAlwaysOn", [`computer`]) }
     public static func `secretsApprovalAskedApp`() -> String { PhoneWords.format("secretsApprovalAskedApp", []) }
-    public static func `secretsApprovalAskedTask`() -> String { PhoneWords.format("secretsApprovalAskedTask", []) }
+    public static func `secretsApprovalChanged`() -> String { PhoneWords.format("secretsApprovalChanged", []) }
     public static func `secretsApprovalChecked`() -> String { PhoneWords.format("secretsApprovalChecked", []) }
     public static func `secretsApprovalComputer`() -> String { PhoneWords.format("secretsApprovalComputer", []) }
     public static func `secretsApprovalConfirm`() -> String { PhoneWords.format("secretsApprovalConfirm", []) }
@@ -2963,7 +2963,6 @@ public enum PhoneMessages {
     public static func `secretsApprovalConfirmOnce`() -> String { PhoneWords.format("secretsApprovalConfirmOnce", []) }
     public static func `secretsApprovalConfirmRead`(`minutes`: String, `uses`: Int) -> String { PhoneWords.format("secretsApprovalConfirmRead", [`minutes`, `uses`]) }
     public static func `secretsApprovalConfirmTask`() -> String { PhoneWords.format("secretsApprovalConfirmTask", []) }
-    public static func `secretsApprovalFolder`() -> String { PhoneWords.format("secretsApprovalFolder", []) }
     public static func `secretsApprovalGoesIn`() -> String { PhoneWords.format("secretsApprovalGoesIn", []) }
     public static func `secretsApprovalGone`() -> String { PhoneWords.format("secretsApprovalGone", []) }
     public static func `secretsApprovalKeepMany`() -> String { PhoneWords.format("secretsApprovalKeepMany", []) }
@@ -2981,6 +2980,7 @@ public enum PhoneMessages {
     public static func `secretsApprovalOnce`() -> String { PhoneWords.format("secretsApprovalOnce", []) }
     public static func `secretsApprovalRead`(`uses`: Int) -> String { PhoneWords.format("secretsApprovalRead", [`uses`]) }
     public static func `secretsApprovalReason`() -> String { PhoneWords.format("secretsApprovalReason", []) }
+    public static func `secretsApprovalReasonCrewmate`() -> String { PhoneWords.format("secretsApprovalReasonCrewmate", []) }
     public static func `secretsApprovalRequest`() -> String { PhoneWords.format("secretsApprovalRequest", []) }
     public static func `secretsApprovalRuns`() -> String { PhoneWords.format("secretsApprovalRuns", []) }
     public static func `secretsApprovalSecret`() -> String { PhoneWords.format("secretsApprovalSecret", []) }
@@ -7989,7 +7989,7 @@ extension PhoneWords {
         "secretsApprovalAlways": [],
         "secretsApprovalAlwaysOn": ["computer"],
         "secretsApprovalAskedApp": [],
-        "secretsApprovalAskedTask": [],
+        "secretsApprovalChanged": [],
         "secretsApprovalChecked": [],
         "secretsApprovalComputer": [],
         "secretsApprovalConfirm": [],
@@ -7997,7 +7997,6 @@ extension PhoneWords {
         "secretsApprovalConfirmOnce": [],
         "secretsApprovalConfirmRead": ["minutes", "uses"],
         "secretsApprovalConfirmTask": [],
-        "secretsApprovalFolder": [],
         "secretsApprovalGoesIn": [],
         "secretsApprovalGone": [],
         "secretsApprovalKeepMany": [],
@@ -8015,6 +8014,7 @@ extension PhoneWords {
         "secretsApprovalOnce": [],
         "secretsApprovalRead": ["uses"],
         "secretsApprovalReason": [],
+        "secretsApprovalReasonCrewmate": [],
         "secretsApprovalRequest": [],
         "secretsApprovalRuns": [],
         "secretsApprovalSecret": [],

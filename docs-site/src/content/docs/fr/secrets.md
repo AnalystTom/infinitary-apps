@@ -1,5 +1,5 @@
 ---
-source: e8395f53fa4f5cbc
+source: 478a4236f64ce1cd
 title: Secrets
 description: Gardez les mots de passe et les clés dont votre équipage a besoin, autorisez chaque utilisation sur une carte et voyez ce qui les a utilisés.
 ---
@@ -76,8 +76,7 @@ La carte indique exactement ce qui le recevrait :
 
 - **Secret** : chaque secret, et le nom sous lequel le programme le reçoit.
 - **Exécute** : la commande exacte.
-- **Dans le dossier** : où elle s’exécute.
-- **Sa raison** : la raison de l’équipier, dans ses propres mots.
+- **Raison de l’équipier** : la raison de l’équipier, dans ses propres mots.
 
 **Tout ce qui a été vérifié** liste ce qu’Infinitary a vérifié sur le programme, et ce qu’il n’a pas pu vérifier.
 Choisissez ensuite :

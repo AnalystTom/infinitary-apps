@@ -6,7 +6,7 @@ import type { ProtectedSecrets } from "./protected";
 import { SECRET_REQUEST_LIFETIME_MS, type SecretRequests } from "./requests";
 
 /**
- * A use card's answers (docs/secrets.md, "Approving a use"): Only this time,
+ * A use card's answers (docs/secrets.md, "Saved decisions"): Only this time,
  * Allow for this task and Allow for 10 minutes confirm the person for this
  * use; Always allow confirms the use and the saved Allow together; Not now
  * refuses this use and saves nothing. Each re-checks that the use still waits
@@ -41,6 +41,12 @@ export function answersForUse(context: {
       const message = words.locked;
       context.say(message);
       await context.reoffer(message);
+      return false;
+    }
+    if (!(await owner.requests.recheck(request))) {
+      context.say(
+        owner.requests.status(request)?.state === "invalidated" ? words.changed : words.gone,
+      );
       return false;
     }
     return true;
@@ -95,8 +101,8 @@ export function answersForUse(context: {
       await stillWaiting();
       return;
     }
-    // The run first: a saved change to decisions ends any use still waiting on the
-    // older ones. Save once the run has begun, while the confirmation is fresh,
+    // The run first: the new Allow meets this run, and a saved decision that
+    // meets a waiting use ends it. Save once the run has begun, while the confirmation is fresh,
     // never after a long run has ended.
     await owner.requests.approve(request, proofs.use, "launched");
     if (owner.requests.status(request)?.state === "waiting") {
@@ -112,7 +118,12 @@ export function answersForUse(context: {
   return { confirm, always, deny };
 }
 
-/** Rules without those naming an entry Infinitary keeps for itself, which no card or Settings decides. */
+/**
+ * The saved decisions without those naming a hidden entry (docs/secrets.md,
+ * "App sign-ins", "Programs that keep running"): signing in, or giving a key
+ * with a program, is its consent, so such a decision no longer applies, is
+ * not shown, and the next confirmed save leaves it out.
+ */
 export function withoutKept(
   rules: readonly Rule[],
   entries: readonly { ref: string; discoverable?: boolean }[],

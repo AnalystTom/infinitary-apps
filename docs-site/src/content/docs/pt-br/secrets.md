@@ -1,5 +1,5 @@
 ---
-source: e8395f53fa4f5cbc
+source: 478a4236f64ce1cd
 title: Segredos
 description: Guarde as senhas e chaves de que sua tripulação precisa, permita cada uso em um cartão e veja o que as usou.
 ---
@@ -76,8 +76,7 @@ O cartão diz exatamente o que o receberia:
 
 - **Segredo**: cada segredo, e o nome com que o programa o recebe.
 - **Executa**: o comando exato.
-- **Na pasta**: onde ele roda.
-- **O motivo**: o motivo do tripulante, com as próprias palavras.
+- **Motivo do tripulante**: o motivo do tripulante, com as próprias palavras.
 
 **Tudo o que foi verificado** lista o que o Infinitary verificou sobre o programa, e o que não conseguiu verificar.
 Depois escolha:

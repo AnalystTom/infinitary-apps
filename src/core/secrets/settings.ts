@@ -234,7 +234,12 @@ export class SecretsSettings {
       for (const [id, offer] of this.offers) if (offer.group === group) this.offers.delete(id);
       const card = this.useCards.ended(receipt.request);
       if (card) {
-        this.options.withdraw(card, "This Secrets request is no longer waiting.");
+        this.options.withdraw(
+          card,
+          receipt.state === "invalidated"
+            ? SECRET_APPROVAL_CARD_WORDS.changed
+            : "This Secrets request is no longer waiting.",
+        );
         if (this.offeredCard === card) this.offeredCard = null;
       }
       this.ending.get(receipt.request)?.(receipt);
@@ -1649,7 +1654,7 @@ export class SecretsSettings {
         this.ending.delete(receipt.request);
       }
     }
-    // Always allow this saves its rule once the use has begun: the consumer's next use waits for it.
+    // Always allow saves its rule once the use has begun: the consumer's next use waits for it.
     await this.deciding.get(`use-${final.request}`);
     if (final.state !== "completed") return { state: final.state };
     return { state: "completed", result: owner.protected.takeBrokerResult(final.request) };
@@ -1744,13 +1749,6 @@ export class SecretsSettings {
 function exitOf(receipt: UseReceipt): { exitCode?: number } {
   return receipt.exitCode === undefined ? {} : { exitCode: receipt.exitCode };
 }
-
-/**
- * The saved decisions without those naming a hidden entry (docs/secrets.md,
- * "App sign-ins", "Programs that keep running"): signing in, or giving a key
- * with a program, is its consent, so such a decision no longer applies, is
- * not shown, and the next confirmed save leaves it out.
- */
 
 /** Secrets as a sentence tells them apart: name, place (empty when none) and reference. */
 function identitiesOf(

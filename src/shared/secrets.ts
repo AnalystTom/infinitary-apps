@@ -735,9 +735,10 @@ export const SECRET_APPROVAL_CARD_WORDS = {
     names.length === 1
       ? m.secretsApprovalTitleProgramOne({ name: names[0] ?? "", program })
       : m.secretsApprovalTitleProgram({ secrets: secretsNamedWords(names), program }),
-  /** Under the reason: the title names the task, so this says only who wrote it. */
-  asked: (task: string | null) =>
-    task ? m.secretsApprovalAskedTask() : m.secretsApprovalAskedApp(),
+  /** Under the reason when no task asked, since the meta line then names none. */
+  get askedApp() {
+    return m.secretsApprovalAskedApp();
+  },
   /** The open rows' labels, one fact each. */
   get secret() {
     return m.secretsApprovalSecret();
@@ -751,9 +752,6 @@ export const SECRET_APPROVAL_CARD_WORDS = {
   get runs() {
     return m.secretsApprovalRuns();
   },
-  get in() {
-    return m.secretsApprovalFolder();
-  },
   /** The computer that runs work a program runs on, when it is not the home (docs/secrets.md, "On a computer that runs work"). */
   get on() {
     return m.secretsApprovalComputer();
@@ -764,9 +762,9 @@ export const SECRET_APPROVAL_CARD_WORDS = {
   get request() {
     return m.secretsApprovalRequest();
   },
-  get reason() {
-    return m.secretsApprovalReason();
-  },
+  /** The reason row's label: the crewmate's when a task asked, otherwise its own. */
+  reason: (task: string | null) =>
+    task ? m.secretsApprovalReasonCrewmate() : m.secretsApprovalReason(),
   /** One line per allow button, beside its label, saying what that button covers. */
   get once() {
     return m.secretsApprovalOnce();
@@ -825,6 +823,9 @@ export const SECRET_APPROVAL_CARD_WORDS = {
   get unconfirmed() {
     return m.secretsApprovalUnconfirmed();
   },
+  get changed() {
+    return m.secretsApprovalChanged();
+  },
   /** The labels screen readers hear for the card's lists. */
   get listSecrets() {
     return m.secretsApprovalListSecrets();
@@ -840,15 +841,15 @@ export const SECRET_APPROVAL_CARD_WORDS = {
   },
 };
 
-/**
- * The secrets an approval card's title names, in the person's language:
- * one or two by name, more by count (`secretsNamed` is the English the crew reads).
- */
 /** A program's name as a card title says it: the last part of its path, on any computer. */
 export function secretProgramName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 }
 
+/**
+ * The secrets an approval card's title names, in the person's language:
+ * one or two by name, more by count (`secretsNamed` is the English the crew reads).
+ */
 export function secretsNamedWords(names: readonly string[]): string {
   if (names.length > 2) return m.secretsApprovalNamedMany({ count: names.length });
   if (names.length === 2)

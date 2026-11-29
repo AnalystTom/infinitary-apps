@@ -1,5 +1,5 @@
 ---
-source: 85c9da7d6fd0e608
+source: e62c40cc6479e04e
 title: Tus otras computadoras
 description: Agrega tus otras computadoras para controlar a tu primer oficial desde cualquiera de ellas, dejar que hagan el trabajo de tus proyectos y guardar una copia que pueda tomar el relevo.
 ---
@@ -87,6 +87,10 @@ Presiona **+ Como otro usuario** para crear su comando.
 
 Quitar una computadora que hace trabajo trae primero de vuelta su trabajo sin fusionar.
 
+Tu primer oficial sabe a cuáles de tus computadoras llega con tu clave SSH: las que agregaste por su dirección.
+En una de ellas, usa primero acciones de Configuración, como actualizar.
+Para un paso que ninguna acción cubre, como leer un registro allí, inicia una tarea en la computadora donde vive, que hace ese único paso por tu SSH y deja todo lo demás allí como está.
+
 ## Mover una tarea a otra computadora {#move-a-task-to-another-computer}
 
 Una tarea iniciada puede pasar a otra computadora que hace trabajo.
@@ -105,7 +109,6 @@ Cada copia agrega una línea a la Actividad de la tarea, que nombra el archivo y
 En el menú de una computadora que hace trabajo, los tres puntos de su fila, **Mudar aquí a tu primer oficial** muda a tu primer oficial ahí.
 Primero una lista muestra cualquier cosa que lo impida.
 Tus [Secretos](/es/secrets/#when-your-first-mate-moves) se van con él una vez que confirmas en la computadora que deja, y vuelves a iniciar sesión ahí en tus suscripciones.
-Cuando a una computadora le falta el espacio en disco que necesita la mudanza, **Buscar espacio para liberar** bajo esa línea le pide a tu primer oficial que revise ahí; su tarjeta lista lo que se puede quitar, y no se borra nada que no elijas.
 
 ## Guardar una copia en otra computadora {#keep-a-copy-on-another-computer}
 

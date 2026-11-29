@@ -1,5 +1,5 @@
 ---
-source: 85c9da7d6fd0e608
+source: e62c40cc6479e04e
 title: Deine anderen Computer
 description: Füge deine anderen Computer hinzu, damit du deinen ersten Offizier von jedem aus steuern kannst, sie die Arbeit deiner Projekte ausführen lassen kannst und eine Kopie behältst, die übernehmen kann.
 ---
@@ -87,6 +87,10 @@ Drück **+ Als anderer Benutzer**, um seinen Befehl zu erstellen.
 
 Wenn du einen Computer entfernst, der Arbeit ausführt, kommt seine nicht zusammengeführte Arbeit zuerst zurück.
 
+Dein erster Offizier weiß, welche deiner Computer er mit deinem SSH-Schlüssel erreicht: die, die du über ihre Adresse hinzugefügt hast.
+Auf einem davon nutzt er zuerst Aktionen aus den Einstellungen, etwa das Aktualisieren.
+Für einen Schritt, den keine Aktion abdeckt, etwa ein Protokoll dort zu lesen, startet er eine Aufgabe auf dem Computer, auf dem er lebt, die genau diesen einen Schritt über dein SSH ausführt und alles andere dort in Ruhe lässt.
+
 ## Eine Aufgabe auf einen anderen Computer verschieben {#move-a-task-to-another-computer}
 
 Eine gestartete Aufgabe kann auf einen anderen Computer wechseln, der Arbeit ausführt.
@@ -105,7 +109,6 @@ Jede Kopie fügt der Aktivität der Aufgabe eine Zeile hinzu, die die Datei und 
 Im Menü eines Computers, der Arbeit ausführt, den drei Punkten in seiner Zeile, zieht **Deinen ersten Offizier hierher umziehen** deinen ersten Offizier dorthin um.
 Eine Liste zeigt zuerst, was im Weg steht.
 Deine [Geheimnisse](/de/secrets/#when-your-first-mate-moves) kommen mit, sobald du auf dem Computer bestätigst, den er verlässt, und du meldest dich dort erneut bei deinen Abos an.
-Fehlt einem Computer der Speicherplatz, den der Umzug braucht, bittet **Platz zum Freigeben suchen** unter dieser Zeile deinen ersten Offizier, dort nachzusehen; seine Karte listet, was weg kann, und nichts wird gelöscht, solange du es nicht auswählst.
 
 ## Eine Kopie auf einem anderen Computer behalten {#keep-a-copy-on-another-computer}
 

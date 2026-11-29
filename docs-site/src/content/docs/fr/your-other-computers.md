@@ -1,5 +1,5 @@
 ---
-source: 85c9da7d6fd0e608
+source: e62c40cc6479e04e
 title: Vos autres ordinateurs
 description: Ajoutez vos autres ordinateurs pour piloter votre second depuis n’importe lequel d’entre eux, leur confier le travail de vos projets et garder une copie capable de prendre le relais.
 ---
@@ -87,6 +87,10 @@ Appuyez sur **+ Sous un autre utilisateur** pour créer sa commande.
 
 Retirer un ordinateur qui exécute le travail ramène d’abord son travail non fusionné.
 
+Votre second sait quels ordinateurs il joint avec votre clé SSH : ceux que vous avez ajoutés par leur adresse.
+Sur l’un d’eux, il utilise d’abord les actions des Réglages, comme la mise à jour.
+Pour une étape qu’aucune action ne couvre, comme lire un journal là-bas, il lance une tâche sur l’ordinateur où il vit, qui fait cette seule étape par votre SSH et laisse tout le reste là-bas tel quel.
+
 ## Déplacer une tâche vers un autre ordinateur {#move-a-task-to-another-computer}
 
 Une tâche démarrée peut passer sur un autre ordinateur qui exécute le travail.
@@ -105,7 +109,6 @@ Chaque copie ajoute une ligne à l’Activité de la tâche, qui nomme le fichie
 Dans le menu d’un ordinateur qui exécute le travail, les trois points sur sa ligne, **Déplacer votre second ici** y déplace votre second.
 Une liste montre d’abord tout ce qui fait obstacle.
 Vos [Secrets](/fr/secrets/#when-your-first-mate-moves) partent avec lui une fois que vous confirmez sur l’ordinateur qu’il quitte, et vous vous reconnectez là-bas à vos abonnements.
-Quand un ordinateur manque de l’espace disque dont le déplacement a besoin, **Chercher de l’espace à libérer** sous cette ligne demande à votre second d’y regarder ; sa carte liste ce qui peut partir, et rien n’est supprimé sans votre choix.
 
 ## Garder une copie sur un autre ordinateur {#keep-a-copy-on-another-computer}
 

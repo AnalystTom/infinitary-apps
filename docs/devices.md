@@ -1176,6 +1176,15 @@ One look there (`RemoteLogin.changeAddress`) must find a Mac whose Infinitary ru
 Found, `DevicePairing.setSshAddress` keeps the new address, the feed says "This computer reaches Mac mini at sam@studio.local now.", and the connection is made there.
 No address is ever guessed, and no key is ever trusted anew.
 
+### What the first mate knows of SSH
+
+The first mate's per-turn `computer_versions` facts give a computer added by its address an `ssh` fact: the address the captain added it at and this computer's connection to it, `state` as Devices reads it and a stopped connection's `reason` (`runningComputerVersions`, `src/core/orchestrator/computerFacts.ts`).
+`state` is absent while this computer keeps no connection there, and a computer joined by a link or a command has no `ssh` at all: no address is guessed.
+While any line carries it, the context's `computers` rule adds that such a computer is reached with the captain's own SSH key: the first mate uses the app's own actions first, sends a one-off step no action covers to a task on its own computer whose brief names the computer, its address, the one effect and what stays untouched, and never says it cannot reach a computer whose SSH reads connected (`SSH_REACH_RULE`, `src/core/orchestrator/firstmateContext.ts`).
+A crewmate on the first mate's computer is told which listed computers that computer reaches this way, never the address or the state, so its stamped prompt changes only when such a computer is added or removed (`crewmateComputersNote`, `src/core/pi/piResources.ts`); it acts there over SSH only when its brief names the address and the step.
+A crewmate on another computer hears nothing of it: reach from one computer that runs work to another is never claimed.
+`app_state` keeps only whether a computer was added by its address (`byAddress`).
+
 ## Another version, and updating
 
 A computer that runs work says in its hello the contract it speaks and, from `WORK_UPDATE_SINCE` on, the version of Infinitary it runs (`appVersion`, `docs/connection.md`).

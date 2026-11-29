@@ -152,6 +152,8 @@ export type PlacedSessionsOptions = {
    * as that user. Absent, none may keep one.
    */
   onThisMac?: (deviceId: string) => boolean;
+  /** Whether a computer on the list was added by its address, which this Mac reaches with the captain's own SSH. */
+  addedByAddress?: (deviceId: string) => boolean;
   /** The home's record of kept jobs, at `<userData>/kept` when absent (docs/leftover-programs.md). */
   keptJobs?: KeptJobs;
   /** Each backend's control plane on this Mac, which it presents from there. */
@@ -453,6 +455,10 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     )
       return undefined;
     return !this.options.onThisMac(machine);
+  }
+
+  reachedBySsh(machine: string): boolean {
+    return this.options.addedByAddress?.(machine) === true;
   }
 
   /** Whether the computer's emit_card takes files for the captain (docs/card-authoring.md). */

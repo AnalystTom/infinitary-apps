@@ -679,6 +679,8 @@ export async function createServices(
     beforeKept: beforeAct,
     devices: workDevices,
     onThisMac: (deviceId) => devices.onThisMac(deviceId),
+    addedByAddress: (deviceId) =>
+      devices.list().some((device) => device.id === deviceId && device.remoteLogin !== undefined),
     browsers: () => browsersThere,
     profiles: {
       pi: sessionFactories.pi.controlProfile,

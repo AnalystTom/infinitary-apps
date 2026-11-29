@@ -218,17 +218,6 @@ export class CardActions {
         throw new Error(CARD_ANSWERS_TOO_LONG);
       }
     }
-    const messageFiles: MessageFile[] = [];
-    const text = withPastedFiles(typed, files, messageFiles);
-    const context = replyWithSettings(cardMessageText({ text, notes }), answers);
-    // The thread names what rode along: a picture is a line, never markup.
-    // The row keeps the text as the author read it; the thread reads the
-    // settings back apart from his words (`CardStore.messages`, FI3-617).
-    const shown = hasImages
-      ? `${replyWithSettings(text, answers)}${text ? "\n" : ""}[attached ${attachmentWords(
-          (images ?? []).map((image) => ({ name: image.name || image.mimeType.slice(6) })),
-        )}]`
-      : replyWithSettings(text, answers);
     // A note its closed task kept has no crewmate left to answer: the
     // Firstmate takes the reply, as it does on its own card.
     const closedTask = card.taskId ? this.core.options.tasks.get(card.taskId) : undefined;
@@ -241,6 +230,22 @@ export class CardActions {
       pressed?.closesTask === true ||
       cardAnswerer(card) === "firstmate" ||
       (closedTask !== undefined && TaskService.isClosed(closedTask));
+    const messageFiles: MessageFile[] = [];
+    const text = withPastedFiles(
+      typed,
+      files,
+      messageFiles,
+      toFirstmate ? "firstmate" : "crewmate",
+    );
+    const context = replyWithSettings(cardMessageText({ text, notes }), answers);
+    // The thread names what rode along: a picture is a line, never markup.
+    // The row keeps the text as the author read it; the thread reads the
+    // settings back apart from his words (`CardStore.messages`, FI3-617).
+    const shown = hasImages
+      ? `${replyWithSettings(text, answers)}${text ? "\n" : ""}[attached ${attachmentWords(
+          (images ?? []).map((image) => ({ name: image.name || image.mimeType.slice(6) })),
+        )}]`
+      : replyWithSettings(text, answers);
     // An accepted reply to a crewmate owns copies of its pictures before the
     // thread or the lane records it (the Firstmate's own turn keeps its own).
     const kept =
@@ -667,7 +672,9 @@ export class CardActions {
     let checkYes = false;
     // What else the field sent goes on the choice's record, its pictures
     // copied once for every reader (`choice-attachments.md`).
-    const kept = chrome?.carried ? keepCarried(chrome.carried) : undefined;
+    const kept = chrome?.carried
+      ? keepCarried(chrome.carried, cardAnswerer(card) === "crewmate" ? "crewmate" : "firstmate")
+      : undefined;
     if (kept) evidence.carried = kept.record;
     let closedAnswer: ReturnType<CardService["resolve"]>;
     try {

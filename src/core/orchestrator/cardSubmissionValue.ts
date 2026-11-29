@@ -51,8 +51,8 @@ export type NotePress = { words: string; carried?: ChoiceCarried };
  */
 export type KeptCarried = { record: ChoiceCarriedRecord; images?: ChoiceCarried["images"] };
 
-export function keepCarried(carried: ChoiceCarried): KeptCarried {
-  const files = carried.files?.length ? withPastedFiles("", carried.files) : "";
+export function keepCarried(carried: ChoiceCarried, reader: "firstmate" | "crewmate"): KeptCarried {
+  const files = carried.files?.length ? withPastedFiles("", carried.files, undefined, reader) : "";
   const pictures = carried.images?.length ? keepImages(randomUUID(), carried.images) : undefined;
   return {
     record: {

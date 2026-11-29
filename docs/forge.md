@@ -1993,6 +1993,7 @@ Evidence: `providers/gitlab/attachments.test.ts` (the multipart upload, media pr
 
 Existing PRs are not rewritten into this format.
 An open pull or merge request that predates saved stories takes `body` again on a later `open_change` (INF-291), on every host, and `prepare_change` points there.
+One opened from outside the app after the branch's story was saved is not a legacy one: `open_change` with that story's revision adds the story below the description it already carries, and from then on it is the story's pull request (`changePublication.outsidePull.test.ts`).
 The forge rereads it, replaces the whole description only while it is still open at the version and words just read, and `ChangePublication` reads it back, so the answer says what the host now shows rather than only that the change exists.
 An identical body sends nothing, no body leaves the description unchanged, and the title is never renamed; each answer says which.
 A refused or uncertain write, or a read-back with different words, is answered as that, and nothing is sent again on its own.

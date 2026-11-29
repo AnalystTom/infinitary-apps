@@ -205,9 +205,6 @@ export async function gatewayAnswerBytes(response: Response): Promise<Uint8Array
   return bytes;
 }
 
-/** Statuses whose answer the Response constructor refuses a body for. */
-const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
-
 /**
  * One request to where the project lives, headers and body, within `ms`
  * (`docs/forge.md`, "Time limits"). At the limit the request rejects as a
@@ -256,7 +253,7 @@ export function fetchWithin(
   return Promise.race([sent, headers]).then(
     (response) => {
       failHeaders = undefined;
-      if (!response.body || NULL_BODY_STATUSES.has(response.status)) {
+      if (!response.body) {
         release();
         return response;
       }

@@ -60,7 +60,7 @@ Rules live in a record checked by a custody key, with its head in custody, and a
 New operations begin at Ask and human Allow requires fresh system authentication, except an app sign-in's own brokered use ("App sign-ins").
 A task's ask waits for the captain until it is answered, withdrawn, a bound fact changes or its task closes; any other use, such as an app service's, ends after 300 seconds.
 Each confirmation, local or a phone's, binds a fresh 300-second window from when it is asked, and the click still re-checks every bound fact.
-A waiting use binds only its own facts: its program and files, its secrets' exact records and the saved decisions that meet its run, so another secret's write or a decision for another run leaves it waiting.
+A waiting program use binds only its own facts: its program and files, its secrets' exact records and the saved decisions that meet its run, so another secret's write or a decision for another run leaves it waiting.
 An optional bounded permission covers eligible brokered reads for at most 600 seconds or 20 uses, never program launches, renewals, writes or direct value disclosure.
 It binds the exact operation and sealed-record revisions, and disappears on restart, secret replacement, a protected rule change or End access.
 Saved reusable permission binds protected code, operation, delivery and destinations, not a task name.

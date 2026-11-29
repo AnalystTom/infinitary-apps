@@ -56,7 +56,7 @@ import {
   type UseState,
   validInjection,
 } from "./requests";
-import { type TaskUse, TaskUses } from "./taskUses";
+import { type TaskUse, type TaskUseSecret, TaskUses } from "./taskUses";
 import { type SecretMetadataInput, SecretVault, type VaultEntry } from "./vault";
 
 /** Whether this owner can serve uses, or why not. Every state but `available` refuses every use. */
@@ -189,6 +189,8 @@ const START_OVER_REASON =
  */
 export class ProtectedSecrets implements SecretsBackend {
   private readonly described = new Map<string, UseDescription>();
+  /** The exact records a use that may be allowed for its task prepared: a task yes is granted at these, never at what is saved by then. */
+  private readonly forTaskRecords = new Map<string, TaskUseSecret[]>();
   private readonly now: () => number;
   private readonly brokers: Map<string, SecretBroker>;
   private readonly brokered = new Map<string, KeptBroker>();
@@ -522,6 +524,8 @@ export class ProtectedSecrets implements SecretsBackend {
       ...(covered ? { allowance: covered.id } : {}),
     });
 
+    if (forTask && !covered) this.forTaskRecords.set(request, versions);
+
     let recorded = false;
     const end = async (state: Ended) => {
       if (recorded) return;
@@ -620,6 +624,7 @@ export class ProtectedSecrets implements SecretsBackend {
       },
       dispose: async (ended) => {
         this.described.delete(request);
+        this.forTaskRecords.delete(request);
         ready.remote.forget(request);
         try {
           await recipient.dispose();
@@ -882,29 +887,34 @@ export class ProtectedSecrets implements SecretsBackend {
     }
     if (forTask && script?.forTask) {
       const program = script.facts.interpreter ?? script.facts.executable;
-      const versions = await this.boundSecrets(ready, script.secrets);
-      if (!versions || this.recovering || this.retired) return false;
+      const records = this.forTaskRecords.get(request);
+      if (!records || !(await this.stillSaved(ready, records)) || this.recovering || this.retired)
+        return false;
       this.taskUses.grant({
         task: script.forTask,
         program: { path: program.path, sha256: program.sha256 },
-        secrets: versions,
+        secrets: records,
       });
     }
     return true;
   }
 
-  /** Each secret's current exact record, when every one is still the version the use prepared. */
-  private async boundSecrets(
-    ready: Ready,
-    secrets: readonly PreparedSecret[],
-  ): Promise<{ ref: string; version: number; revision: string }[] | undefined> {
-    const bound: { ref: string; version: number; revision: string }[] = [];
-    for (const secret of secrets) {
-      const entry = await ready.vault.entry(secret.ref);
-      if (!entry?.discoverable || entry.version !== secret.version) return undefined;
-      bound.push({ ref: entry.ref, version: entry.version, revision: entry.revision });
+  /**
+   * Whether each record is still the one saved. The revision is compared too:
+   * a secret removed and added again under its reference starts at version 1
+   * again, so a version alone can name a record the card never showed.
+   */
+  private async stillSaved(ready: Ready, records: readonly TaskUseSecret[]): Promise<boolean> {
+    for (const record of records) {
+      const entry = await ready.vault.entry(record.ref);
+      if (
+        !entry?.discoverable ||
+        entry.version !== record.version ||
+        entry.revision !== record.revision
+      )
+        return false;
     }
-    return bound;
+    return true;
   }
 
   // Trusted controller only. None of what follows is reachable from the agent facade.
@@ -1658,6 +1668,7 @@ export class ProtectedSecrets implements SecretsBackend {
         this.retired = true;
         this.ready?.keys.destroy();
         this.described.clear();
+        this.forTaskRecords.clear();
         this.brokered.clear();
       }
       return result === "committed" ? "restored" : result;

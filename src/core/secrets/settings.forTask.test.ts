@@ -34,6 +34,7 @@ function fixture() {
   const closed: string[] = [];
   let now = 1000;
   let confirms = 0;
+  let duringConfirm: (() => Promise<void>) | undefined;
   let backup: RecoveryFiles | undefined;
   const make = () =>
     new SecretsSettings({
@@ -58,6 +59,9 @@ function fixture() {
             available: async () => true,
             confirm: async () => {
               confirms += 1;
+              const during = duringConfirm;
+              duringConfirm = undefined;
+              await during?.();
               return true;
             },
           },
@@ -111,6 +115,10 @@ function fixture() {
     state,
     settled,
     confirms: () => confirms,
+    /** Runs once while the next confirmation prompt is up, as the captain's other window would. */
+    whileConfirming: (act: () => Promise<void>) => {
+      duringConfirm = act;
+    },
     advance: (ms: number) => {
       now += ms;
     },
@@ -339,6 +347,30 @@ describe("Allow for this task", () => {
     await f.settled(again.request);
     expect(await f.state(again.request)).toBe("completed");
     expect(f.cards).toHaveLength(cards);
+  });
+
+  // Review G1: a secret removed and added again keeps version 1, so the yes binds the record's revision too.
+  it("is not granted when its secret is removed and added again while the confirmation is up", async () => {
+    const f = fixture();
+    const saved = await f.put("release-key");
+    const w = await work();
+    const first = await run(f, w, "upload", ["/bin/sh", w.script("upload.sh")]);
+    const shown = saved.entries.find((one) => one.ref === "release-key");
+    f.whileConfirming(async () => {
+      const owner = await f.settings.ready();
+      expect(
+        await owner?.protected.forgetSecret("release-key", shown?.version, shown?.revision),
+      ).toBe(true);
+      const added = await f.put("release-key");
+      expect(added.entries.find((one) => one.ref === "release-key")?.version).toBe(shown?.version);
+    });
+    await f.click(SECRETS_WORDS.task);
+    expect(f.confirms()).toBe(1);
+    expect(await f.state(first.request)).not.toBe("completed");
+    expect((await f.settings.view()).allowances ?? []).toEqual([]);
+    const again = await run(f, w, "check", ["/bin/sh", w.script("check.sh")]);
+    expect(again.state).toBe("waiting");
+    expect(await w.ran()).toEqual([""]);
   });
 
   it("a closed task's waiting ask ends with it", async () => {

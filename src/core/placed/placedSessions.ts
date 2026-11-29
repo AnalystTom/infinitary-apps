@@ -714,6 +714,19 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     return Math.max(back, this.placed.get(taskId)?.adoptingSince ?? back);
   }
 
+  refusingSince(machine: string): number | undefined {
+    if (!this.options.devices.inReach(machine)) return undefined;
+    return this.devices.get(machine)?.refusedAt;
+  }
+
+  answers(machine: string): Promise<boolean> {
+    if (!this.options.devices.inReach(machine)) return Promise.resolve(false);
+    return this.readRoster(machine).then(
+      () => true,
+      () => false,
+    );
+  }
+
   async answer<C extends WorkInvokeChannel>(
     deviceId: string,
     channel: C,
@@ -1027,6 +1040,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
   private contact(contact: WorkDeviceContact): void {
     const device = this.device(contact.deviceId);
     device.contact += 1;
+    device.refusedAt = undefined;
     awaitRoster(device);
     if (contact.contact === "gone") {
       device.roster = undefined;
@@ -1597,7 +1611,19 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
 
   /** What the computer holds now, read whole. */
   private async readRoster(deviceId: string): Promise<WorkOrderResponse<"inf:session:roster">> {
-    return rosterSchema.parse(await this.options.devices.ask(deviceId, "inf:session:roster", []));
+    const device = this.device(deviceId);
+    const contact = device.contact;
+    try {
+      const roster = rosterSchema.parse(
+        await this.options.devices.ask(deviceId, "inf:session:roster", []),
+      );
+      if (device.contact === contact) device.refusedAt = undefined;
+      return roster;
+    } catch (caught) {
+      if (device.contact === contact && this.options.devices.inReach(deviceId))
+        device.refusedAt ??= this.options.now();
+      throw caught;
+    }
   }
 
   private device(deviceId: string): Device {

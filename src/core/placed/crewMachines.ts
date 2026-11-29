@@ -205,6 +205,14 @@ export type CrewMachines = {
    */
   catchingUpSince?(machine: string, taskId: string): number | undefined;
   /**
+   * Since when that computer, in reach, has refused this contact's roster
+   * read, as a computer stuck stopping does; undefined once a read is
+   * answered or while it is out of reach.
+   */
+  refusingSince?(machine: string): number | undefined;
+  /** Reads that computer's roster now: whether it answered, so `refusingSince` is current. */
+  answers?(machine: string): Promise<boolean>;
+  /**
    * Asks the task's computer, while in reach, whether its conversation is
    * working, and ends a turn the home still holds as running there once that
    * computer says it is not and every event it counted is in (INF-2332).

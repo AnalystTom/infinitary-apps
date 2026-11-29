@@ -29,7 +29,7 @@ import { TaskService } from "../tasks/taskService";
 import { defaultTaskBranch } from "../workspace/taskBranches";
 import { type MovedFolders, packHomeCopy, packWork, unpackWork } from "../workspace/workMove";
 import type { DependencyInstall } from "../workspace/workspaceService";
-import { ComputerMoveEligibility } from "./computerMoveEligibility";
+import { ANSWER_BOUND, ComputerMoveEligibility } from "./computerMoveEligibility";
 import { briefCarriesPictures } from "./crewBrief";
 import type { MoveAsk, MoveTarget, TaskRuntime } from "./crewRuntime";
 import type { CrewmateSpec } from "./crewSession";
@@ -1069,6 +1069,10 @@ export class TaskMoves {
     if (unavailable) return { ok: false, text: `${handle} cannot move: ${unavailable}` };
     const fromName = this.computerName(from);
     const toName = this.computerName(to);
+    // The captain's yes to leaving work behind asks that computer first: one
+    // that is connected but refuses every order is as out of reach as one gone.
+    if (leaveBehind && from !== RUNS_ON_THIS_MAC && !this.eligibility.isAway(from, record.id))
+      await this.options.machines?.answers?.(from);
     // Off a computer out of reach, it continues from what this Mac holds,
     // and only once what stays behind was said and the move leaves it.
     const away = this.eligibility.isAway(from, record.id) ? await this.awayLine(record) : undefined;
@@ -1113,13 +1117,19 @@ export class TaskMoves {
     this.host.broadcastCrewCounts();
     const waiting = this.eligibility.pauseBlockers(record.id);
     void this.runComputerMove(record.id);
+    // The answer comes before the move lands, so it says only that it was asked.
+    const asked = `Asked to move ${handle} to ${toName}; it has not moved yet, and its timeline says when it has.`;
+    const whole =
+      leaveBehind && !away
+        ? ` ${fromName} answers, so nothing is left behind: it moves with everything it holds there.`
+        : "";
     return {
       ok: true,
       text: waiting.length
-        ? `${handle} moves to ${toName} once ${waiting.join(" and ")}. No new turn starts meanwhile.`
+        ? `${asked} It moves once ${waiting.join(" and ")}. No new turn starts meanwhile.${whole}`
         : away
-          ? `Moving ${handle} to ${toName} from commit ${away.head.slice(0, 7)}, which ${HERE.this} holds; it keeps its key, cards and branch, and what only ${fromName} holds stays there.`
-          : `Moving ${handle} to ${toName}; it keeps its key, branch, working copy and files.`,
+          ? `${asked} It continues from commit ${away.head.slice(0, 7)}, which ${HERE.this} holds, and keeps its key, cards and branch; what only ${fromName} holds stays there.`
+          : `${asked} It keeps its key, branch, working copy and files.${whole}`,
     };
   }
 
@@ -1273,6 +1283,39 @@ export class TaskMoves {
     );
   }
 
+  /**
+   * A waiting move that cannot go on asks the computer it leaves whether it
+   * answers; one in reach that refuses is said once, on the move and its
+   * timeline, with the choice to move without what only it holds
+   * (`waitsOnAwaySource`), so the move never waits silently.
+   */
+  private async askSource(move: ComputerMove, taskId: string): Promise<void> {
+    if (move.from === RUNS_ON_THIS_MAC) return;
+    if (!this.eligibility.isAway(move.from, taskId))
+      await this.options.machines?.answers?.(move.from);
+    const record = this.options.tasks.get(taskId);
+    const now = record?.shape?.computer_move;
+    if (!record || now?.phase !== "waiting" || now.at !== move.at || now.away) return;
+    const machines = this.options.machines;
+    if (!this.waitsOnAwaySource(record)) return;
+    const refusing = machines?.refusingSince?.(move.from) !== undefined;
+    // Out of reach, the move's own footer already says so.
+    if (!refusing && machines?.catchingUpSince?.(move.from, taskId) === undefined) return;
+    const fromName = this.computerName(move.from);
+    const problem = refusing
+      ? `${fromName} is connected but answers nothing it is asked, so the move cannot go on there`
+      : `${fromName} is connected but has not caught up in ${ANSWER_BOUND / 60_000} minutes, so the move cannot go on there`;
+    if (now.problem === problem) return;
+    this.options.tasks.placement.setComputerMove(
+      taskId,
+      { ...now, problem },
+      {
+        text: `${problem}; it can move without what only ${fromName} holds, on the captain's yes, or the move can be cancelled`,
+        actor: "host",
+      },
+    );
+  }
+
   /** Keep the whole lifetime, not just the task-id exclusion, for the quit to await. */
   private trackComputerMove(operation: Promise<void>): Promise<void> {
     const tracked = operation.finally(() => this.computerMoveOperations.delete(tracked));
@@ -1309,6 +1352,8 @@ export class TaskMoves {
     }
     const away = move.away;
     if (this.eligibility.pauseBlockers(taskId).length) {
+      // Past the bound, a move still waiting asks the computer it leaves.
+      if (!away && this.host.now() - move.at >= ANSWER_BOUND) await this.askSource(move, taskId);
       this.host.broadcastCrewCounts();
       return;
     }
@@ -1387,6 +1432,7 @@ export class TaskMoves {
           ...move,
           problem: `its work could not be packed: ${errorText(caught)}`,
         });
+        if (!away) await this.askSource(move, taskId);
         this.host.broadcastCrewCounts();
         return;
       }

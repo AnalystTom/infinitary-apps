@@ -1059,17 +1059,25 @@ export async function landedCommits(input: {
           () => undefined,
         )
       : undefined;
-    const matched = await matchRewritten(input.repoDir, end, input.members, generated);
     // A rebase that ends in a merge commit, as Bitbucket's rebase merge
-    // makes, keeps the rewritten commits under its second parent.
-    const found =
-      matched.size === 0 &&
-      (await git(input.repoDir, ["rev-parse", "--verify", "--quiet", `${end}^2`]).then(
-        () => true,
-        () => false,
-      ))
-        ? await matchRewritten(input.repoDir, `${end}^2`, input.members, generated)
-        : matched;
+    // makes, keeps the rewritten commits under its second parent. The merge
+    // commit itself is never one of them, even when a batch of one gives it
+    // the change's own title.
+    const endsInMerge = await git(input.repoDir, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `${end}^2`,
+    ]).then(
+      () => true,
+      () => false,
+    );
+    const found = await matchRewritten(
+      input.repoDir,
+      endsInMerge ? `${end}^2` : end,
+      input.members,
+      generated,
+    );
     for (const [taskId, sha] of found) landed.set(taskId, sha);
   } catch (caught) {
     console.warn(`[batches] reading the merged commits: ${gitFailure(caught)}`);

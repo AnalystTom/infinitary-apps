@@ -71,6 +71,14 @@ describe("windows.yml's check job", () => {
       expect(ran(`${journey}-longer`, s.if)).toBe(false);
     }
   });
+
+  it("puts Git for Windows in place only for a card overlay check without the installer journey before it", () => {
+    const step = check.steps.find((s) => s.name?.startsWith("Put Git for Windows in place"));
+    expect(ran("card-overlay-windows", step?.if)).toBe(true);
+    expect(ran("installed-windows card-overlay-windows", step?.if)).toBe(false);
+    expect(ran("", step?.if)).toBe(false);
+    expect(ran("installed-windows", step?.if)).toBe(false);
+  });
 });
 
 describe("windows.yml's build", () => {

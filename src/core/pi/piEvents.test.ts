@@ -23,8 +23,8 @@ describe("fmEventsFromPiEvent", () => {
     ).toEqual([{ type: "tool_end", taskId: "t1", callId: "c1", toolName: "bash", isError: true }]);
   });
 
-  // A model writing one tool call's arguments for a long time read as silence to
-  // the quiet check, which then reported a quiet review with no tool call open.
+  // A model writing one long tool call is at work, so the quiet check does not
+  // count it as silence (INF-7440, failure A).
   it("reads a tool call's arguments streaming in as the model at work, without the arguments", () => {
     const delta = {
       type: "message_update",

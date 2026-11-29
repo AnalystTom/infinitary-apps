@@ -298,10 +298,12 @@ export class CrewFacts {
     if (open) return `review open (${open.key || open.id})`;
     if (!verdict) return undefined;
     // A verdict short of a pass names the version it read too, and a newer
-    // version that has none: the pushed one, or the one its review was last
-    // handed and ended without reading, such as repairs whose review was cancelled.
+    // version that has none: the one its newest review was handed and ended
+    // without reading, such as repairs whose review was cancelled. The
+    // builder's headSha is only the head its last checks read, and misses
+    // repairs committed and never pushed.
     const read = record.delivery?.reviewSha;
-    const newer = record.delivery?.headSha ?? this.lastReviewedHead(record.id);
+    const newer = this.lastReviewedHead(record.id) ?? record.delivery?.headSha;
     return read && newer && read !== newer
       ? `review: ${verdict} at ${read.slice(0, 7)}; ${newer.slice(0, 7)} has no verdict`
       : `review: ${verdict}`;

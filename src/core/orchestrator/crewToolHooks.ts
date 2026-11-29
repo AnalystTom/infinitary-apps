@@ -53,6 +53,13 @@ import { servedNewestBody, servedResolutionForTask } from "./readerResolution";
 import type { WakeBody } from "./wakes";
 import { deliverableOf } from "./workShape";
 
+/** The events that are the model writing: a turn at work, never one ending. */
+const MODEL_OUTPUT: ReadonlySet<FmEvent["type"]> = new Set([
+  "assistant_delta",
+  "thinking_delta",
+  "tool_start",
+]);
+
 /**
  * What a crewmate's session calls back into the host
  * (docs/architecture.md section 2): its tools' hooks - cards, reports,
@@ -429,9 +436,10 @@ export class CrewToolHooks {
         }
         if (!isBroadcastEvent(event)) return;
         this.core.watch.noteTaskActivity(task);
-        // The crewmate at work ends a run of quiet turns; a turn's end, an
-        // interrupted one's included, is no work of its.
-        if (event.type !== "turn_end" && event.type !== "turn_failed") task.quietStops = undefined;
+        // Model output ends a run of quiet turns. An interrupted turn's own
+        // tool_end or turn_end can arrive after its stop is counted (Claude
+        // ends the call after the abort resolves), and is no new work.
+        if (MODEL_OUTPUT.has(event.type)) task.quietStops = undefined;
         this.applyEvent(task, event);
         this.core.options.broadcastEvent(enrichEvent(task, event));
       },

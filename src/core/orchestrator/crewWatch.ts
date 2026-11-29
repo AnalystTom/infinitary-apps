@@ -452,8 +452,9 @@ export class CrewWatch {
       }
       if (!task.turn.running) return;
       // Streaming: a due row here is a failed native steer past its grace.
-      // A followup-queue backend's rows simply wait for the turn to end.
-      if (task.session.controlProfile.steer !== "native") return;
+      // A followup-queue backend's rows, and a review's, wait for the turn
+      // to end (docs/delivery-rigor.md).
+      if (!this.takesSteersMidTurn(task)) return;
       const pictures = this.core.facts.rowPictures(taskId, due);
       if (pictures.blocked) return;
       const ids = this.core.turns.deliverRows(taskId, due);
@@ -701,9 +702,11 @@ export class CrewWatch {
     }
     if (answered.length > 0 && calls.length === 0) return;
     // Guidance kept for the next turn cannot reach this one, which has gone
-    // quiet: the first check that finds it says so once.
+    // quiet: the first check that finds it says so once. Until this quiet
+    // stretch's own quiet wake has gone, that wake names it instead
+    // (`quietAlerts`), so one situation wakes the first mate once.
     for (const steer of task.queuedSteers) {
-      if (steer.woken) continue;
+      if (steer.woken || task.quietLevel < 2) continue;
       steer.woken = true;
       this.core.routeCrewEvent(
         task.id,
@@ -846,6 +849,7 @@ export class CrewWatch {
       const calls = this.openCallFacts(task);
       const unread = task.unreadSteers;
       const queued = task.queuedSteers;
+      for (const steer of queued) steer.woken = true;
       const request = calls.length === 0 ? task.requestSince : undefined;
       const waits = [
         ...calls.map(

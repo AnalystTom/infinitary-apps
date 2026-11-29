@@ -9,6 +9,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
+import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { transcriptLines } from "../tasks/crewTranscript";
 import { condenseActivity } from "../tasks/recordActivity";
 import { REVIEW_HANDOFF_NEXT } from "./reportWakes";
@@ -35,14 +36,12 @@ const MIN = 60_000;
 const STATUS =
   "Status check: what are you waiting on, and when will the verdict on the repairs come?";
 
-// A reported independent review that went quiet after its builder's repairs:
-// its model request sent nothing back, the first mate's status requests and
-// the captain's Crewmate tab lines waited behind two interrupts, each next
-// turn went quiet too, and the first mate cancelled it. The report asked
-// that a quiet review say what it waits for (A), that queued messages read
-// apart from delivered ones (B), and that recovery be clear when a
-// follow-up turn stops too (C). Guidance to a busy review still waits for
-// its next turn (docs/delivery-rigor.md).
+// INF-7440: a review quiet after its builder's repairs, whose model request
+// sends nothing back, whose status requests and Crewmate tab lines wait behind
+// interrupts, and whose next turns go quiet too until it is cancelled. A quiet
+// review says what it waits for (A), queued messages read apart from delivered
+// ones (B), and a follow-up turn that stops too gets a way on (C). Guidance to
+// a busy review waits for its next turn (docs/delivery-rigor.md).
 describe("a review quiet after its builder's repairs", () => {
   it("names what it waits for, tells queued messages from delivered ones, and gives a way on", async () => {
     const repo = gitRepo();
@@ -83,6 +82,9 @@ describe("a review quiet after its builder's repairs", () => {
         risk: { level: "medium", why: "one line moves." },
       });
 
+      // The builder's last checks read the version the review gave findings on.
+      seedDelivery(tasks, builderId, { headSha: HEAD });
+
       // The builder's repairs reach the review, whose model request sends nothing back.
       vi.mocked(workspace.branchHead).mockResolvedValue(FIXED);
       await reportTurn(builder, builderId, "Fixed F1: the test awaits the queue flush. Committed.");
@@ -116,6 +118,11 @@ describe("a review quiet after its builder's repairs", () => {
       expect(statusRow()?.text).toBe(`Waiting to be delivered: ${STATUS}`);
       expect(statusRow()?.said).toEqual({ m: "recordWaitingDelivery", a: { words: STATUS } });
       await at(41);
+      // The inbox sweep leaves it on the lane while the review's turn runs.
+      await supervisor.watch.sweepInbox(Date.now());
+      await tick();
+      expect(reviewer.steer.mock.calls.some(([text]) => text.includes("Status check"))).toBe(false);
+      expect(statusRow()?.text).toBe(`Waiting to be delivered: ${STATUS}`);
       await at(46);
       expect(waiting()).toBe("model request open 46m; 1 message queued for its next turn 25m");
       const queued = ops
@@ -150,6 +157,9 @@ describe("a review quiet after its builder's repairs", () => {
       reviewer.emit({ type: "request_started" });
       const t2 = since();
       await at(t2 + 11);
+      // Queued before this stretch's quiet wake, which names it: no wake of its own.
+      const third = Date.now();
+      await supervisor.steer.steerCrewmate(reviewId, "Third status check.");
       await at(t2 + 21);
       const stuck = ops.slice(opsAtRepair).filter((line) => line.includes("may be stuck"));
       expect(stuck).toHaveLength(2);
@@ -161,6 +171,12 @@ describe("a review quiet after its builder's repairs", () => {
         "Its 2 turns before this one also went quiet and were interrupted. Besides another interrupt, you can cancel it and start the work again, or tell the captain.",
       );
       expect(stuck[1]).not.toContain("You can steer");
+      expect(stuck[1]).toContain(
+        `1 message sent since ${new Date(third).toISOString()} is queued for its next turn.`,
+      );
+      expect(
+        ops.slice(opsAtRepair).filter((line) => line.includes("is still queued for its next turn")),
+      ).toHaveLength(1);
 
       // The cancel leaves a Crewmate tab line undelivered, and the builder's repairs without a verdict.
       await supervisor.steer.steerFromCrewmateTab(reviewId, "Please answer.");

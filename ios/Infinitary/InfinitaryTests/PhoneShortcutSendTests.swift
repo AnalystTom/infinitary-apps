@@ -110,6 +110,7 @@ import XCTest
         let sent = await PhoneShortcut.send(words, on: session)
         let waited = ContinuousClock.now - started
         XCTAssertEqual(sent, .unconfirmed)
+        XCTAssertGreaterThanOrEqual(waited, PhoneShortcut.sendLimit, "It waits for the answer for the whole limit")
         XCTAssertLessThan(waited, PhoneShortcut.sendLimit + .seconds(2), "It gives up on the answer at the limit")
         // The held answer arrives after the action gave up; nothing sends the words again.
         try await Task.sleep(for: held - waited + .seconds(1))

@@ -1,5 +1,5 @@
 ---
-source: 6f447feffb56ecb1
+source: da19b10c457c3ff5
 title: iPhone e iPad
 description: Peça um convite privado do TestFlight para o Infinitary no iPhone e no iPad e depois conecte-se ao seu computador para ler cartões e enviar mensagens.
 ---
@@ -107,6 +107,7 @@ O Infinitary adiciona três ações ao app Atalhos, que você também pode execu
   Ela só diz que enviou quando seu computador já tem a mensagem; se seu computador continuar fora de alcance por 15 segundos, ela diz que nada foi enviado e não tenta de novo.
 - **Ver o que está aguardando** diz quantas tarefas aguardam você e quantas estão em andamento, nomeia os cartões em espera e mostra o widget médio.
   Se seu computador estiver fora de alcance, ela responde com o que o Infinitary viu por último, e quando.
+  Em um atalho, ela passa as contagens e os cartões em espera para a próxima ação.
 - **Abrir um cartão aguardando** abre o Infinitary no primeiro cartão em espera, ou em um que você escolher.
 
 Quando seu celular está bloqueado, cada ação pede primeiro o Face ID ou seu código.

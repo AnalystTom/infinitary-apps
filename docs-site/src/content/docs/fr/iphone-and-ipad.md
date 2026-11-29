@@ -1,5 +1,5 @@
 ---
-source: 6f447feffb56ecb1
+source: da19b10c457c3ff5
 title: iPhone et iPad
 description: Demandez une invitation TestFlight privée pour Infinitary sur iPhone et iPad, puis rejoignez votre ordinateur pour lire les cartes et envoyer des messages.
 ---
@@ -107,6 +107,7 @@ Infinitary ajoute trois actions à l’app Raccourcis, que vous pouvez aussi lan
   Elle ne dit l’avoir envoyé qu’une fois le message reçu par votre ordinateur ; si votre ordinateur reste hors de portée pendant 15 secondes, elle dit que rien n’a été envoyé et ne réessaie pas.
 - **Voir ce qui attend** dit combien de tâches vous attendent et combien sont en cours, nomme les cartes en attente et montre le widget moyen.
   Si votre ordinateur est hors de portée, elle répond avec ce qu’Infinitary a vu en dernier, et quand.
+  Dans un raccourci, elle transmet les nombres et les cartes en attente à l’action suivante.
 - **Ouvrir une carte en attente** ouvre Infinitary sur la première carte en attente, ou sur celle que vous choisissez.
 
 Quand votre téléphone est verrouillé, chaque action demande d’abord Face ID ou votre code.

@@ -1,5 +1,5 @@
 ---
-source: 6f447feffb56ecb1
+source: da19b10c457c3ff5
 title: iPhone und iPad
 description: Fordere eine private TestFlight-Einladung für Infinitary auf iPhone und iPad an und verbinde dich dann mit deinem Computer, um Karten zu lesen und Nachrichten zu senden.
 ---
@@ -107,6 +107,7 @@ Infinitary fügt der App Kurzbefehle drei Aktionen hinzu, die du auch über Siri
   Erst wenn dein Computer die Nachricht hat, meldet die Aktion, dass sie gesendet wurde; bleibt dein Computer 15 Sekunden außer Reichweite, meldet sie, dass nichts gesendet wurde, und versucht es nicht erneut.
 - **Nachsehen, was wartet** sagt, wie viele Aufgaben auf dich warten und wie viele laufen, nennt die wartenden Karten und zeigt das mittlere Widget.
   Ist dein Computer außer Reichweite, antwortet die Aktion mit dem, was Infinitary zuletzt gesehen hat, und wann.
+  In einem Kurzbefehl gibt sie die Anzahlen und die wartenden Karten an die nächste Aktion weiter.
 - **Wartende Karte öffnen** öffnet Infinitary mit der ersten wartenden Karte oder einer, die du auswählst.
 
 Ist dein Telefon gesperrt, fragt jede Aktion zuerst nach Face ID oder deinem Code.

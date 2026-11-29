@@ -106,6 +106,7 @@ Infinitary adds three actions to the Shortcuts app, which you can also run from 
   It says it sent only once your computer has the message; if your computer stays out of reach for 15 seconds, it says nothing was sent and does not try again.
 - **Check what's waiting** says how many tasks wait on you and how many are working, names the waiting cards, and shows the medium widget.
   If your computer is out of reach, it answers with what Infinitary last saw and when.
+  In a shortcut, it hands the counts and the waiting cards to the next action.
 - **Open a waiting card** opens Infinitary on the first waiting card, or on one you pick.
 
 When your phone is locked, each action asks for Face ID or your passcode first.

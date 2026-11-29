@@ -53,7 +53,7 @@ const written = (at: Awaited<ReturnType<typeof arrange>>) => {
 /** A person's edit inside the story: the app finds it between the story's first and last lines. */
 const editInside = (body: string) =>
   body.replace("Both views show the same evidence", "Both views show a person's evidence");
-/** A person's edit of the story's first line, after which the app cannot tell the story apart. */
+/** A person's edit of the story's first line: the app still finds the story by its lines in order. */
 const editFirstLine = (body: string) => body.replace("## Why", "## Why, as a person put it");
 
 describe("saved change publication", () => {

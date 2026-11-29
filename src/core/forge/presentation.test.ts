@@ -526,7 +526,8 @@ describe("the words around a published story", () => {
 });
 
 // INF-7476, the user: "My pull requests need to read as plain, clean work".
-// The story carries no hidden lines, so the app finds it by the exact text it wrote.
+// The story carries no hidden lines, so the app finds it by the exact text it wrote,
+// and failing that by that text's lines in order.
 describe("finding the story by the text the app wrote", () => {
   const task = "ab12cd34";
   const written = "## Why\n\nThe story the captain approved.\n\n## What changed\n\n- One line.";

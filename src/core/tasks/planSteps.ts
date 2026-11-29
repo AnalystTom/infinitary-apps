@@ -13,9 +13,10 @@ export function keepPlanSteps(
   tasks: Pick<TaskService, "get" | "delivery">,
   planId: string,
   shown: { id: string; offerId?: string } | undefined,
-  actions: RequiredAction[] | undefined,
+  { requiredActions: actions }: { requiredActions?: RequiredAction[] },
 ): void {
-  if (!shown?.offerId) return;
+  // Only an answer task's card keeps steps, and never starts them here.
+  if (!shown?.offerId || tasks.get(planId)?.shape?.deliverable !== "answer") return;
   if (actions !== undefined) {
     tasks.delivery.declareRequiredActions(planId, {
       cardId: shown.id,

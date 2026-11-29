@@ -1052,10 +1052,7 @@ export class CrewmateCards {
         const shownCard = this.host.cards.get(id);
         if (appMerges && shownCard && this.mergeFromCard(task.id, id, declaredMerge))
           this.showMerging(task.id, shownCard);
-      } else if (this.isAnswerTask(task.id)) {
-        // Kept, never started here (docs/required-actions.md, "A plan's steps").
-        keepPlanSteps(this.options.tasks, task.id, this.host.cards.get(id), card.requiredActions);
-      }
+      } else keepPlanSteps(this.options.tasks, task.id, this.host.cards.get(id), card);
       const since =
         ownMerge || sinceSeen
           ? sinceSeenNotice({

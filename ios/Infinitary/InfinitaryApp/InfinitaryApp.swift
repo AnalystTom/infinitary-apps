@@ -300,6 +300,7 @@ struct PhoneView: View {
             .environment(\.phoneOpenComputer) { settings = PhoneSettingsOpening(place: nil, computer: true) }
             .environment(\.phoneOpenFilter) { filtering = true }
             .environment(\.phoneGlanceOpening, model.glanceOpening)
+            .environment(\.phonePushAsking, model.pushes?.asking == true)
             .background { PhoneGlanceWatch(session: session, writer: model.glance) }
             .id(session.mac.deviceID)
             // INF-589 item 12: a soft tap when the computer comes back after it was lost.

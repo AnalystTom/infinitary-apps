@@ -2,12 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Which clipboards a carried copy key may empty and put back
- * (docs/task-browser.md, "Copy"). The review of the captain's copy fix
- * found a copy of nothing dropping forms Electron does not list and
- * rewriting a secret whose timed clear then never ran; its live proof found
- * the put-back adding a second charset tag to the HTML. The stand-in is the
- * Mac's pasteboard as Electron reads it: its raw types, of which Electron
- * lists only the ones Chromium knows.
+ * (docs/task-browser.md, "Copy"): only what it can put back as it was. The
+ * stand-in is the Mac's pasteboard as Electron reads it: its raw types, of
+ * which Electron lists only the ones Chromium knows.
  */
 
 const pasteboard = new Map<string, string>();
@@ -23,19 +20,22 @@ vi.mock("electron", () => ({
     availableFormats: () => [...pasteboard.keys()].flatMap((type) => LISTED[type] ?? []),
     has: (type: string) => pasteboard.has(type),
     readText: () => pasteboard.get("public.utf8-plain-text") ?? "",
-    readHTML: () => pasteboard.get("public.html") ?? "",
+    // As Chromium reads HTML on a Mac: the plain words when it holds none.
+    readHTML: () => pasteboard.get("public.html") ?? pasteboard.get("public.utf8-plain-text") ?? "",
     readRTF: () => "",
     readImage: () => ({ isEmpty: () => true }),
     clear: () => pasteboard.clear(),
     write: (data: { text?: string; html?: string }) => {
       pasteboard.clear();
       if (data.text) pasteboard.set("public.utf8-plain-text", data.text);
-      // As Chromium writes HTML on a Mac, which the live proof read back.
+      // As Chromium writes HTML on a Mac.
       if (data.html) pasteboard.set("public.html", `${CHARSET}${data.html}`);
     },
   },
 }));
 
+// The raw types above are the Mac's, which the put-back asks for only there.
+vi.mock("@core/platform", () => ({ hostPlatform: () => "darwin" }));
 const { systemClipboard } = await import("./pageClipboard");
 
 beforeEach(() => pasteboard.clear());
@@ -50,6 +50,16 @@ describe("a carried copy key's put-back", () => {
     expect(Object.fromEntries(pasteboard)).toEqual({
       "public.utf8-plain-text": "meeting at noon",
       "public.html": `${CHARSET}<b>meeting at noon</b>`,
+    });
+  });
+
+  it("puts back a clipboard of plain words with only its words", () => {
+    pasteboard.set("public.utf8-plain-text", "line one\nline <two>");
+    const putBack = systemClipboard.keep();
+    systemClipboard.clear();
+    putBack?.();
+    expect(Object.fromEntries(pasteboard)).toEqual({
+      "public.utf8-plain-text": "line one\nline <two>",
     });
   });
 

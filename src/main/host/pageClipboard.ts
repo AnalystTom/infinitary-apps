@@ -1,3 +1,4 @@
+import { hostPlatform } from "@core/platform";
 import { clipboard } from "electron";
 import type { PageClipboard } from "./pageProtocol";
 
@@ -17,6 +18,7 @@ const KEPT_FORMATS = new Set(["text/plain", "text/html", "text/rtf", "image/png"
 const SECRET_MARKERS = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"];
 
 const HTML_CHARSET_PREFIX = /^<meta charset='utf-8'>/;
+const MAC_HTML_TYPE = "public.html";
 
 /** This computer's own clipboard, as a task's page pastes from it and copies to it. */
 export const systemClipboard: PageClipboard = {
@@ -30,9 +32,14 @@ export const systemClipboard: PageClipboard = {
     }
     if (SECRET_MARKERS.some((marker) => clipboard.has(marker))) return undefined;
     const text = clipboard.readText();
-    // Chromium on a Mac prefixes the HTML it writes with this charset tag and
-    // reads it back whole, so writing what it read would add a second one.
-    const html = clipboard.readHTML().replace(HTML_CHARSET_PREFIX, "");
+    // Chromium on a Mac reads RTF or the plain words as HTML when the
+    // clipboard holds none, and prefixes the HTML it writes with a charset tag
+    // it reads back whole: writing what it read would add formatting the
+    // clipboard never held, or a second tag.
+    const holdsHtml =
+      formats.includes("text/html") &&
+      (hostPlatform() !== "darwin" || clipboard.has(MAC_HTML_TYPE));
+    const html = holdsHtml ? clipboard.readHTML().replace(HTML_CHARSET_PREFIX, "") : "";
     const rtf = clipboard.readRTF();
     const image = clipboard.readImage();
     return () =>

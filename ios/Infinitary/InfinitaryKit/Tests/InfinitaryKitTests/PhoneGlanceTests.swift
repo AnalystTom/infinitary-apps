@@ -160,6 +160,27 @@ struct PhoneGlanceTests {
     }
 
     // The plan's links carry ids only and open the card, the task, Home ready to type, or Home.
+    /// INF-7419: Apple may deliver an older push after a newer one, so the push slot keeps only newer facts, and a slot
+    /// the Keychain cannot read now is left unwritten rather than taken for empty.
+    @Test func thePushSlotKeepsOnlyNewerFacts() throws {
+        var slot: PhoneGlance? = glance(mac, at: 200)
+        let kept = { slot }
+        let save = { (written: PhoneGlance) in slot = written }
+        #expect(try !PhoneGlanceStore.keepNewer(glance(mac, at: 150, waiting: 9), kept: kept, save: save))
+        #expect(try !PhoneGlanceStore.keepNewer(glance(mac, at: 200, waiting: 9), kept: kept, save: save))
+        #expect(slot == glance(mac, at: 200))
+        #expect(try PhoneGlanceStore.keepNewer(glance(mac, at: 260, waiting: 2), kept: kept, save: save))
+        #expect(slot == glance(mac, at: 260, waiting: 2))
+        slot = nil
+        #expect(try PhoneGlanceStore.keepNewer(glance(mac, at: 1), kept: kept, save: save))
+        #expect(slot == glance(mac, at: 1))
+        struct Locked: Error {}
+        #expect(throws: Locked.self) {
+            try PhoneGlanceStore.keepNewer(glance(mac, at: 900), kept: { throw Locked() }, save: save)
+        }
+        #expect(slot == glance(mac, at: 1))
+    }
+
     @Test func theLinksCarryIdsOnly() {
         #expect(PhoneGlanceLink.card(id: "card-1", computer: "9f2c41d0").url.absoluteString == "infinitary://open/card/card-1?computer=9f2c41d0")
         #expect(PhoneGlanceLink.task(id: "t-2", computer: "9f2c41d0").url.absoluteString == "infinitary://open/task/t-2?computer=9f2c41d0")

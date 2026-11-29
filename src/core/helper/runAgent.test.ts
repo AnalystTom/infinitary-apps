@@ -18,6 +18,7 @@ import {
   kickRunAgent,
   loginAgentFile,
   type RunAgentContext,
+  readMacStart,
   restartOwnJob,
   restartRunAgent,
   runAgentAtLogin,
@@ -528,6 +529,11 @@ describe("a Mac agent launchd took and did not start", () => {
     const { context, asked, job } = heldLaunchd("at-load");
     expect(await startRunAgent(context)).toBe("running");
     expect(asked).not.toContainEqual(["kickstart", job]);
+    expect(readMacStart(context.dataDir)).toEqual({
+      outcome: "started",
+      runs: 1,
+      directStart: false,
+    });
   });
 
   it("asks launchd directly to start a job it never started, and answers running once it runs", async () => {
@@ -545,10 +551,18 @@ describe("a Mac agent launchd took and did not start", () => {
     // INF-7402's fallback: the held job is let go, so a start launchd gives it later never runs
     // beside the window's own first mate.
     expect(asked.at(-1)).toEqual(["bootout", job]);
+    // The captain's choice on the review: a problem report carries these typed facts of the start.
+    expect(readMacStart(context.dataDir)).toEqual({
+      outcome: "never-ran",
+      runs: 0,
+      directStart: true,
+    });
   });
 
   it("starts an ended job directly for the window, and says when launchd runs nothing", async () => {
-    expect(await kickRunAgent(heldLaunchd("when-asked").context)).toBe("started");
+    const asked = heldLaunchd("when-asked").context;
+    expect(await kickRunAgent(asked)).toBe("started");
+    expect(readMacStart(asked.dataDir)).toEqual({ outcome: "started", runs: 1, directStart: true });
     expect(await kickRunAgent(heldLaunchd("never").context)).toBe("never-ran");
     // A launchctl that names no runs, as one that holds no such job: nothing to say it started.
     expect(await kickRunAgent(mac().context)).toBe("failed");

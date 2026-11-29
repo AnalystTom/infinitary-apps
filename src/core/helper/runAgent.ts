@@ -6,18 +6,18 @@ import { hostPlatformProfile } from "../platform";
 import {
   bootPlist,
   bootUnit,
-  type InBackgroundNow,
   jobRunsOf,
   type Launchctl,
   type Launcher,
   launchctlOf,
   loadAgent,
   type MacLoad,
+  type MacStartFacts,
   runAgentEnv,
   type ServiceManager,
+  startJobDirectly,
   systemctlOf,
   wantedBy,
-  watchJobStart,
 } from "./background";
 import { linuxStartup } from "./linuxStartup";
 import { holderAlive, processAlive } from "./lock";
@@ -231,7 +231,7 @@ function ensureUnit(context: RunAgentContext): void {
  * written anew where it is, so it starts the program this window is,
  * keeping the settings file and log `start-at-boot` gave it.
  */
-export async function startRunAgent(context: RunAgentContext): Promise<InBackgroundNow | MacLoad> {
+export async function startRunAgent(context: RunAgentContext): Promise<MacLoad> {
   if ("schtasks" in context) {
     // Registered anew, so it runs the program this window is, keeping the
     // settings file and sign-in trigger the task in place had.
@@ -245,7 +245,12 @@ export async function startRunAgent(context: RunAgentContext): Promise<InBackgro
     const file = atLogin ? loginAgentFile(context) : sessionAgentFile(context);
     writeMacAgent(context, file);
     // A run that ended stays loaded: launchd reads the file again only once it is let go.
-    const loaded = await loadAgent(context.launchctl, context.uid, { label: context.label, file });
+    const loaded = await loadAgent(
+      context.launchctl,
+      context.uid,
+      { label: context.label, file },
+      (facts) => writeMacStart(context.dataDir, facts),
+    );
     // The window runs the first mate itself next, so a held job is let go: a start launchd gave it
     // later would be refused the folder's lock, and KeepAlive would retry and raise the window.
     if (loaded === "never-ran") await stopRunAgent(context, { forget: false });
@@ -462,14 +467,36 @@ export async function kickRunAgent(context: RunAgentContext): Promise<KickOutcom
   const runs = before.ok ? jobRunsOf(before.output) : null;
   if (!runs) return "failed";
   if (runs.running) return "started";
-  const kick = await launchctl(["kickstart", job]);
-  const after = await watchJobStart(launchctl, job, runs.runs);
-  if (after.start === "started") return "started";
+  const after = await startJobDirectly(launchctl, job, runs.runs);
   if (after.start === "unreadable") return "failed";
-  console.warn(
-    `[launchd] ${job} was asked to start and never started (${kick.output || `exit ${kick.code ?? "unknown"}`}):\n${after.print}`,
-  );
-  return "never-ran";
+  const outcome = after.start === "started" ? "started" : "never-ran";
+  writeMacStart(context.dataDir, { outcome, runs: after.runs, directStart: true });
+  return outcome;
+}
+
+/** The data folder's record of the run agent's latest Mac start (`MacStartFacts`); this module alone writes it. */
+const MAC_START_FILE = "mac-start.json";
+
+function writeMacStart(dataDir: string, facts: MacStartFacts): void {
+  writePrivate(join(dataDir, MAC_START_FILE), `${JSON.stringify({ version: 1, ...facts })}\n`);
+}
+
+/** The run agent's latest Mac start, for a problem report; null while none is recorded or it cannot be read. */
+export function readMacStart(dataDir: string): MacStartFacts | null {
+  let record: { version?: unknown; outcome?: unknown; runs?: unknown; directStart?: unknown };
+  try {
+    record = JSON.parse(readFileSync(join(dataDir, MAC_START_FILE), "utf8"));
+  } catch {
+    return null;
+  }
+  if (
+    record.version !== 1 ||
+    (record.outcome !== "started" && record.outcome !== "never-ran") ||
+    !Number.isSafeInteger(record.runs) ||
+    typeof record.directStart !== "boolean"
+  )
+    return null;
+  return { outcome: record.outcome, runs: record.runs as number, directStart: record.directStart };
 }
 
 /** How long an update's end waits for launchd to end it before it ends by itself (`restartOwnJob`). */

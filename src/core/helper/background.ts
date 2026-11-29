@@ -516,17 +516,55 @@ export async function watchJobStart(
   launchctl: Launchctl,
   job: string,
   before: number,
-): Promise<{ start: "started" | "never-started" | "unreadable"; print: string }> {
+): Promise<JobStart> {
   const until = Date.now() + (launchctl.startWaitMs ?? JOB_START_WAIT_MS);
   for (;;) {
     const read = await launchctl(["print", job]);
     const runs = read.ok ? jobRunsOf(read.output) : null;
     if (!runs) return { start: "unreadable", print: read.output };
-    if (runs.running || runs.runs > before) return { start: "started", print: read.output };
+    if (runs.running || runs.runs > before)
+      return { start: "started", print: read.output, runs: runs.runs };
     const left = until - Date.now();
-    if (left <= 0) return { start: "never-started", print: read.output };
+    if (left <= 0) return { start: "never-started", print: read.output, runs: runs.runs };
     await new Promise((resolve) => setTimeout(resolve, Math.min(JOB_START_LOOK_MS, left)));
   }
+}
+
+/** What `watchJobStart` saw, with launchd's last answer and, where it names them, the job's runs. */
+export type JobStart =
+  | { start: "unreadable"; print: string }
+  | { start: "started" | "never-started"; print: string; runs: number };
+
+/**
+ * A Mac start of a job that launchd took and did not start at once, as typed
+ * facts a problem report carries (docs/feedback.md, "What a report holds"):
+ * whether it ran in the end, its run count then, and whether launchd was asked
+ * directly to start it.
+ */
+export type MacStartFacts = {
+  outcome: "started" | "never-ran";
+  runs: number;
+  directStart: boolean;
+};
+
+/**
+ * Asks launchd directly to start `job` and watches it start since `before`.
+ * One still not started is logged with launchd's answers, for a person reading
+ * the app's log; a problem report carries only `MacStartFacts`.
+ */
+export async function startJobDirectly(
+  launchctl: Launchctl,
+  job: string,
+  before: number,
+): Promise<JobStart> {
+  // Without -k, so a run that started meanwhile is left alone.
+  const kick = await launchctl(["kickstart", job]);
+  const after = await watchJobStart(launchctl, job, before);
+  if (after.start === "never-started")
+    console.warn(
+      `[launchd] ${job} was asked to start directly and never started (${kick.output || `exit ${kick.code ?? "unknown"}`}):\n${after.print}`,
+    );
+  return after;
 }
 
 /**
@@ -542,22 +580,24 @@ export async function loadAgent(
   launchctl: Launchctl,
   uid: number,
   service: Service,
+  started?: (facts: MacStartFacts) => void,
 ): Promise<MacLoad> {
   const domain = `gui/${uid}`;
   const job = `${domain}/${service.label}`;
   // One left loaded goes first, so launchd reads this file again.
   await launchctl(["bootout", job]);
-  const started = await launchctl(["bootstrap", domain, service.file]);
-  if (started.ok) {
-    if ((await watchJobStart(launchctl, job, 0)).start !== "never-started") return "running";
-    // Without -k, so a run that started meanwhile is left alone.
-    const kick = await launchctl(["kickstart", job]);
-    const after = await watchJobStart(launchctl, job, 0);
-    if (after.start !== "never-started") return "running";
-    console.warn(
-      `[launchd] ${service.file} was loaded and never started, asked directly too (${kick.output || `exit ${kick.code ?? "unknown"}`}):\n${after.print}`,
-    );
-    return "never-ran";
+  if ((await launchctl(["bootstrap", domain, service.file])).ok) {
+    const atLoad = await watchJobStart(launchctl, job, 0);
+    if (atLoad.start === "unreadable") return "running";
+    if (atLoad.start === "started") {
+      started?.({ outcome: "started", runs: atLoad.runs, directStart: false });
+      return "running";
+    }
+    const after = await startJobDirectly(launchctl, job, 0);
+    if (after.start === "unreadable") return "running";
+    const outcome = after.start === "started" ? "started" : "never-ran";
+    started?.({ outcome, runs: after.runs, directStart: true });
+    return outcome === "started" ? "running" : "never-ran";
   }
   // launchd knows the domain only while the user is logged in: asking for it
   // tells an absent session from a refusal, without reading launchctl's words.

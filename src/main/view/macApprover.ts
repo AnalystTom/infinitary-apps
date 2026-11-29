@@ -130,8 +130,8 @@ export class MacApprover {
 
   /**
    * The home's own cards as this Mac's window shows them, as a phone shows
-   * them: a use card offers Allow once and Don't allow while this Mac
-   * approves, and only Don't allow with where to set it up while it does not,
+   * them: a use card offers Only this time and Not now while this Mac
+   * approves, and only Not now with where to set it up while it does not,
    * or where to answer where no approver can exist here;
    * a lasting allowance stays the home's. A bring that hands kept keys to its
    * program says, while this Mac does not approve, where to set it up or
@@ -150,7 +150,7 @@ export class MacApprover {
           ...shown,
           body: `${shown.body}<p>${SECRET_MAC_WORDS.code(approvalCode(held.publicKey))}</p>`,
         };
-      // A key bring's Bring signs here as Allow once does, so while this Mac does not approve its card says where to.
+      // A key bring's Bring signs here as Only this time does, so while this Mac does not approve its card says where to.
       if (this.keyCards.has(shown.id))
         return this.approves
           ? card

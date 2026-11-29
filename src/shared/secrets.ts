@@ -384,7 +384,7 @@ export const secretApprovalsSchema = z.strictObject({
   ),
   /**
    * Each waiting bring that hands kept keys to its program (`uses`), whose
-   * Bring into Secrets an enrolled device signs as it signs an Allow once
+   * Bring into Secrets an enrolled device signs as it signs an Only this time
    * (`secrets-bring-signed.md`); absent from an older home.
    */
   brings: z

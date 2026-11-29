@@ -345,7 +345,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words:
-        '[fm-op] queued task b9299a73 INF-2697 "Announce the Gemini sign-in" stays unstarted: it waits on plan INF-2695 "Plan the Gemini sign-in", whose declared parts (Add the sign-in guard, Add the Gemini sign-in) were never filed. A plan\'s answer is not the work its parts do, so the wait moves to the parts when start_plan files them. Call update_task start_plan on a plan the captain approved; a plan saved for later files its parts when the captain starts its saved build, so leave the task waiting. Otherwise link the work that builds the plan, drop the task, or start it with update_task start_now on the captain\'s word.',
+        '[fm-op] queued task b9299a73 INF-2697 "Announce the Gemini sign-in" stays unstarted: it waits on plan INF-2695 "Plan the Gemini sign-in", whose declared parts (Add the sign-in guard, Add the Gemini sign-in) were never filed. A plan\'s answer is not the work its parts do, so the wait moves to the parts when start_plan files them. Call update_task start_plan on an unfiled plan the captain approved; a plan saved for later files its parts when the captain starts its saved build, so leave the task waiting. Otherwise link the work that builds the plan, drop the task, or start it with update_task start_now on the captain\'s word.',
     },
     {
       // The same part: an approval whose words dropped every part filed nothing for the wait to move to.
@@ -366,7 +366,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words:
-        '[fm-op] queued task b9299a73 INF-2697 "Announce the Gemini sign-in" stays unstarted: it waits on plan INF-2695 "Plan the Gemini sign-in", whose approval filed none of its declared parts. A plan\'s answer is not the work its parts do, so the wait moves to the parts when start_plan files them. Call update_task start_plan on a plan the captain approved; a plan saved for later files its parts when the captain starts its saved build, so leave the task waiting. Otherwise link the work that builds the plan, drop the task, or start it with update_task start_now on the captain\'s word.',
+        '[fm-op] queued task b9299a73 INF-2697 "Announce the Gemini sign-in" stays unstarted: it waits on plan INF-2695 "Plan the Gemini sign-in", whose approval filed none of its declared parts. A plan\'s answer is not the work its parts do, and no filed part takes this wait, so link the work that builds the plan, drop the task, or start it with update_task start_now on the captain\'s word.',
     },
     {
       // The same part: a filed part that needs the waiter cannot take its wait.
@@ -387,7 +387,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words:
-        '[fm-op] queued task b9299a73 INF-2697 "Announce the Gemini sign-in" stays unstarted: it waits on plan INF-2695 "Plan the Gemini sign-in", whose filed parts (INF-2701) cannot take its wait without closing a cycle. A plan\'s answer is not the work its parts do, so the wait moves to the parts when start_plan files them. Call update_task start_plan on a plan the captain approved; a plan saved for later files its parts when the captain starts its saved build, so leave the task waiting. Otherwise link the work that builds the plan, drop the task, or start it with update_task start_now on the captain\'s word.',
+        '[fm-op] queued task b9299a73 INF-2697 "Announce the Gemini sign-in" stays unstarted: it waits on plan INF-2695 "Plan the Gemini sign-in", whose filed parts (INF-2701) cannot take its wait without closing a cycle. A plan\'s answer is not the work its parts do, and no filed part takes this wait, so link the work that builds the plan, drop the task, or start it with update_task start_now on the captain\'s word.',
     },
   ],
   "reasoning-wait": [

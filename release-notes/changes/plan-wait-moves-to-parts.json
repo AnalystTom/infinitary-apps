@@ -5,8 +5,8 @@
       "kind": "fix",
       "area": "tasks",
       "title": "Work waiting on a plan now waits for the plan's parts, not its approval",
-      "body": "A task waiting on a plan no longer starts the moment the plan is approved, before any of its work exists. When the plan's parts are filed, the task waits on each of them instead, keeping any need for their merge, so it starts once that work is ready. If a plan you answered files none of its parts, the task stays waiting and your first mate hears once to sort it out.",
-      "noPicture": "This changes when an existing task starts, not how any view looks.",
+      "body": "A task waiting on a plan no longer starts the moment the plan is approved, before any of its work exists. Its queue line reads \"Waiting for the plan's parts to be filed\". When the parts are filed, the task waits on the last parts of the plan instead, keeping any need for their merge, so it starts once that work is ready. If a plan you answered files none of its parts, the task stays waiting and your first mate hears once to sort it out.",
+      "noPicture": "Its one visible change is a queued task's wait line, whose hero picture pair is taken with the change's After pictures once its code review passes.",
       "provenance": { "origin": "change" }
     }
   ],

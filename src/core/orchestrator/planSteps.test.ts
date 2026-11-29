@@ -789,7 +789,7 @@ describe("an approved plan's chain", () => {
       return { ...h, planTask, waiter, sweep, waits };
     }
 
-    it("holds the waiter when the plan is answered, then moves its wait to every part start_plan files", async () => {
+    it("holds the waiter when the plan is answered, then moves its wait to each part no other part needs", async () => {
       const h = await waitingOnPlan();
       h.supervisor.cardActions.act(h.plan.id, "build");
       await tick();
@@ -798,19 +798,22 @@ describe("an approved plan's chain", () => {
       expect(h.tasks.get(h.taskId)?.status).toBe("done");
       expect(h.tasks.get(h.waiter.id)).toMatchObject({ status: "open", startedAt: null });
       expect(h.tasks.graph.listReady().map((row) => row.id)).not.toContain(h.waiter.id);
+      // Dated from the plan's answer, as a nothing-merged wait is from its close.
+      expect(queryTasks(h.tasks, { key: h.waiter.key }).rows[0]?.waiting).toMatch(
+        /^Waiting for the plan's parts to be filed · since /,
+      );
 
       const started = h.supervisor.startPlan(h.taskId);
       if ("refused" in started) throw new Error(started.refused);
-      const parts = [PRIVACY, GUARD, SIGN_IN].map((part) =>
-        h.tasks.get(byTitle(h, part.title)?.id ?? ""),
-      );
+      // The sign-in needs the guard, so the guard reaches the waiter through the sign-in.
+      const parts = [PRIVACY, SIGN_IN].map((part) => h.tasks.get(byTitle(h, part.title)?.id ?? ""));
       expect(
         started.carried.map(({ waiter, to }) => [waiter.id, to.map((part) => part.id)]),
       ).toEqual([[h.waiter.id, parts.map((part) => part?.id)]]);
       expect(blockersOf(h, h.waiter.title).toSorted()).toEqual(
-        [PRIVACY.title, GUARD.title, SIGN_IN.title].toSorted(),
+        [PRIVACY.title, SIGN_IN.title].toSorted(),
       );
-      // Its need for the plan merged becomes a need for every part merged.
+      // Its need for the plan merged becomes a need for each of those parts merged.
       expect(h.tasks.get(h.waiter.id)?.shape?.needs_merge?.toSorted()).toEqual(
         parts.map((part) => part?.key).toSorted(),
       );

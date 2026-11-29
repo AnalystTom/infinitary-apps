@@ -405,8 +405,14 @@ export const START_WORDS: KindWords<StartFacts> = {
       // i18n-exempt: a wake served to the first mate's model
       return `${named}, whose approval filed none of its declared parts`;
     });
+    // A filed plan's start_plan already ran, so only an unfiled one's guidance names it.
+    const filing = facts.plans.some((plan) => !plan.filed)
+      ? // i18n-exempt: a wake served to the first mate's model
+        " A plan's answer is not the work its parts do, so the wait moves to the parts when start_plan files them. Call update_task start_plan on an unfiled plan the captain approved; a plan saved for later files its parts when the captain starts its saved build, so leave the task waiting. Otherwise"
+      : // i18n-exempt: a wake served to the first mate's model
+        " A plan's answer is not the work its parts do, and no filed part takes this wait, so";
     // i18n-exempt: a wake served to the first mate's model
-    return `[fm-op] queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}" stays unstarted: it waits on ${plans.join(", and on ")}. A plan's answer is not the work its parts do, so the wait moves to the parts when start_plan files them. Call update_task start_plan on a plan the captain approved; a plan saved for later files its parts when the captain starts its saved build, so leave the task waiting. Otherwise link the work that builds the plan, drop the task, or start it with update_task start_now on the captain's word.`;
+    return `[fm-op] queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}" stays unstarted: it waits on ${plans.join(", and on ")}.${filing} link the work that builds the plan, drop the task, or start it with update_task start_now on the captain's word.`;
   },
   "reasoning-wait": (facts) => {
     const wait = facts.empty

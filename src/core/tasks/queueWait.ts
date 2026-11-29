@@ -44,7 +44,7 @@ export function queueWaitOf(
    * (`TaskGraph.awaitsFirstmateGo`): a side-effect task whose every wait
    * closed with nothing merged, or work waiting on an answered plan's parts.
    */
-  awaitsGo = false,
+  awaitsGo: boolean | "nothing-merged" | "plan-parts" = false,
   /**
    * The merged work a release-moment side-effect task still waits on to
    * ship (`TaskGraph.awaitingRelease`).
@@ -68,6 +68,14 @@ export function queueWaitOf(
     return dated(
       `Waiting for ${holding.map((task) => `${task.key || task.id}${task.status === "dropped" ? " (dropped)" : ""}`).join(", ")}`,
       dates.every((at) => at !== undefined) ? Math.min(...(dates as number[])) : undefined,
+    );
+  }
+  // Its plan was answered, and the parts that do the work it waits for are not filed yet.
+  if (awaitsGo === "plan-parts") {
+    const answered = blockers.map((task) => task.closedAt);
+    return dated(
+      m.taskQueueWaitPlanParts(),
+      answered.every((at) => at != null) ? Math.max(...(answered as number[])) : undefined,
     );
   }
   // Only once nothing else it waits on is unfinished: a release-moment task's

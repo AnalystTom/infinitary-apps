@@ -149,6 +149,24 @@ describe("liveWorkspace", () => {
     expect(readdirSync(join(dir, "clock")).sort()).toEqual(["manifest.json", "panel.tsx"]);
   });
 
+  it("commits only the panels it is given, leaving out every other panel whenever its edit landed", async () => {
+    // INF-7603's credit rule: a turn commit carries no panel its task does
+    // not hold, committed before or new on disk, and still carries records.
+    const dir = repo();
+    mkdirSync(join(dir, "clock"));
+    writeFileSync(join(dir, "clock", "panel.tsx"), "export default () => null;");
+    await commitWorkspace(dir, "chore: clock");
+    writeFileSync(join(dir, "clock", "panel.tsx"), "export default () => 1;");
+    mkdirSync(join(dir, "weather"));
+    writeFileSync(join(dir, "weather", "panel.tsx"), "export default () => null;");
+    mkdirSync(join(dir, "mine"));
+    writeFileSync(join(dir, "mine", "panel.tsx"), "export default () => null;");
+    writeFileSync(join(dir, "notes.md"), "a record\n");
+    const commit = await commitWorkspace(dir, "chore: mine", { panels: ["mine"] });
+    expect(commit.paths).toEqual(["mine/panel.tsx", "notes.md"]);
+    expect(await changedExtensionIds(dir)).toEqual(["clock", "weather"]);
+  });
+
   it("stamps origin.taskId onto the manifest, creating one, leaving broken JSON alone, and is idempotent", async () => {
     const dir = repo();
     mkdirSync(join(dir, "clock"));

@@ -304,22 +304,41 @@ export type WorkspaceCommit = {
   paths: string[];
 };
 
+/** Every panel the workspace has, in the last commit or on disk. */
+async function panelIds(workspaceDir: string): Promise<string[]> {
+  const ids = new Set((await committedTrees(workspaceDir)).keys());
+  const entries = await readdir(workspaceDir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.isDirectory() && (await isPanelFolder(entry.name, join(workspaceDir, entry.name)))) {
+      ids.add(entry.name);
+    }
+  }
+  return [...ids];
+}
+
 /** The width of the subject line git shows, which a long report's subject is cut to. */
 const SUBJECT_WIDTH = 72;
 
 /**
- * Stages everything (or `only` those paths), less any `except` folder, and
- * commits it under the app's identity when it differs from HEAD. The
+ * Stages everything (or `only` those paths) and commits it under the app's
+ * identity when it differs from HEAD. Given `panels`, every other panel - in
+ * the last commit or on disk when the commit runs - stays out, so an edit
+ * landing after the caller read what changed stays out with it. The
  * report's first sentence is the subject, kept when the active naming
  * runbook accepts it and otherwise put in the runbook's form. The rest rides as the body, so the report stays whole in the history.
  */
 export async function commitWorkspace(
   workspaceDir: string,
   message: string,
-  options: { only?: string[]; except?: string[]; namingRule?: NamingRule | null } = {},
+  options: { only?: string[]; panels?: string[]; namingRule?: NamingRule | null } = {},
 ): Promise<WorkspaceCommit> {
   const only = options.only && options.only.length > 0 ? options.only : ["."];
-  const except = (options.except ?? []).map((path) => `:(exclude)${path}`);
+  const kept = options.panels;
+  const except = kept
+    ? (await panelIds(workspaceDir))
+        .filter((id) => !kept.includes(id))
+        .map((id) => `:(exclude)${id}`)
+    : [];
   const paths =
     (options.only && options.only.length > 0) || except.length > 0
       ? [...only, ...except]

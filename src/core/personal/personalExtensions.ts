@@ -584,8 +584,8 @@ export class PersonalExtensions {
   /**
    * The end of a live crewmate turn: stamp the task onto what it touched,
    * lint those extensions, commit the workspace with the report as the
-   * message, and reload. A panel another live task holds (`holder`) stays
-   * out of the commit and out of `touched`, for that task's own turn. A
+   * message, and reload. A panel the task does not hold (`holder`) stays out
+   * of the commit and out of `touched`, even one saved after the read. A
    * workspace that did not change commits nothing.
    * Two turns can end together - a captain's choice queued behind a turn
    * starts the next one while the last one's commit runs - so the commit
@@ -595,10 +595,8 @@ export class PersonalExtensions {
     this.committing.push(taskId);
     const { touched, findings, commit } = await this.serialWrite(async () => {
       const touched: string[] = [];
-      const others: string[] = [];
       for (const id of await this.touched()) {
         if ((await this.holder(id, taskId)) === taskId) touched.push(id);
-        else others.push(id);
       }
       for (const id of touched) {
         await stampOrigin(this.options.workspaceDir, id, taskId).catch(() => false);
@@ -608,7 +606,7 @@ export class PersonalExtensions {
         findings.push(...(await this.lintFindings(id)));
       }
       const commit = await commitWorkspace(this.options.workspaceDir, message, {
-        except: others,
+        panels: touched,
         namingRule: this.options.namingRule?.() ?? null,
       });
       return { touched, findings, commit };

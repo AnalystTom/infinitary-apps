@@ -614,6 +614,7 @@ export class HostOps {
   ): number | null {
     const record = this.core.options.tasks.get(taskId);
     if (!record) return null;
+    const savedPlan = move === "start" ? this.unfiledPlanOf(record) : undefined;
     const id = this.core.hooks().notifyOp(
       {
         facts: {
@@ -621,6 +622,9 @@ export class HostOps {
           task: { id: taskId, key: record.key || taskId, title: record.title },
           move,
           at: this.core.now(),
+          ...(savedPlan
+            ? { savedPlan: { id: savedPlan.id, key: savedPlan.key, title: savedPlan.title } }
+            : {}),
           ...(from ? { from } : {}),
           ...(panel ? { panel } : {}),
         },
@@ -629,6 +633,29 @@ export class HostOps {
       taskId,
     );
     return typeof id === "number" ? id : null;
+  }
+
+  /**
+   * The plan a saved build stands on, while that plan's card declared parts or
+   * steps start_plan has not filed: the captain's Start on the build is their
+   * approval of that chain (docs/task-graph.md, "An approved plan's chain").
+   */
+  private unfiledPlanOf(record: TaskRecord): TaskRecord | undefined {
+    const basis = record.shape?.basis;
+    const plan = basis ? this.core.options.tasks.resolve(basis) : undefined;
+    const offer = plan?.delivery?.requiredActionOffer;
+    if (plan?.shape?.deliverable !== "answer" || !offer || offer.chain?.filed) return undefined;
+    return offer.actions.length || offer.chain?.parts.length ? plan : undefined;
+  }
+
+  /**
+   * Ends the captain's pending Start on a task without starting it: start_plan
+   * filed its plan's chain in its place, so the turn's end starts nothing.
+   */
+  forgetPendingStart(taskId: string): boolean {
+    if (!this.pendingStarts.delete(taskId)) return false;
+    this.core.options.tasks.starts.clearStartAttempt(taskId);
+    return true;
   }
 
   /**

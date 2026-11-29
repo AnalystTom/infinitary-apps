@@ -101,11 +101,15 @@ A dropped part or step hands its own needs on to whatever needed it, keeping a m
 A change that leaves a cycle or an unresolved need refuses the call, and nothing is filed.
 
 In that write each part is filed in an order where its part needs come first, when-ready, with the plan as basis, the plan's user words, the plan's parent, and a constraint naming the part and what it needs.
-Each part and task need is a `blocked_by` wait; a merged need is named in `needs_merge`, and an approved need on work in another project is its `start_at_approval`, since a part in the same project starts at that approval anyway ("A part that starts at approval" above).
+Each part and task need is a `blocked_by` wait; a merged need is named in `needs_merge`, and so is an approved need on work in another project, since the part's working copy cannot build on that project's unmerged branch; an approved need in the same project starts the part at that approval ("A part that starts at approval" above).
 Each step becomes its own task as `docs/required-actions.md` ("A plan's steps") says, waiting on the parts its prerequisites name, and each part that needs a step is linked as blocked by that step's task.
 The parts the careful answer names, a question whose values are part ids, or the call's own `careful` list, are filed at the Careful level.
 The plan records what it filed, so a second call files nothing new and answers the same tasks.
 The parts reach the feed and the gate sweep only after the write commits.
+
+A plan saved with Save and defer files its chain only when the captain starts its saved build or asks to build it, which approves the plan as Approve and build would have.
+The captain's Start on a saved build whose plan declared an unfiled chain names that plan in the `captain-start` wake (`savedPlan`), so the first mate calls `start_plan` on the plan, with `changes` for words sent when saving, instead of `start_now`.
+That call ends the pending Start and drops the saved build, the first part filed named as its replacement (`startApprovedPlan`); other open work built on the plan stays, listed in the answer for the first mate to read.
 
 When the first mate's turn on the plan's close has ended and a plan the captain approved with its card's default choice, with no words beside it, still has its chain unfiled, the sweep tells the first mate once (the `plan-unfiled` wake, `TaskStore.listUnfiledPlans`); any other choice or words are the first mate's to read, so they wake nothing.
 

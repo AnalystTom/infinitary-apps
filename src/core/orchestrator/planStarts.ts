@@ -2,6 +2,7 @@ import { ANYTHING_ELSE_ANSWER } from "@shared/cards";
 import type { PlanChange, PlanPart } from "@shared/planParts";
 import type { RequiredAction } from "@shared/requiredActions";
 import { CardRefusedError } from "../session/tools";
+import type { TaskRecord } from "../storage/taskRecords";
 import {
   planChainRefusal,
   type StartedPlan,
@@ -24,7 +25,9 @@ export { keepPlanSteps } from "../tasks/planSteps";
 export type PlanStartHost = {
   options: Pick<CrewSupervisorOptions, "tasks" | "repos">;
   cards: Pick<CardService, "newestResolutionForTask" | "holdStepsForTurn">;
-  intake: Pick<TaskIntake, "plan" | "announcePlanned" | "closeUnhandled">;
+  intake: Pick<TaskIntake, "plan" | "announcePlanned" | "closeUnhandled" | "dropTask">;
+  /** Ends a captain's pending Start without starting the task (`HostOps.forgetPendingStart`). */
+  forgetPendingStart(taskId: string): boolean;
   notifyOp: FirstmateHooks["notifyOp"];
   sweepGates: () => void;
   now: () => number;
@@ -72,13 +75,15 @@ export function checkPlanDeclaration(
  * with the approval make. The captain's answers on the plan's card decide its
  * conditional parts and its careful ones. Each step's card goes up at the end
  * of the first mate's turn, once what it waits on is done, and one sweep
- * starts each part nothing holds.
+ * starts each part nothing holds. A saved build of the plan the captain
+ * pressed Start on is their approval, so the chain takes its place and it is
+ * dropped; other open work on the plan stays for the first mate to read.
  */
 export function startApprovedPlan(
   host: PlanStartHost,
   planId: string,
   input: { changes?: PlanChange[]; careful?: string[] },
-): StartedPlan | { refused: string } {
+): (StartedPlan & { replaced: TaskRecord[]; standing: TaskRecord[] }) | { refused: string } {
   const offer = host.options.tasks.get(planId)?.delivery?.requiredActionOffer;
   const answers = offer
     ? (host.cards.newestResolutionForTask(planId, offer.cardId)?.answers ?? [])
@@ -92,7 +97,21 @@ export function startApprovedPlan(
     planId,
     { changes: input.changes ?? [], answers, ...(input.careful ? { careful: input.careful } : {}) },
   );
-  if ("refused" in started || started.again) return started;
+  if ("refused" in started) return started;
+  if (started.again) return { ...started, replaced: [], standing: [] };
+  const filed = new Set(started.filed.map((entry) => entry.task.id));
+  const open = host.options.tasks.graph
+    .builtOn(planId)
+    .filter((task) => task.status === "open" && task.kind === "work" && !filed.has(task.id));
+  const replaced = open.filter((task) => host.forgetPendingStart(task.id));
+  // The first part filed carries the saved build's work, so the drop names it as its replacement.
+  const carrier = started.filed.find((entry) => entry.kind === "part")?.task;
+  for (const task of replaced)
+    host.intake.dropTask(task.id, {
+      // i18n-exempt: recorded as the drop's reason, as the first mate's own drop reasons are
+      reason: "its plan's chain was filed in its place",
+      ...(carrier ? { replacedBy: carrier.id } : {}),
+    });
   host.cards.holdStepsForTurn(
     started.filed.flatMap((entry) => (entry.kind === "step" ? [entry.task.id] : [])),
   );
@@ -100,7 +119,7 @@ export function startApprovedPlan(
     started.filed.flatMap((entry) => (entry.kind === "part" ? [entry.task] : [])),
   );
   host.sweepGates();
-  return started;
+  return { ...started, replaced, standing: open.filter((task) => !replaced.includes(task)) };
 }
 
 /**
@@ -131,10 +150,10 @@ export function remindUnfiledPlans(host: PlanStartHost): void {
     });
     if (approved)
       host.notifyOp(
-        planUnfiledWake(
-          plan,
-          chain.parts.map((part) => part.title),
-        ),
+        planUnfiledWake(plan, {
+          parts: chain.parts.map((part) => part.title),
+          steps: offer.actions.map((step) => step.title),
+        }),
         "agent",
         plan.id,
       );

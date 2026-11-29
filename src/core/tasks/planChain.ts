@@ -147,7 +147,7 @@ export function splitPlanDeclaration(
   return { actions: kept, chain: { parts: [...parts], stepNeeds } };
 }
 
-/** A step's needs on a plan's own work: the parts it waits on and the tasks named on the action. */
+/** The plan's parts a step waits on; the tasks it names stay on the action's prerequisites. */
 function stepPartIds(chain: PlanChain, step: string): string[] {
   return chain.stepNeeds[step] ?? [];
 }
@@ -249,7 +249,7 @@ export function resolvePlan(
   };
 }
 
-/** Part ids in an order where each part's part needs come first; resolvePlan's chain has no cycle. */
+/** The parts in an order where each part's part needs come first; planChainRefusal keeps cycles out. */
 export function partsInOrder(parts: readonly PlanPart[]): PlanPart[] {
   const byId = new Map(parts.map((part) => [part.id, part]));
   const ordered: PlanPart[] = [];
@@ -270,16 +270,21 @@ export function partsInOrder(parts: readonly PlanPart[]): PlanPart[] {
 /**
  * The careful-review answer: the first of the captain's answers whose every
  * value is one of the plan's part ids, as the plan card's careful question
- * names them. None ticked means none.
+ * names them. A question a part's `when` names decides what is filed, never
+ * the rigor, even when its values are part ids. None ticked means none.
  */
 export function carefulFromAnswers(
   parts: readonly PlanPart[],
   answers: readonly CardAnswer[],
 ): string[] {
   const ids = new Set(parts.map((part) => part.id));
+  const gating = new Set(parts.flatMap((part) => (part.when ? [part.when.question] : [])));
   return (
     answers.find(
-      (answer) => answer.values.length > 0 && answer.values.every((value) => ids.has(value)),
+      (answer) =>
+        !gating.has(answer.name) &&
+        answer.values.length > 0 &&
+        answer.values.every((value) => ids.has(value)),
     )?.values ?? []
   );
 }
@@ -296,7 +301,6 @@ export type PlanPartFiling = {
     basis: string;
     kind: "implement" | "plan";
     needs_merge?: string[];
-    start_at_approval?: string;
   };
 };
 
@@ -319,8 +323,8 @@ export type StartPlanDeps = {
 /**
  * Files an approved plan's steps and parts and every link between them in
  * one write. Each part waits on exactly what it needs: its part and task
- * needs as blocked_by (merged ones in needs_merge, an approved one in
- * another project as start_at_approval), and each step it needs as a link
+ * needs as blocked_by (merged ones, and an approved one in another
+ * project, in needs_merge), and each step it needs as a link
  * from the step's task. A refusal rolls the whole write back. The plan
  * keeps what it filed, so a second call answers the same tasks.
  */
@@ -343,7 +347,8 @@ export function startPlan(
   )
     return { refused: "no-chain" };
   const chain: PlanChain = offer.chain ?? { parts: [], stepNeeds: {} };
-  if (chain.filed) return replay(tasks, offer.offerId, planId, chain);
+  // The write that filed the chain recorded every part and step, so a second call answers them.
+  if (chain.filed) return summary(tasks, chain, chain.filed, [], [], true);
   const resolved = resolvePlan(chain, offer.actions, input.changes, input.answers);
   if ("refused" in resolved) return resolved;
   const refusal = planChainRefusal(
@@ -382,19 +387,20 @@ export function startPlan(
               ? (filed.get(need.on)?.key as string)
               : (tasks.resolve(need.on)?.key as string);
           const repoId = repoOf(part);
-          const elsewhere = own.find((need) => {
-            if (need.moment !== "approved") return false;
+          // An approved need in another project waits for its merge: this part's working copy cannot build on that project's unmerged branch.
+          const waitsForMerge = (need: PlanNeed) => {
+            if (need.moment === "merged") return true;
             const there = partIds.has(need.on)
               ? repoOf(resolved.parts.find((other) => other.id === need.on) as PlanPart)
               : (tasks.resolve(need.on)?.repoId ?? undefined);
             return there !== repoId;
-          });
-          const merged = own.filter((need) => need.moment === "merged").map(keyOf);
+          };
+          const merged = own.filter(waitsForMerge).map(keyOf);
           const named = part.needs.map((need) =>
             // i18n-exempt: served only to the model that declared or files the chain
             stepIds.has(need.on)
               ? `the captain's step ${need.on}`
-              : `${partIds.has(need.on) ? `part ${need.on}` : need.on} ${need.moment}`,
+              : `${partIds.has(need.on) ? `part ${need.on}` : need.on} ${waitsForMerge(need) ? "merged" : "approved"}`,
           );
           const record = deps.file({
             title: part.title,
@@ -418,7 +424,6 @@ export function startPlan(
               basis: planId,
               kind: part.kind ?? "implement",
               ...(merged.length ? { needs_merge: merged } : {}),
-              ...(elsewhere ? { start_at_approval: keyOf(elsewhere) } : {}),
             },
           });
           filed.set(part.id, record);
@@ -500,16 +505,4 @@ function summary(
     return [{ id, task, kind: parts.has(id) ? ("part" as const) : ("step" as const), waits }];
   });
   return { filed, left, careful, again };
-}
-
-function replay(
-  tasks: TaskService,
-  offerId: string,
-  planId: string,
-  chain: PlanChain,
-): StartedPlan {
-  const record = chain.filed as NonNullable<PlanChain["filed"]>;
-  // A plan kept by an earlier build files its steps on activation alone.
-  for (const [id, task] of stepTasksOf(tasks, planId, offerId)) record.tasks[id] ??= task.id;
-  return summary(tasks, chain, record, [], [], true);
 }

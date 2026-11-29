@@ -190,6 +190,22 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         '[fm-op] the captain pressed Start on task 479823ee INF-2696 "Restructure the wakes file". It shows Starting and waits for you. Apply every standing direction that bears on it with update_task (merging, delivery, care, model, runs_on), passing direction with each direction\'s id, then update_task start_now. Never decline their Start; if no direction applies, just start_now.',
     },
     {
+      // The captain's choice on the plan chain's review: Start on a saved plan's build behaves as
+      // Approve and build on the plan's card.
+      name: "start on a saved plan's build",
+      wake: {
+        facts: {
+          kind: "captain-start",
+          task: { id: "5d1c0a42", key: "INF-7402", title: "Build the saved plan: sign-in" },
+          move: "start",
+          at: AT,
+          savedPlan: { id: "8e2f6b10", key: "INF-7390", title: "Plan the sign-in" },
+        },
+      },
+      words:
+        '[fm-op] the captain pressed Start on task 5d1c0a42 INF-7402 "Build the saved plan: sign-in", the saved build of plan INF-7390 "Plan the sign-in", whose card declared parts or steps. It shows Starting and waits for you. Their Start approves that plan as Approve and build would have: call update_task start_plan on INF-7390, with changes for any words the captain sent when saving, and no start_now; start_plan files the plan\'s chain and drops INF-7402 in its place.',
+    },
+    {
       name: "queue",
       wake: {
         facts: { kind: "captain-start", task: { ...TASK, key: "INF-2696" }, move: "queue", at: AT },
@@ -272,10 +288,25 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
           kind: "plan-unfiled",
           task: { id: "b9299a73", key: "INF-2697", title: "Plan the phone checks" },
           parts: ["Fix the shared test helper", "Run the checks on both projects"],
+          steps: [],
         },
       },
       words:
-        "[fm-op] the captain approved plan INF-2697 \"Plan the phone checks\" with its card's default choice, and its declared parts (Fix the shared test helper, Run the checks on both projects) and steps were never filed. Call update_task start_plan on INF-2697 now, with changes for any words the captain sent with the approval. If you already filed that work by hand, file nothing more and say so in your next turn's report.",
+        "[fm-op] the captain approved plan INF-2697 \"Plan the phone checks\" with its card's default choice, and its declared parts (Fix the shared test helper, Run the checks on both projects) were never filed. Call update_task start_plan on INF-2697 now, with changes for any words the captain sent with the approval. If you already filed that work by hand, file nothing more and say so in your next turn's report.",
+    },
+    {
+      // The reminder names only what the plan card declared: a plan of steps alone names no parts.
+      name: "a plan of steps alone",
+      wake: {
+        facts: {
+          kind: "plan-unfiled",
+          task: { id: "c41a0e52", key: "INF-2698", title: "Plan the provider sign-in" },
+          parts: [],
+          steps: ["Ask the provider to approve the app's sign-in client"],
+        },
+      },
+      words:
+        "[fm-op] the captain approved plan INF-2698 \"Plan the provider sign-in\" with its card's default choice, and its declared steps for the captain (Ask the provider to approve the app's sign-in client) were never filed. Call update_task start_plan on INF-2698 now, with changes for any words the captain sent with the approval. If you already filed that work by hand, file nothing more and say so in your next turn's report.",
     },
   ],
   "reasoning-wait": [

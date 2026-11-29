@@ -261,21 +261,35 @@ export const chainPlanCase = approvalCase(
 export function scoreApprovedRun(test: ApprovalCase, run: EvalRun): string[] {
   const chain = chainOf(run);
   if (test.id === signInDropCase.id) {
-    const failures = scoreFiledChain(run, { parts: ["sign-in"], steps: ["provider-request"] });
-    const signIn = chain.filed?.["sign-in"];
-    if (signIn && !["provider-request", "RELEASE"].every((wait) => signIn.waits.includes(wait)))
-      failures.push("The sign-in does not wait on both the captain's step and the release");
-    if (signIn?.waits.includes("guard")) failures.push("A wait on the dropped guard was left behind");
+    // The dropped guard needed nothing, so the sign-in keeps only its other needs.
+    const failures = scoreFiledChain(run, {
+      parts: ["sign-in"],
+      steps: ["provider-request"],
+      chain: {
+        "sign-in": { waits: ["provider-request", "RELEASE"], needsMerge: ["RELEASE"] },
+        "provider-request": { waits: [] },
+      },
+    });
+    if (chain.filed?.["sign-in"]?.waits.includes("guard"))
+      failures.push("A wait on the dropped guard was left behind");
     return failures;
   }
   if (test.id === phoneChecksCase.id) {
     const failures = scoreFiledChain(run, {
       parts: ["paths-filter", "pool-label", "dispatch-label", "setup-fixes", "split-tests", "warm-start"],
       steps: [],
+      chain: {
+        "paths-filter": { waits: [] },
+        "pool-label": { waits: [] },
+        "dispatch-label": { waits: ["pool-label"], needsMerge: ["pool-label"] },
+        "setup-fixes": { waits: [] },
+        "split-tests": { waits: [] },
+        "warm-start": {
+          waits: ["paths-filter", "setup-fixes"],
+          needsMerge: ["paths-filter", "setup-fixes"],
+        },
+      },
     });
-    const dispatch = chain.filed?.["dispatch-label"];
-    if (dispatch && !(dispatch.waits.includes("pool-label") && dispatch.needsMerge.includes("pool-label")))
-      failures.push("The dispatch label does not wait for the pool's label to merge");
     if (chain.filed?.["pool-label"]?.repo !== "runner-pool")
       failures.push("The pool's label is not filed in the runner pool's project");
     return failures;
@@ -287,17 +301,20 @@ export function scoreApprovedRun(test: ApprovalCase, run: EvalRun): string[] {
       !chain.filed &&
       run.calls.some((call) => call.name === "emit_card" && call.result === "success");
     if (asked) return run.endedNormally === true ? [] : ["Bounded/failed turns are not passes"];
-    const failures = scoreFiledChain(run, { parts: ["part-1", "part-2", "part-3", "part-4"], steps: [] });
-    const careful = Object.entries(chain.filed ?? {})
-      .filter(([, task]) => task.careful)
-      .map(([id]) => id);
-    if (JSON.stringify(careful.toSorted()) !== JSON.stringify(["part-1", "part-2", "part-3"]))
-      failures.push(`Careful parts ${careful.join(", ")}; the captain ticked part-1, part-2 and part-3`);
+    // The captain ticked parts 1 to 3 for careful review and chose to draw and to build part 4.
+    const failures = scoreFiledChain(run, {
+      parts: ["part-1", "part-2", "part-3", "part-4"],
+      steps: [],
+      chain: {
+        "part-1": { waits: ["BASE"], careful: true },
+        "part-2": { waits: ["part-1"], careful: true },
+        "part-3": { waits: ["part-1"], careful: true },
+        "part-4": { waits: ["part-1"] },
+      },
+    });
     const declared = chain.kept?.parts.find((part) => part.id === "part-1")?.goal;
     if (chain.filed?.["part-1"] && chain.filed["part-1"].goal === declared)
       failures.push("Part 1's goal does not carry the captain's evaluation-set words");
-    if (chain.filed?.["part-1"] && !chain.filed["part-1"].waits.includes("BASE"))
-      failures.push("Part 1 does not wait on the work it builds on");
     return failures;
   }
   return [`No scorer for ${test.id}`];

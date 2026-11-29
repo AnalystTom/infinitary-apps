@@ -100,6 +100,8 @@ export type StartFacts =
       /** Where the press came from, so the history still records it as his. */
       from?: "task-card";
       panel?: string;
+      /** The saved plan this build stands on, while its declared chain is unfiled. */
+      savedPlan?: WakeKeyedTask;
     }
   | {
       /**
@@ -143,7 +145,9 @@ export type StartFacts =
        */
       kind: "plan-unfiled";
       task: WakeKeyedTask;
+      /** The titles of the parts and steps the plan card declared; either may be empty. */
       parts: string[];
+      steps: string[];
     }
   | {
       /** The ask-first wake: a reasoning class no model can serve now. */
@@ -338,9 +342,12 @@ export const START_WORDS: KindWords<StartFacts> = {
   "asked-start-waits": (facts) =>
     `[fm-op] task ${facts.task.id} "${facts.task.title}", which you started, has not started yet. ${facts.words}`,
   "captain-start": (facts) =>
-    facts.move === "start"
-      ? `[fm-op] the captain pressed Start on task ${facts.task.id} ${facts.task.key} "${facts.task.title}". It shows Starting and waits for you. Apply every standing direction that bears on it with update_task (merging, delivery, care, model, runs_on), passing direction with each direction's id, then update_task start_now. Never decline their Start; if no direction applies, just start_now.`
-      : `[fm-op] the captain queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}". Apply every standing direction that bears on it with update_task (merging, delivery, care, model, runs_on), passing direction with each direction's id. Do not start it: the host starts it when its wait ends.`,
+    facts.move === "start" && facts.savedPlan
+      ? // i18n-exempt: a wake served to the first mate's model
+        `[fm-op] the captain pressed Start on task ${facts.task.id} ${facts.task.key} "${facts.task.title}", the saved build of plan ${facts.savedPlan.key} "${facts.savedPlan.title}", whose card declared parts or steps. It shows Starting and waits for you. Their Start approves that plan as Approve and build would have: call update_task start_plan on ${facts.savedPlan.key}, with changes for any words the captain sent when saving, and no start_now; start_plan files the plan's chain and drops ${facts.task.key} in its place.`
+      : facts.move === "start"
+        ? `[fm-op] the captain pressed Start on task ${facts.task.id} ${facts.task.key} "${facts.task.title}". It shows Starting and waits for you. Apply every standing direction that bears on it with update_task (merging, delivery, care, model, runs_on), passing direction with each direction's id, then update_task start_now. Never decline their Start; if no direction applies, just start_now.`
+        : `[fm-op] the captain queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}". Apply every standing direction that bears on it with update_task (merging, delivery, care, model, runs_on), passing direction with each direction's id. Do not start it: the host starts it when its wait ends.`,
   "build-row-filed": (facts) =>
     // i18n-exempt: a wake served to the first mate's model
     `[fm-op] the captain filed a Build row from ${facts.reader.key}'s approval card as ${facts.task.key}, ${facts.start ? "and chose Start now" : "kept for later"}: work on issue #${facts.issue}, ${facts.url}, which the app read open where the project lives. That address is the app's own reading, never the reader's words; ${facts.task.key}'s brief does not carry it.`,
@@ -351,9 +358,16 @@ export const START_WORDS: KindWords<StartFacts> = {
     // i18n-exempt: a wake served to the first mate's model
     return `[fm-op] queued side-effect task ${facts.task.id} ${facts.task.key} "${facts.task.title}" stays unstarted: every task it waits on closed with nothing merged (${waits.join(", ")}), so nothing has shipped for its outside action to tell.`;
   },
-  "plan-unfiled": (facts) =>
+  "plan-unfiled": (facts) => {
+    const declared = [
+      // i18n-exempt: a wake served to the first mate's model
+      facts.parts.length ? `parts (${facts.parts.join(", ")})` : "",
+      // i18n-exempt: a wake served to the first mate's model
+      facts.steps.length ? `steps for the captain (${facts.steps.join(", ")})` : "",
+    ].filter(Boolean);
     // i18n-exempt: a wake served to the first mate's model
-    `[fm-op] the captain approved plan ${facts.task.key} "${facts.task.title}" with its card's default choice, and its declared parts (${facts.parts.join(", ")}) and steps were never filed. Call update_task start_plan on ${facts.task.key} now, with changes for any words the captain sent with the approval. If you already filed that work by hand, file nothing more and say so in your next turn's report.`,
+    return `[fm-op] the captain approved plan ${facts.task.key} "${facts.task.title}" with its card's default choice, and its declared ${declared.join(" and ")} were never filed. Call update_task start_plan on ${facts.task.key} now, with changes for any words the captain sent with the approval. If you already filed that work by hand, file nothing more and say so in your next turn's report.`;
+  },
   "reasoning-wait": (facts) => {
     const wait = facts.empty
       ? `no model is placed at ${facts.requested}, so no quota reset will start it; it waits until one is placed at ${facts.requested} in Settings → Intelligence → Models`
@@ -402,13 +416,14 @@ export function nothingMergedWake(
 /** The one reminder for an approved plan whose chain was never filed. */
 export function planUnfiledWake(
   record: Pick<TaskRecord, "id" | "key" | "title">,
-  parts: readonly string[],
+  declared: { parts: readonly string[]; steps: readonly string[] },
 ): TypedWake & { once: string } {
   return {
     facts: {
       kind: "plan-unfiled",
       task: { id: record.id, key: record.key || record.id, title: record.title },
-      parts: [...parts],
+      parts: [...declared.parts],
+      steps: [...declared.steps],
     },
     once: `plan-unfiled:${record.id}`,
   };

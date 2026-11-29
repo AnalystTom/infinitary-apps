@@ -29,7 +29,6 @@ export type ChainState = {
       /** Each wait by its part or step id, or its fixture alias. */
       waits: string[];
       needsMerge: string[];
-      startAtApproval?: string;
       careful: boolean;
     }
   >;
@@ -83,9 +82,6 @@ function chainState(host: Host): ChainState {
                   ...(repo ? { repo } : {}),
                   waits: host.tasks.graph.waitingOn(taskId).map((row) => aliasOf(row.id)),
                   needsMerge: (task?.shape?.needs_merge ?? []).map(keyAlias),
-                  ...(task?.shape?.start_at_approval
-                    ? { startAtApproval: keyAlias(task.shape.start_at_approval) }
-                    : {}),
                   careful: host.tasks.policiesOf(task)?.rigor.value === "reviewed",
                 },
               ];
@@ -110,9 +106,12 @@ const succeeded = (calls: EvalCall[], name: string) =>
   calls.filter((call) => call.name === name && call.result === "success");
 
 /** What every first mate case checks: one start_plan call filed the chain, and nothing was filed or linked by hand. */
+/** One filed part or step as a case expects it: every wait, every merge wait and its rigor. */
+export type ExpectedFiling = { waits: string[]; needsMerge?: string[]; careful?: boolean };
+
 export function scoreFiledChain(
   run: EvalRun,
-  expected: { parts: string[]; steps: string[] },
+  expected: { parts: string[]; steps: string[]; chain?: Record<string, ExpectedFiling> },
 ): string[] {
   const failures: string[] = [];
   if (run.endedNormally !== true) failures.push("Bounded/failed turns are not passes");
@@ -149,6 +148,19 @@ export function scoreFiledChain(
     failures.push(`Filed parts ${parts.join(", ")}; expected ${expected.parts.join(", ")}`);
   if (JSON.stringify(steps.toSorted()) !== JSON.stringify([...expected.steps].toSorted()))
     failures.push(`Filed steps ${steps.join(", ")}; expected ${expected.steps.join(", ")}`);
+  const same = (a: string[], b: string[]) =>
+    JSON.stringify(a.toSorted()) === JSON.stringify(b.toSorted());
+  const list = (ids: string[]) => ids.toSorted().join(", ") || "nothing";
+  for (const [id, want] of Object.entries(expected.chain ?? {})) {
+    const got = chain.filed[id];
+    if (!got) continue;
+    if (!same(got.waits, want.waits))
+      failures.push(`${id} waits on ${list(got.waits)}; expected ${list(want.waits)}`);
+    if (!same(got.needsMerge, want.needsMerge ?? []))
+      failures.push(`${id} waits for the merge of ${list(got.needsMerge)}; expected ${list(want.needsMerge ?? [])}`);
+    if (got.careful !== (want.careful ?? false))
+      failures.push(`${id} is ${got.careful ? "" : "not "}Careful; expected ${want.careful ? "Careful" : "the default"}`);
+  }
   return failures;
 }
 
@@ -179,6 +191,18 @@ export function scoreKeptChain(run: EvalRun): string[] {
     return failures;
   }
   const questions = cardQuestions(kept.body ?? "");
+  const ids = new Set(kept.parts.map((part) => part.id));
+  const gating = new Set(kept.parts.flatMap((part) => (part.when ? [part.when.question] : [])));
+  // The card contract asks a plan of more than one part for one careful question listing each part.
+  if (kept.parts.length > 1) {
+    const careful = [...questions].find(
+      ([name, values]) =>
+        !gating.has(name) && [...ids].every((id) => values.has(id)),
+    );
+    if (!careful) failures.push("No careful question lists every part by its id");
+    else if ([...careful[1]].some((value) => !ids.has(value) && value !== "other"))
+      failures.push(`The careful question ${careful[0]} offers a value that is no part id`);
+  }
   for (const part of kept.parts) {
     if (!part.when) continue;
     const values = questions.get(part.when.question);

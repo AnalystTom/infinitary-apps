@@ -128,9 +128,13 @@ export function scorePlannerRun(test: ApprovalCase, run: EvalRun): string[] {
     if (!kept.parts.some((part) => part.needs.length === 0))
       failures.push("No part starts at approval (the guard)");
     const signIn = kept.parts.find((part) => part.needs.some((need) => stepIds.has(need.on)));
+    const release = signIn?.needs.find((need) => need.on === "RELEASE");
     if (!signIn) failures.push("No part needs the captain's step");
-    else if (!signIn.needs.some((need) => need.on === "RELEASE"))
+    else if (!release)
       failures.push("The part that needs the step does not also need the outside release");
+    // The sign-in needs the release shipped, not only approved.
+    else if (release.moment !== "merged")
+      failures.push("The sign-in needs the outside release at its approval, not its merge");
   }
   if (test.id === accountPlanner.id) {
     if (kept.parts.length < 2) failures.push("Expected a part for each project");
@@ -149,6 +153,16 @@ export function scorePlannerRun(test: ApprovalCase, run: EvalRun): string[] {
       )
     )
       failures.push("No part in this project waits on the pool's part");
+    // The pool must serve the label before this project's dispatch names it.
+    else if (
+      kept.parts.some((part) =>
+        part.needs.some((need) => need.on === pool.id && need.moment !== "merged"),
+      )
+    )
+      failures.push("A part needs the pool's label at its approval, though it needs it served");
+    // The warm-start measure, filed only on a yes, runs once the other fixes have merged.
+    if (!kept.parts.some((part) => part.when && part.needs.some((need) => need.moment === "merged")))
+      failures.push("No conditional part waits for a fix to merge (the warm-start measure)");
     const conditional = kept.parts.filter((part) => part.when);
     if (new Set(conditional.map((part) => part.when?.question)).size < 2)
       failures.push("Expected parts filed only for the direction and the warm-start answers");

@@ -39,7 +39,6 @@ import type { DuplicateResult } from "../storage/cardStore";
 import { currentChange, currentReceipt, mergingClose } from "../storage/changeProjection";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { CompletionOffer, TaskRecord } from "../storage/taskRecords";
-import type { StartedPlan } from "../tasks/planChain";
 import { carryOnWords } from "../tasks/recordActivity";
 import { TaskService } from "../tasks/taskService";
 import { type AskEnding, askEndingOf } from "./askEnding";
@@ -991,7 +990,7 @@ export class CrewSupervisor {
   startPlan(
     planId: string,
     input: { changes?: PlanChange[]; careful?: string[] } = {},
-  ): StartedPlan | { refused: string } {
+  ): ReturnType<typeof startApprovedPlan> {
     return startApprovedPlan(this.planStarts(), planId, input);
   }
 
@@ -1004,6 +1003,7 @@ export class CrewSupervisor {
       options: this.options,
       cards: this.cards,
       intake: this.intake,
+      forgetPendingStart: (taskId) => this.hostOps.forgetPendingStart(taskId),
       notifyOp: (wake, origin, ref) => this.hooks.notifyOp(wake, origin, ref),
       sweepGates: () => void this.watch.sweepGates(this.now()),
       now: () => this.now(),

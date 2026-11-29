@@ -267,8 +267,8 @@ describe("the plan-chain evaluation's planner fixtures", { timeout: 10_000 }, ()
     },
   );
 
-  // The live planner evaluation: a planner told of "task RELEASE" named it in its report's
-  // waits_on, and the host refused the alias, ending the run before the other cases.
+  // A planner names a fixture task by its alias in its report's waits_on, and a refusal
+  // there ends the evaluation before its other cases.
   it("reads a fixture task's alias in a planner report's waits_on as that task", async () => {
     const host = await planner.host(geminiPlanner, scratchDir("eval-plan-planner-"), model, []);
     try {

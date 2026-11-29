@@ -391,6 +391,71 @@ export const integrationsViewSchema = z
   .strict();
 export type IntegrationsView = z.infer<typeof integrationsViewSchema>;
 
+/** A forge change's place as typed facts (`ForgePlace`, `writeAsk.ts`). */
+const forgePlaceViewSchema = z
+  .object({
+    size: z.enum(["changes", "removals", "project", "outside"]),
+    project: z.string().max(1024).optional(),
+    path: z.string().max(4096),
+    removes: z.boolean(),
+  })
+  .strict();
+
+/**
+ * The yeses smaller than an action's rule, as Settings -> Integrations lists
+ * them (INF-7339 piece 2): each place kept by Always allow here under its
+ * connection and action, which the captain removes there, and each open
+ * task's Allow for this task by task. `words` are the scope's English words
+ * the crew is told; `forge` lets Settings say a forge's place in the
+ * reader's language. A view reads them apart from `IntegrationsView`, whose
+ * shape an older view reads strictly.
+ */
+export const integrationPlacesViewSchema = z
+  .object({
+    places: z
+      .array(
+        z
+          .object({
+            integration: integrationIdSchema,
+            action: integrationActionNameSchema,
+            scope: z.string().max(4096),
+            words: z.string().max(4096),
+            forge: forgePlaceViewSchema.optional(),
+            at: z.number(),
+          })
+          .strict(),
+      )
+      .max(4096),
+    tasks: z
+      .array(
+        z
+          .object({
+            task: z.string().min(1).max(64),
+            key: z.string().max(64).optional(),
+            title: z.string().max(1024),
+            yeses: z
+              .array(
+                z
+                  .object({
+                    integration: integrationIdSchema,
+                    action: integrationActionNameSchema,
+                    words: z.string().max(4096),
+                    forge: forgePlaceViewSchema.optional(),
+                  })
+                  .strict(),
+              )
+              .max(256),
+          })
+          .strict(),
+      )
+      .max(1024),
+  })
+  .strict();
+export type IntegrationPlacesView = z.infer<typeof integrationPlacesViewSchema>;
+
+/** The scope key of a saved place, as Settings' Remove sends it back. */
+export const integrationPlaceScopeSchema = z.string().max(4096);
+
 /**
  * A change to one integration's settings: a new name (null restores the
  * kind's), pause or resume, and actions turned on or off by name.
@@ -847,6 +912,15 @@ export const INTEGRATION_ASK_WORDS = {
   get alwaysLine() {
     return m.integrationsAskAlwaysLine();
   },
+  /** Always allow where it keeps one place (INF-7339 piece 2), and its reach beside the task's. */
+  get alwaysHere() {
+    return m.integrationsAskAlwaysHere();
+  },
+  get alwaysHereLine() {
+    return m.integrationsAskAlwaysHereLine();
+  },
+  /** Its reach on the first mate's or a panel's card, which has no task line to point at. */
+  alwaysPlaceLine: (place: string) => m.integrationsAskAlwaysPlaceLine({ place }),
   /** What a task yes leaves asking. */
   get stillRemovals() {
     return m.integrationsAskStillRemovals();
@@ -858,6 +932,23 @@ export const INTEGRATION_ASK_WORDS = {
     return m.integrationsAskStillElse();
   },
 };
+
+/**
+ * A yes's place in the reader's language: a forge's adds and changes in one
+ * project by the project's name, any other by the scope's English words, as
+ * the task's line names them.
+ */
+export function placeWords(scope: {
+  words: string;
+  forge?: { size: string; project?: string };
+}): string {
+  const forge = scope.forge;
+  if (forge?.project && forge.size === "changes")
+    return m.integrationsPlaceChanges({ project: forge.project });
+  if (forge?.project && forge.size === "removals")
+    return m.integrationsPlaceRemovals({ project: forge.project });
+  return INTEGRATION_ASK_WORDS.taskFor(scope.words);
+}
 
 /**
  * One approval card listing several asks of one task to one connection
@@ -901,7 +992,10 @@ export const ASK_ROW_WORDS = {
  * What each button does on a card listing several asks (INF-2993 piece 2),
  * given what the rest of the task would cover, already escaped for HTML.
  */
-export function integrationApprovalsButtonLines(covers: string | undefined): readonly {
+export function integrationApprovalsButtonLines(
+  covers: string | undefined,
+  here = false,
+): readonly {
   choice: IntegrationApprovalChoice;
   words: string;
 }[] {
@@ -917,8 +1011,9 @@ export function integrationApprovalsButtonLines(covers: string | undefined): rea
         ]),
     {
       choice: "always",
-      words:
-        "The same, and these actions run without asking until you change it in Settings, replace the connection, or the action changes.",
+      words: here
+        ? "The same, and later calls in these same places run from any task without asking until you remove them in Settings."
+        : "The same, and these actions run without asking until you change it in Settings, replace the connection, or the action changes.",
     },
     { choice: "deny", words: "Nothing runs." },
   ];

@@ -44493,6 +44493,60 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Always allow`;
   }
+  function integrationsAskAlwaysHere() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `السماح دائمًا هنا`;
+      case "de":
+        return `Hier immer erlauben`;
+      case "es":
+        return `Permitir siempre aquí`;
+      case "fr":
+        return `Toujours autoriser ici`;
+      case "ja":
+        return `ここでは常に許可`;
+      case "ko":
+        return `여기서 항상 허용`;
+      case "pt-BR":
+        return `Sempre permitir aqui`;
+      case "zh-Hans":
+        return `在这里始终允许`;
+      case "zh-Hant":
+        return `在這裡一律允許`;
+      case "en-XA":
+        return `[Åļŵáýš áļļöŵ ĥéŕé ~~~~~~]`;
+      case "ar-XB":
+        return `‮Always allow here‬`;
+    }
+    return `Always allow here`;
+  }
+  function integrationsAskAlwaysHereLine() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الشيء نفسه، من أي مهمة، حتى تزيله من الإعدادات`;
+      case "de":
+        return `Dasselbe, aus jeder Aufgabe, bis du es in den Einstellungen entfernst`;
+      case "es":
+        return `Lo mismo, desde cualquier tarea, hasta que lo quites en Ajustes`;
+      case "fr":
+        return `La même chose, depuis n’importe quelle tâche, jusqu’à son retrait dans les Réglages`;
+      case "ja":
+        return `同じ範囲を、どのタスクからでも、設定で削除するまで`;
+      case "ko":
+        return `같은 범위를, 어느 작업에서든, 설정에서 제거할 때까지`;
+      case "pt-BR":
+        return `O mesmo, de qualquer tarefa, até ser removido em Ajustes`;
+      case "zh-Hans":
+        return `同样的范围，来自任何任务，直到在设置中移除`;
+      case "zh-Hant":
+        return `同樣的範圍，來自任何任務，直到在設定中移除`;
+      case "en-XA":
+        return `[Ţĥé šáɱé, ƒŕöɱ áñý ţášķ, ûñţîļ ŕéɱöṽéð îñ Šéţţîñĝš ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The same, from any task, until removed in Settings‬`;
+    }
+    return `The same, from any task, until removed in Settings`;
+  }
   function integrationsAskAlwaysLine() {
     switch (currentLanguage()) {
       case "ar":
@@ -44519,6 +44573,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Every use of this action, from any task, until removed in Settings‬`;
     }
     return `Every use of this action, from any task, until removed in Settings`;
+  }
+  function integrationsAskAlwaysPlaceLine(input2) {
+    const place = input2.place;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${place}، من أي مهمة، حتى تزيله من الإعدادات`;
+      case "de":
+        return `${place}, aus jeder Aufgabe, bis du es in den Einstellungen entfernst`;
+      case "es":
+        return `${place}, desde cualquier tarea, hasta que lo quites en Ajustes`;
+      case "fr":
+        return `${place}, depuis n’importe quelle tâche, jusqu’à son retrait dans les Réglages`;
+      case "ja":
+        return `${place}。どのタスクからでも、設定で削除するまで`;
+      case "ko":
+        return `${place}. 어느 작업에서든, 설정에서 제거할 때까지`;
+      case "pt-BR":
+        return `${place}, de qualquer tarefa, até ser removido em Ajustes`;
+      case "zh-Hans":
+        return `${place}，来自任何任务，直到在设置中移除`;
+      case "zh-Hant":
+        return `${place}，來自任何任務，直到在設定中移除`;
+      case "en-XA":
+        return `[${place}, ƒŕöɱ áñý ţášķ, ûñţîļ ŕéɱöṽéð îñ Šéţţîñĝš ~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${place}‮, from any task, until removed in Settings‬`;
+    }
+    return `${place}, from any task, until removed in Settings`;
   }
   function integrationsAskChangeProject() {
     switch (currentLanguage()) {
@@ -46851,6 +46933,62 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮What it runs can be at most ‬${max}‮ characters long.‬`;
     }
     return `What it runs can be at most ${max} characters long.`;
+  }
+  function integrationsPlaceChanges(input2) {
+    const project = input2.project;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أي إضافة أو تغيير في ${project}`;
+      case "de":
+        return `Jedes Hinzufügen oder Ändern in ${project}`;
+      case "es":
+        return `Cualquier adición o cambio en ${project}`;
+      case "fr":
+        return `Tout ajout ou toute modification dans ${project}`;
+      case "ja":
+        return `${project} 内の追加や変更すべて`;
+      case "ko":
+        return `${project}의 모든 추가 또는 변경`;
+      case "pt-BR":
+        return `Qualquer adição ou alteração em ${project}`;
+      case "zh-Hans":
+        return `${project} 中的任何添加或更改`;
+      case "zh-Hant":
+        return `${project} 中的任何新增或變更`;
+      case "en-XA":
+        return `[Åñý áðð öŕ çĥáñĝé îñ ${project} ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Any add or change in ‬${project}`;
+    }
+    return `Any add or change in ${project}`;
+  }
+  function integrationsPlaceRemovals(input2) {
+    const project = input2.project;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أي حذف في ${project}`;
+      case "de":
+        return `Jedes Entfernen in ${project}`;
+      case "es":
+        return `Cualquier eliminación en ${project}`;
+      case "fr":
+        return `Toute suppression dans ${project}`;
+      case "ja":
+        return `${project} 内の削除すべて`;
+      case "ko":
+        return `${project}의 모든 삭제`;
+      case "pt-BR":
+        return `Qualquer remoção em ${project}`;
+      case "zh-Hans":
+        return `${project} 中的任何删除`;
+      case "zh-Hant":
+        return `${project} 中的任何刪除`;
+      case "en-XA":
+        return `[Åñý ŕéɱöṽáļ îñ ${project} ~~~~~]`;
+      case "ar-XB":
+        return `‮Any removal in ‬${project}`;
+    }
+    return `Any removal in ${project}`;
   }
   function integrationsSignInAgain() {
     switch (currentLanguage()) {
@@ -83697,6 +83835,88 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `paused`;
   }
+  function settingsIntegrationsPlace() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مسموح دائمًا هنا`;
+      case "de":
+        return `Hier immer erlaubt`;
+      case "es":
+        return `Siempre permitida aquí`;
+      case "fr":
+        return `Toujours autorisée ici`;
+      case "ja":
+        return `ここでは常に許可`;
+      case "ko":
+        return `여기서 항상 허용`;
+      case "pt-BR":
+        return `Sempre permitida aqui`;
+      case "zh-Hans":
+        return `在这里始终允许`;
+      case "zh-Hant":
+        return `在這裡一律允許`;
+      case "en-XA":
+        return `[Åļŵáýš áļļöŵéð ĥéŕé ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Always allowed here‬`;
+    }
+    return `Always allowed here`;
+  }
+  function settingsIntegrationsPlaceRemove() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إزالة`;
+      case "de":
+        return `Entfernen`;
+      case "es":
+        return `Quitar`;
+      case "fr":
+        return `Retirer`;
+      case "ja":
+        return `削除`;
+      case "ko":
+        return `제거`;
+      case "pt-BR":
+        return `Remover`;
+      case "zh-Hans":
+        return `移除`;
+      case "zh-Hant":
+        return `移除`;
+      case "en-XA":
+        return `[Ŕéɱöṽé ~~]`;
+      case "ar-XB":
+        return `‮Remove‬`;
+    }
+    return `Remove`;
+  }
+  function settingsIntegrationsPlaceRemoveLabel(input2) {
+    const place = input2.place;
+    switch (currentLanguage()) {
+      case "ar":
+        return `إزالة «السماح دائمًا هنا» لـ ${place}`;
+      case "de":
+        return `„Hier immer erlauben“ für ${place} entfernen`;
+      case "es":
+        return `Quitar «Permitir siempre aquí» para ${place}`;
+      case "fr":
+        return `Retirer « Toujours autoriser ici » pour ${place}`;
+      case "ja":
+        return `${place} の「ここでは常に許可」を削除`;
+      case "ko":
+        return `${place}에 대한 ‘여기서 항상 허용’ 제거`;
+      case "pt-BR":
+        return `Remover “Sempre permitir aqui” para ${place}`;
+      case "zh-Hans":
+        return `移除 ${place} 的“在这里始终允许”`;
+      case "zh-Hant":
+        return `移除 ${place} 的「在這裡一律允許」`;
+      case "en-XA":
+        return `[Ŕéɱöṽé Åļŵáýš áļļöŵ ĥéŕé ƒöŕ ${place} ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Remove Always allow here for ‬${place}`;
+    }
+    return `Remove Always allow here for ${place}`;
+  }
   function settingsIntegrationsRowCollapsed(input2) {
     const name = input2.name;
     switch (currentLanguage()) {
@@ -83914,6 +84134,89 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Starting...‬`;
     }
     return `Starting...`;
+  }
+  function settingsIntegrationsTaskYes(input2) {
+    const action = input2.action;
+    const place = input2.place;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${action}: ${place}`;
+      case "de":
+        return `${action}: ${place}`;
+      case "es":
+        return `${action}: ${place}`;
+      case "fr":
+        return `${action} : ${place}`;
+      case "ja":
+        return `${action}：${place}`;
+      case "ko":
+        return `${action}: ${place}`;
+      case "pt-BR":
+        return `${action}: ${place}`;
+      case "zh-Hans":
+        return `${action}：${place}`;
+      case "zh-Hant":
+        return `${action}：${place}`;
+      case "en-XA":
+        return `[${action}: ${place} ~]`;
+      case "ar-XB":
+        return `${action}‮: ‬${place}`;
+    }
+    return `${action}: ${place}`;
+  }
+  function settingsIntegrationsTaskYeses() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مسموح للمهام المفتوحة`;
+      case "de":
+        return `Für offene Aufgaben erlaubt`;
+      case "es":
+        return `Permitido para tareas abiertas`;
+      case "fr":
+        return `Autorisé pour les tâches ouvertes`;
+      case "ja":
+        return `開いているタスクに許可済み`;
+      case "ko":
+        return `열린 작업에 허용됨`;
+      case "pt-BR":
+        return `Permitido para tarefas abertas`;
+      case "zh-Hans":
+        return `已为未关闭的任务允许`;
+      case "zh-Hant":
+        return `已為未關閉的任務允許`;
+      case "en-XA":
+        return `[Åļļöŵéð ƒöŕ öþéñ ţášķš ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Allowed for open tasks‬`;
+    }
+    return `Allowed for open tasks`;
+  }
+  function settingsIntegrationsTaskYesesNote() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يبقى كلٌّ منها حتى تُغلق مهمته.`;
+      case "de":
+        return `Jede gilt, bis ihre Aufgabe geschlossen wird.`;
+      case "es":
+        return `Cada una dura hasta que se cierra su tarea.`;
+      case "fr":
+        return `Chacune dure jusqu’à la clôture de sa tâche.`;
+      case "ja":
+        return `それぞれ、そのタスクが閉じるまで有効です。`;
+      case "ko":
+        return `각각 해당 작업이 닫힐 때까지 유지됩니다.`;
+      case "pt-BR":
+        return `Cada uma dura até a tarefa dela ser fechada.`;
+      case "zh-Hans":
+        return `每一项在其任务关闭前有效。`;
+      case "zh-Hant":
+        return `每一項在其任務關閉前有效。`;
+      case "en-XA":
+        return `[Éáçĥ ļášţš ûñţîļ îţš ţášķ çļöšéš. ~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Each lasts until its task closes.‬`;
+    }
+    return `Each lasts until its task closes.`;
   }
   function settingsIntegrationsUnreachable() {
     switch (currentLanguage()) {
@@ -122958,7 +123261,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     handoverWontStopTitle,
     integrationsAskAddOrChange,
     integrationsAskAlways,
+    integrationsAskAlwaysHere,
+    integrationsAskAlwaysHereLine,
     integrationsAskAlwaysLine,
+    integrationsAskAlwaysPlaceLine,
     integrationsAskChangeProject,
     integrationsAskChangeTitle,
     integrationsAskDeny,
@@ -123042,6 +123348,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     integrationsMcpRevokeReason,
     integrationsMcpRevokeResult,
     integrationsMcpRunsTooLong,
+    integrationsPlaceChanges,
+    integrationsPlaceRemovals,
     integrationsSignInAgain,
     integrationsSignInCancel,
     integrationsSignInCancelled,
@@ -124275,6 +124583,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsIntegrationsCopying,
     settingsIntegrationsPauseDetail,
     settingsIntegrationsPaused,
+    settingsIntegrationsPlace,
+    settingsIntegrationsPlaceRemove,
+    settingsIntegrationsPlaceRemoveLabel,
     settingsIntegrationsRowCollapsed,
     settingsIntegrationsRowExpanded,
     settingsIntegrationsRuleNote,
@@ -124283,6 +124594,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsIntegrationsSignOutRemove,
     settingsIntegrationsSignedIn,
     settingsIntegrationsStarting,
+    settingsIntegrationsTaskYes,
+    settingsIntegrationsTaskYeses,
+    settingsIntegrationsTaskYesesNote,
     settingsIntegrationsUnreachable,
     settingsKeepHomeFailed,
     settingsKeepHomeHere,
@@ -126873,7 +127187,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "handoverWontStopTitle": ["from"],
     "integrationsAskAddOrChange": ["path"],
     "integrationsAskAlways": [],
+    "integrationsAskAlwaysHere": [],
+    "integrationsAskAlwaysHereLine": [],
     "integrationsAskAlwaysLine": [],
+    "integrationsAskAlwaysPlaceLine": ["place"],
     "integrationsAskChangeProject": [],
     "integrationsAskChangeTitle": ["place"],
     "integrationsAskDeny": [],
@@ -126957,6 +127274,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "integrationsMcpRevokeReason": ["name"],
     "integrationsMcpRevokeResult": [],
     "integrationsMcpRunsTooLong": ["max"],
+    "integrationsPlaceChanges": ["project"],
+    "integrationsPlaceRemovals": ["project"],
     "integrationsSignInAgain": [],
     "integrationsSignInCancel": [],
     "integrationsSignInCancelled": [],
@@ -128190,6 +128509,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsIntegrationsCopying": [],
     "settingsIntegrationsPauseDetail": [],
     "settingsIntegrationsPaused": [],
+    "settingsIntegrationsPlace": [],
+    "settingsIntegrationsPlaceRemove": [],
+    "settingsIntegrationsPlaceRemoveLabel": ["place"],
     "settingsIntegrationsRowCollapsed": ["name"],
     "settingsIntegrationsRowExpanded": ["name"],
     "settingsIntegrationsRuleNote": [],
@@ -128198,6 +128520,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsIntegrationsSignOutRemove": [],
     "settingsIntegrationsSignedIn": [],
     "settingsIntegrationsStarting": [],
+    "settingsIntegrationsTaskYes": ["action", "place"],
+    "settingsIntegrationsTaskYeses": [],
+    "settingsIntegrationsTaskYesesNote": [],
     "settingsIntegrationsUnreachable": [],
     "settingsKeepHomeFailed": [],
     "settingsKeepHomeHere": [],

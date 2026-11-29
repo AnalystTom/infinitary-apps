@@ -10,11 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import {
-  HOME_RECEIVE_ORDER,
-  type HomeMoveOrderChannel,
-  type HomeMoveProgress,
-} from "@shared/homeMove";
+import { HOME_RECEIVE_ORDER, type HomeMoveOrderChannel } from "@shared/homeMove";
 import { moveOutOfReach } from "@shared/recordBar";
 import { SECRETS_WORDS } from "@shared/secrets";
 import { describe, expect, it, vi } from "vitest";
@@ -23,6 +19,17 @@ import {
   type DisposableCustody,
   disposableCustody,
 } from "../../../tests/helpers/disposableCustody";
+import {
+  destination,
+  filesUnder,
+  finished,
+  GB,
+  move,
+  oldHome,
+  ownRecord,
+  sh,
+  VERSION,
+} from "../../../tests/helpers/homeMoveHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { DeviceOutOfReachError } from "../connection/connection";
 import type { CoreServices } from "../coreServices";
@@ -44,16 +51,9 @@ import {
 import { StandbySecrets } from "../standby/secrets";
 import { STANDBY_WORDS } from "../standby/words";
 import { openDatabase } from "../storage/db";
-import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { HOME_ARRIVING_DIR, IncomingHomeMove } from "./arriving";
-import {
-  type HomeHandOver,
-  movePending,
-  OutgoingHomeMove,
-  type OutgoingHost,
-  START_HERE_OFFER_MS,
-} from "./outgoing";
+import { movePending, type OutgoingHost, START_HERE_OFFER_MS } from "./outgoing";
 import { MOVED_AWAY_DIR, restoreAside, setAsideRecord } from "./record";
 import { moveSecretsHost } from "./secrets";
 import {
@@ -75,164 +75,6 @@ vi.mock("../utilityQos", async (importOriginal) =>
 // Real git, SQLite backups and files crossing between two folders: five times
 // the slowest test's fastest measured run (1.3 s), rounded up (docs/test-cohorts.md).
 vi.setConfig({ testTimeout: 10_000 });
-
-const VERSION = "0.8.0-alpha.600";
-
-function sh(cwd: string, ...args: string[]): string {
-  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
-}
-
-/**
- * The old home's record as the app writes it: a migrated database holding a
- * started task and a project outside the data folder, a project repository
- * with a branch and a remote, and a conversation file of a crewmate's.
- */
-function oldHome() {
-  const root = scratchDir("infinitary-home-move-old-");
-  const userData = join(root, "data");
-  const homeDir = join(root, "home");
-  const project = join(root, "code", "website");
-  mkdirSync(project, { recursive: true });
-  sh(project, "init", "-q", "-b", "main");
-  sh(project, "config", "user.email", "test@example.com");
-  sh(project, "config", "user.name", "Test");
-  writeFileSync(join(project, "README.md"), "website\n");
-  sh(project, "add", ".");
-  sh(project, "commit", "-q", "-m", "first");
-  sh(project, "branch", "fm/task-1");
-  sh(project, "remote", "add", "origin", "https://example.com/acme/website.git");
-  const db = openDatabase(userData);
-  db.prepare(
-    "INSERT INTO repos (id, path, name, added_at, setup_kind, origin, delivery, autonomy, rigor, kind) VALUES ('r1', ?, 'website', 1, 'adopt', NULL, 'direct-pr', 0, 'standard', 'project')",
-  ).run(project);
-  const tasks = new TaskService({ db, now: () => 5_000 });
-  const task = seedTask(tasks, { id: "task-1", title: "Fix the footer", status: "idle" });
-  db.close();
-  mkdirSync(join(userData, "crewmates", "task-1", "sessions"), { recursive: true });
-  writeFileSync(join(userData, "crewmates", "task-1", "sessions", "one.jsonl"), '{"a":1}\n');
-  mkdirSync(join(userData, "devices"), { recursive: true });
-  writeFileSync(join(userData, "devices", "devices.json"), "[]\n");
-  return { userData, homeDir, project, key: task.key };
-}
-
-/** A disk with a terabyte free, so no test reads the room on the disk it runs on. */
-const ROOMY = 1024 ** 4;
-
-const GB = 1024 ** 3;
-
-/** The destination: a computer that runs work, its app's data folder beside its work folder. */
-function destination(startHome?: () => Promise<boolean>, free: () => number = () => ROOMY) {
-  const root = scratchDir("infinitary-home-move-new-");
-  const homeData = join(root, "data");
-  const homeDir = join(root, "home");
-  mkdirSync(join(homeData, "work"), { recursive: true });
-  const started: string[] = [];
-  const incomingAt = (start = startHome) =>
-    new IncomingHomeMove({
-      homeData,
-      arrivingDir: join(homeData, "work", HOME_ARRIVING_DIR),
-      homeDir,
-      claudeDir: null,
-      appVersion: VERSION,
-      addresses: () => ["192.168.1.30:47213"],
-      background: true,
-      free,
-      startHome:
-        start ??
-        (async () => {
-          started.push(homeData);
-          return true;
-        }),
-      log: () => {},
-    });
-  return { root, homeData, homeDir, incoming: incomingAt(), incomingAt, started } as {
-    root: string;
-    homeData: string;
-    homeDir: string;
-    incoming: IncomingHomeMove;
-    incomingAt: typeof incomingAt;
-    started: string[];
-  };
-}
-
-/** The destination's own first mate's record and its window's grant, which a move sets aside. */
-function ownRecord(to: ReturnType<typeof destination>) {
-  writeFileSync(join(to.homeData, "firstmate.db"), "the mini's own record");
-  mkdirSync(join(to.homeData, "joined"), { recursive: true });
-  writeFileSync(join(to.homeData, "joined", "grant.json"), "the mini's own grant");
-}
-
-function filesUnder(dir: string): string[] {
-  if (!existsSync(dir)) return [];
-  return execFileSync("find", [".", "-type", "f"], { cwd: dir, encoding: "utf8" })
-    .split("\n")
-    .filter(Boolean)
-    .sort();
-}
-
-/** Both sides joined as the connection joins them: every order and answer crosses as JSON. */
-function move(
-  old: ReturnType<typeof oldHome>,
-  to: ReturnType<typeof destination>,
-  overrides: Partial<OutgoingHost> = {},
-) {
-  const progress: HomeMoveProgress[] = [];
-  const handOvers: (HomeHandOver | null)[] = [];
-  const held: (string | null)[] = [];
-  const orders: string[] = [];
-  const host: OutgoingHost = {
-    userData: old.userData,
-    homeDir: old.homeDir,
-    claudeDir: null,
-    appVersion: VERSION,
-    ownName: async () => "MacBook Pro",
-    computer: (id) => (id === "mini" ? { name: "Mac mini", runsWork: true } : undefined),
-    ask: async (_id, channel, args) => {
-      orders.push(channel);
-      const answer = await to.incoming.answer(
-        channel as HomeMoveOrderChannel,
-        JSON.parse(JSON.stringify(args)),
-      );
-      return JSON.parse(JSON.stringify(answer));
-    },
-    speaksMove: () => true,
-    inReach: () => false,
-    homeNumber: () => 1,
-    raiseHomeNumber: () => {},
-    homeKey: () => "pin-of-the-home",
-    addMovedHome: () => ({ deviceId: "old-home", key: "key", cert: "cert" }),
-    removeMovedHome: () => {},
-    localTasks: async () => [],
-    moveTask: async () => ({ ok: true, text: "" }),
-    cancelTask: () => {},
-    projects: () => [{ id: "r1", path: old.project }],
-    providers: () => [{ id: "claude", name: "Claude" }],
-    forges: () => [],
-    sshComputers: () => [],
-    secretsKept: () => false,
-    integrationsSignedIn: () => [],
-    dictationOn: () => false,
-    quiesce: async () => {},
-    hold: (why) => held.push(why),
-    tellMoved: async () => {},
-    onMoved: (handOver) => handOvers.push(handOver),
-    onStopped: () => handOvers.push(null),
-    emit: (step) => progress.push(step),
-    stagingDir: join(old.userData, "home-moving"),
-    free: () => ROOMY,
-    ...overrides,
-  };
-  const outgoing = new OutgoingHomeMove(host);
-  return { outgoing, progress, handOvers, held, orders };
-}
-
-async function finished(progress: HomeMoveProgress[]): Promise<HomeMoveProgress> {
-  await vi.waitFor(() => {
-    const last = progress.at(-1);
-    if (!last || !["moved", "failed", "cancelled"].includes(last.stage)) throw new Error("moving");
-  });
-  return progress.at(-1) as HomeMoveProgress;
-}
 
 describe("moving the first mate to a computer that runs work", () => {
   it("carries the whole record with the next home number, keeps each task's key, and clones each project with its branches", async () => {

@@ -1,5 +1,11 @@
 import * as m from "@shared/i18n/messages.generated";
-import { latestValidationRun, type SameFiles, sameFilesIn } from "@shared/liveValidation";
+import {
+  latestValidationRun,
+  type ProofAwaitingReader,
+  proofAwaitingReader,
+  type SameFiles,
+  sameFilesIn,
+} from "@shared/liveValidation";
 import type { TaskDelivery, TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
 import { readFilesTree } from "../workspace/git";
@@ -41,6 +47,17 @@ function readingOf(delivery: TaskDelivery | null | undefined, head: string): str
 /** The same-files rule over the tree ids and readings this task stored (INF-7520). */
 export function sameFilesOf(delivery: TaskDelivery | null | undefined): SameFiles {
   return sameFilesIn(delivery?.versionTrees, (head) => readingOf(delivery, head));
+}
+
+/** The task's recorded proof that waits for a reader, under its same-files rule. */
+export function proofAwaitingReaderOf(
+  delivery: TaskDelivery | null | undefined,
+): ProofAwaitingReader | undefined {
+  return proofAwaitingReader(
+    delivery?.liveValidation,
+    delivery?.validationHead,
+    sameFilesOf(delivery),
+  );
 }
 
 /**

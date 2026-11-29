@@ -504,8 +504,8 @@ export class ChangePresentations {
     }
     // A pull request already open when a story is prepared is refused there as legacy, so one
     // found here with no publication record opened after the story was saved, from outside the
-    // app (INF-7519): the story joins it below its own description. A contributor's review
-    // carries the contributor's own description, which the story never replaces.
+    // app (INF-7519): the story joins it below its own description. On a contributor's review the
+    // body read is a comment already naming this task's story, which no record says the app wrote.
     if (
       existing &&
       !ledger.published &&
@@ -560,7 +560,7 @@ export class ChangePresentations {
       const replaced =
         current && previousRegion !== undefined
           ? replacePresentationRegion(current.body ?? "", previousRegion, region, taskId)
-          : [current?.body?.trim() || story.projectText, region].filter(Boolean).join("\n\n");
+          : [current?.body?.trim(), story.projectText, region].filter(Boolean).join("\n\n");
       const changed = around
         ? replaceAroundPresentation(
             replaced,

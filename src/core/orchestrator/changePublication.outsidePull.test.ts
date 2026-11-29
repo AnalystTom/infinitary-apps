@@ -12,11 +12,12 @@ const OUTSIDE = "Opened by the project's own automation.";
 
 // The reported order (INF-7519): the crewmate saves a story while no pull
 // request is open, then something outside the app opens the branch's pull request.
-async function storySavedThenOutsidePullRequest(outsideBody: string) {
+async function storySavedThenOutsidePullRequest(outsideBody: string, projectText = "") {
   const at = await saved();
   const story = {
     ...(at.tasks.delivery.changePresentation("ab12cd34")?.revisions[0] as ChangePresentation),
     title: "feat: share the story",
+    projectText,
   };
   seedDelivery(at.tasks, "ab12cd34", { presentation: undefined, prNumber: undefined });
   at.forge.change = null;
@@ -69,6 +70,15 @@ describe("a story saved before a pull request opened outside the app (INF-7519)"
     });
     expect(at.forge.change?.body?.startsWith(START)).toBe(true);
     expect(at.tasks.delivery.changePresentation("ab12cd34")?.published?.number).toBe(77);
+  });
+
+  it("open_change keeps the story's own words between that description and the story", async () => {
+    const at = await storySavedThenOutsidePullRequest(OUTSIDE, "Closes #12");
+    await at.service.publication.open("ab12cd34", {
+      title: "feat: share the story",
+      presentation: 1,
+    });
+    expect(at.forge.change?.body?.startsWith(`${OUTSIDE}\n\nCloses #12\n\n${START}`)).toBe(true);
   });
 
   it("show_merge_card gets past publishing the story", async () => {

@@ -81,6 +81,15 @@ function mainWindow(appPid: number): DeskWindow | null {
   );
 }
 
+/**
+ * A point of the panel's clear area, under the card and its message field: the card fills the
+ * panel's width but for 16 points of air at each side, 12 of which the panel's shape keeps for the
+ * card's shadow.
+ */
+function clearOf(panel: DeskWindow): { x: number; y: number } {
+  return { x: Math.round((panel.left + panel.right) / 2), y: panel.bottom - 24 };
+}
+
 /** The overlay's page, made again on each press. */
 async function overlayPage(app: InstalledApp): Promise<Page> {
   let found: Page | undefined;
@@ -321,7 +330,7 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
       const card = overlay.locator(SHOWN_ENTRY);
       const onCard = await onScreen(panel, card);
       expect(windowAt(onCard.x, onCard.y).hwnd).toBe(panel.hwnd);
-      const beside = { x: panel.left + 24, y: onCard.y };
+      const beside = clearOf(panel);
       expect(windowAt(beside.x, beside.y).pid).toBe(standIn.pid);
       const file = picture("overlay-over-game.png");
       if (file) screenshot(file);
@@ -377,7 +386,7 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
     await test.step("a click beside the card reaches the game and sends the panel away", async () => {
       const { panel } = await summon();
       const before = standIn.events().length;
-      const beside = { x: panel.left + 24, y: (panel.top + panel.bottom) / 2 };
+      const beside = clearOf(panel);
       clickAt(beside.x, beside.y);
       await expect
         .poll(() => standIn.events().slice(before))

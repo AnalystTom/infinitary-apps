@@ -342,7 +342,12 @@ export type ChangePresentationRecord = {
   /** Keep the last complete story during a replacement's uploads or an uncertain write. */
   published?: PresentationPublication;
   /** A person reviewed this exact edit; it is an owned PR, not a confirmed generated story. */
-  reconciled?: { number: number; region: string };
+  reconciled?: {
+    number: number;
+    region: string;
+    /** The reviewed region is the story alone, found among a person's words, not the whole description. */
+    story?: true;
+  };
   /**
    * A crewmate asked for the review record at the end of the story (`OpenChangeInput.record`),
    * for a check its project's files do not name; it holds for every later publication.

@@ -61,6 +61,7 @@ import {
   replacePresentationRegion,
   sameAroundPresentation,
   sameAttachmentDestination,
+  storyAlone,
 } from "../forge";
 import { restoreKeptCopy } from "../pi/cardImages";
 import type { StagedChangePresentation } from "../pi/changePresentation";
@@ -541,12 +542,10 @@ export class ChangePresentations {
       );
       ledger = this.ledger(taskId, branch);
     }
-    // The app's own texts that may stand in the description now; a person's
-    // reviewed edit (`reconciled`, `recovery`) is never one of them.
+    // The app's own texts that may stand in the description now.
     const written = [ledger.publication?.region, ledger.published?.region];
-    // INF-1793: Careful counts as no-mistakes on github.com, and the record sits at the
-    // end of the app's own region, read from the records when the region is written.
-    // INF-7476: only where the project's checks read it, or a crewmate asked for it.
+    // INF-1793, INF-7476: on github.com a Careful version's record ends the app's own region,
+    // only where the project's checks read it or a crewmate asked for it.
     const recorded =
       destination.host === "github.com" &&
       (opening?.attests?.(story.head) ?? false) &&
@@ -572,6 +571,11 @@ export class ChangePresentations {
         .filter(Boolean)
         .join("\n\n");
     };
+    // A reviewed story alone is found as shown; a reviewed whole description keeps every word.
+    const reviewed = recovery?.replaceRegion
+      ? storyAlone(recovery.replaceRegion, taskId, written)
+      : ledger.reconciled?.story === true;
+    const findable = reviewed ? [...written, previousRegion] : written;
     const bodyFor = (region: string, current: ForgeChange | null): string => {
       if (around && !current)
         throw new PresentationAroundError(
@@ -579,7 +583,7 @@ export class ChangePresentations {
         );
       const replaced =
         current && previousRegion !== undefined
-          ? replacePresentationRegion(current.body ?? "", previousRegion, region, taskId, written)
+          ? replacePresentationRegion(current.body ?? "", previousRegion, region, taskId, findable)
           : [current?.body?.trim(), story.projectText, region].filter(Boolean).join("\n\n");
       const changed = around
         ? replaceAroundPresentation(
@@ -1128,8 +1132,7 @@ export class ChangePresentations {
     // with the words around it.
     const written = [record.published.region];
     const around = presentationAround(change.body ?? "", taskId, written);
-    // A story edited inside can no longer be told from the words around it,
-    // so the squash carries the words the story was first sent with.
+    // Where no story is found, the squash carries the words it was first sent with.
     const projectText =
       readPresentationRegion(change.body ?? "", taskId, written) ===
       presentationLines(record.published.region)
@@ -1198,7 +1201,11 @@ export class ChangePresentations {
           (record) => ({
             ...this.required(record),
             publication: ledger.published,
-            reconciled: { number: found.number as number, region },
+            reconciled: {
+              number: found.number as number,
+              region,
+              story: storyAlone(region, story.taskId, written) || undefined,
+            },
           }),
           branch,
         );

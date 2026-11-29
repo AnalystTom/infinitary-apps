@@ -18,6 +18,7 @@ import {
 import { tieredPresentationCardBody, tieredPresentationMarkdown } from "./presentationTiers";
 import { githubAttachmentUrl } from "./providers/github/attachments";
 import { gitlabAttachmentName, gitlabAttachmentUrl } from "./providers/gitlab/attachments";
+import { storyLineBounds } from "./storyLines";
 
 export {
   BATCH_STORIES_MARKER,
@@ -313,18 +314,11 @@ export const presentationLines = (text: string): string => text.replaceAll("\r\n
 export type WrittenStories = readonly (string | undefined)[];
 
 /**
- * How many of the story's first and last characters find a story a person
- * edited inside: enough that a heading or a closing fold every story shares
- * is never mistaken for this one's edge.
- */
-const EDGE_CHARACTERS = 200;
-
-/**
  * Where the app's story sits in a description: the exact text it wrote,
- * found once, or else, for a description published while stories carried
- * hidden lines, between this task's two lines. A person's edit inside the
- * story matches neither, so the whole body is then the text a person must
- * review.
+ * found once, then that text's lines found in order (`storyLineBounds`), or
+ * else, for a description published while stories carried hidden lines,
+ * between this task's two lines. A story none of them finds, such as one
+ * that appears twice, makes the whole body the text a person must review.
  */
 function presentationBounds(
   body: string,
@@ -340,17 +334,12 @@ function presentationBounds(
     const first = once(region);
     if (first >= 0) return { first, end: first + region.length };
   }
-  // A person's edit inside the story leaves its opening and closing words,
-  // which still mark where it starts and ends, so the refusal quotes the
-  // story alone and a deliberate republish replaces it in place.
+  // A person's edit anywhere inside the story leaves most of its lines in
+  // order, so the refusal quotes the story alone and a deliberate republish
+  // replaces it in place.
   for (const region of regions) {
-    const size = Math.min(EDGE_CHARACTERS, Math.floor(region.length / 3));
-    if (size < 1) continue;
-    const head = region.slice(0, size);
-    const tail = region.slice(-size);
-    const first = once(head);
-    const last = once(tail);
-    if (first >= 0 && last >= first + size) return { first, end: last + size };
+    const found = storyLineBounds(body, region);
+    if (found) return found;
   }
   const { start, end } = presentationRegionMarkers(taskId);
   const first = body.indexOf(start);
@@ -378,8 +367,9 @@ export function readPresentationRegion(
 
 /**
  * Preserve surrounding words and normalize web-editor line endings.
- * `written` finds the story and holds only text the app wrote, never a
- * person's reviewed edit: with the story not found, `previous` is the whole
+ * `written` finds the story: text the app wrote, or a story region the
+ * captain reviewed after a person's edit, never a reviewed whole
+ * description: with the story not found, `previous` is the whole
  * description, and every word of it is kept.
  */
 export function replacePresentationRegion(
@@ -420,6 +410,12 @@ export function presentationAround(
   body = presentationLines(body);
   const bounds = presentationBounds(body, taskId, written);
   return bounds && { above: body.slice(0, bounds.first), below: body.slice(bounds.end) };
+}
+
+/** Whether `text` is the story alone, found with nothing of a person's around it. */
+export function storyAlone(text: string, taskId: string, written: WrittenStories): boolean {
+  const around = presentationAround(text, taskId, written);
+  return around !== undefined && !around.above.trim() && !around.below.trim();
 }
 
 /**

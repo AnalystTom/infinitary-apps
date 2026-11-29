@@ -541,7 +541,7 @@ describe("a saved story's title through the real GitHub forge and the stand-in",
         liveValidation: noSurfaceProof(HEAD),
       });
       const opened = await at.publish(at.draft, () => true);
-      const received = at.github.requestText(opened.number)?.description ?? "";
+      const received = at.github.requestText(opened.number ?? 0)?.description ?? "";
       expect(received).not.toContain("infinitary-story");
       expect(readRecord(received, HEAD)).toEqual(
         named ? { ok: true, live: expect.anything() } : { ok: false, problem: "no record" },

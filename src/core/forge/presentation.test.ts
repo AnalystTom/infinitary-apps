@@ -550,14 +550,35 @@ describe("finding the story by the text the app wrote", () => {
     );
   });
 
-  it("refuses when a person edited inside the story, and keeps every word on a deliberate republish", () => {
+  // INF-7479 review, the captain's choice: "Find the story line by line, so any edit keeps it found".
+  it("refuses when a person edited the story's last line, and a deliberate republish replaces it in place", () => {
     const edited = body.replace("One line.", "One line, reworded by a person.");
+    const shown = written.replace("One line.", "One line, reworded by a person.");
     expect(() => replacePresentationRegion(edited, written, next, task, [written])).toThrow(
-      /Someone edited the generated story[\s\S]*whole description[\s\S]*reworded by a person/,
+      /Someone edited the generated story[\s\S]*current region[\s\S]*reworded by a person/,
     );
-    // The captain's republish passes the whole description it was shown.
-    expect(replacePresentationRegion(edited, edited, next, task, [written])).toBe(
-      `${edited}\n\n${next}`,
+    expect(readPresentationRegion(edited, task, [written])).toBe(shown);
+    // The captain's republish passes the region it was shown.
+    expect(replacePresentationRegion(edited, shown, next, task, [written])).toBe(
+      `Closes #24\n\n${next}\n\nA person's closing note.`,
+    );
+  });
+
+  it("keeps a person's footer out of the story when they edited its first line", () => {
+    const footed = `${written}\n\nBREAKING CHANGE: the old reader is gone.`;
+    const edited = footed.replace("## Why", "## Why, as a person put it");
+    expect(readPresentationRegion(edited, task, [written])).toBe(
+      written.replace("## Why", "## Why, as a person put it"),
+    );
+    expect(messageWithoutPresentation(edited, task, [written])).toBe(
+      "BREAKING CHANGE: the old reader is gone.",
+    );
+  });
+
+  it("leaves a line a person wrote in place of the story's last line outside the story", () => {
+    const edited = body.replace("- One line.", "Reviewed by the release team");
+    expect(readPresentationRegion(edited, task, [written])).toBe(
+      written.replace("\n\n- One line.", ""),
     );
   });
 
@@ -575,7 +596,7 @@ describe("finding the story by the text the app wrote", () => {
     );
   });
 
-  it("finds a story a person edited in the middle by its opening and closing words", () => {
+  it("finds a story a person edited in the middle by its lines in order", () => {
     const long = [
       "## Why",
       "The pull request and its merge card should tell the same story, so a reader who opens either one sees the same evidence for the same version.",

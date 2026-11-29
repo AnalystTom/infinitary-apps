@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { QuotaSnapshotView } from "@shared/quota";
 import { describe, expect, it } from "vitest";
+import { parseClaudeUsage } from "./providers/claude";
 import { withRejectedReadings } from "./pushedQuota";
 import {
   heldAgainst,
@@ -90,6 +93,36 @@ describe("lowestLeft", () => {
   it("is the least percent left across a reading, and none when no window shows one", () => {
     expect(lowestLeft([credits, { id: "daily", label: "Daily", percentRemaining: 4 }])).toBe(4);
     expect(lowestLeft([{ id: "credits", label: "Credits" }])).toBeUndefined();
+  });
+
+  // Reported: with Claude's extra usage switched on and spent, its 0% window
+  // was the lowest reading, so a hold kept 0% and no Recheck allowance could
+  // read more left than that while the plan's own windows had room.
+  it("leaves out spent extra usage, which bounds nothing of the plan", () => {
+    const body = JSON.parse(
+      readFileSync(
+        join(__dirname, "../../../tests/fixtures/quota-credits/claude-usage.json"),
+        "utf8",
+      ),
+    ) as Record<string, unknown>;
+    const spent = {
+      ...body,
+      extra_usage: {
+        ...(body.extra_usage as Record<string, unknown>),
+        is_enabled: true,
+        monthly_limit: 5000,
+        used_credits: 5000,
+        utilization: 100,
+        currency: "USD",
+        spend_limit_reached: true,
+      },
+    };
+    const { windows } = parseClaudeUsage(spent, Date.parse("2026-11-13T21:00:00Z"));
+    // The reading's least left among the plan's windows: the Fable weekly, 66% used.
+    expect(lowestLeft(windows)).toBe(34);
+    expect(
+      lowestLeft([...windows, { id: "overage", label: "Extra usage", percentRemaining: 0 }]),
+    ).toBe(34);
   });
 });
 

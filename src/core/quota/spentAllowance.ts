@@ -1,5 +1,6 @@
 import type { CutOff } from "@shared/authFailure";
 import type { QuotaSnapshotView, QuotaWindowView } from "@shared/quota";
+import { boundsNothing } from "@shared/quotaSignals";
 
 /**
  * What a provider's refusal of a spent allowance (xAI's 402, which names no
@@ -38,9 +39,17 @@ export function spentAllowanceOf(
   };
 }
 
+/**
+ * The least percent left among the windows that bound the plan's allowance,
+ * model-scoped ones included. Overage and extra usage are left out: spent
+ * credits read 0% while the plan has room, and a hold kept against that 0%
+ * could never see a reading with more left (`AccountVault.noteReading`).
+ */
 export function lowestLeft(windows: readonly QuotaWindowView[]): number | undefined {
   const lefts = windows.flatMap((window) =>
-    window.percentRemaining === undefined ? [] : [window.percentRemaining],
+    window.percentRemaining === undefined || boundsNothing(window.id)
+      ? []
+      : [window.percentRemaining],
   );
   return lefts.length > 0 ? Math.min(...lefts) : undefined;
 }

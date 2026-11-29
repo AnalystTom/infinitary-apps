@@ -310,7 +310,9 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
       expect(panel.exStyle & EX_STYLE.appWindow).toBe(0);
       const work = workAreaAt(middle.x, middle.y);
       keep("work-area.json", JSON.stringify(work, null, 2));
-      expect(panel.right).toBe(work.right);
+      // The card sits 24 points from the edge, 16 of them the stage's own air inside the panel
+      // (docs/card-overlay.md), and this runner's display is at 100%.
+      expect(work.right - panel.right).toBe(8);
       expect(panel.top).toBe(work.top);
       expect(panel.bottom).toBe(work.bottom);
       // The key went to the app, not the game.

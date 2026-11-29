@@ -145,7 +145,10 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
     markOverlayWindow(win);
     // Set on purpose, not left to Chromium's zoom per page address, which the window happens to share.
     followWindowSize(win, options.preferences);
-    win.setAlwaysOnTop(true, "floating");
+    // On Windows, Electron puts a window at "floating" and four other levels just behind the taskbar
+    // each time it turns active, and over a full-screen game the taskbar is not topmost, so the panel
+    // lost its topmost place as it took the keys (Electron 43, `MoveBehindTaskBarIfNeeded`).
+    win.setAlwaysOnTop(true, windows ? "screen-saver" : "floating");
     // Until the page says what it draws, the panel's clear area is the game's. Windows' pointer
     // forwarding flickers the cursor and can stay click-through in this Electron (fixed in 44), so
     // there the panel takes clicks only inside the boxes the page draws (`shape`).

@@ -8,8 +8,8 @@ What a planner is now told: a part that also waits for an outside event names it
 What the first mate is now told:
 
 - start_plan's `changes` may replace a part's outside event, or clear it with null, and the core's approval sentence counts a part's outside event among the words that go in `changes`.
-- `update_task hold` with null also lifts an unstarted part's wait for its outside event; with `on_event` it watches for the event again.
-- A new wake, `event-watch-gone`, says once that the Automation rule watching for an unstarted part's event is gone, and names the three ways out: watch again, lift the wait, or ask the captain. The captain chose this on the change's review: when a waiting part's rule is deleted, tell the first mate, who restores the rule or asks them.
+- `update_task hold` with null also lifts an unstarted part's wait for its outside event; with `on_event` it watches for the event again, and the hold's reason becomes what it waits for.
+- A new wake, `event-watch-gone`, says once that the Automation rule watching for an unstarted part's event is gone, names that event, and names the three ways out: watch again, lift the wait, or ask the captain. The captain chose this on the change's review: when a waiting part's rule is deleted, tell the first mate, who restores the rule or asks them.
 
 What the host now does on its own, with no sentence served for it: start_plan refuses a part whose event no integration can watch, files the part held on that wait, and saves a one-run Automation rule that lets the part start when the event comes; start_plan's answer names each part's outside event, and why a rule could not be saved when one could not.
 
@@ -33,5 +33,5 @@ Served sentences removed or altered (`node scripts/served-sentences.ts`, against
    - Mark: kept (says all it did).
 4. tool update_task · hold (first mate)
    - Before: null lifts it.
-   - After: "null lifts it, or an unstarted part's wait for its outside event; on such a part, on_event watches for the event again and its until goes unused."
+   - After: "null lifts it, or an unstarted part's wait for its outside event; on such a part, on_event watches for the event again, reason becomes what it waits for, and its until goes unused."
    - Mark: kept (says all it did).

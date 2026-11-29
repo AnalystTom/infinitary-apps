@@ -249,7 +249,28 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
   "event-watch-gone": [
     {
       // The captain's choice on the review of INF-7341's part 4: tell the first mate, who restores the rule or asks.
-      name: "its one wording",
+      name: "naming the event the gone rule watched",
+      wake: {
+        facts: {
+          kind: "event-watch-gone",
+          task: {
+            id: "c41f0b2e",
+            key: "INF-7352",
+            title: "Add the provider's subscription sign-in",
+          },
+          waitsFor: "the runtime library's 1.8.0 release",
+          watched: {
+            integration: "github",
+            event: "release_published",
+            filter: { repository: "octo/runtime", at_least: "1.8.0" },
+          },
+        },
+      },
+      words:
+        "[fm-op] unstarted part c41f0b2e INF-7352 \"Add the provider's subscription sign-in\" waits to start for the runtime library's 1.8.0 release, but the Automation rule watching for release_published from github (repository octo/runtime, at_least 1.8.0) is gone, so nothing will start it. If it should still wait, update_task hold with on_event naming that event watches for it again; if it should not, hold null lets it start once its other waits clear; if the captain removed the watch and their wish is unclear, ask them on a card.",
+    },
+    {
+      name: "when no record keeps the event",
       wake: {
         facts: {
           kind: "event-watch-gone",

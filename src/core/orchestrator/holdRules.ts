@@ -51,7 +51,7 @@ type HoldRulesHost = {
   /** End the task's hold on an app update, saying what was installed (`IdleLadder.endHoldOnEvent`). */
   endUpdateHold(taskId: string, installed: string): boolean;
   /** Tell the first mate, once, that nothing watches for an unstarted part's outside event any more. */
-  unwatched?(task: TaskRecord, waitsFor: string): void;
+  unwatched?(task: TaskRecord, waitsFor: string, watched: HoldEvent | undefined): void;
 };
 
 /** The key a computer's version is kept under: its device id, or the home computer's. */
@@ -75,6 +75,9 @@ export class HoldRules {
   private rules: HoldRuleScheduler | undefined;
   /** Rules still taking their place, which no gate names yet. */
   private readonly arming = new Set<string>();
+  /** The startup look for parts whose watch is gone runs once Automation is bound and the first mate hears wakes. */
+  private wakesHeard = false;
+  private lookedAtStart = false;
   /** The app version each computer last said it runs, the home computer's under `HOME_COMPUTER` (`appRan`). */
   private readonly running = new Map<string, string>();
 
@@ -90,10 +93,45 @@ export class HoldRules {
   bindRules(rules: HoldRuleScheduler): void {
     this.rules = rules;
     this.letGo();
-    // A rule an older build or a quit took away while its part still waited.
+    this.lookAtStart();
+  }
+
+  /** The first mate's wake path is attached (`CrewSupervisor.setFirstmateHooks`); a wake sent before it is lost. */
+  wakePathReady(): void {
+    this.wakesHeard = true;
+    this.lookAtStart();
+  }
+
+  /**
+   * A rule an older build or a quit took away while its part still waited:
+   * no `removed` call told it, so the part's kept plan names the event.
+   * Automation and the first mate start in either order, so this waits for both.
+   */
+  private lookAtStart(): void {
+    const rules = this.rules;
+    if (!rules || !this.wakesHeard || this.lookedAtStart) return;
+    this.lookedAtStart = true;
     const watching = new Set(rules.linked().map((rule) => rule.id));
     for (const task of this.host.tasks.listOpen())
-      if (!task.gate?.ref || !watching.has(task.gate.ref)) this.tellUnwatched(task);
+      if (!task.gate?.ref || !watching.has(task.gate.ref))
+        this.tellUnwatched(task, this.plannedEvent(task));
+  }
+
+  /** The outside event the plan that filed this part declared for its start. */
+  private plannedEvent(task: TaskRecord): HoldEvent | undefined {
+    const basis = task.shape?.basis;
+    const filed = basis
+      ? this.host.tasks.get(basis)?.delivery?.requiredActionOffer?.chain?.filed
+      : undefined;
+    const partId = Object.entries(filed?.tasks ?? {}).find(([, id]) => id === task.id)?.[0];
+    const waits = filed?.parts.find((part) => part.id === partId)?.waits_for;
+    return waits
+      ? {
+          integration: waits.integration,
+          event: waits.event,
+          ...(waits.filter ? { filter: waits.filter } : {}),
+        }
+      : undefined;
   }
 
   /**
@@ -102,14 +140,25 @@ export class HoldRules {
    * only that rule could lift the part's gate, which has no time, so the
    * first mate hears it once and restores the watch or asks the captain.
    */
-  ruleGone(ruleId: string, taskId: string | undefined): void {
-    const task = taskId ? this.host.tasks.get(taskId) : undefined;
-    if (task?.gate?.ref === ruleId) this.tellUnwatched(task);
+  ruleGone(rule: Pick<ScheduleRecord, "id" | "task" | "spec">): void {
+    const task = rule.task ? this.host.tasks.get(rule.task) : undefined;
+    if (task?.gate?.ref !== rule.id) return;
+    const { spec } = rule;
+    this.tellUnwatched(
+      task,
+      spec.kind === "event"
+        ? {
+            integration: spec.integration,
+            event: spec.event,
+            ...(spec.filter ? { filter: spec.filter } : {}),
+          }
+        : undefined,
+    );
   }
 
-  private tellUnwatched(task: TaskRecord): void {
+  private tellUnwatched(task: TaskRecord, watched: HoldEvent | undefined): void {
     const waitsFor = eventStartWait(task);
-    if (waitsFor) this.host.unwatched?.(task, waitsFor);
+    if (waitsFor) this.host.unwatched?.(task, waitsFor, watched);
   }
 
   /**
@@ -152,7 +201,9 @@ export class HoldRules {
     const part = this.host.tasks.get(taskId);
     if (hold.onEvent && part && eventStartWait(part)) {
       const refusal = this.eventRefusal(hold.onEvent);
-      return refusal ? { ok: false, text: refusal } : this.watchStart(taskId, hold.onEvent);
+      return refusal
+        ? { ok: false, text: refusal }
+        : this.watchStart(taskId, hold.onEvent, hold.reason);
     }
     const waited = hold.onUpdate ? this.updateWait(taskId, hold.onUpdate.version) : undefined;
     if (waited && "refusal" in waited) return { ok: false, text: waited.refusal };
@@ -307,12 +358,14 @@ export class HoldRules {
    * run lifts the gate (`ran`), and the part starts once nothing else holds
    * it. A rule that cannot be made lifts the gate at once, so the part waits
    * only on its needs, and the answer says why. The rule's first look is
-   * async, so the gate names it before any event can reach it.
+   * async, so the gate names it before any event can reach it. A watch the
+   * first mate restores (`place`) may name what it waits for anew, which
+   * the part's row then reads after Waiting for.
    */
-  watchStart(taskId: string, event: HoldEvent): { ok: boolean; text: string } {
+  watchStart(taskId: string, event: HoldEvent, anew?: string): { ok: boolean; text: string } {
     const task = this.host.tasks.get(taskId);
     const name = task?.key || taskId;
-    const reason = task?.gate?.reason ?? "";
+    const reason = anew?.trim() ? cutText(anew.trim(), 120) : (task?.gate?.reason ?? "");
     if (task?.status !== "open" || task.gate?.kind !== "at-time" || task.gate.until !== undefined)
       // i18n-exempt: a tool answer served to the first mate, not shown to a person
       return { ok: false, text: `${name} is not waiting to start, so nothing watches for it.` };
@@ -346,7 +399,7 @@ export class HoldRules {
     } catch (caught) {
       return lift(caught instanceof Error ? caught.message : String(caught));
     }
-    this.host.tasks.placement.setGate(taskId, { ...task.gate, ref: ruleId });
+    this.host.tasks.placement.setGate(taskId, { ...task.gate, reason, ref: ruleId });
     return {
       ok: true,
       // i18n-exempt: a tool answer served to the first mate, not shown to a person

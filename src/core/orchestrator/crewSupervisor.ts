@@ -736,8 +736,8 @@ export class CrewSupervisor {
       endHold: (taskId, ruleId, events) => this.ladder.endHoldOnEvent(taskId, ruleId, events),
       endUpdateHold: (taskId, installed) =>
         this.ladder.endHoldOnEvent(taskId, undefined, installed),
-      unwatched: (task, waitsFor) =>
-        this.hooks.notifyOp(eventWatchGoneWake(task, waitsFor), "agent", task.id),
+      unwatched: (task, waitsFor, watched) =>
+        this.hooks.notifyOp(eventWatchGoneWake(task, waitsFor, watched), "agent", task.id),
     });
     this.ladder = new IdleLadder({
       now: this.now,
@@ -838,6 +838,7 @@ export class CrewSupervisor {
       // A direction revised or retired while the app was closed ends the
       // override that cited it now.
       this.directionsChanged();
+      this.holdRules.wakePathReady();
     });
   }
 

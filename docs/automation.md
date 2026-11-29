@@ -78,7 +78,8 @@ A plan's part can wait for an outside event before it starts (`docs/task-graph.m
 Its first look only finds its place, so an event before that look is not told; a release event that names a lowest version tells a release already out on its next look (`docs/integrations.md`, "GitHub's events").
 When it runs, its run lifts the part's gate and runs the gate sweep instead of ending a hold, keeping none of the events' words, since the part's brief already names what it waited for; a run whose part's gate no longer names it lifts nothing.
 `HoldRules` lets the rule go as it does a hold's, when the part closes or its gate stops naming it, such as after `update_task hold` null.
-A rule taken away any other way while its part still waits - deleted here, cancelled with `cancel_schedule`, or let go by an older build - tells the first mate once through `Scheduler`'s `removed` hook (`HoldRules.ruleGone`), since nothing else would start the part.
+A rule deleted here or cancelled with `cancel_schedule` while its part still waits tells the first mate once, naming the event it watched, through `Scheduler`'s `removed` hook (`HoldRules.ruleGone`), since nothing else would start the part.
+One an older build let go is found at the next start, once Automation is bound and the first mate's wakes are attached, and the wake names the event the part's plan declared.
 
 ## The heartbeat
 

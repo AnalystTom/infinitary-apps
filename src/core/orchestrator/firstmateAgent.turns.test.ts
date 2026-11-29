@@ -447,22 +447,6 @@ describe("FirstmateAgent", () => {
       );
       expect(String(withSsh.computers)).toContain(rule);
       expect(withSsh.computer_versions).toEqual(versions);
-      const evidenceDir = process.env.INFINITARY_SSH_EVIDENCE_DIR;
-      if (evidenceDir)
-        writeFileSync(
-          join(evidenceDir, "firstmate-ssh-context.json"),
-          JSON.stringify(
-            {
-              without: {
-                computers: without.computers,
-                computer_versions: without.computer_versions,
-              },
-              with: { computers: withSsh.computers, computer_versions: withSsh.computer_versions },
-            },
-            null,
-            2,
-          ),
-        );
     } finally {
       await closeFixture(f);
     }

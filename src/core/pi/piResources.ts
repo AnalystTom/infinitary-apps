@@ -164,7 +164,7 @@ function workerWords(worker: CrewmateComputers["workers"][number]): string {
  */
 const SSH_REACH_WORDS =
   // i18n-exempt: served to a crewmate model, not shown to a person
-  "A computer this computer reaches with the captain's own SSH is the exception: when your brief names its SSH address and the step, run that one step there with ssh at that address, and touch nothing else there.";
+  "A computer this computer reaches with the captain's own SSH is the exception: when your brief names its SSH address and the step, run that one step there with ssh at that address, and touch nothing else there. Use SSH as the captain's own settings set it up: never loosen its host key check or accept a key it does not already know, and report a refused host key or sign-in with needs_firstmate.";
 
 /**
  * The paragraph every crewmate reads once a computer that runs work is
@@ -172,8 +172,10 @@ const SSH_REACH_WORDS =
  * captain's computers by name and role, the one this task runs on, the
  * rule that a need on another of them goes to the first mate and is never
  * answered as if seen (INF-2422), and that a file handed between tasks is
- * never printed. Names and roles only, never an address or a connection's
- * state: the prompt is stamped, so a change starts a new conversation.
+ * never printed, and, on the first mate's computer, which computers it
+ * reaches over SSH. Names, roles and that reach only, never an address or a
+ * connection's state: the prompt is stamped, so a change starts a new
+ * conversation.
  */
 export function crewmateComputersNote(computers: CrewmateComputers): string {
   const listed = [

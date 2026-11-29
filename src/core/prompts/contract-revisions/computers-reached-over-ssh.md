@@ -11,6 +11,6 @@ What the first mate is now told:
 
 Homes: the facts are `computer_versions`'s, and the rule is the context block's `computers`, served only while a line carries `ssh`, so a captain with no computer added by its address pays nothing for it and the fixed context does not grow.
 The address rides only the per-turn facts and the brief the first mate writes, never a stamped prompt, and `app_state` keeps only `byAddress`.
-The crewmate's side - its computers note on the first mate's computer naming which computers that computer reaches with the captain's own SSH, with no address or state, and that a brief naming the address and the step lets it act there - is the crewmate's prompt, not this contract.
+The crewmate's side - its computers note on the first mate's computer naming which computers that computer reaches with the captain's own SSH, with no address or state, that a brief naming the address and the step lets it act there, and that it never loosens the host key check - is the crewmate's prompt, not this contract.
 The host adds no matcher or verdict: whether a step needs SSH, and what to start, stays the first mate's judgment.
 A recorded replay cannot show a changed decision, so the replay gate here proves only that the host change moves no recorded decision.

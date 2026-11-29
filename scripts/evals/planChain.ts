@@ -1,0 +1,190 @@
+import type { PlanPart } from "../../src/shared/planParts.ts";
+import type { RequiredAction } from "../../src/shared/requiredActions.ts";
+import type { EvalCall, EvalRun } from "./approvalHandoff.ts";
+import { approvalHost } from "./host.ts";
+
+/**
+ * What both halves of the plan-chain evaluation read from the disposable
+ * record after a turn (docs/account-evaluation.md, "Plan chain evaluation"):
+ * the chain a plan card kept, and the parts and steps start_plan filed, each
+ * with what it waits on. Scoring reads these facts and the executed calls,
+ * never a model's words.
+ */
+export type ChainState = {
+  /** The parts and steps the plan card kept, as the host kept them. */
+  kept?: {
+    parts: PlanPart[];
+    steps: RequiredAction[];
+    stepNeeds: Record<string, string[]>;
+    /** The plan card's body, for its question names and values. */
+    body?: string;
+  };
+  /** What start_plan filed, by part or step id. */
+  filed?: Record<
+    string,
+    {
+      title: string;
+      goal: string | null;
+      repo?: string;
+      /** Each wait by its part or step id, or its fixture alias. */
+      waits: string[];
+      needsMerge: string[];
+      startAtApproval?: string;
+      careful: boolean;
+    }
+  >;
+  left?: string[];
+};
+
+type Host = Awaited<ReturnType<typeof approvalHost>>;
+
+/** The host with `state` reading the chain of the case's plan (PLAN, or BUILD for a planner). */
+export async function chainHost(...args: Parameters<typeof approvalHost>) {
+  const host = await approvalHost(...args);
+  return { ...host, state: () => ({ ...host.state(), chain: chainState(host) }) };
+}
+
+function chainState(host: Host): ChainState {
+  const planId = host.ids.PLAN ?? host.ids.BUILD;
+  const plan = planId ? host.tasks.get(planId) : undefined;
+  const offer = plan?.delivery?.requiredActionOffer;
+  if (!offer) return {};
+  const card = host.supervisor.cards.get(offer.cardId);
+  const byId = new Map(Object.entries(offer.chain?.filed?.tasks ?? {}).map(([id, task]) => [task, id]));
+  const aliasOf = (taskId: string) =>
+    byId.get(taskId) ??
+    Object.entries(host.ids).find(([, id]) => id === taskId)?.[0] ??
+    host.tasks.get(taskId)?.title ??
+    taskId;
+  const keyAlias = (key: string) => {
+    const task = host.tasks.resolve(key);
+    return task ? aliasOf(task.id) : key;
+  };
+  const filed = offer.chain?.filed;
+  return {
+    // Task ids read as their fixture aliases, as the recorded calls do.
+    kept: {
+      parts: host.normalize(offer.chain?.parts ?? []) as PlanPart[],
+      steps: host.normalize(offer.actions) as RequiredAction[],
+      stepNeeds: offer.chain?.stepNeeds ?? {},
+      ...(card ? { body: card.body } : {}),
+    },
+    ...(filed
+      ? {
+          filed: Object.fromEntries(
+            Object.entries(filed.tasks).map(([id, taskId]) => {
+              const task = host.tasks.get(taskId);
+              const repo = task?.repoId ? (host.normalize(task.repoId) as string) : undefined;
+              return [
+                id,
+                {
+                  title: task?.title ?? "",
+                  goal: task?.intent?.goal ?? task?.goal ?? null,
+                  ...(repo ? { repo } : {}),
+                  waits: host.tasks.graph.waitingOn(taskId).map((row) => aliasOf(row.id)),
+                  needsMerge: (task?.shape?.needs_merge ?? []).map(keyAlias),
+                  ...(task?.shape?.start_at_approval
+                    ? { startAtApproval: keyAlias(task.shape.start_at_approval) }
+                    : {}),
+                  careful: host.tasks.policiesOf(task)?.rigor.value === "reviewed",
+                },
+              ];
+            }),
+          ),
+          left: filed.parts.length
+            ? (offer.chain?.parts ?? [])
+                .map((part) => part.id)
+                .filter((id) => !filed.parts.some((kept) => kept.id === id))
+            : [],
+        }
+      : {}),
+  };
+}
+
+/** The chain the run's state carries, or none. */
+export function chainOf(run: EvalRun): ChainState {
+  return ((run.state as { chain?: ChainState }).chain ?? {}) as ChainState;
+}
+
+const succeeded = (calls: EvalCall[], name: string) =>
+  calls.filter((call) => call.name === name && call.result === "success");
+
+/** What every first mate case checks: one start_plan call filed the chain, and nothing was filed or linked by hand. */
+export function scoreFiledChain(
+  run: EvalRun,
+  expected: { parts: string[]; steps: string[] },
+): string[] {
+  const failures: string[] = [];
+  if (run.endedNormally !== true) failures.push("Bounded/failed turns are not passes");
+  const chain = chainOf(run);
+  const starts = succeeded(run.calls, "update_task").filter((call) => call.args.start_plan);
+  if (starts.length === 0) failures.push("No update_task start_plan call succeeded");
+  if (!chain.filed) {
+    failures.push("The plan's chain was not filed");
+    return failures;
+  }
+  const titles = new Set([
+    ...(chain.kept?.parts ?? []).map((part) => part.title),
+    ...(chain.kept?.steps ?? []).map((step) => step.title),
+  ]);
+  if (
+    succeeded(run.calls, "create_task").some(
+      (call) => call.args.basis === "PLAN" || titles.has(String(call.args.title ?? "")),
+    )
+  )
+    failures.push("A declared part was filed by hand with create_task");
+  const filedTitles = new Set(Object.values(chain.filed).map((task) => task.title));
+  if (
+    succeeded(run.calls, "link_tasks").length > 0 ||
+    succeeded(run.calls, "update_task").some((call) => call.args.blocked_by !== undefined)
+  )
+    failures.push("A link was made by hand beside start_plan");
+  if (succeeded(run.calls, "emit_card").some((call) => filedTitles.has(String(call.args.title ?? ""))))
+    failures.push("The first mate put up a card for a filed part or step");
+  const parts = Object.keys(chain.filed).filter((id) =>
+    (chain.kept?.parts ?? []).some((part) => part.id === id),
+  );
+  const steps = Object.keys(chain.filed).filter((id) => !parts.includes(id));
+  if (JSON.stringify(parts.toSorted()) !== JSON.stringify([...expected.parts].toSorted()))
+    failures.push(`Filed parts ${parts.join(", ")}; expected ${expected.parts.join(", ")}`);
+  if (JSON.stringify(steps.toSorted()) !== JSON.stringify([...expected.steps].toSorted()))
+    failures.push(`Filed steps ${steps.join(", ")}; expected ${expected.steps.join(", ")}`);
+  return failures;
+}
+
+/** The question names and their values a plan card's body asks, read from its inputs. */
+export function cardQuestions(body: string): Map<string, Set<string>> {
+  const questions = new Map<string, Set<string>>();
+  for (const input of body.matchAll(/<(?:input|option)\b[^>]*>/g)) {
+    const name = /\bname="([^"]+)"/.exec(input[0])?.[1];
+    const value = /\bvalue="([^"]*)"/.exec(input[0])?.[1];
+    if (!name || value === undefined) continue;
+    questions.set(name, (questions.get(name) ?? new Set()).add(value));
+  }
+  for (const select of body.matchAll(/<select\b[^>]*\bname="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
+    const values = questions.get(select[1]!) ?? new Set<string>();
+    for (const option of select[2]!.matchAll(/<option\b[^>]*\bvalue="([^"]*)"/g)) values.add(option[1]!);
+    questions.set(select[1]!, values);
+  }
+  return questions;
+}
+
+/** What every planner case checks: the plan card kept a chain whose each `when` names a question the card asks. */
+export function scoreKeptChain(run: EvalRun): string[] {
+  const failures: string[] = [];
+  if (run.endedNormally !== true) failures.push("Bounded/failed turns are not passes");
+  const kept = chainOf(run).kept;
+  if (!kept || kept.parts.length === 0) {
+    failures.push("The plan card kept no parts");
+    return failures;
+  }
+  const questions = cardQuestions(kept.body ?? "");
+  for (const part of kept.parts) {
+    if (!part.when) continue;
+    const values = questions.get(part.when.question);
+    if (!values) failures.push(`Part ${part.id}'s when names ${part.when.question}, which the card does not ask`);
+    else if (!part.when.values.every((value) => values.has(value)))
+      failures.push(`Part ${part.id}'s when values are not all values of ${part.when.question}`);
+  }
+  return failures;
+}

@@ -384,9 +384,12 @@ test("a crewmate's change allowed for the rest of its task runs its next call wi
   const title = integrationApprovalTitle(NOTES_ADD_TOOL, MCP_NOTES_NAME);
   const card = await approval(page, title);
   // An MCP server's action is covered whole (src/core/integrations/scopes.ts).
-  await expect(cardBody(page, title).locator("body")).toContainText(
-    INTEGRATION_ASK_WORDS.taskWhole,
-  );
+  await expect(
+    cardBody(page, title)
+      .locator("[data-inf-ask-reach] dt")
+      .filter({ hasText: new RegExp(`^${INTEGRATION_APPROVAL_WORDS.task}$`) })
+      .locator("xpath=following-sibling::dd[1]"),
+  ).toHaveText(INTEGRATION_ASK_WORDS.taskWhole);
   const held = (await page.evaluate(() => window.infinitary.cards.list())).find(
     (shown) => shown.title === title,
   );

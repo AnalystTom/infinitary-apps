@@ -103,7 +103,7 @@ export function integrationApprovalCard(
  * captain's pick "Answer in the footer"): rows naming the project, the
  * request in plain words and the crewmate's reason, with the exact call
  * folded; then one line beside each yes saying how far it reaches, in the
- * order the footer draws its buttons, and one quiet line naming what the
+ * order of a change card's keys (⌘1 to ⌘3), and one quiet line naming what the
  * task's yes leaves asking. No method or path text shows until the fold
  * opens, except the path inside the plain words.
  */
@@ -117,9 +117,10 @@ function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope): string {
       ? text(forge.removes ? words.removeProject : words.changeProject)
       : withMono(forge.removes ? words.remove : words.addOrChange, forge.path);
   const reach = !forge
-    ? scope.key === WHOLE_ACTION.key
+    ? // New files in My Drive share the whole action's empty key, not its words.
+      scope.key === WHOLE_ACTION.key && scope.words === WHOLE_ACTION.words
       ? text(words.taskWhole)
-      : withPlain(words.taskFor, scope.words)
+      : text(words.taskFor(scope.words))
     : text(
         forge.size === "changes"
           ? words.taskChanges
@@ -129,12 +130,7 @@ function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope): string {
               ? words.taskProject
               : words.taskExact,
       );
-  const still =
-    forge?.size === "changes"
-      ? words.stillRemovals
-      : forge?.size === "removals"
-        ? words.stillChanges
-        : words.stillElse;
+  const still = stillAsks([scope]);
   return [
     '<dl class="inf-grants" data-inf-ask-facts>',
     forge?.project
@@ -157,19 +153,29 @@ function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope): string {
 }
 
 /**
+ * What the task's yes on these scopes leaves asking: removals when every one
+ * is an add or change in a project, adds and changes when every one is a
+ * removal there, and anything else otherwise.
+ */
+function stillAsks(scopes: readonly (IntegrationScope | undefined)[]): string {
+  const words = INTEGRATION_ASK_WORDS;
+  const sizes = new Set(scopes.map((scope) => scope?.forge?.size));
+  if (sizes.size === 1 && sizes.has("changes")) return words.stillRemovals;
+  if (sizes.size === 1 && sizes.has("removals")) return words.stillChanges;
+  return words.stillElse;
+}
+
+/**
  * A catalog sentence with one fill, escaped as a whole: the catalog's own
  * functions put a fill in raw, so a marker stands in for it until the
- * sentence is escaped.
+ * sentence is escaped. Split and join, not a replacement string, so a `$`
+ * in the value stays as written.
  */
 const FILL = "\u0000fill\u0000";
 function withMono(sentence: (fill: string) => string, value: string): string {
-  return escapeCardText(sentence(FILL)).replace(
-    FILL,
-    `<span class="inf-mono">${escapeCardText(value)}</span>`,
-  );
-}
-function withPlain(sentence: (fill: string) => string, value: string): string {
-  return escapeCardText(sentence(FILL)).replace(FILL, escapeCardText(value));
+  return escapeCardText(sentence(FILL))
+    .split(FILL)
+    .join(`<span class="inf-mono">${escapeCardText(value)}</span>`);
 }
 
 /**
@@ -246,6 +252,11 @@ function integrationApprovalsCard(
           `<dt>${escapeCardText(integrationApprovalLabel(choice))}</dt><dd>${words}</dd>`,
       ),
       "</dl>",
+      ...(scoped
+        ? [
+            `<p class="inf-grants-note" data-inf-ask-still>${text(stillAsks(listed.map((ask) => ask.scope)))}</p>`,
+          ]
+        : []),
       `<p class="inf-muted">Calls run oldest first, each once, with your ${place} sign-in.</p>`,
     ].join(""),
     actions: choices.map((choice) => ({

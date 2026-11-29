@@ -8,6 +8,7 @@
  */
 
 import type { FiledAfterMergeStep, FirstmateAfterMergeStep } from "@shared/afterMerge";
+import { INTEGRATION_APPROVAL_WORDS } from "@shared/integrations";
 import { formatDurationShort } from "@shared/quotaSignals";
 import type { SecretAskEnded } from "../secrets/asks";
 import type { SecretBringEnded } from "../secrets/bring";
@@ -945,7 +946,7 @@ const BUILD_ROW_ASK_AGAIN = "To ask again, call file_followup again with its iss
 function writeAnsweredWords(facts: Omit<WriteAnswered, "kind" | "also">): string {
   if (facts.web) return webAnsweredWords(facts);
   const allowed = facts.allowed
-    ? ` The captain chose Allow for this task: your later calls of ${facts.call} on ${facts.place} for ${facts.allowed} run at once without a card until this task closes.`
+    ? ` The captain chose ${INTEGRATION_APPROVAL_WORDS.task}: your later calls of ${facts.call} on ${facts.place} for ${facts.allowed} run at once without a card until this task closes.`
     : "";
   // i18n-exempt: a wake served to the crewmate's model
   if (facts.outcome === "filed" && facts.filed)

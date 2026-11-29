@@ -16,6 +16,8 @@ const KEPT_FORMATS = new Set(["text/plain", "text/html", "text/rtf", "image/png"
  */
 const SECRET_MARKERS = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"];
 
+const HTML_CHARSET_PREFIX = /^<meta charset='utf-8'>/;
+
 /** This computer's own clipboard, as a task's page pastes from it and copies to it. */
 export const systemClipboard: PageClipboard = {
   readText: () => clipboard.readText(),
@@ -28,7 +30,9 @@ export const systemClipboard: PageClipboard = {
     }
     if (SECRET_MARKERS.some((marker) => clipboard.has(marker))) return undefined;
     const text = clipboard.readText();
-    const html = clipboard.readHTML();
+    // Chromium on a Mac prefixes the HTML it writes with this charset tag and
+    // reads it back whole, so writing what it read would add a second one.
+    const html = clipboard.readHTML().replace(HTML_CHARSET_PREFIX, "");
     const rtf = clipboard.readRTF();
     const image = clipboard.readImage();
     return () =>

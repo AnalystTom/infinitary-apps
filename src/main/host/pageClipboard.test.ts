@@ -4,12 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * Which clipboards a carried copy key may empty and put back
  * (docs/task-browser.md, "Copy"). The review of the captain's copy fix
  * found a copy of nothing dropping forms Electron does not list and
- * rewriting a secret whose timed clear then never ran. The stand-in is the
+ * rewriting a secret whose timed clear then never ran; its live proof found
+ * the put-back adding a second charset tag to the HTML. The stand-in is the
  * Mac's pasteboard as Electron reads it: its raw types, of which Electron
  * lists only the ones Chromium knows.
  */
 
 const pasteboard = new Map<string, string>();
+const CHARSET = "<meta charset='utf-8'>";
 /** The raw types Electron names, by the name it lists them under. */
 const LISTED: Record<string, string> = {
   "public.utf8-plain-text": "text/plain",
@@ -28,7 +30,8 @@ vi.mock("electron", () => ({
     write: (data: { text?: string; html?: string }) => {
       pasteboard.clear();
       if (data.text) pasteboard.set("public.utf8-plain-text", data.text);
-      if (data.html) pasteboard.set("public.html", data.html);
+      // As Chromium writes HTML on a Mac, which the live proof read back.
+      if (data.html) pasteboard.set("public.html", `${CHARSET}${data.html}`);
     },
   },
 }));
@@ -38,15 +41,15 @@ const { systemClipboard } = await import("./pageClipboard");
 beforeEach(() => pasteboard.clear());
 
 describe("a carried copy key's put-back", () => {
-  it("puts back the words and formatting the clipboard held", () => {
+  it("puts back the words and formatting the clipboard held, as they were", () => {
     pasteboard.set("public.utf8-plain-text", "meeting at noon");
-    pasteboard.set("public.html", "<b>meeting at noon</b>");
+    pasteboard.set("public.html", `${CHARSET}<b>meeting at noon</b>`);
     const putBack = systemClipboard.keep();
     systemClipboard.clear();
     putBack?.();
     expect(Object.fromEntries(pasteboard)).toEqual({
       "public.utf8-plain-text": "meeting at noon",
-      "public.html": "<b>meeting at noon</b>",
+      "public.html": `${CHARSET}<b>meeting at noon</b>`,
     });
   });
 

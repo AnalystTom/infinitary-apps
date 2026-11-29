@@ -132,4 +132,28 @@ describe("asking ahead (INF-7339 piece 3)", () => {
     expect(f.writes).toEqual([]);
     expect(f.allowances.get("task-1")).toBeUndefined();
   });
+
+  // The plan's rule: a yes binds what ends it, so the click checks the action and the row's scope again.
+  it("keeps no yes and runs nothing when the action was turned Off after the row was asked", async () => {
+    const f = fixture();
+    const [row] = rowsOf(await f.ahead([f.row("POST", "/repos/octo/meterlab/issues")]));
+    f.service.configure("github", { actions: { write: false } });
+    const sent = await f.service.sendAsk("task-1", row?.ask as string, "task");
+    expect(sent.outcome.kind).toBe("refused");
+    expect(sent.allowance).toBeUndefined();
+    expect(f.allowances.get("task-1")).toBeUndefined();
+    expect(f.writes).toEqual([]);
+  });
+
+  it("keeps no yes and runs nothing when the row's example no longer names the scope it was asked for", async () => {
+    const f = fixture();
+    const [row] = rowsOf(await f.ahead([f.row("POST", "/repos/octo/meterlab/issues")]));
+    const ask = f.kept.get(row?.ask as string) as IntegrationAsk;
+    ask.input = JSON.stringify({ method: "POST", path: "/repos/octo/meterbox/issues", body: "{}" });
+    const sent = await f.service.sendAsk("task-1", ask.id, "task");
+    expect(sent.outcome).toMatchObject({ kind: "refused" });
+    expect(sent.allowance).toBeUndefined();
+    expect(f.allowances.get("task-1")).toBeUndefined();
+    expect(f.writes).toEqual([]);
+  });
 });

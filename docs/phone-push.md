@@ -173,7 +173,7 @@ The glance takes only the room the push's own words leave inside Apple's 4,096 b
 A withdrawal fits the pushes still to go first, then the glance, then the pushes that went before, so the glance never crowds out a push still to go.
 A board that cannot be read is one log line, and the push goes without a glance.
 
-On the phone, the notification part writes a card push's glance to the widget's push slot, and the app's `PhoneAppDelegate` a withdrawal's, each named for the computer whose key opened it and only when its facts are newer than the slot's, since Apple may deliver an older push after a newer one (`PhoneGlanceStore.keepNewer`); either then asks iOS to draw the widget again.
+On the phone, the notification part writes a card push's glance to the widget's push slot, and the app's `PhoneAppDelegate` a withdrawal's, each named for the computer whose key opened it, only while the app shows that computer, since the widget follows it, and only when its facts are newer than the slot holds of that computer, since Apple may deliver an older push after a newer one (`PhoneGlanceStore.keepPushed`); either then asks iOS to draw the widget again.
 A push opened by a record from before a key per computer names no computer and writes nothing, and a glance a phone cannot read leaves the card's words and the withdrawal as they are.
 An older phone ignores the field, and an older computer sends none, so its phone's widget changes only while the app runs.
 

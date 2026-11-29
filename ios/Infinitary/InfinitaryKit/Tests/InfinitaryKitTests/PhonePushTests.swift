@@ -437,8 +437,6 @@ struct PhonePushTests {
     private let office = (pin: "c2VwYXJhdGUtb2ZmaWNlLXBpbg", name: "Work computer")
     private let studio = (pin: "c2VwYXJhdGUtc3R1ZGlvLXBpbg", name: "Personal server")
 
-    /// The notification part tries each kept computer's key: the one that opens a push names its computer, shown as
-    /// the subtitle only while the phone keeps more than one.
     /// INF-7419, piece 3 of INF-7404's approved plan: a card push carries the widget's facts of its computer, which the
     /// notification part writes as the push slot; they read as the app's own slot would for the same board.
     @Test func opensTheWidgetsFactsOfTheComputerThatSealedIt() throws {
@@ -453,6 +451,8 @@ struct PhonePushTests {
         #expect(try #require(PhonePushSeal.notice(relayed(fixture.glanced.sealed), key: fixture.key)).glance == nil)
     }
 
+    /// The notification part tries each kept computer's key: the one that opens a push names its computer, shown as
+    /// the subtitle only while the phone keeps more than one.
     @Test func opensEachComputersPushUnderItsOwnKeyAndNamesIt() throws {
         let fixture = try sealed()
         let held = PhonePushHeld(key: fixture.key, computers: [

@@ -133,7 +133,7 @@ extension PhonePushes {
             // INF-7419: a withdrawal arrives here, not in the notification part, so the app writes its facts to the
             // widget's push slot; a write the Keychain refuses, such as before the first unlock, waits for the next push.
             glance: { glance in
-                if (try? PhoneGlanceStore.keepNewer(glance, in: .push)) == true { WidgetCenter.shared.reloadAllTimelines() }
+                if (try? PhoneGlanceStore.keepPushed(glance)) == true { WidgetCenter.shared.reloadAllTimelines() }
             })
         let profile = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }
         let pushes = PhonePushes(effects: effects, environment: PhonePush.environment(profile: profile))

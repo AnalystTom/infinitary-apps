@@ -530,7 +530,6 @@ export function cardNotifiers(options: {
    * carries (`glanceOf`); without it a push carries none.
    */
   board?: () => TaskBoard;
-  now?: () => number;
   /** Runs `run` every `ms` until the answer is called: the pass that reads boxes due. */
   every?: (run: () => void, ms: number) => () => void;
 }): {
@@ -563,11 +562,10 @@ export function cardNotifiers(options: {
   // The newest cards broadcast, which the widget's facts read as each push goes.
   let latest: readonly Card[] = [];
   const { board } = options;
-  const now = options.now ?? Date.now;
   const glance = board
     ? () => {
         try {
-          return glanceOf(board(), latest, now());
+          return glanceOf(board(), latest, Date.now());
         } catch (error) {
           // The push still goes with its card's words; only the widget's facts stay behind.
           // i18n-exempt: a log line for whoever reads the computer's logs

@@ -27,7 +27,7 @@ final class NotificationService: UNNotificationServiceExtension {
         content.userInfo = PhonePushSeal.userInfo(for: notice)
         // A write the Keychain refuses, such as before the first unlock, leaves the slot to the next push; the
         // notification shows either way.
-        if let glance = notice.glance, (try? PhoneGlanceStore.keepNewer(glance, in: .push)) == true {
+        if let glance = notice.glance, (try? PhoneGlanceStore.keepPushed(glance)) == true {
             WidgetCenter.shared.reloadAllTimelines()
         }
         contentHandler(content)

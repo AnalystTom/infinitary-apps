@@ -159,28 +159,63 @@ struct PhoneGlanceTests {
         #expect(PhoneGlance.shown(app: left, push: glance(mac, at: 500))?.computer == nil)
     }
 
-    // The plan's links carry ids only and open the card, the task, Home ready to type, or Home.
-    /// INF-7419: Apple may deliver an older push after a newer one, so the push slot keeps only newer facts, and a slot
-    /// the Keychain cannot read now is left unwritten rather than taken for empty.
-    @Test func thePushSlotKeepsOnlyNewerFacts() throws {
+    /// INF-7419: a push writes the push slot only for the computer the app shows, since the widget follows it, and only
+    /// with facts newer than the slot holds of that computer, since Apple may deliver an older push after a newer one;
+    /// times are compared only within one computer's clock, and a slot the Keychain cannot read now is left unwritten.
+    @Test func thePushSlotKeepsOnlyNewerFactsOfTheComputerShown() throws {
+        let other = PhoneGlance.Computer(pin: "4b7e02a9", name: "Office")
+        var shown: PhoneGlance? = glance(mac, at: 100)
         var slot: PhoneGlance? = glance(mac, at: 200)
-        let kept = { slot }
-        let save = { (written: PhoneGlance) in slot = written }
-        #expect(try !PhoneGlanceStore.keepNewer(glance(mac, at: 150, waiting: 9), kept: kept, save: save))
-        #expect(try !PhoneGlanceStore.keepNewer(glance(mac, at: 200, waiting: 9), kept: kept, save: save))
+        func keep(_ pushed: PhoneGlance) throws -> Bool {
+            try PhoneGlanceStore.keepPushed(pushed, shown: { shown }, kept: { slot }, save: { slot = $0 })
+        }
+        #expect(try !keep(glance(mac, at: 150, waiting: 9)))
+        #expect(try !keep(glance(mac, at: 200, waiting: 9)))
         #expect(slot == glance(mac, at: 200))
-        #expect(try PhoneGlanceStore.keepNewer(glance(mac, at: 260, waiting: 2), kept: kept, save: save))
+        // Another computer's push, however new, leaves the shown computer's facts in place.
+        #expect(try !keep(glance(other, at: 900)))
+        #expect(slot == glance(mac, at: 200))
+        #expect(try keep(glance(mac, at: 260, waiting: 2)))
         #expect(slot == glance(mac, at: 260, waiting: 2))
+        // Once the app shows the other computer, its pushes replace a record of the first, whatever that one's clock read.
+        shown = glance(other, at: 50)
+        #expect(try keep(glance(other, at: 70)))
+        #expect(slot == glance(other, at: 70))
+        // No computer shown, or none named by the push: nothing is written.
+        shown = .none(at: 80, colors: nil)
+        #expect(try !keep(glance(other, at: 990)))
+        shown = glance(mac, at: 1)
+        #expect(try !keep(glance(nil, at: 990)))
         slot = nil
-        #expect(try PhoneGlanceStore.keepNewer(glance(mac, at: 1), kept: kept, save: save))
+        #expect(try keep(glance(mac, at: 1)))
         #expect(slot == glance(mac, at: 1))
         struct Locked: Error {}
         #expect(throws: Locked.self) {
-            try PhoneGlanceStore.keepNewer(glance(mac, at: 900), kept: { throw Locked() }, save: save)
+            try PhoneGlanceStore.keepPushed(glance(mac, at: 900), shown: { shown }, kept: { throw Locked() }, save: { slot = $0 })
+        }
+        #expect(throws: Locked.self) {
+            try PhoneGlanceStore.keepPushed(glance(mac, at: 900), shown: { throw Locked() }, kept: { slot }, save: { slot = $0 })
         }
         #expect(slot == glance(mac, at: 1))
     }
 
+    /// INF-7419 and the plan's "clears the record when a computer is left or forgotten and at first launch": showing no
+    /// computer empties the push slot as well, so a let-go computer's titles leave the Keychain, even when the push slot
+    /// cannot be emptied now.
+    @Test func showingNoComputerEmptiesThePushSlot() throws {
+        var app: PhoneGlance? = glance(mac, at: 100)
+        var pushed: PhoneGlance? = glance(mac, at: 200)
+        let none = PhoneGlance.none(at: 300, colors: nil)
+        try PhoneGlanceStore.showNone(none, saveApp: { app = $0 }, forgetPushed: { pushed = nil })
+        #expect(app == none)
+        #expect(pushed == nil)
+        struct Locked: Error {}
+        app = glance(mac, at: 100)
+        try PhoneGlanceStore.showNone(none, saveApp: { app = $0 }, forgetPushed: { throw Locked() })
+        #expect(app == none)
+    }
+
+    // The plan's links carry ids only and open the card, the task, Home ready to type, or Home.
     @Test func theLinksCarryIdsOnly() {
         #expect(PhoneGlanceLink.card(id: "card-1", computer: "9f2c41d0").url.absoluteString == "infinitary://open/card/card-1?computer=9f2c41d0")
         #expect(PhoneGlanceLink.task(id: "t-2", computer: "9f2c41d0").url.absoluteString == "infinitary://open/task/t-2?computer=9f2c41d0")

@@ -92,12 +92,13 @@ public struct PhoneGlance: Codable, Equatable, Sendable {
         PhoneGlance(computer: nil, at: at, waiting: 0, working: 0, open: 0, cards: [], tasks: [], colors: colors)
     }
 
-    /// Which writer a slot belongs to. Each slot has one writer, so neither overwrites the other's facts.
+    /// Whose facts a slot holds: the app's own, or the computer's pushes, so neither overwrites the other's facts.
     public enum Slot: String, CaseIterable, Sendable {
         /// Written only by the app, on each change of the board or the cards while it shows a computer.
         case app
         /// Written only from the computer's pushes (INF-7419): the notification part from each card push, and the app
-        /// from each withdrawal it takes in the background, each only with facts newer than the slot holds.
+        /// from each withdrawal it takes in the background, each only for the computer the app slot names and with
+        /// facts newer than the slot holds of it (`PhoneGlanceStore.keepPushed`); emptied when no computer shows.
         case push
     }
 
@@ -226,18 +227,37 @@ public enum PhoneGlanceStore {
         PhoneGlance.shown(app: (try? read(.app)) ?? nil, push: (try? read(.push)) ?? nil)
     }
 
-    /// INF-7419: writes `glance` to the slot only when its facts are newer than the slot's, since Apple may deliver an
-    /// older push after a newer one; true when it wrote. A slot the Keychain cannot read now is not written.
-    @discardableResult public static func keepNewer(_ glance: PhoneGlance, in slot: PhoneGlance.Slot) throws -> Bool {
-        try keepNewer(glance, kept: { try read(slot) }, save: { try save($0, in: slot) })
+    /// INF-7419: writes a push's `glance` to the push slot only when it names the computer the app slot names, since
+    /// the widget follows the computer the app shows, and its facts are newer than the push slot holds of that computer,
+    /// since Apple may deliver an older push after a newer one; times are compared only within one computer's clock.
+    /// True when it wrote. A slot the Keychain cannot read now is not written.
+    @discardableResult public static func keepPushed(_ glance: PhoneGlance) throws -> Bool {
+        try keepPushed(glance, shown: { try read(.app) }, kept: { try read(.push) }, save: { try save($0, in: .push) })
     }
 
-    /// `keepNewer(_:in:)` over any slot's read and write.
-    @discardableResult public static func keepNewer(_ glance: PhoneGlance, kept: () throws -> PhoneGlance?,
-                                                    save: (PhoneGlance) throws -> Void) throws -> Bool {
-        if let kept = try kept(), kept.at >= glance.at { return false }
+    /// `keepPushed(_:)` over any slots' reads and write.
+    @discardableResult public static func keepPushed(_ glance: PhoneGlance, shown: () throws -> PhoneGlance?,
+                                                     kept: () throws -> PhoneGlance?,
+                                                     save: (PhoneGlance) throws -> Void) throws -> Bool {
+        guard let computer = glance.computer, try shown()?.computer?.pin == computer.pin else { return false }
+        if let kept = try kept(), kept.computer?.pin == computer.pin, kept.at >= glance.at { return false }
         try save(glance)
         return true
+    }
+
+    /// INF-7419: no computer shows, as after leaving or forgetting one and at a first launch: the push slot is emptied
+    /// so no card or task title of a computer the phone let go of stays in the Keychain, then `none` is written as the
+    /// app's record. A push slot the Keychain cannot empty now is emptied at the next call; the app's write still throws.
+    public static func showNone(_ none: PhoneGlance, saveApp: (PhoneGlance) throws -> Void,
+                                forgetPushed: () throws -> Void) throws {
+        try? forgetPushed()
+        try saveApp(none)
+    }
+
+    /// Empties the slot; it throws unless the Keychain confirmed the slot holds nothing.
+    public static func forget(_ slot: PhoneGlance.Slot) throws {
+        let status = SecItemDelete(query(slot) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw Unreadable(status: status) }
     }
 
     /// Writes the slot; it throws unless the Keychain confirmed the write.

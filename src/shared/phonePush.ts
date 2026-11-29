@@ -76,8 +76,8 @@ export const GLANCE_TASK_LIMIT = 3;
 
 /**
  * What the computer adds to each sealed card push and withdrawal for the
- * phone's Home Screen widget (contract change `phone-push-glance`): what the
- * phone's Home would show of this computer at `at`, in milliseconds by the
+ * phone's Home Screen widget (docs/phone-push.md, "What the widget is told"):
+ * what the phone's Home would show of this computer at `at`, in milliseconds by the
  * computer's clock. The counts are the Filter's All projects totals, `open`
  * how many cards of the open stack wait, and the rows the first of them; a
  * push that has no room for every row names fewer, never other counts. A

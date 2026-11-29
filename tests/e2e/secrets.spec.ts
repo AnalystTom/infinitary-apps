@@ -54,7 +54,7 @@ import {
 } from "./scenarios/protectedSecretUse";
 import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
 import { settingsSection } from "./settings";
-import { shownCard } from "./stack";
+import { cardMeta, shownCard } from "./stack";
 import { setThemeViaSettings } from "./theme";
 import {
   commandSearch,
@@ -211,6 +211,8 @@ test("secure entry and an exact command meet at the app's trusted approval", asy
     const title = programTitle([{ ref: ENTERED, label: LABEL }], SH);
     const card = shownCard(page, title);
     await expect(card).toBeVisible();
+    // Since INF-7339's plan, piece 4, the task that asked sits in the line above the title.
+    await expect(cardMeta(page, title)).toContainText(USING_TASK.title);
     const body = cardBody(page, title);
     await expect(body.locator("body")).toContainText(REASON);
     await expect(body.locator("body")).not.toContainText(TOKEN);
@@ -653,9 +655,9 @@ test("saved decisions are made on the approval card and removed from Settings", 
           cwd,
         },
       );
-    const previewTitle = SECRET_APPROVAL_CARD_WORDS.title(
-      secretsNamed([secretName([entry, preview], preview.ref)]),
-      null,
+    const previewTitle = SECRET_APPROVAL_CARD_WORDS.titleProgram(
+      [secretName([entry, preview], preview.ref)],
+      SH,
     );
     const long = await previewRun("preview-held", ["/bin/sh", held]);
     expect(long.state).toBe("waiting");
@@ -689,10 +691,7 @@ test("saved decisions are made on the approval card and removed from Settings", 
     await pressKey(review, "Enter");
     await expect(cardBody(page, previewTitle).locator("body")).toBeVisible();
     await expect(
-      shownCard(
-        page,
-        SECRET_APPROVAL_CARD_WORDS.title(secretsNamed(["Old website preview"]), null),
-      ),
+      shownCard(page, SECRET_APPROVAL_CARD_WORDS.titleProgram(["Old website preview"], SH)),
     ).toHaveCount(0);
     await answer(previewTitle, SECRETS_WORDS.deny);
     await expect.poll(() => state(renamed.request)).toEqual({ state: "denied", confirmations: 4 });
@@ -1038,10 +1037,12 @@ printf '%s' "$SERVICE_TOKEN"
     );
     await askFirstmate(page, PROTECTED_USE_PROMPT);
     // INF-1690's card names the secret and the task that asked, and says who asks:
-    // since INF-7339's plan, piece 4, the reason's label names the crewmate.
+    // since INF-7339's plan, piece 4, the task sits in the line above the title
+    // and the reason's label names the crewmate.
     const title = programTitle([{ ref: REFERENCE, label: LABEL, environment: "Disposable" }], SH);
     const approval = shownCard(page, title);
     await expect(approval).toBeVisible();
+    await expect(cardMeta(page, title)).toContainText(PROTECTED_USE_TITLE);
     await expect(cardBody(page, title).locator("body")).toContainText(
       SECRET_APPROVAL_CARD_WORDS.reason(PROTECTED_USE_TITLE),
     );

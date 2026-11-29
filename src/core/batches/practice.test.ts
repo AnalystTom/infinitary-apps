@@ -1,3 +1,5 @@
+import { chmodSync } from "node:fs";
+import { join } from "node:path";
 import {
   type BatchChange,
   type BatchRebuild,
@@ -5,8 +7,6 @@ import {
   EMPTY_BATCH_RECORD,
 } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
-import { chmodSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { AT, change, type Host, host, run, write } from "../../../tests/helpers/combineHost";
 import type { Forge } from "../forge/forge";

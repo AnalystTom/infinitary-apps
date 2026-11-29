@@ -940,9 +940,9 @@ export class ProtectedSecrets implements SecretsBackend {
     return this.taskUses.list();
   }
 
-  /** Ends one task allowance by its id, or every allowance one task holds. */
-  endTaskAllowance(which: { id: string } | { task: string }): void {
-    this.taskUses.end(which);
+  /** Ends one task allowance by its id, or every allowance one task holds; true when one ended. */
+  endTaskAllowance(which: { id: string } | { task: string }): boolean {
+    return this.taskUses.end(which);
   }
 
   /**

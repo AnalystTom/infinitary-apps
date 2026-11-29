@@ -39,6 +39,7 @@ function fixture() {
   const closed: string[] = [];
   let now = 1000;
   let confirms = 0;
+  let changes = 0;
   let duringConfirm: (() => Promise<void>) | undefined;
   let backup: RecoveryFiles | undefined;
   const make = () =>
@@ -78,7 +79,9 @@ function fixture() {
         withdrawn.push(id);
         reasons.set(id, reason);
       },
-      changed: () => {},
+      changed: () => {
+        changes += 1;
+      },
       taskOpen: (task) => !closed.includes(task),
       taskTitle: (task) => (task === TASK ? "Upload the release build" : task),
       now: () => now,
@@ -120,6 +123,7 @@ function fixture() {
     state,
     settled,
     confirms: () => confirms,
+    changes: () => changes,
     /** Runs once while the next confirmation prompt is up, as the captain's other window would. */
     whileConfirming: (act: () => Promise<void>) => {
       duringConfirm = act;
@@ -386,6 +390,22 @@ describe("Allow for this task", () => {
     f.closed.push(TASK);
     await f.settings.taskClosed(TASK);
     expect(await f.state(asked.request)).toBe("cancelled");
+  });
+
+  // Every task's close reaches Secrets; the phone journey's enrollment wait read a
+  // close that ended nothing as its own decision ending, before the device was saved.
+  it("a closed task that asked nothing and held nothing says nothing changed", async () => {
+    const f = fixture();
+    await f.put("release-key");
+    const w = await work();
+    await run(f, w, "upload", ["/bin/sh", w.script("upload.sh")]);
+    const before = f.changes();
+    f.closed.push(OTHER);
+    await f.settings.taskClosed(OTHER);
+    expect(f.changes()).toBe(before);
+    f.closed.push(TASK);
+    await f.settings.taskClosed(TASK);
+    expect(f.changes()).toBeGreaterThan(before);
   });
 
   it("is not offered for a secret set to ask every time", async () => {

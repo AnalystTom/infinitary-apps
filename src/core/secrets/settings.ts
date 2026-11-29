@@ -1174,19 +1174,24 @@ export class SecretsSettings {
   /**
    * A task closed (INF-7339's plan, piece 4): each use still waiting that only
    * closed tasks asked for ends, and every allowance the task held ends.
+   * Secrets says it changed only when one did: every task's close reaches
+   * here, and a reader of that signal takes it for its own decision ending.
    */
   async taskClosed(task: string): Promise<void> {
     const owner = this.owner;
     if (!owner) return;
-    owner.protected.endTaskAllowance({ task });
+    let ended = owner.protected.endTaskAllowance({ task });
     for (const receipt of owner.requests.receipts()) {
       if (receipt.state !== "waiting" || !this.requesters.names(receipt.request, task)) continue;
       const open = this.requesters
         .tasks(receipt.request)
         .some((other) => other !== task && this.options.taskOpen?.(other) !== false);
-      if (!open) await owner.requests.cancel(receipt.request);
+      if (!open) {
+        await owner.requests.cancel(receipt.request);
+        ended = true;
+      }
     }
-    this.options.changed();
+    if (ended) this.options.changed();
   }
 
   /**

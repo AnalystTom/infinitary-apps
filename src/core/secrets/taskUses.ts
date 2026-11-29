@@ -89,8 +89,12 @@ export class TaskUses {
     return [...this.allowances.values()].map((kept) => structuredClone(kept));
   }
 
-  /** Ends one allowance, every allowance of one task, every one naming one secret, or all. */
-  end(which?: { id: string } | { task: string } | { ref: string }): void {
+  /**
+   * Ends one allowance, every allowance of one task, every one naming one
+   * secret, or all; true when it ended at least one.
+   */
+  end(which?: { id: string } | { task: string } | { ref: string }): boolean {
+    const before = this.allowances.size;
     if (!which) this.allowances.clear();
     else if ("id" in which) this.allowances.delete(which.id);
     else
@@ -101,6 +105,7 @@ export class TaskUses {
             : kept.secrets.some((secret) => secret.ref === which.ref)
         )
           this.allowances.delete(kept.id);
+    return this.allowances.size < before;
   }
 }
 

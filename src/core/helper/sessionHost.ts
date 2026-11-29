@@ -298,6 +298,12 @@ type Held = {
   clientTasks: Map<string, PlacedJob>;
   /** The app's own reads the open conversation has open, which the home's quiet check may answer (INF-2603). */
   readonly openReads: OpenReads;
+  /**
+   * Aborted by the home's interrupt order, then replaced: it ends every tool
+   * callback still waiting on the home, so an answer that never comes cannot
+   * hold the interrupt (INF-7527).
+   */
+  waits: AbortController;
   /** The account of this computer's own the open conversation is bound to, if it is one. */
   account: string | undefined;
   /** The session the open conversation started over from, until a turn of it finishes (`PlacedState.renewal`). */
@@ -688,7 +694,12 @@ export class SessionHost {
         const [abort] = request as WorkOrderRequest<"inf:session:abort">;
         // Nothing open: nothing to do, now or when asked again.
         if (!held.session) return { ok: true };
-        await held.session.abort(abort.failure);
+        // The turn is told to stop before its waiting tools answer, so the
+        // model does not take their answers as a reason to go on.
+        const stopping = held.session.abort(abort.failure);
+        held.waits.abort();
+        held.waits = new AbortController();
+        await stopping;
         answer = { ok: true };
         break;
       }
@@ -1411,7 +1422,14 @@ export class SessionHost {
     return {
       task: held.task,
       call: (channel, fields, signal) => this.call(held, channel, fields, signal),
-      withDeadline: (channel, run, toolSignal) => this.withDeadline(channel, run, toolSignal),
+      // The home's interrupt ends a tool's requests; a request outside any
+      // tool's callback, such as a refusal record, is asked through `call`.
+      withDeadline: (channel, run, toolSignal) =>
+        this.withDeadline(
+          channel,
+          run,
+          toolSignal ? AbortSignal.any([toolSignal, held.waits.signal]) : held.waits.signal,
+        ),
       log: (line) => this.log(line),
     };
   }
@@ -1467,6 +1485,7 @@ export class SessionHost {
       clientTasks: new Map(),
       // Marked by event number: the home names reads by the events it has taken.
       openReads: new OpenReads(this.now, () => held.state.seq),
+      waits: new AbortController(),
       account: undefined,
       renewal: undefined,
       opening: null,

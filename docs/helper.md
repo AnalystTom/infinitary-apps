@@ -683,7 +683,9 @@ A home opens one for a task whose record names this computer (`task_execution.de
   Answering one request does not reset that callback's deadline.
   At the deadline the work computer withdraws the request permanently, including from reconnect retries.
   Claude's typed handler timeout also withdraws a waiting request, even when sleep has paused the work computer's own timer.
-  Ordinary home-stopped turns and Pi turn cancellations leave the request waiting for its real answer.
+  The home's stop order for a turn (`inf:session:abort`, sent for Interrupt and when a limit cuts the turn) ends every tool callback of that task still waiting, at once, with the same answer as the tool's own cancellation, so an answer that never comes cannot hold an interrupt; a change says it may already be done and names its check, and the crewmate checks before repeating.
+  A late answer to a request it withdrew is dropped, and the home keeps that answer under the call's id as for any request.
+  Losing the home, the home restarting and a dropped link leave the request waiting for its real answer.
   Claude carries the give-up signal through its runtime adapter, and each tool passes that signal to the requests it makes, so one tool's cancellation never reaches another's.
   A completion-refusal record is not one of those requests, so it is still sent after the card's callback is cancelled before its card request went out.
   A background job's end is not one of those requests either, so a job started under a callback still tells its end after that callback is cancelled.

@@ -152,11 +152,10 @@ export function SharingSectionView({
         >
           {m.settingsSharingUpdateCheck()}
         </p>
-        <div>
+        <div data-sharing-privacy>
           <Button
             variant="secondary"
             size="sm"
-            data-sharing-privacy
             onClick={() =>
               void window.infinitary.app.openExternal(PRIVACY_POLICY_PAGE).catch(() => {})
             }

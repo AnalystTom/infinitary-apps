@@ -155,7 +155,7 @@ describe("SharingSectionView", () => {
     for (const view of [OFF, ON, null]) {
       const html = render(view, null);
       expect(html).toMatch(
-        new RegExp(`data-sharing-privacy[^>]*>${m.settingsSharingPrivacyPolicy()}<`),
+        new RegExp(`data-sharing-privacy[^>]*><button[^>]*>${m.settingsSharingPrivacyPolicy()}<`),
       );
     }
   });

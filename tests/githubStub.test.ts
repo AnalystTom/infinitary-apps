@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
 import { afterEach, describe, expect, it } from "vitest";
-import { readPresentationRegion } from "../src/core/forge";
 import { ForgeError } from "../src/core/forge/forge";
 import { readOpenChanges } from "../src/core/forge/providers/github/changes";
 import { GitHubForge } from "../src/core/forge/providers/github/githubForge";
@@ -501,7 +500,7 @@ describe("a saved story's title through the real GitHub forge and the stand-in",
     const read = await at.forge.changeFor(STORY_BRANCH);
     expect(read).toMatchObject({ number: opened.number, title: BREAKING });
     expect(republished.title).toBe(BREAKING);
-    expect(readPresentationRegion(read?.body ?? "", TASK)).toContain("next major version");
+    expect(read?.body).toContain("next major version");
     // The title went with the story: one replacement, never a second write for the title.
     expect(at.writes()).toEqual([
       "POST /repos/octo/meterlab/pulls",
@@ -531,5 +530,105 @@ describe("a saved story's title through the real GitHub forge and the stand-in",
     // Keeping the person's title is a story with that title: aligned, so no rename is sent.
     const kept = await at.publish({ ...at.draft, title: person });
     expect(kept.title).toBe(person);
+  });
+});
+
+// INF-7476: the review record goes at the end of a story only where the project's checks read
+// it, which the app tells from the default branch's check files through the real forge.
+describe("whether a project's checks read the review record, through the real GitHub forge", () => {
+  /** no-mistakes' own required check, as its project keeps it. */
+  const NO_MISTAKES_REQUIRED = [
+    "name: Require no-mistakes",
+    "# Contributors must raise PRs through `git push no-mistakes`.",
+    "on:",
+    "  pull_request:",
+    "    types: [opened, edited, synchronize, reopened]",
+    "jobs:",
+    "  require-no-mistakes:",
+    "    name: PR must be raised via no-mistakes",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - uses: kunchenguid/no-mistakes/.github/actions/require-no-mistakes@f6441c96c352a18b9cadcaef6b6c7017e9ac3970 # v1.80.1",
+    "",
+  ].join("\n");
+  const PLAIN_CI = [
+    "name: ci",
+    "on: [pull_request]",
+    "jobs:",
+    "  test:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - uses: actions/checkout@v4",
+    "      - run: npm ci && npm test",
+    "",
+  ].join("\n");
+
+  it("reads yes where a workflow on the default branch requires no-mistakes", async () => {
+    const { github, forge } = await forgeOver({});
+    github.setCheckFiles({
+      ".github/workflows/ci.yml": PLAIN_CI,
+      ".github/workflows/no-mistakes-required.yml": NO_MISTAKES_REQUIRED,
+    });
+    expect(await forge.checksReadRecord()).toBe(true);
+  });
+
+  it("reads no where the workflows name nothing of the record, or there are none", async () => {
+    const { github, forge } = await forgeOver({});
+    expect(await forge.checksReadRecord()).toBe(false);
+    github.setCheckFiles({ ".github/workflows/ci.yml": PLAIN_CI });
+    expect(await forge.checksReadRecord()).toBe(false);
+  });
+
+  it("reads yes where a rule on the default branch requires another project's workflow that names it", async () => {
+    const { github, forge } = await forgeOver({});
+    github.setCheckFiles({
+      ".github/workflows/ci.yml": PLAIN_CI,
+      "repositories/4242/.github/workflows/no-mistakes-required.yml": NO_MISTAKES_REQUIRED,
+    });
+    github.setRulesets([
+      {
+        id: 9,
+        name: "main",
+        bypass: "never",
+        rules: [
+          {
+            type: "workflows",
+            parameters: {
+              workflows: [
+                { path: ".github/workflows/no-mistakes-required.yml", repository_id: 4242 },
+              ],
+            },
+          },
+        ],
+      },
+    ]);
+    expect(await forge.checksReadRecord()).toBe(true);
+  });
+
+  it("keeps its answer for a version and reads again once the default branch moves", async () => {
+    const { github, forge } = await forgeOver({});
+    github.setCheckFiles({ ".github/workflows/ci.yml": `${PLAIN_CI}# kept\n` });
+    expect(await forge.checksReadRecord()).toBe(false);
+    const reads = () =>
+      github.requests().filter((request) => request.includes("/contents/")).length;
+    const before = reads();
+    expect(await forge.checksReadRecord()).toBe(false);
+    expect(reads()).toBe(before);
+    github.setCheckFiles({
+      ".github/workflows/ci.yml": `${PLAIN_CI}# kept\n`,
+      ".github/workflows/no-mistakes-required.yml": NO_MISTAKES_REQUIRED,
+    });
+    expect(await forge.checksReadRecord()).toBe(true);
+  });
+
+  it("reads yes for this project's own Careful review check, so outside contributors keep their record", async () => {
+    const { github, forge } = await forgeOver({});
+    github.setCheckFiles({
+      ".github/workflows/careful-review-check.yml": readFileSync(
+        new URL("../.github/workflows/careful-review-check.yml", import.meta.url),
+        "utf8",
+      ),
+    });
+    expect(await forge.checksReadRecord()).toBe(true);
   });
 });

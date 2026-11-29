@@ -3,7 +3,7 @@
  * @journey-area src/core/forge/providers/github/
  */
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -157,6 +157,13 @@ export type GitHubStub = {
   comments: (number: number) => { id: number; body: string }[];
   /** The rule sets holding the default branch; none by default. */
   setRulesets: (sets: StubRuleset[]) => void;
+  /**
+   * The project's check files on its default branch, by path, such as
+   * `.github/workflows/ci.yml`; none by default. Different files are a new
+   * version of the branch. A path outside the project, under `repositories/<id>/`,
+   * is a workflow another project keeps that a rule set can require.
+   */
+  setCheckFiles: (files: Record<string, string>) => void;
   /**
    * Serve this change for the first branch the app asks about (the app
    * mints the branch), with the title and body it was opened with. Its head
@@ -348,6 +355,22 @@ export async function startGitHubStub(
   let mergeQueue = false;
   const hostQueue = new Set<number>();
   let rulesets: StubRuleset[] = [];
+  let checkFiles: Record<string, string> = {};
+  // The default branch's version follows its check files, as a commit id follows its tree, so
+  // two stand-ins with different files never share the app's answer for one version.
+  let checkFilesVersion = createHash("sha1").update("{}").digest("hex");
+  const fileAnswer = (text: string | undefined, path: string) =>
+    text === undefined
+      ? { status: 404, json: { message: "Not Found" } }
+      : {
+          status: 200,
+          json: {
+            type: "file",
+            path,
+            encoding: "base64",
+            content: Buffer.from(text).toString("base64"),
+          },
+        };
   const dispatches: StubDispatch[] = [];
   const cancelledRuns = new Set<number>();
   let anyPull: StubPull | null = null;
@@ -684,6 +707,13 @@ export async function startGitHubStub(
         // GitHub names a repository listing's next page by the repository's id.
         if (method === "GET" && path === "/repositories/77/pulls") {
           send(200, [{ number: 2, title: STUB_SECOND_PAGE_TITLE }]);
+          return;
+        }
+        const kept = /^\/repositories\/(\d+)\/contents\/(.+)$/.exec(path);
+        if (method === "GET" && kept) {
+          const file = decodeURIComponent(kept[2] ?? "");
+          const answer = fileAnswer(checkFiles[`repositories/${kept[1]}/${file}`], file);
+          send(answer.status, answer.json);
           return;
         }
         const repo = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(path);
@@ -1162,6 +1192,32 @@ export async function startGitHubStub(
           send(200, { state, statuses, total_count: statuses.length });
           return;
         }
+        if (method === "GET" && rest === "/branches/main") {
+          send(200, {
+            name: "main",
+            commit: { sha: checkFilesVersion },
+          });
+          return;
+        }
+        if (method === "GET" && rest === "/contents/.github/workflows") {
+          const listed = Object.keys(checkFiles).filter((file) =>
+            file.startsWith(".github/workflows/"),
+          );
+          if (listed.length === 0) send(404, { message: "Not Found" });
+          else
+            send(
+              200,
+              listed.map((file) => ({ type: "file", path: file, name: file.split("/").at(-1) })),
+            );
+          return;
+        }
+        const content = /^\/contents\/(.+)$/.exec(rest);
+        if (method === "GET" && content) {
+          const file = decodeURIComponent(content[1] ?? "");
+          const answer = fileAnswer(checkFiles[file], file);
+          send(answer.status, answer.json);
+          return;
+        }
         if (method === "GET" && /^\/rules\/branches\/.+$/.test(rest)) {
           send(
             200,
@@ -1438,6 +1494,10 @@ export async function startGitHubStub(
     comments: (number) => (issueComments.get(number) ?? []).map(({ id, body }) => ({ id, body })),
     setRulesets: (sets) => {
       rulesets = sets;
+    },
+    setCheckFiles: (files) => {
+      checkFiles = { ...files };
+      checkFilesVersion = createHash("sha1").update(JSON.stringify(checkFiles)).digest("hex");
     },
     servePull: (pull) => {
       anyPull = { ...pull };

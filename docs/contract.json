@@ -94766,6 +94766,10 @@
                       "to"
                     ],
                     "additionalProperties": false
+                  },
+                  "record": {
+                    "type": "boolean",
+                    "const": true
                   }
                 },
                 "required": [

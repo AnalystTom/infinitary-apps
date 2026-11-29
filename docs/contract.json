@@ -51448,6 +51448,17 @@
                     },
                     "maintainers": {
                       "type": "boolean"
+                    },
+                    "putOff": {
+                      "type": "string",
+                      "enum": [
+                        "date",
+                        "event",
+                        "word"
+                      ]
+                    },
+                    "outside": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -53314,6 +53325,17 @@
               },
               "maintainers": {
                 "type": "boolean"
+              },
+              "putOff": {
+                "type": "string",
+                "enum": [
+                  "date",
+                  "event",
+                  "word"
+                ]
+              },
+              "outside": {
+                "type": "string"
               }
             },
             "required": [
@@ -55096,6 +55118,17 @@
                     },
                     "maintainers": {
                       "type": "boolean"
+                    },
+                    "putOff": {
+                      "type": "string",
+                      "enum": [
+                        "date",
+                        "event",
+                        "word"
+                      ]
+                    },
+                    "outside": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -60305,6 +60338,17 @@
                 },
                 "maintainers": {
                   "type": "boolean"
+                },
+                "putOff": {
+                  "type": "string",
+                  "enum": [
+                    "date",
+                    "event",
+                    "word"
+                  ]
+                },
+                "outside": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -62085,6 +62129,17 @@
                 },
                 "maintainers": {
                   "type": "boolean"
+                },
+                "putOff": {
+                  "type": "string",
+                  "enum": [
+                    "date",
+                    "event",
+                    "word"
+                  ]
+                },
+                "outside": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -92479,6 +92534,9 @@
                       "cheapestWay": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "outside": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -100540,6 +100598,17 @@
                                     },
                                     "maintainers": {
                                       "type": "boolean"
+                                    },
+                                    "putOff": {
+                                      "type": "string",
+                                      "enum": [
+                                        "date",
+                                        "event",
+                                        "word"
+                                      ]
+                                    },
+                                    "outside": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -105223,6 +105292,17 @@
                   },
                   "maintainers": {
                     "type": "boolean"
+                  },
+                  "putOff": {
+                    "type": "string",
+                    "enum": [
+                      "date",
+                      "event",
+                      "word"
+                    ]
+                  },
+                  "outside": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -108191,6 +108271,17 @@
                     },
                     "maintainers": {
                       "type": "boolean"
+                    },
+                    "putOff": {
+                      "type": "string",
+                      "enum": [
+                        "date",
+                        "event",
+                        "word"
+                      ]
+                    },
+                    "outside": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -110020,6 +110111,17 @@
                     },
                     "maintainers": {
                       "type": "boolean"
+                    },
+                    "putOff": {
+                      "type": "string",
+                      "enum": [
+                        "date",
+                        "event",
+                        "word"
+                      ]
+                    },
+                    "outside": {
+                      "type": "string"
                     }
                   },
                   "required": [

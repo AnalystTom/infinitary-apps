@@ -1458,6 +1458,21 @@ export class IdleLadder {
   }
 
   /**
+   * The owner its crewmate's newest report declared outside the captain and
+   * crew (`work_wait` with `outside` and an owner), while that report stands:
+   * the next turn's report or failure replaces it, as `declaredWait` reads.
+   */
+  declaredOutside(record: TaskRecord): string | undefined {
+    const newest = this.host.tasks
+      .timeline(record.id)
+      .filter((event) => event.kind === "report" || event.kind === "failed")
+      .at(-1);
+    if (newest?.kind !== "report") return undefined;
+    const wait = workWaitSchema.safeParse(newest.data?.workWait);
+    return wait.success && wait.data.outside ? wait.data.owner : undefined;
+  }
+
+  /**
    * Whether this idle episode's nudge actually went out: it is skipped
    * after a provider failure, or for a wait with an end, so the rung alone
    * cannot say.

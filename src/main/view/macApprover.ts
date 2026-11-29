@@ -305,7 +305,7 @@ export class MacApprover {
   }
 
   /** This Mac's signature over one decision: ECDSA P-256, DER, base64, as the home verifies it. */
-  private sign(held: Held, fields: Omit<DecisionFields, "device">): string {
+  private sign(held: ApproverKey, fields: Omit<DecisionFields, "device">): string {
     return sign("sha256", Buffer.from(decisionMessage({ ...fields, device: held.device })), {
       key: createPrivateKey({
         key: Buffer.from(held.privateKey, "base64"),

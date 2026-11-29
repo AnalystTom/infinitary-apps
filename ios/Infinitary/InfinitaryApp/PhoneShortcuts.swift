@@ -174,6 +174,7 @@ struct GlanceSnippet: View {
         }
         .foregroundStyle(colors.text)
         .environment(\.glanceColors, colors)
+        .environment(\.glanceOpens, false)
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 170, maxHeight: 170)
         .background(colors.background)

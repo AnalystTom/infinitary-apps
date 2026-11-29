@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import {
   existsSync,
   lstatSync,
@@ -557,15 +558,23 @@ describe("an update's end of the run a Mac's agent started", () => {
   it("asks launchd to start its own job again, and ends at launchd's stop signal", async () => {
     const asked: string[][] = [];
     let ends = 0;
+    // A stand-in for the process's signals: a real SIGTERM emitted in the test worker ends the worker.
+    const signals = new EventEmitter();
     const launchctl = async (args: readonly string[]) => {
       asked.push([...args]);
-      process.emit("SIGTERM");
+      signals.emit("SIGTERM");
       // launchctl waits for the run it ends, which has ended by then: it answers nothing.
       return new Promise<never>(() => {});
     };
-    restartOwnJob(launchctl, 502, LABEL, () => {
-      ends += 1;
-    });
+    restartOwnJob(
+      launchctl,
+      502,
+      LABEL,
+      () => {
+        ends += 1;
+      },
+      signals,
+    );
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(asked).toEqual([["kickstart", "-k", `gui/502/${LABEL}`]]);
     expect(ends).toBe(1);
@@ -573,6 +582,7 @@ describe("an update's end of the run a Mac's agent started", () => {
 
   it("ends by itself once launchd answers without ending it, as for a job it does not hold", async () => {
     let ends = 0;
+    const signals = new EventEmitter();
     restartOwnJob(
       async () => ({ ok: false, output: "Could not find service", code: 113 }),
       502,
@@ -580,9 +590,11 @@ describe("an update's end of the run a Mac's agent started", () => {
       () => {
         ends += 1;
       },
+      signals,
     );
     await expect.poll(() => ends).toBe(1);
-    process.emit("SIGTERM");
+    expect(signals.listenerCount("SIGTERM")).toBe(0);
+    signals.emit("SIGTERM");
     expect(ends).toBe(1);
   });
 });

@@ -484,15 +484,19 @@ export function restartOwnJob(
   uid: number,
   label: string,
   exit: () => void,
+  signals: {
+    once(event: "SIGTERM", listener: () => void): unknown;
+    off(event: "SIGTERM", listener: () => void): unknown;
+  } = process,
 ): void {
   let ended = false;
   const end = () => {
     if (ended) return;
     ended = true;
-    process.off("SIGTERM", end);
+    signals.off("SIGTERM", end);
     exit();
   };
-  process.once("SIGTERM", end);
+  signals.once("SIGTERM", end);
   setTimeout(end, OWN_RESTART_WAIT_MS).unref();
   void launchctl(["kickstart", "-k", `gui/${uid}/${label}`]).then(end, end);
 }

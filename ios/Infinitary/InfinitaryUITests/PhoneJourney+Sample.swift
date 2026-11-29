@@ -38,7 +38,9 @@ extension PhoneJourney {
         tapOnPhone(choose)
         XCTAssertTrue(photo.waitForAbsence(timeout: 10), "The answered card left the stack")
         tab("Tasks")
-        XCTAssertTrue(app.staticTexts["Write the spring newsletter"].waitForPresence(timeout: 10), app.debugDescription)
+        let newsletter = app.buttons["task-sample-3"]
+        XCTAssertTrue(newsletter.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(newsletter.label.contains("Write the spring newsletter"), newsletter.label)
         XCTAssertFalse(app.buttons["group-waiting"].exists, "Nothing waits on you once the photo card is answered")
         picture("sample-tasks")
         tab("Activity")

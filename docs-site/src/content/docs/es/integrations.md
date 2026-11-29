@@ -1,5 +1,5 @@
 ---
-source: fd77195f5edad3a6
+source: e4f88b53ba36b66c
 title: Integraciones
 description: Conecta GitHub, GitLab, Bitbucket, Google y servidores MCP para que tu primer oficial y tu tripulación puedan alcanzarlos, y elige lo que cada uno puede hacer sin preguntarte.
 ---
@@ -175,7 +175,7 @@ Cuando tu primer oficial o un tripulante usa una acción que te pregunta, Infini
 La tarjeta muestra exactamente lo que se ejecutaría, y el motivo que se dio.
 
 - **Permitir siempre aquí**, en un añadido, cambio o envío en un lugar, la ejecuta, y desde entonces tu primer oficial, cualquier tripulante y tus paneles ejecutan la misma acción en ese lugar sin preguntar, hasta que la quites en Configuración.
-  En GitHub, GitLab y Bitbucket el lugar es un proyecto: borrar algo y cambiar el propio proyecto siguen preguntando, y sus tarjetas no ofrecen **Permitir siempre**. Un cambio en otro proyecto también pregunta, y su tarjeta ofrece ese proyecto como su propio lugar. Fuera de un proyecto, como al crear un repositorio, el lugar es esa solicitud exacta.
+  En GitHub, GitLab y Bitbucket el lugar es un proyecto: borrar algo y cambiar el propio proyecto siguen preguntando, y sus tarjetas no ofrecen **Permitir siempre**. Un cambio en otro proyecto también pregunta, y su tarjeta ofrece ese proyecto como su propio lugar. Fuera de un proyecto, el lugar es el mismo tipo de solicitud a esa dirección, como crear cualquier repositorio.
 - **Permitir siempre**, en una lectura o una acción sin lugar, la ejecuta, y esa acción se ejecuta desde entonces sin preguntar hasta que la cambies en Configuración, reemplaces la conexión o la acción cambie.
 - **Permitir para esta tarea**, en la petición de un tripulante, la ejecuta y deja que ese tripulante ejecute la misma acción en el mismo lugar sin preguntar hasta que se cierre su tarea.
   La tarjeta dice cuál es el lugar, como un repositorio en GitHub o los destinatarios de un mensaje.

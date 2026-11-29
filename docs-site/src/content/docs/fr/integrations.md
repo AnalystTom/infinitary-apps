@@ -1,5 +1,5 @@
 ---
-source: fd77195f5edad3a6
+source: e4f88b53ba36b66c
 title: Intégrations
 description: Connectez GitHub, GitLab, Bitbucket, Google et des serveurs MCP pour que votre second et votre équipage puissent les joindre, et choisissez ce que chacun peut faire sans vous demander.
 ---
@@ -175,7 +175,7 @@ Quand votre second ou un équipier utilise une action qui vous demande, Infinita
 La carte montre exactement ce qui s’exécuterait, et la raison qui a été donnée.
 
 - **Toujours autoriser ici**, sur un ajout, une modification ou un envoi à un endroit, l’exécute, et votre second, tout équipier et vos panneaux exécutent ensuite la même action à cet endroit sans demander, jusqu’à ce que vous la retiriez dans les Réglages.
-  Sur GitHub, GitLab et Bitbucket, l’endroit est un projet : supprimer quoi que ce soit et modifier le projet lui-même demandent toujours, et leurs cartes ne proposent pas **Toujours autoriser**. Une modification dans un autre projet demande aussi, et sa carte propose ce projet comme son propre endroit. Hors d’un projet, par exemple pour créer un dépôt, l’endroit est exactement cette requête.
+  Sur GitHub, GitLab et Bitbucket, l’endroit est un projet : supprimer quoi que ce soit et modifier le projet lui-même demandent toujours, et leurs cartes ne proposent pas **Toujours autoriser**. Une modification dans un autre projet demande aussi, et sa carte propose ce projet comme son propre endroit. Hors d’un projet, l’endroit est le même type de requête vers cette adresse, par exemple créer n’importe quel dépôt.
 - **Toujours autoriser**, sur une lecture ou une action sans endroit, l’exécute, et cette action s’exécute ensuite sans demander jusqu’à ce que vous la changiez dans les Réglages, que vous remplaciez la connexion ou que l’action change.
 - **Autoriser pour cette tâche**, sur une demande d’équipier, l’exécute et laisse cet équipier exécuter la même action au même endroit sans demander jusqu’à la fermeture de sa tâche.
   La carte précise quel est cet endroit, comme un dépôt sur GitHub ou les destinataires d’un message.

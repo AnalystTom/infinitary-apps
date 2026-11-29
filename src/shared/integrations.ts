@@ -984,6 +984,15 @@ export function notAllowedAsks(
     .map((answer) => answer.name.slice(ALLOW_FIELD.length));
 }
 export const NOT_ALLOWED_WHY = "The captain did not allow this one.";
+/** The words on a row of that card: its box, and its state either way. */
+export const ASK_ROW_WORDS = {
+  allow: "Allow",
+  /** The tally under the rows: "2 of 3 ticked to run on your click". */
+  of: " of ",
+  ticked: " ticked to run on your click",
+  joined: "Joined while this card waited",
+} as const;
+
 /**
  * The card for rows a crewmate asked ahead (INF-7339 piece 3,
  * docs/integrations.md "Asking ahead"): one ticked line per row, and a yes
@@ -1005,15 +1014,6 @@ export const AHEAD_CARD_WORDS = {
     return m.integrationsAheadAllow();
   },
 };
-
-/** The words on a row of that card: its box, and its state either way. */
-export const ASK_ROW_WORDS = {
-  allow: "Allow",
-  /** The tally under the rows: "2 of 3 ticked to run on your click". */
-  of: " of ",
-  ticked: " ticked to run on your click",
-  joined: "Joined while this card waited",
-} as const;
 
 /**
  * What each button does on a card listing several asks (INF-2993 piece 2),

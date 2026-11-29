@@ -1,7 +1,12 @@
 import type { Core } from "@core/index";
 
 /** Puts up new first mate cards with these titles on an emptied stack, as the first mate's turn ends. */
-async function putUp(core: Core, titles: string[], id: (index: number) => string): Promise<void> {
+async function putUp(
+  core: Core,
+  titles: string[],
+  id: (index: number) => string,
+  firstBody = "",
+): Promise<void> {
   for (const card of core.services.supervisor.cards.snapshot())
     await core.dispatch(
       card.noteDone && !card.noteDone.closesTask ? "inf:cards:note-done" : "inf:cards:close",
@@ -11,7 +16,7 @@ async function putUp(core: Core, titles: string[], id: (index: number) => string
     core.services.supervisor.addFirstmateCard({
       id: id(index),
       title,
-      body: `<p>${title}.</p>`,
+      body: `<p>${title}.</p>${index === 0 ? firstBody : ""}`,
       actions: [],
     });
   });
@@ -30,7 +35,11 @@ export function phoneNewCards(core: Core) {
         throw new Error("This test home does not take the sighting");
     },
     async command(command: string, body: string): Promise<unknown> {
-      const asked = (body ? JSON.parse(body) : {}) as { round?: number; refuse?: boolean };
+      const asked = (body ? JSON.parse(body) : {}) as {
+        round?: number;
+        refuse?: boolean;
+        slowFirst?: boolean;
+      };
       const round = asked.round ?? 1;
       switch (command) {
         case "POST pager-ring-fixture": {
@@ -49,7 +58,11 @@ export function phoneNewCards(core: Core) {
             "Charlie fees note",
             "Delta pilot note",
           ].map((title) => `${title} ${round}`);
-          await putUp(core, titles, (index) => `new-cards-${round}-${index + 1}`);
+          // A slow first card holds its body's drawing for three seconds, so a press can leave it before it is read.
+          const slow = asked.slowFirst
+            ? "<script>const drawsAt = Date.now() + 3000; while (Date.now() < drawsAt) {}</script>"
+            : "";
+          await putUp(core, titles, (index) => `new-cards-${round}-${index + 1}`, slow);
           return { titles };
         }
         case "POST refuse-seen":

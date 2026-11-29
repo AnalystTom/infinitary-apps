@@ -1,11 +1,13 @@
 import XCTest
 
 /// INF-7399, from a report of an iPhone Duo whose "N new" went round its new cards without end, skipping some, with its
-/// count never falling. Data: four new first mate cards on an emptied stack (`new-cards-fixture`), put up twice.
+/// count never falling. Data: four new first mate cards on an emptied stack (`new-cards-fixture`), put up three times.
 /// Completion: with the computer taking each sighting, three presses show the other three cards in order as the count
 /// falls to none; with the computer refusing every sighting (`refuse-seen`), three presses show each of the other three
 /// once, and then "N new" goes away rather than going round; once the computer takes sightings again and the phone is
-/// back in its reach, the phone sends the refused sightings again and the computer holds all four cards seen.
+/// back in its reach, the phone sends the refused sightings again and the computer holds all four cards seen; with a first
+/// card whose body draws slowly, pressed past before it draws, "N new" shows the other three, comes back to it once and
+/// goes away.
 extension PhoneJourney {
     func testNewCardsWalk() async throws {
         try await launchJoined()
@@ -37,15 +39,26 @@ extension PhoneJourney {
         reach("Live")
         try await waitForSeen(Set(refused), "Back in reach, the phone sent each refused sighting again")
         picture("cards-new-sent-again")
+
+        // The captain's pick on the review: a card passed before its body drew was never read, so once N new has shown
+        // every new card it comes back to that one, then goes away.
+        let passed = try await newCards(round: 3, slowFirst: true)
+        try await pressNew(passed, counts: ["3 new", "2 new", "1 new"], fresh: fresh)
+        let early = try await seenTitles()
+        XCTAssertFalse(early.contains(passed[0]), "The slow first card drew before the press left it")
+        try await pressNew([passed[3], passed[0]], counts: [nil], fresh: fresh)
+        XCTAssertFalse(app.buttons["card-new"].exists, "N new stayed after coming back to the card it passed")
+        try await waitForSeen(Set(passed), "Back on the passed card, the phone marked it seen")
+        picture("cards-new-passed-returned")
     }
 
-    /// Puts up four new cards and waits for the first, shown and drawn, with the others counted.
-    private func newCards(round: Int) async throws -> [String] {
-        let fixture = try await home("new-cards-fixture", body: "{\"round\":\(round)}")
+    /// Puts up four new cards and waits for the first, shown and, unless its body is slow, drawn, with the others counted.
+    private func newCards(round: Int, slowFirst: Bool = false) async throws -> [String] {
+        let fixture = try await home("new-cards-fixture", body: "{\"round\":\(round),\"slowFirst\":\(slowFirst)}")
         let titles = try XCTUnwrap(fixture["titles"] as? [String])
         XCTAssertTrue(cardHeading(titles[0]).waitForPresence(timeout: 15), app.debugDescription)
         XCTAssertTrue(app.buttons["card-new"].waitForPresence(timeout: 10), app.debugDescription)
-        waitForShownBodyRevealed()
+        if !slowFirst { waitForShownBodyRevealed() }
         return titles
     }
 

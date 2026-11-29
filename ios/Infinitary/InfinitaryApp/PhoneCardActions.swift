@@ -277,7 +277,9 @@ extension PhoneCardPane {
     /// had then, and a body the row loads beside the shown card can draw after its pane left the row. So whether the
     /// card is shown and at rest is read from `atRest`, which the pane keeps current and clears as it goes.
     func markSeen() {
-        guard !card.isPast, host.drawn, reachable, atRest.visible, phase == .active else { return }
+        guard !card.isPast, host.drawn, atRest.visible, phase == .active else { return }
+        onRead()
+        guard reachable else { return }
         onSeen()
     }
     /// A read the connection's end fails says nothing on the card: the card asks again once back in reach, and the

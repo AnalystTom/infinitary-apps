@@ -425,7 +425,7 @@ export async function holdHotKey(
 /** What the firewall question's search saw: whether it answered, and the windows on the desktop. */
 export type FirewallQuestion = {
   cancelled: boolean;
-  windows: { name: string; className: string; pid: number }[];
+  windows: { name: string; className: string; pid: number; owner: string }[];
 };
 
 /**
@@ -436,7 +436,10 @@ export type FirewallQuestion = {
  * would sit over the window the journey clicks. The runner's account cannot
  * add a firewall rule instead, as that needs an administrator. The question
  * is found by what it holds - the app's name, Allow and Cancel - since its
- * window's own name and class differ between Windows 11 builds.
+ * window's own name and class differ between Windows 11 builds. UI Automation
+ * shows a window another owns inside its owner, and the question did not show
+ * among the desktop's top-level windows, so each top-level window's own
+ * windows are searched too.
  */
 export function cancelFirewallQuestion(appPid: number, seconds: number): FirewallQuestion {
   return ps<FirewallQuestion>(
@@ -445,18 +448,33 @@ export function cancelFirewallQuestion(appPid: number, seconds: number): Firewal
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
     $A = [System.Windows.Automation.AutomationElement]
     $all = [System.Windows.Automation.TreeScope]::Descendants
+    $children = [System.Windows.Automation.TreeScope]::Children
+    $any = [System.Windows.Automation.Condition]::TrueCondition
+    $aWindow = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
     $named = { param($name) New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name) }
+    # Each top-level window with the windows it owns, each beside the top-level window's name.
+    $windows = {
+      foreach ($top in $A::RootElement.FindAll($children, $any)) {
+        # A window that closes mid-search throws (PowerShell wraps UIA's ElementNotAvailable, so the catch is untyped); it is not the question.
+        try {
+          $owner = $top.Current.Name
+          [pscustomobject]@{ element = $top; owned = $false; owner = '' }
+          foreach ($owned in $top.FindAll($children, $aWindow)) { [pscustomobject]@{ element = $owned; owned = $true; owner = $owner } }
+        } catch {}
+      }
+    }
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $answered = $false
     do {
-      foreach ($top in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
-        # A window that closes mid-search throws (PowerShell wraps UIA's ElementNotAvailable, so the catch is untyped); it is not the question.
+      foreach ($window in (& $windows)) {
+        $w = $window.element
         try {
-          if ($top.Current.ProcessId -eq [int]$env:APP_PID) { continue }
-          $cancel = $top.FindFirst($all, (& $named 'Cancel'))
+          # The app's own window holds no question, and its whole page is slow to search.
+          if (-not $window.owned -and $w.Current.ProcessId -eq [int]$env:APP_PID) { continue }
+          $cancel = $w.FindFirst($all, (& $named 'Cancel'))
           if (-not $cancel) { continue }
-          if (-not $top.FindFirst($all, (& $named 'Allow'))) { continue }
-          if (-not $top.FindFirst($all, (& $named 'Infinitary'))) { continue }
+          if (-not $w.FindFirst($all, (& $named 'Allow'))) { continue }
+          if (-not $w.FindFirst($all, (& $named 'Infinitary'))) { continue }
         } catch { continue }
         $cancel.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         $answered = $true
@@ -464,12 +482,11 @@ export function cancelFirewallQuestion(appPid: number, seconds: number): Firewal
       }
       if (-not $answered) { Start-Sleep -Milliseconds 500 }
     } while (-not $answered -and $clock.Elapsed.TotalSeconds -lt [double]$env:WAIT_SECONDS)
-    $windows = @($A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
-      ForEach-Object {
-        try { [pscustomobject]@{ name = $_.Current.Name; className = $_.Current.ClassName; pid = $_.Current.ProcessId } }
-        catch {}
-      })
-    [pscustomobject]@{ cancelled = $answered; windows = $windows }`,
+    $seen = @(& $windows | ForEach-Object {
+      try { [pscustomobject]@{ name = $_.element.Current.Name; className = $_.element.Current.ClassName; pid = $_.element.Current.ProcessId; owner = $_.owner } }
+      catch {}
+    })
+    [pscustomobject]@{ cancelled = $answered; windows = $seen }`,
     { WAIT_SECONDS: String(seconds), APP_PID: String(appPid) },
   );
 }

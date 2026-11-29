@@ -392,20 +392,22 @@ describe("Allow for this task", () => {
     expect(await f.state(asked.request)).toBe("cancelled");
   });
 
-  // Every task's close reaches Secrets; the phone journey's enrollment wait read a
-  // close that ended nothing as its own decision ending, before the device was saved.
-  it("a closed task that asked nothing and held nothing says nothing changed", async () => {
+  // Secrets' change signal means something in Secrets changed, and its readers act on each one.
+  it("a closed task signals a change only when its close ended an allowance", async () => {
     const f = fixture();
     await f.put("release-key");
     const w = await work();
-    await run(f, w, "upload", ["/bin/sh", w.script("upload.sh")]);
+    const asked = await run(f, w, "upload", ["/bin/sh", w.script("upload.sh")]);
+    await f.click(SECRETS_WORDS.task);
+    await f.settled(asked.request);
     const before = f.changes();
     f.closed.push(OTHER);
     await f.settings.taskClosed(OTHER);
     expect(f.changes()).toBe(before);
     f.closed.push(TASK);
     await f.settings.taskClosed(TASK);
-    expect(f.changes()).toBeGreaterThan(before);
+    expect((await f.settings.view()).allowances ?? []).toEqual([]);
+    expect(f.changes()).toBe(before + 1);
   });
 
   it("is not offered for a secret set to ask every time", async () => {

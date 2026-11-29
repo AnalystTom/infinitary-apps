@@ -20,12 +20,13 @@ export const ANSWER_BOUND = 15 * 60 * 1000;
 
 /**
  * A move to another computer holds its task's lane from the moment its work
- * starts crossing (`crossing`, set before the move's first wait) until it
- * has moved, its new conversation opened there and its dependencies
- * installed (`restartFrom`, `preparing`, `reopenMovedTask`). A move still
- * waiting for a safe pause holds nothing: what it waits for, such as the
- * task's own review, may need the crewmate's next turn (INF-7437). Read by
- * `CrewFacts.laneHold` and by the record's footer, so both say one span.
+ * starts crossing (`crossing`, set once the move's look decides it goes,
+ * before the crossing's first wait) until it has moved, its new
+ * conversation opened there and its dependencies installed (`restartFrom`,
+ * `preparing`, `reopenMovedTask`). A move still waiting for a safe pause
+ * holds nothing: what it waits for, such as the task's own review, may
+ * need the crewmate's next turn (INF-7437). Read by `CrewFacts.laneHold`
+ * and by the record's footer, so both say one span.
  */
 export function moveHoldsLane(move: ComputerMove | undefined, crossing: boolean): boolean {
   return (
@@ -110,14 +111,16 @@ export class ComputerMoveEligibility {
   /**
    * What happens to messages to a task while it moves, for its footer:
    * they wait while the move holds its lane, and reach it while a move
-   * waits and nothing else holds the lane. Another hold - the computer it
-   * leaves out of reach, being updated or catching up, a cost limit, a
-   * spent allowance or a model wait - says neither, as that hold's own
-   * words say why it waits.
+   * waits, nothing else holds the lane and the computer it leaves is not
+   * out of reach for a move (`isAway`). Another hold - that computer out of
+   * reach, being updated or catching up, a cost limit, a spent allowance
+   * or a model wait - says neither, as that hold's own words say why it
+   * waits.
    */
   private messagesFact(taskId: string, move: ComputerMove): Pick<ComputerMoveView, "messages"> {
     if (moveHoldsLane(move, this.host.isCrossing(taskId))) return { messages: "wait" };
-    if (move.phase === "waiting" && !this.host.laneHeld(taskId)) return { messages: "reach" };
+    if (move.phase === "waiting" && !this.host.laneHeld(taskId) && !this.isAway(move.from, taskId))
+      return { messages: "reach" };
     return {};
   }
 

@@ -5,7 +5,8 @@ import { answering } from "../e2e/providerRequest";
  * The first mate the card overlay's Windows check scripts
  * (tests/windows/card-overlay-windows.spec.ts): asked in the window, it puts
  * up one decision with two choices, the card the overlay's key then opens
- * over the stand-in game; a reply in that card's thread gets one line back.
+ * over the stand-in game; a reply in that card's thread gets one line back
+ * under the same card.
  */
 
 export const OVERLAY_CARD_PROMPT = "put up the weekly update decision";
@@ -34,14 +35,21 @@ export const overlayCards: Scenario = () => (request) => {
         },
       ],
     };
-  // A reply typed in the card's thread, which the app serves as the captain's message there.
+  // A reply typed in the card's thread, which the app serves as the captain's message about it. The
+  // first mate has no reply tool: it answers under its own card's id, its body left out so the card
+  // keeps what it was (tests/e2e/scenarios/firstmateThread.ts).
   const answers = answering(latestUserTail);
-  if (answers.answers_message !== undefined)
+  if (latestUserTail.includes("about: card") && answers.answers_message !== undefined)
     return {
       calls: [
         {
-          name: "reply",
-          args: { card_id: OVERLAY_CARD_ID, text: OVERLAY_REPLY_ANSWER, ...answers },
+          name: "emit_card",
+          args: {
+            id: OVERLAY_CARD_ID,
+            title: OVERLAY_CARD_TITLE,
+            reply: OVERLAY_REPLY_ANSWER,
+            ...answers,
+          },
         },
       ],
     };

@@ -75,11 +75,8 @@ export type ProtectedSecretsOptions = {
   now?: () => number;
   /** Trusted consumer adapters, supplied as code by composition, never from agent or saved input. */
   brokers?: readonly SecretBroker[];
-  /**
-   * The working copy the app made for a task, from the task record, so a
-   * saved decision for a run inside it follows the project (docs/secrets.md,
-   * "A decision that follows the project"). Absent, every key is folder-bound.
-   */
+  /** A task's app-made working copy, from its record, so a saved decision follows the project
+   * (docs/secrets.md, "A decision that follows the project"); absent, keys stay folder-bound. */
   workingCopy?: (task: string) => WorkingCopy | undefined;
   /**
    * Create the root key when nothing was ever sealed here. Only the trusted

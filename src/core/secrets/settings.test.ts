@@ -511,9 +511,11 @@ describe("trusted Secrets settings", () => {
     });
     const listed = await otherProject.inject(use(INPUT.ref));
     expect(listed.state).toBe("waiting");
+    // INF-7339's plan: a program's run names the program, and the task stays in the line above.
     expect(f.cards.at(-1)?.title).toBe(
-      SECRET_APPROVAL_CARD_WORDS.title(CALENDAR, TASK_TITLES["task-b"] ?? null),
+      SECRET_APPROVAL_CARD_WORDS.titleProgram([INPUT.label], "sh"),
     );
+    expect(f.cards.at(-1)?.meta).toBe(TASK_TITLES["task-b"]);
     expect(f.confirms()).toBe(0);
     expect((await otherProject.inject(use("internal-root"))).state).toBe("unavailable");
     await otherProject.cancel(listed.request);
@@ -1097,7 +1099,7 @@ describe("trusted Secrets settings", () => {
       });
     return { run, cwd };
   }
-  const STAGING = secretsNamed(["Website deployment"]);
+  const STAGING = SECRET_APPROVAL_CARD_WORDS.titleProgram(["Website deployment"], "sh");
 
   it("Always allow this runs the shown use now and saves it, under one confirmation", async () => {
     const f = fixture();
@@ -1105,15 +1107,22 @@ describe("trusted Secrets settings", () => {
     const first = await run("deploy-1", ["--staging"]);
     expect(first.state).toBe("waiting");
     const card = f.cards.at(-1);
-    expect(card?.title).toBe(SECRET_APPROVAL_CARD_WORDS.title(STAGING, "Deploy the site"));
+    expect(card?.title).toBe(STAGING);
     // INF-4087's answer 5: refusal first. The default comes first here and the
-    // footer draws it last, so the card reads Don't allow, Always allow this, Allow once.
+    // footer draws it last, so the card reads Not now, Always allow, Allow for
+    // this task, Only this time (INF-7339's plan, piece 4).
     expect(card?.actions.map((action) => action.label)).toEqual([
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
       SECRETS_WORDS.always,
+      SECRETS_WORDS.task,
     ]);
-    expect(card?.actions.map((action) => action.variant)).toEqual(["primary", "ghost", "ghost"]);
+    expect(card?.actions.map((action) => action.variant)).toEqual([
+      "primary",
+      "ghost",
+      "ghost",
+      "ghost",
+    ]);
     expect(card?.body).toContain(SECRET_APPROVAL_CARD_WORDS.asked("Deploy the site"));
     // The checked program's own path (the captain's review answer), not the request's word.
     const run1 = `${await realpath("/bin/sh")} deploy.sh --staging`;
@@ -1212,9 +1221,7 @@ describe("trusted Secrets settings", () => {
     expect(view.uses.find((one) => one.request === first.request)?.state).toBe("waiting");
     expect(view.rules).toEqual([]);
     // The same card comes back, saying nothing was accepted.
-    expect(f.cards.at(-1)?.title).toBe(
-      SECRET_APPROVAL_CARD_WORDS.title(STAGING, "Deploy the site"),
-    );
+    expect(f.cards.at(-1)?.title).toBe(STAGING);
   });
 
   // Intent: INF-4088's accepted plan, the captain: the "Stop asking" card after
@@ -1230,14 +1237,10 @@ describe("trusted Secrets settings", () => {
     expect(view.uses.find((one) => one.request === first.request)?.state).toBe("denied");
     expect(view.rules).toEqual([]);
     const cards = f.cards.length;
-    expect(f.cards.at(-1)?.title).toBe(
-      SECRET_APPROVAL_CARD_WORDS.title(STAGING, "Deploy the site"),
-    );
+    expect(f.cards.at(-1)?.title).toBe(STAGING);
     expect((await run("deploy-2", ["--staging"])).state).toBe("waiting");
     expect(f.cards).toHaveLength(cards + 1);
-    expect(f.cards.at(-1)?.title).toBe(
-      SECRET_APPROVAL_CARD_WORDS.title(STAGING, "Deploy the site"),
-    );
+    expect(f.cards.at(-1)?.title).toBe(STAGING);
   });
 
   // Intent: INF-4088's accepted plan, the captain's answer on Never decisions a

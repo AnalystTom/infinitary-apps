@@ -183,10 +183,10 @@ export class MacApprover {
   private noteUnderUse(): string {
     const home = this.options.home();
     const hidden = this.approves
-      ? '.secret-request .secret-request-allows > [data-secret-allow="lasting"]'
-      : ".secret-request .secret-request-allows";
+      ? '.secret-request .inf-asks-buttons > [data-secret-allow="lasting"]'
+      : ".secret-request .inf-asks-buttons";
     const words = this.approves ? SECRET_MAC_WORDS.saveOnHome(home) : this.notApproving(home);
-    return `<style>${hidden} { display:none; } .secret-request-window { max-width:44rem; }</style><p class="secret-request-fine secret-request-window">${escapeCardText(words)}</p>`;
+    return `<style>${hidden} { display:none; } .secret-request-window { max-width:44rem; }</style><p class="inf-muted secret-request-window">${escapeCardText(words)}</p>`;
   }
 
   /** Why this window offers no Allow: where to set it up, or, with no approver here at all, where to answer. */
@@ -204,7 +204,6 @@ export class MacApprover {
     if (!answer || answer === "deny") return undefined;
     const home = this.options.home();
     if (answer !== "allow-once") return { refusal: SECRET_MAC_WORDS.saveOnHome(home) };
-    const request = card.slice(USE_CARD.length);
     if (!this.approver()) return { refusal: SECRET_MAC_WORDS.cannotApprove(home) };
     const held = await this.key(false).catch(() => undefined);
     if (!held) return { refusal: SECRET_MAC_WORDS.notSetUp(home) };
@@ -213,8 +212,12 @@ export class MacApprover {
     ])) as SecretApprovals;
     if (!approvals.device || approvals.device.key !== held.publicKey || !approvals.home)
       return { refusal: SECRET_MAC_WORDS.notSetUp(home) };
-    const waiting = approvals.waiting.find((use) => use.request === request);
+    // A card a later ask revised in place names that ask's use, never the card's first.
+    const waiting =
+      approvals.waiting.find((use) => use.card === card) ??
+      approvals.waiting.find((use) => use.request === card.slice(USE_CARD.length));
     if (!waiting?.nonce) return { refusal: SECRET_MAC_WORDS.gone };
+    const request = waiting.request;
     let confirmed = false;
     try {
       confirmed =

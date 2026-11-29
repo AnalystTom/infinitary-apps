@@ -26,6 +26,8 @@ import { NextMove } from "./nextMove";
 import {
   CUT_OFF_ONCE_PREFIX,
   cutOffOnce,
+  heldModelOf,
+  modelHoldKey,
   providerBackOnce,
   providerBackWake,
   providerCutOffWake,
@@ -159,6 +161,11 @@ export type TaskAccount = Pick<TaskRecord, "id" | "accountId" | "deviceId">;
 export type AccountServeability = {
   /** The cut-off standing on the account, if any (`AccountVault.cutOff`). */
   cutOff(accountId: string): { class: CutOffClass; since: number; resetsAt?: number } | undefined;
+  /**
+   * A hold on one model of the account, for usage credits the plan does not
+   * cover (`AccountVault.modelHolds`); absent, none.
+   */
+  modelHeld?(accountId: string, model: string): { since: number; resetsAt: number } | undefined;
   /** The account's provider as the captain names it. */
   providerName(accountId: string): string;
   /**
@@ -1004,8 +1011,21 @@ export class IdleLadder {
     | { account: string; cutOff: { class: CutOffClass; since: number; resetsAt?: number } }
     | undefined {
     const account = this.servingAccount(record);
-    const cutOff = account ? this.host.serveability?.cutOff(account) : undefined;
-    return account && cutOff ? { account, cutOff } : undefined;
+    if (!account) return undefined;
+    const cutOff = this.host.serveability?.cutOff(account);
+    if (cutOff) return { account, cutOff };
+    // A task on another computer is held there by that computer's own facts.
+    const model = record.deviceId ? undefined : this.modelOf(record.id);
+    const held = model ? this.host.serveability?.modelHeld?.(account, model) : undefined;
+    return held
+      ? { account, cutOff: { class: "no_headroom", since: held.since, resetsAt: held.resetsAt } }
+      : undefined;
+  }
+
+  /** The model id a task's turns are routed to, without its provider. */
+  private modelOf(taskId: string): string | undefined {
+    const routed = this.host.tasks.get(taskId)?.model;
+    return routed ? routed.slice(routed.indexOf("/") + 1) : undefined;
   }
 
   /**
@@ -1039,7 +1059,10 @@ export class IdleLadder {
     const open = this.openTasksByAccount();
     for (const [accountId, tasks] of open) {
       const cutOff = serveability.cutOff(accountId);
-      if (!cutOff) continue;
+      if (!cutOff) {
+        this.checkModelHolds(accountId, tasks);
+        continue;
+      }
       if (this.host.inbox.woken(ACCOUNT_WAKE_REF, cutOffOnce(accountId, cutOff.since))) continue;
       const wake = providerCutOffWake(
         { id: accountId, provider: serveability.providerName(accountId) },
@@ -1053,17 +1076,26 @@ export class IdleLadder {
         "provider-cut-off",
       );
     }
-    for (const [accountId, since] of this.cutOffsHeard()) {
-      if (this.host.inbox.woken(ACCOUNT_WAKE_REF, providerBackOnce(accountId, since))) continue;
+    for (const [key, since] of this.cutOffsHeard()) {
+      if (this.host.inbox.woken(ACCOUNT_WAKE_REF, providerBackOnce(key, since))) continue;
+      const heldModel = heldModelOf(key);
+      const accountId = heldModel?.accountId ?? key;
       // Not known yet - a computer that has not said - is not over.
       if (serveability.known?.(accountId) === false) continue;
       // Back means the cut-off ended: the one predicate. A failure after it
       // speaks for itself.
       if (serveability.cutOff(accountId)) continue;
-      const tasks = open.get(accountId) ?? [];
+      if (heldModel && serveability.modelHeld?.(accountId, heldModel.model)) continue;
+      const tasks = (open.get(accountId) ?? []).filter(
+        (task) => !heldModel || this.modelOf(task.id) === heldModel.model,
+      );
       for (const task of tasks) this.host.inbox.endOutage(task.id);
       const wake = providerBackWake(
-        { id: accountId, provider: serveability.providerName(accountId) },
+        {
+          id: accountId,
+          provider: serveability.providerName(accountId),
+          ...(heldModel ? { model: heldModel.model } : {}),
+        },
         since,
         tasks,
       );
@@ -1077,6 +1109,39 @@ export class IdleLadder {
         this.host.accountBack?.(task.id);
         this.host.deliverLane(task.id);
       }
+    }
+  }
+
+  /**
+   * The crewmates on one held model of an account that serves its others:
+   * the Firstmate hears the hold once per model, as for an account's cut-off,
+   * and its end through the same back wake (`checkCutOffs`).
+   */
+  private checkModelHolds(accountId: string, tasks: readonly WakeTask[]): void {
+    const serveability = this.host.serveability;
+    if (!serveability?.modelHeld) return;
+    const byModel = new Map<string, WakeTask[]>();
+    for (const task of tasks) {
+      const model = this.host.tasks.get(task.id)?.deviceId ? undefined : this.modelOf(task.id);
+      if (!model) continue;
+      byModel.set(model, [...(byModel.get(model) ?? []), task]);
+    }
+    for (const [model, onModel] of byModel) {
+      const held = serveability.modelHeld(accountId, model);
+      if (!held) continue;
+      const once = cutOffOnce(modelHoldKey(accountId, model), held.since);
+      if (this.host.inbox.woken(ACCOUNT_WAKE_REF, once)) continue;
+      const wake = providerCutOffWake(
+        { id: accountId, provider: serveability.providerName(accountId), model },
+        { class: "no_headroom", since: held.since, resetsAt: held.resetsAt },
+        onModel,
+      );
+      this.recordAccountWake(
+        onModel,
+        wake,
+        `its model ${model} needs usage credits that are used up, so its lane holds with its guidance kept; the first mate heard it once for the model.`,
+        "provider-cut-off",
+      );
     }
   }
 

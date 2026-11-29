@@ -253,6 +253,14 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
         .toBe(true);
     });
 
+    // A person puts the app's window away before playing, with a real click so Windows takes the
+    // front from it: a program started while another holds the front opens behind it, under the click.
+    const own = mainWindow(appPid);
+    if (!own) throw new Error("The app shows no window");
+    const minimize = page.getByRole("button", { name: m.shellTopBarMinimize(), exact: true });
+    const away = await onScreen(own, minimize);
+    clickAt(away.x, away.y);
+    await expect.poll(() => frontWindow().pid, { timeout: 15_000 }).not.toBe(appPid);
     game = await startStandInGame(join(scratchDir("overlay-game-"), "game.log"), GAME_TITLE);
     const standIn = game;
     const middle = await (async () => {

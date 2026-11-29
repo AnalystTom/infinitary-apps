@@ -89,6 +89,7 @@ function bindAutomation(host: Host): void {
     broadcastEvent: () => {},
     events: withTaskEvents(host.tasks, github),
     endHold: (taskId, ruleId, events) => host.supervisor.holdRules.ran(taskId, ruleId, events),
+    removed: (ruleId, taskId) => host.supervisor.holdRules.ruleGone(ruleId, taskId),
   });
   host.supervisor.holdRules.bindRules(scheduler);
 }

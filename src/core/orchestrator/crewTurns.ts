@@ -1496,11 +1496,19 @@ export class CrewTurns {
     if (rows.length === 0) return;
     const pictures = this.core.facts.rowPictures(task.id, rows);
     if (pictures.blocked) return;
-    if (options.announce && rows.some((row) => !OWN_LANE_KINDS.has(row.facts?.kind ?? ""))) {
+    const announce =
+      options.announce === true && rows.some((row) => !OWN_LANE_KINDS.has(row.facts?.kind ?? ""));
+    // The record names the lane rows of guidance that waited for this turn,
+    // so the Activity line of each stops reading as waiting (`condenseActivity`).
+    const waited = this.takeQueued(task, rows);
+    if (announce || waited.length > 0) {
       this.core.options.tasks.note(task.id, QUEUED_GUIDANCE_LINE, {
         news: false,
-        feed: true,
-        data: { feedLine: true, feedOnce: QUEUED_GUIDANCE_FOLD },
+        ...(announce ? { feed: true } : {}),
+        data: {
+          ...(announce ? { feedLine: true, feedOnce: QUEUED_GUIDANCE_FOLD } : {}),
+          ...(waited.length > 0 ? { delivered: waited } : {}),
+        },
       });
     }
     // Every turn sent into a conversation over the model's context limit
@@ -1518,6 +1526,15 @@ export class CrewTurns {
       ids,
       pictures.images,
     );
+  }
+
+  /** The lane rows of guidance queued for the next turn that `rows` deliver, taken off the quiet watch. */
+  private takeQueued(task: TaskRuntime, rows: readonly InboxRow[]): number[] {
+    const ids = new Set(rows.map((row) => row.id));
+    const taken = task.queuedSteers.filter((steer) => ids.has(steer.inboxId));
+    if (taken.length === 0) return [];
+    task.queuedSteers = task.queuedSteers.filter((steer) => !ids.has(steer.inboxId));
+    return taken.map((steer) => steer.inboxId);
   }
 
   /**
@@ -1663,6 +1680,7 @@ export class CrewTurns {
     task.steersAtCheck = undefined;
     task.waitNamed = undefined;
     task.readsAnsweredAt = undefined;
+    task.requestSince = undefined;
   }
 
   /**

@@ -296,7 +296,24 @@ export class CrewFacts {
     }
     const open = this.core.openReviewOf(record.id);
     if (open) return `review open (${open.key || open.id})`;
-    return verdict ? `review: ${verdict}` : undefined;
+    if (!verdict) return undefined;
+    // A verdict short of a pass names the version it read too, and a newer
+    // version that has none: the pushed one, or the one its review was last
+    // handed and ended without reading, such as repairs whose review was cancelled.
+    const read = record.delivery?.reviewSha;
+    const newer = record.delivery?.headSha ?? this.lastReviewedHead(record.id);
+    return read && newer && read !== newer
+      ? `review: ${verdict} at ${read.slice(0, 7)}; ${newer.slice(0, 7)} has no verdict`
+      : `review: ${verdict}`;
+  }
+
+  /** The version the builder's newest review was handed to read. */
+  private lastReviewedHead(builderId: string): string | undefined {
+    return this.core.options.tasks.graph
+      .children(builderId)
+      .filter((child) => child.shape?.kind === "review" && !isRepairAssessment(child.shape))
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .at(-1)?.delivery?.headSha;
   }
 
   personalFacts(ongoing?: boolean): PersonalBriefFacts | undefined {

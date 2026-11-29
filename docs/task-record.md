@@ -444,7 +444,7 @@ Every event kind has one place: a `row` of its own, `folded` under the row it le
 | `answered` | row | |
 | `briefed` | evidence | The brief as sent, read on the timeline and by the `tasks` query. |
 | `dispatched` | row | |
-| `steered` | row | A reply the captain typed under a card reads as the captain's words and the card's title; a line the captain typed in the Crewmate tab reads as the captain's words. |
+| `steered` | row | A reply the captain typed under a card reads as the captain's words and the card's title; a line the captain typed in the Crewmate tab reads as the captain's words. One kept for the next turn reads as waiting to be delivered until the record names its lane row delivered (`data.delivered` on the delivery note), the crewmate reports or the task closes. |
 | `progress` | row | The update just before a crewmate's report folds under the report, which restates it. |
 | `report` | row | |
 | `failed` | row | |

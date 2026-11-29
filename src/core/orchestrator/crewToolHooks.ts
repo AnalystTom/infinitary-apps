@@ -382,7 +382,10 @@ export class CrewToolHooks {
         if (event.type === "input_read") {
           const at = task.unreadSteers.findIndex((steer) => steer.sha === event.textSha256);
           if (at >= 0) task.unreadSteers.splice(at, 1);
-        } else if (event.type === "request_started") task.unreadSteers = [];
+        } else if (event.type === "request_started") {
+          task.unreadSteers = [];
+          task.requestSince = this.core.now();
+        }
         // The directions it read stay held until a fold (INF-2599).
         task.directions = heardDirections(task.directions, event);
         if (event.type === "background_work_changed") {
@@ -426,6 +429,9 @@ export class CrewToolHooks {
         }
         if (!isBroadcastEvent(event)) return;
         this.core.watch.noteTaskActivity(task);
+        // The crewmate at work ends a run of quiet turns; a turn's end, an
+        // interrupted one's included, is no work of its.
+        if (event.type !== "turn_end" && event.type !== "turn_failed") task.quietStops = undefined;
         this.applyEvent(task, event);
         this.core.options.broadcastEvent(enrichEvent(task, event));
       },
@@ -723,6 +729,7 @@ export class CrewToolHooks {
       }
       case "tool_start": {
         task.answeredAt = this.core.now();
+        task.requestSince = undefined;
         task.openCalls.set(event.callId, { tool: event.toolName, since: this.core.now() });
         break;
       }

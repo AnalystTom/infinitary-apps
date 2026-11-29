@@ -13,7 +13,6 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { type InstalledApp, launchInstalled } from "../installed/installedApp";
 import {
   OVERLAY_CARD_CHOICES,
-  OVERLAY_CARD_ID,
   OVERLAY_CARD_PROMPT,
   OVERLAY_CARD_TITLE,
   OVERLAY_REPLY_ANSWER,
@@ -247,7 +246,7 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
         .poll(
           async () =>
             (await page.evaluate(() => window.infinitary.cards.list())).some(
-              (card) => card.id === OVERLAY_CARD_ID,
+              (card) => card.title === OVERLAY_CARD_TITLE,
             ),
           { timeout: 120_000 },
         )

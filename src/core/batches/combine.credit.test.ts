@@ -75,8 +75,15 @@ describe("the credit on a batch's commit", () => {
     commitAs(
       at,
       BOB,
-      `fix(parser): keep the offset\n\nCo-authored-by: ${CAROL.name} <${CAROL.email}>\nCo-authored-by: Test Crew <crew@example.com>`,
+      `fix(parser): keep the offset\n\nCo-authored-by: ${CAROL.name} <${CAROL.email}>\nCo-authored-by: Test Crew <crew@example.com>\nCo-authored-by: Claude <noreply@anthropic.com>`,
       { "src/offset.ts": "// offset\n" },
+    );
+    // The captain's answer to the review: a batch's commit credits people, never a model or a bot.
+    commitAs(
+      at,
+      { name: "dependabot[bot]", email: "49699333+dependabot[bot]@users.noreply.github.com" },
+      "chore(deps): bump the parser's date library",
+      { "src/deps.ts": "// deps\n" },
     );
     // A crew commit under the app's own name, and the default branch merged in by a person.
     commitAs(at, { name: "Infinitary", email: "infinitary@localhost" }, "chore: crew note", {

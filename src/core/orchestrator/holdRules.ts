@@ -2,6 +2,7 @@ import { compareSemver } from "@shared/semver";
 import { cutText } from "@shared/textCut";
 import type { ScheduleRecord, ScheduleSpec } from "../storage/scheduleStore";
 import type { AppUpdateWait, TaskRecord } from "../storage/taskRecords";
+import { eventStartWait } from "../tasks/queueWait";
 import type { TaskService } from "../tasks/taskService";
 
 /** The event a hold ends sooner on, as a put-off's event names it (`PutOffUntil`). */
@@ -49,6 +50,8 @@ type HoldRulesHost = {
   endHold(taskId: string, ruleId: string, events: string): boolean;
   /** End the task's hold on an app update, saying what was installed (`IdleLadder.endHoldOnEvent`). */
   endUpdateHold(taskId: string, installed: string): boolean;
+  /** Tell the first mate, once, that nothing watches for an unstarted part's outside event any more. */
+  unwatched?(task: TaskRecord, waitsFor: string): void;
 };
 
 /** The key a computer's version is kept under: its device id, or the home computer's. */
@@ -87,6 +90,26 @@ export class HoldRules {
   bindRules(rules: HoldRuleScheduler): void {
     this.rules = rules;
     this.letGo();
+    // A rule an older build or a quit took away while its part still waited.
+    const watching = new Set(rules.linked().map((rule) => rule.id));
+    for (const task of this.host.tasks.listOpen())
+      if (!task.gate?.ref || !watching.has(task.gate.ref)) this.tellUnwatched(task);
+  }
+
+  /**
+   * A rule was taken away - from Automation, by the first mate, or by this
+   * class's own `letGo` - and an unstarted part's start still waits on it:
+   * only that rule could lift the part's gate, which has no time, so the
+   * first mate hears it once and restores the watch or asks the captain.
+   */
+  ruleGone(ruleId: string, taskId: string | undefined): void {
+    const task = taskId ? this.host.tasks.get(taskId) : undefined;
+    if (task?.gate?.ref === ruleId) this.tellUnwatched(task);
+  }
+
+  private tellUnwatched(task: TaskRecord): void {
+    const waitsFor = eventStartWait(task);
+    if (waitsFor) this.host.unwatched?.(task, waitsFor);
   }
 
   /**
@@ -125,6 +148,12 @@ export class HoldRules {
   ): Promise<{ ok: boolean; text: string }> {
     const turns = this.host.tasks.turns;
     if (hold === null) return turns.hold(taskId, null);
+    // An unstarted part waiting for its outside event watches for the event named, with no time.
+    const part = this.host.tasks.get(taskId);
+    if (hold.onEvent && part && eventStartWait(part)) {
+      const refusal = this.eventRefusal(hold.onEvent);
+      return refusal ? { ok: false, text: refusal } : this.watchStart(taskId, hold.onEvent);
+    }
     const waited = hold.onUpdate ? this.updateWait(taskId, hold.onUpdate.version) : undefined;
     if (waited && "refusal" in waited) return { ok: false, text: waited.refusal };
     const update = waited ? { update: waited.update } : {};

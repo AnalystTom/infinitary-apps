@@ -89,6 +89,7 @@ import { type MergeBehind, SettleFacts } from "./settleCardFacts";
 import { createSettleOwners, type SettleOwners } from "./settleOwners";
 import { contributionStatusLine, hasMergeLine, receiptMergedLine } from "./settleWords";
 import { CrewStarts } from "./starts";
+import { eventWatchGoneWake } from "./startWakes";
 import { TaskMoves } from "./taskMoves";
 import { TaskPlacement } from "./taskPlacement";
 import type { TypedWake } from "./wakes";
@@ -735,6 +736,8 @@ export class CrewSupervisor {
       endHold: (taskId, ruleId, events) => this.ladder.endHoldOnEvent(taskId, ruleId, events),
       endUpdateHold: (taskId, installed) =>
         this.ladder.endHoldOnEvent(taskId, undefined, installed),
+      unwatched: (task, waitsFor) =>
+        this.hooks.notifyOp(eventWatchGoneWake(task, waitsFor), "agent", task.id),
     });
     this.ladder = new IdleLadder({
       now: this.now,

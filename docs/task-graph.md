@@ -146,10 +146,11 @@ The planner judges whether a part waits for one; the host only checks it can be 
 The host refuses the card, and `start_plan`, when no integration can watch the named event with that filter, with the integration's own reason (`HoldRules.eventRefusal`, the same check a saved rule passes).
 `start_plan` files the part held on an at-time gate with no time and the event's `why` as its reason, inside the chain's one write, so the gate sweep never starts it early.
 After the write commits the host saves a one-run event rule tied to the part (`HoldRules.watchStart`) and names it on the gate.
-When the rule's event comes, the host lifts the gate, records what came on the part's timeline and runs the gate sweep, so the part starts once its other waits clear; while it waits, the part's row and tile say "Waiting for" with the event's words (`eventStartWait`, `queueWaitOf`).
+When the rule's event comes, the host lifts the gate, records on the part's timeline that its wait came, and runs the gate sweep, so the part starts once its other waits clear; while it waits, the part's row and tile say "Waiting for" with the event's words (`eventStartWait`, `queueWaitOf`).
 A rule that cannot be saved lifts the gate at once and the answer says why, so the part never waits for an event nobody watches.
 
-`update_task hold` with null on an unstarted part lifts its wait for its outside event, and its rule is let go with it.
+`update_task hold` with null on an unstarted part lifts its wait for its outside event, and its rule is let go with it; with `on_event` it watches for the named event again under a new rule, with no time.
+Only its rule can lift the gate, which has no time, so when that rule is taken away while the part still waits - deleted in Settings → Automation, cancelled by the first mate, or let go by an older build after a downgrade - the host tells the first mate once (`HoldRules.ruleGone`, and at each start `bindRules`; the `event-watch-gone` wake), and the first mate watches again, lifts the wait or asks the captain.
 A rule is let go when its part closes or its gate stops naming it, as every held task's rule is (`HoldRules.letGo`).
 
 ## A side-effect task

@@ -175,6 +175,8 @@ export type SchedulerOptions = {
    * Absent, such a run ends nothing.
    */
   endHold?: (taskId: string, ruleId: string, events: string) => void;
+  /** Told each rule taken away, with the task it is tied to, so a part it alone could start is not left waiting unseen. */
+  removed?: (ruleId: string, taskId: string | undefined) => void;
   /**
    * Told each rule that is saved or turned on and ends enabled, so the
    * event screen can be offered for one with an Only if condition while it
@@ -1409,6 +1411,7 @@ export class Scheduler {
     }
     this.options.store.delete(id);
     this.announce(automationWords.cancelled(record.prompt), options);
+    this.options.removed?.(id, record.task);
     return true;
   }
 

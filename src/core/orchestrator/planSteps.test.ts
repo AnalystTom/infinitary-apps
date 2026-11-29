@@ -1328,6 +1328,7 @@ describe("a part that waits for an outside event", () => {
   /** A plan whose card declares `parts`, with Automation bound as at home and the outside work it waits for. */
   async function withAutomation(parts: Record<string, unknown>[]) {
     let scheduler: Scheduler | undefined;
+    let store: ScheduleStore | undefined;
     let outside: { id: string; key: string } | undefined;
     const declare = () => ({
       parts: parts.map((part) =>
@@ -1352,21 +1353,24 @@ describe("a part that waits for an outside event", () => {
         status: "running",
       });
       outside = { id: seeded.id, key: seeded.key || seeded.id };
+      store = new ScheduleStore(freshDatabase());
       scheduler = new Scheduler({
-        store: new ScheduleStore(freshDatabase()),
+        store,
         notify: vi.fn(),
         broadcastEvent: () => {},
         now: () => Date.now(),
         events: withTaskEvents(harness.tasks),
         endHold: (taskId, ruleId, events) =>
           harness.supervisor.holdRules.ran(taskId, ruleId, events),
+        removed: (ruleId, taskId) => harness.supervisor.holdRules.ruleGone(ruleId, taskId),
       });
       harness.supervisor.holdRules.bindRules(scheduler);
       lookOnClose(harness.tasks, scheduler);
       return declare();
     });
-    if (!scheduler || !outside) throw new Error("Automation is not bound");
+    if (!scheduler || !store || !outside) throw new Error("Automation is not bound");
     const rules = scheduler;
+    const saved = store;
     const release = outside;
     h.supervisor.cardActions.act(h.plan.id, "build");
     await tick();
@@ -1382,7 +1386,10 @@ describe("a part that waits for an outside event", () => {
       await rules.settled();
       await tick();
     };
-    return { ...h, scheduler: rules, part, waiting, ship };
+    /** The first mate's wakes saying nothing watches for a part's event any more. */
+    const unwatchedWakes = () =>
+      h.ops.filter((op) => op.includes("the Automation rule watching for it is gone"));
+    return { ...h, scheduler: rules, store: saved, part, waiting, ship, unwatchedWakes };
   }
 
   const GUARD_PART = { id: "guard", title: "Add the sign-in guard", goal: "Guard it.", needs: [] };
@@ -1492,6 +1499,55 @@ describe("a part that waits for an outside event", () => {
     });
     expect(h.part(DOCS_PART.title).gate).toBeNull();
     expect(h.waiting(docs.id)).toEqual([]);
+    expect(h.unwatchedWakes()).toEqual([]);
+  });
+
+  // The captain's choice on the review of this part: when a waiting part's rule is deleted,
+  // "Tell the first mate, who restores the rule or asks you".
+  it("tells the first mate once when its rule is deleted, and watches again on hold with on_event", async () => {
+    const h = await withAutomation([DOCS_PART]);
+    h.supervisor.startPlan(h.taskId);
+    const docs = h.part(DOCS_PART.title);
+    const [rule] = h.waiting(docs.id);
+    if (!rule) throw new Error("no rule watches for the part's event");
+    h.scheduler.cancel(rule.id);
+    // Its words are pinned with the other start wakes' (wakes.words.firstmate.starts.test.ts).
+    expect(h.unwatchedWakes()).toHaveLength(1);
+    expect(h.unwatchedWakes()[0]).toContain(`unstarted part ${docs.id} ${docs.key}`);
+    expect(h.part(DOCS_PART.title).startedAt).toBeNull();
+
+    const watched = await h.supervisor.holdRules.hold(docs.id, {
+      until: Date.now() + 3_600_000,
+      reason: "the runtime library's release",
+      onEvent: {
+        integration: TASK_EVENTS_ID,
+        event: TASK_CLOSED_EVENT,
+        ...(rule.spec.kind === "event" && rule.spec.filter ? { filter: rule.spec.filter } : {}),
+      },
+    });
+    expect(watched.ok).toBe(true);
+    const [again] = h.waiting(docs.id);
+    expect(h.part(DOCS_PART.title).gate).toEqual({
+      kind: "at-time",
+      reason: "the runtime library's release",
+      ref: again?.id,
+    });
+    expect(h.unwatchedWakes()).toHaveLength(1);
+    await h.ship();
+    expect(h.part(DOCS_PART.title).startedAt).not.toBeNull();
+  });
+
+  it("tells the first mate at start when an older build took its rule away", async () => {
+    const h = await withAutomation([DOCS_PART]);
+    h.supervisor.startPlan(h.taskId);
+    const docs = h.part(DOCS_PART.title);
+    const [rule] = h.waiting(docs.id);
+    if (!rule) throw new Error("no rule watches for the part's event");
+    // An older build's letGo cancels a rule tied to an unstarted task, which it never kept.
+    h.store.delete(rule.id);
+    h.supervisor.holdRules.bindRules(h.scheduler);
+    expect(h.unwatchedWakes()).toHaveLength(1);
+    expect(h.unwatchedWakes()[0]).toContain(`unstarted part ${docs.id} ${docs.key}`);
   });
 
   it("takes its rule away when the part is dropped before the event comes", async () => {
@@ -1500,6 +1556,7 @@ describe("a part that waits for an outside event", () => {
     const docs = h.part(DOCS_PART.title);
     h.supervisor.intake.dropTask(docs.id, { reason: "the captain dropped it" });
     expect(h.waiting(docs.id)).toEqual([]);
+    expect(h.unwatchedWakes()).toEqual([]);
   });
 });
 

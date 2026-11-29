@@ -7,12 +7,25 @@ import { loadYamlFile, workflowValue } from "./helpers/releaseWorkflows";
 // earlier run with the same build files. ... The trade: such a round is a
 // diagnostic, and the batch still runs the whole Windows check."
 
-type Step = { name?: string; id?: string; if?: string; run?: string; uses?: string; env?: Record<string, string>; with?: Record<string, string> };
-type Job = { outputs?: Record<string, string>; steps: Step[] };
-const { jobs } = loadYamlFile(".github/workflows/windows.yml") as { jobs: Record<string, Job> };
-const build = jobs.build!;
-const check = jobs.check!;
-const step = (job: Job, id: string) => job.steps.find((s) => s.id === id || s.name === id)!;
+type Step = {
+  name?: string;
+  id?: string;
+  if?: string;
+  run?: string;
+  uses?: string;
+  env?: Record<string, string>;
+  with?: Record<string, string>;
+};
+type Job = { outputs: Record<string, string>; steps: Step[] };
+const { jobs } = loadYamlFile(".github/workflows/windows.yml") as {
+  jobs: Record<"build" | "check", Job>;
+};
+const { build, check } = jobs;
+/** A build step's `if:`, or one of its `env` values. */
+const of = (id: string, field: "if" | "LOOK") => {
+  const found = build.steps.find((s) => s.id === id);
+  return String(field === "if" ? found?.if : found?.env?.[field]);
+};
 
 describe("the journeys a Windows check request names", () => {
   const known = ["card-overlay-windows", "installed-windows"];
@@ -23,10 +36,9 @@ describe("the journeys a Windows check request names", () => {
   });
 
   it("read names as a person copies them, with commas, the folder or .spec.ts", () => {
-    expect(chosenJourneys("tests/windows/card-overlay-windows.spec.ts, installed-windows", known)).toEqual([
-      "card-overlay-windows",
-      "installed-windows",
-    ]);
+    expect(
+      chosenJourneys("tests/windows/card-overlay-windows.spec.ts, installed-windows", known),
+    ).toEqual(["card-overlay-windows", "installed-windows"]);
   });
 
   it("refuse a name that is no journey, naming the ones there are", () => {
@@ -44,7 +56,9 @@ describe("the journeys a Windows check request names", () => {
 
 describe("windows.yml's check job", () => {
   const ran = (journeys: string, guard: string | undefined) =>
-    guard === undefined ? true : workflowValue(guard, { needs: { build: { outputs: { journeys } } } });
+    guard === undefined
+      ? true
+      : workflowValue(guard, { needs: { build: { outputs: { journeys } } } });
 
   it.each(checkJourneys())("runs %s only when the request names it or names none", (journey) => {
     const runs = check.steps.filter((s) => s.run?.includes(`tests/windows/${journey}.spec.ts`));
@@ -67,22 +81,39 @@ describe("windows.yml's build", () => {
   // batch-checks.yml calls windows.yml; GitHub names the caller's workflow and event.
   const batch = {
     github: { event_name: "pull_request", workflow: "batch-checks" },
-    inputs: { trigger: "Merge batch", ref: "a".repeat(40), version: "", hosted: false, rounds: "1" },
+    inputs: {
+      trigger: "Merge batch",
+      ref: "a".repeat(40),
+      version: "",
+      hosted: false,
+      rounds: "1",
+    },
   };
 
   it("lets a batch build its own installer and check every journey", () => {
-    expect(workflowValue(step(build, "journeys").if!, batch)).toBe(false);
-    expect(workflowValue(step(build, "reuse").if!, batch)).toBe(false);
-    const skipped = { ...batch, steps: { reuse: { outputs: {} }, journeys: { outputs: {} }, installer: { outputs: { sums: "x" } }, kept: { outputs: {} } } };
-    expect(workflowValue(step(build, "installer").if!, skipped)).toBe(true);
-    expect(workflowValue(build.outputs!.installer!, skipped)).toBe("windows-installer");
+    expect(workflowValue(of("journeys", "if"), batch)).toBe(false);
+    expect(workflowValue(of("reuse", "if"), batch)).toBe(false);
+    const skipped = {
+      ...batch,
+      steps: {
+        reuse: { outputs: {} },
+        journeys: { outputs: {} },
+        installer: { outputs: { sums: "x" } },
+        kept: { outputs: {} },
+      },
+    };
+    expect(workflowValue(of("installer", "if"), skipped)).toBe(true);
+    expect(workflowValue(String(build.outputs.installer), skipped)).toBe("windows-installer");
   });
 
   it("looks for a kept installer only on a request that names its journeys", () => {
-    const look = step(build, "reuse").env!.LOOK!;
+    const look = of("reuse", "LOOK");
     expect(workflowValue(look, { ...request({}), steps: { journeys: { outputs: {} } } })).toBe("");
     expect(
-      workflowValue(look, { ...request({ journeys: "installed-windows" }), steps: { journeys: { outputs: { journeys: "installed-windows" } } } }),
+      workflowValue(look, {
+        ...request({ journeys: "installed-windows" }),
+        steps: { journeys: { outputs: { journeys: "installed-windows" } } },
+      }),
     ).toBe("true");
   });
 
@@ -90,11 +121,15 @@ describe("windows.yml's build", () => {
     const reused = {
       ...request({ journeys: "installed-windows" }),
       github: { event_name: "workflow_dispatch", workflow: "windows", run_id: "200" },
-      steps: { reuse: { outputs: { key: "k", run: "101" } }, installer: { outputs: {} }, kept: { outputs: { sums: "s  a.exe" } } },
+      steps: {
+        reuse: { outputs: { key: "k", run: "101" } },
+        installer: { outputs: {} },
+        kept: { outputs: { sums: "s  a.exe" } },
+      },
     };
-    expect(workflowValue(step(build, "installer").if!, reused)).toBe(false);
-    expect(workflowValue(build.outputs!.installer!, reused)).toBe("windows-installer-k");
-    expect(workflowValue(build.outputs!.installer_run!, reused)).toBe("101");
-    expect(workflowValue(build.outputs!.sums!, reused)).toBe("s  a.exe");
+    expect(workflowValue(of("installer", "if"), reused)).toBe(false);
+    expect(workflowValue(String(build.outputs.installer), reused)).toBe("windows-installer-k");
+    expect(workflowValue(String(build.outputs.installer_run), reused)).toBe("101");
+    expect(workflowValue(String(build.outputs.sums), reused)).toBe("s  a.exe");
   });
 });

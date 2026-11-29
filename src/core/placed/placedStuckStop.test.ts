@@ -33,7 +33,7 @@ import {
 import { SessionHost } from "../helper/sessionHost";
 import { git } from "../workspace/git";
 
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 10_000 });
 
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
@@ -47,8 +47,6 @@ placedWorldHooks({
     ahead = 0;
   },
 });
-
-const HOURS = 60 * 60 * 1000;
 
 async function stuckStopping(options: { restartHome: boolean; turnRunning?: boolean }) {
   const project = await gitProject();
@@ -81,12 +79,12 @@ async function stuckStopping(options: { restartHome: boolean; turnRunning?: bool
   // The computer starts stopping and its stop never finishes.
   const stuck = gate();
   const close = SessionHost.prototype.close;
-  const holding = vi
-    .spyOn(SessionHost.prototype, "close")
-    .mockImplementation(async function (this: SessionHost) {
-      await stuck.held;
-      return close.call(this);
-    });
+  const holding = vi.spyOn(SessionHost.prototype, "close").mockImplementation(async function (
+    this: SessionHost,
+  ) {
+    await stuck.held;
+    return close.call(this);
+  });
   // Runs before the world's own stops (they run newest first), so the stop can finish.
   stops.push(() => {
     stuck.open();
@@ -153,14 +151,14 @@ describe("a leave-behind move off a connected computer that refuses every order"
     await tick(home, 15 * MINUTES);
     await expect
       .poll(() => home.tasks.get("t-stuck")?.shape?.computer_move?.problem)
-      .toBe("Mac mini is connected but answers nothing it is asked, so the move cannot go on there");
+      .toBe("Mac mini is connected but does not answer, so the move cannot go on there");
     const record = home.tasks.get("t-stuck");
     if (!record) throw new Error("no task");
     expect(home.supervisor.moves.computerMoveFacts(record).computerMove?.leftBehind).toContain(
       held.slice(0, 7),
     );
     expect(home.tasks.timeline("t-stuck").map((event) => event.text)).toContain(
-      "Mac mini is connected but answers nothing it is asked, so the move cannot go on there; it can move without what only Mac mini holds, on the captain's yes, or the move can be cancelled",
+      "Mac mini is connected but does not answer, so the move cannot go on there",
     );
 
     expect((await leaveBehind(home)).ok).toBe(true);

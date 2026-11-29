@@ -1118,18 +1118,13 @@ export class TaskMoves {
     const waiting = this.eligibility.pauseBlockers(record.id);
     void this.runComputerMove(record.id);
     // The answer comes before the move lands, so it says only that it was asked.
-    const asked = `Asked to move ${handle} to ${toName}; it has not moved yet, and its timeline says when it has.`;
-    const whole =
-      leaveBehind && !away
-        ? ` ${fromName} answers, so nothing is left behind: it moves with everything it holds there.`
-        : "";
     return {
       ok: true,
       text: waiting.length
-        ? `${asked} It moves once ${waiting.join(" and ")}. No new turn starts meanwhile.${whole}`
+        ? `Asked to move ${handle} to ${toName}; it has not moved yet and moves once ${waiting.join(" and ")}. No new turn starts meanwhile.`
         : away
-          ? `${asked} It continues from commit ${away.head.slice(0, 7)}, which ${HERE.this} holds, and keeps its key, cards and branch; what only ${fromName} holds stays there.`
-          : `${asked} It keeps its key, branch, working copy and files.${whole}`,
+          ? `Asked to move ${handle} to ${toName} from commit ${away.head.slice(0, 7)}, which ${HERE.this} holds; it has not moved yet, keeps its key, cards and branch, and leaves what only ${fromName} holds there.`
+          : `Asked to move ${handle} to ${toName}; it has not moved yet, and keeps its key, branch, working copy and files.`,
     };
   }
 
@@ -1298,21 +1293,20 @@ export class TaskMoves {
     if (!record || now?.phase !== "waiting" || now.at !== move.at || now.away) return;
     const machines = this.options.machines;
     if (!this.waitsOnAwaySource(record)) return;
-    const refusing = machines?.refusingSince?.(move.from) !== undefined;
     // Out of reach, the move's own footer already says so.
-    if (!refusing && machines?.catchingUpSince?.(move.from, taskId) === undefined) return;
-    const fromName = this.computerName(move.from);
-    const problem = refusing
-      ? `${fromName} is connected but answers nothing it is asked, so the move cannot go on there`
-      : `${fromName} is connected but has not caught up in ${ANSWER_BOUND / 60_000} minutes, so the move cannot go on there`;
+    if (
+      machines?.refusingSince?.(move.from) === undefined &&
+      machines?.catchingUpSince?.(move.from, taskId) === undefined
+    )
+      return;
+    const problem = englishOf(
+      said("crewmateMoveSourceSilent", { computer: this.computerName(move.from) }),
+    );
     if (now.problem === problem) return;
     this.options.tasks.placement.setComputerMove(
       taskId,
       { ...now, problem },
-      {
-        text: `${problem}; it can move without what only ${fromName} holds, on the captain's yes, or the move can be cancelled`,
-        actor: "host",
-      },
+      { text: problem, actor: "host" },
     );
   }
 

@@ -183,7 +183,7 @@ function world() {
     const card = cards.at(-1);
     const offer = card && secretBringRows({ ...card, author: "host" });
     if (!offer) throw new Error("The card offers no rows.");
-    return { pass: offer.pass, ran: () => existsSync(join(folder, "ran")) };
+    return { card, pass: offer.pass, ran: () => existsSync(join(folder, "ran")) };
   };
   /** Bring into Secrets in that Mac's window, as its view backend sends it. */
   const pressBring = async (
@@ -321,6 +321,14 @@ describe("a Mac that approves Secrets uses for another computer", () => {
     await w.settings.put(INPUT);
     const unset = await w.keyBring();
     const notSetUp = w.approver();
+    // As the phone's card does, the card itself says where to approve before anyone presses Bring.
+    await notSetUp.refresh();
+    const [unsetShown] = notSetUp.shown([unset.card]) as [Raised];
+    expect(unsetShown.body).toContain(SECRET_MAC_WORDS.notSetUp("MacBook Pro"));
+    const unable = w.approver(false);
+    await unable.refresh();
+    const [unableShown] = unable.shown([unset.card]) as [Raised];
+    expect(unableShown.body).toContain(SECRET_MAC_WORDS.cannotApprove("MacBook Pro"));
     expect(await w.pressBring(notSetUp, { pass: unset.pass, picked: ["s1"] })).toEqual({
       brought: false,
       words: SECRET_MAC_WORDS.notSetUp("MacBook Pro"),
@@ -338,6 +346,8 @@ describe("a Mac that approves Secrets uses for another computer", () => {
     await confirm();
     const homeConfirms = w.homeConfirms();
     const enrolled = await w.keyBring();
+    await mac.refresh();
+    expect(mac.shown([enrolled.card])).toEqual([enrolled.card]);
     expect(await w.pressBring(mac, { pass: enrolled.pass, picked: ["s1"] })).toEqual({
       brought: true,
     });

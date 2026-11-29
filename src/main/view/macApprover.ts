@@ -60,6 +60,8 @@ export class MacApprover {
   private native: MacApproverHost | null | undefined;
   /** Whether the home holds this Mac's key now, as its last read answered. */
   private approves = false;
+  /** The cards of the home's waiting brings that hand kept keys to their program, as its last read answered. */
+  private keyCards = new Set<string>();
 
   constructor(private readonly options: MacApproverOptions) {}
 
@@ -77,13 +79,22 @@ export class MacApprover {
   }
 
   private async read(): Promise<void> {
-    if (!this.approver()) return;
     try {
+      if (!this.approver()) {
+        // No approver here, but a key bring's card still says where to approve it.
+        this.bringing(
+          (await this.options.invoke("inf:secrets:approvals", [
+            { device: "unenrolled" },
+          ])) as SecretApprovals,
+        );
+        return;
+      }
       const existing = await this.key(false);
       const device = existing?.device ?? randomUUID();
       const approvals = (await this.options.invoke("inf:secrets:approvals", [
         { device },
       ])) as SecretApprovals;
+      this.bringing(approvals);
       this.standing(!!existing && approvals.device?.key === existing.publicKey);
       if (!approvals.asked || approvals.offered) return;
       if (approvals.device && approvals.device.key === existing?.publicKey) return;
@@ -98,6 +109,14 @@ export class MacApprover {
     }
   }
 
+  private bringing(approvals: SecretApprovals): void {
+    const cards = new Set((approvals.brings ?? []).map((bring) => bring.card));
+    if (cards.size === this.keyCards.size && [...cards].every((card) => this.keyCards.has(card)))
+      return;
+    this.keyCards = cards;
+    this.options.changed?.();
+  }
+
   private standing(approves: boolean): void {
     if (approves === this.approves) return;
     this.approves = approves;
@@ -109,8 +128,10 @@ export class MacApprover {
    * them: a use card offers Allow once and Don't allow while this Mac
    * approves, and only Don't allow with where to set it up while it does not,
    * or where to answer where no approver can exist here;
-   * a lasting allowance stays the home's. Its enrollment card for this Mac
-   * carries the code this Mac computes from its own key.
+   * a lasting allowance stays the home's. A bring that hands kept keys to its
+   * program says, while this Mac does not approve, where to set it up or
+   * where to answer. Its enrollment card for this Mac carries the code this
+   * Mac computes from its own key.
    */
   shown(cards: unknown): unknown {
     if (!Array.isArray(cards)) return cards;
@@ -124,6 +145,14 @@ export class MacApprover {
           ...shown,
           body: `${shown.body}<p>${SECRET_MAC_WORDS.code(approvalCode(held.publicKey))}</p>`,
         };
+      // A key bring's Bring signs here as Allow once does, so while this Mac does not approve its card says where to.
+      if (this.keyCards.has(shown.id))
+        return this.approves
+          ? card
+          : {
+              ...shown,
+              body: `${shown.body}<p>${escapeCardText(this.notApproving(this.options.home()))}</p>`,
+            };
       if (!shown.id.startsWith(USE_CARD) || !Array.isArray(shown.actions)) return card;
       const offered = (shown.actions as ShownAction[]).filter((action) => {
         const answer = typeof action.id === "string" ? secretUseAnswerOf(action.id) : undefined;

@@ -103,7 +103,7 @@ import XCTest
         // The home takes the message and holds its answer past the limit on a connection that stays open, so only the
         // action's own limit ends the wait, well inside the about 30 seconds Shortcuts gives an action.
         let held = PhoneShortcut.sendLimit + .seconds(5)
-        _ = try await home("hold-reply", body: #"{"ms":\#(held.components.seconds * 1000)}"#)
+        _ = try await home("lose-reply", body: #"{"holdMs":\#(held.components.seconds * 1000)}"#)
         let words = "Ring the fog bell at the harbour mouth."
         let before = try await kept(words)
         let started = ContinuousClock.now

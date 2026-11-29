@@ -98,7 +98,7 @@ Whether the captain's choice approved the plan, and what words sent with it chan
 Its `update_task start_plan` on the plan's key files the chain in one write (`startPlan`), after applying its `changes`: drop a part or step, file a part its `when` left out (`include`), replace a part's needs, or change a part's title, goal or project.
 A change naming nothing the card declared is refused, and any other change waits for the captain's word on a card.
 A dropped part or step hands its own needs on to whatever needed it, keeping a merged moment, so no wait on it is left behind, and the answer names each part left out and why.
-A change that leaves a cycle or an unresolved need refuses the call, and nothing is filed.
+A change that leaves a cycle or an unresolved need, or names an id the card did not declare, refuses the call, and nothing is filed; the refusal lists the declared ids, which a by-key `tasks` read of the plan shows as `plan_parts`.
 
 In that write each part is filed in an order where its part needs come first, when-ready, with the plan as basis, the plan's user words, the plan's parent, and a constraint naming the part and what it needs.
 Each part and task need is a `blocked_by` wait; a merged need is named in `needs_merge`, and so is an approved need on work in another project, since the part's working copy cannot build on that project's unmerged branch; an approved need in the same project starts the part at that approval ("A part that starts at approval" above).

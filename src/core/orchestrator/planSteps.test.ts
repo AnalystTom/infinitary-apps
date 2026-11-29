@@ -23,6 +23,7 @@ import { bindTool } from "../session/tools";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { StartedPlan } from "../tasks/planChain";
 import { seedTask } from "../tasks/seedTask";
+import { queryTasks } from "../tasks/taskQuery";
 import type { CrewmateSpec } from "./crewSession";
 
 fakeCrewTimersEachTest();
@@ -414,6 +415,23 @@ describe("an approved plan's chain", () => {
   });
 
   // INF-7341's own approval: a part only for one answer, and the careful answer naming parts.
+  // The live plan-chain evaluation: a first mate that could not read the declared part ids
+  // guessed one, was refused, and filed the parts by hand.
+  it("shows the declared parts on the plan's read, and a change naming no declared id lists them", async () => {
+    const h = await plannerWithPlanCard(CHAIN);
+    h.supervisor.cardActions.act(h.plan.id, "build");
+    await tick();
+    const read = queryTasks(h.tasks, { key: h.tasks.get(h.taskId)?.key }).rows[0];
+    expect(read?.plan_parts?.map((part) => part.id)).toEqual(["privacy-page", "guard", "sign-in"]);
+    const before = h.tasks.list().length;
+    const refused = h.supervisor.startPlan(h.taskId, { changes: [{ id: "part-1", drop: true }] });
+    expect(refused).toEqual({
+      refused:
+        "changes names part-1, which the plan card did not declare; it declared privacy-page, guard, sign-in, google-request. A new part needs the captain's word on a card first.",
+    });
+    expect(h.tasks.list()).toHaveLength(before);
+  });
+
   it("files a part with a when only for its answer, include files it anyway, and careful parts are Careful", async () => {
     const PHONE = {
       id: "phone",

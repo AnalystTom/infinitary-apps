@@ -181,7 +181,7 @@ export function resolvePlan(
     if (!part && !steps.has(change.id))
       return {
         // i18n-exempt: served only to the model that declared or files the chain
-        refused: `changes names ${change.id}, which the plan card did not declare; a new part needs the captain's word on a card first.`,
+        refused: `changes names ${change.id}, which the plan card did not declare; it declared ${[...parts.keys(), ...steps.keys()].join(", ")}. A new part needs the captain's word on a card first.`,
       };
     if (!part && (change.title || change.goal || change.repo || change.needs || change.include))
       // i18n-exempt: served only to the model that declared or files the chain

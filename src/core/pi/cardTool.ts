@@ -19,6 +19,7 @@ import {
 } from "@shared/risk";
 import { isPublishedView, SQL_VIEWS } from "@shared/sql";
 import { TASK_BROWSER_REQUEST_MAX } from "@shared/taskBrowser";
+import { TASK_TITLE_MAX } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
 import { type Static, type TSchema, Type } from "typebox";
 import { browserCommand } from "../browser/commandWords";
@@ -648,8 +649,7 @@ export function cardReadsOf(
 }
 
 /** docs/task-graph.md, "An approved plan's chain". */
-const PLAN_PARTS_DESCRIPTION =
-  "Only on an answer task's plan card: the tasks its approval files, each {id (kebab-case), title, goal, repo? (project name, the plan's own when absent), kind? (plan: a read-only plan of its own), when? {question, values}: filed only when the captain's answer holds one, needs: [{on: a part id, step id or task key, moment: approved (default) or merged}], [] when none}. A step's prerequisites may name part ids. The first mate's one start_plan files them all.";
+const PLAN_PARTS_DESCRIPTION = `Only on an answer task's plan card: the tasks its approval files, each {id (kebab-case), title (at most ${TASK_TITLE_MAX} characters), goal, repo? (project name, the plan's own when absent), kind? (plan: a read-only plan of its own), when? {question, values}: filed only when the captain's answer holds one, needs: [{on: a part id, step id or task key, moment: approved (default) or merged}], [] when none}. A step's prerequisites may name part ids. The first mate's one start_plan files them all.`;
 
 const crewmateCardParams = Type.Object({
   ...sharedCardParams,

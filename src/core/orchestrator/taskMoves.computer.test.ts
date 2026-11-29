@@ -12,9 +12,10 @@ import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Card } from "@shared/cards";
 import { HERE } from "@shared/deviceNames";
+import * as m from "@shared/i18n/messages.generated";
 import type { AwayCopy } from "@shared/placement";
 import { CLAUDE_PROVIDER_ID, COPILOT_PROVIDER_ID } from "@shared/providers";
-import { leftBehindLine } from "@shared/recordBar";
+import { computerMoveLine, leftBehindLine } from "@shared/recordBar";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import type { TaskBrowserFact } from "@shared/taskBrowser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -451,6 +452,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
         to: "Kun's Mac mini",
         state: "waiting",
         waitingFor: ["its crewmate's current turn ends"],
+        messages: "reach",
       },
     });
     // The Mac mini goes out of reach: the turn ends on its own, and the
@@ -475,6 +477,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
         to: "Kun's Mac mini",
         state: "waiting",
         waitingFor: ["its crewmate's current turn ends", "Kun's Mac mini is in reach"],
+        messages: "reach",
       },
     });
     h.reach.mini = true;
@@ -514,6 +517,32 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       `the captain moved it from ${HERE.this} to Kun's Mac mini; it keeps its key, branch, working copy and files`,
     );
     expect(notes).toContain(`the working copy it left on ${HERE.this} was removed`);
+    await h.supervisor.disposeAll();
+  });
+
+  it("moves at the turn's end before a job result that came in during that turn, which reaches the new conversation", async () => {
+    // INF-7437: the move still claims the safe pause; a message waiting at
+    // that boundary never starts a new turn here ahead of it.
+    const h = await startedHere();
+    expect((await h.supervisor.moves.requestComputerMove(h.taskId, MINI, "captain")).ok).toBe(true);
+    h.supervisor.watch.deliverJobResult(h.taskId, {
+      facts: {
+        kind: "job-exit",
+        to: "crewmate",
+        jobId: "j1",
+        command: "pnpm test meter",
+        exitCode: 0,
+        durationMs: 1000,
+      },
+    });
+    h.crewmate.finishPrompt();
+    await vi.waitFor(() => {
+      expect(h.tasks.get(h.taskId)?.deviceId).toBe(MINI);
+      expect(h.tasks.get(h.taskId)?.shape?.computer_move).toBeUndefined();
+    }, REAL_GIT_WAIT);
+    await vi.waitFor(() => expect(h.boot.promptCalls).toHaveLength(1), REAL_GIT_WAIT);
+    expect(h.boot.promptCalls[0]).toContain("pnpm test meter");
+    expect(h.crewmate.promptCalls).toHaveLength(1);
     await h.supervisor.disposeAll();
   });
 
@@ -914,6 +943,12 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     await vi.waitFor(() => expect(h.install).toHaveBeenCalledTimes(2), REAL_GIT_WAIT);
     await fresh.watch.sweepGates(Date.now());
     expect(h.boots.flatMap((boot) => boot.promptCalls)).toHaveLength(0);
+    // Moved, but still holding the steer until its install is over: the record says so.
+    const reopening = fresh.moves.computerMoveFacts(h.tasks.get(h.taskId) as TaskRecord);
+    if (!reopening.computerMove) throw new Error("The move has no view while it reopens.");
+    expect(computerMoveLine(reopening.computerMove)).toBe(
+      `Moved to Kun's Mac mini. Removing the working copy it left on ${HERE.this}. ${m.recordMoveMessagesWait()}`,
+    );
     installs[1]?.resolve({ outcome: "online", ms: 900 });
     await vi.waitFor(() => expect(h.boots[1]?.promptCalls).toHaveLength(1), REAL_GIT_WAIT);
     expect(h.boots[1]?.promptCalls[0]).toContain("Check the header too.");
@@ -1003,6 +1038,12 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     expect((await h.supervisor.moves.requestComputerMove(h.taskId, MINI, "captain")).ok).toBe(true);
     h.crewmate.finishPrompt();
     await vi.waitFor(() => expect(h.moveIn).toHaveBeenCalled(), REAL_GIT_WAIT);
+    // The record says what the hold does, from the rule the lane reads.
+    const crossing = h.supervisor.moves.computerMoveFacts(h.tasks.get(h.taskId) as TaskRecord);
+    if (!crossing.computerMove) throw new Error("The move has no view while its work crosses.");
+    expect(computerMoveLine(crossing.computerMove)).toBe(
+      `Moving to Kun's Mac mini now. ${m.recordMoveMessagesWait()}`,
+    );
     expect(await h.supervisor.steer.steerCrewmate(h.taskId, "Use watt-hours.")).toBe(
       "recorded-held",
     );
@@ -1119,11 +1160,14 @@ describe("a started task moves to another computer (INF-1713, real git)", {
         to: "Kun's Mac mini",
         state: "waiting",
         waitingFor: ["its independent review finishes"],
+        messages: "reach",
       },
     });
 
     // The review finds a fix to make: the host hands it to the builder here.
-    await h.specs[1]!.onReport!("The unit is wrong.", undefined, {
+    const reviewerReport = h.specs[1]?.onReport;
+    if (!reviewerReport) throw new Error("The reviewer has no report tool.");
+    await reviewerReport("The unit is wrong.", undefined, {
       validation: typedReview(h.tasks, reviewId, {
         code: "findings",
         findings: [
@@ -1196,6 +1240,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
         to: "Kun's Mac mini",
         state: "waiting",
         waitingFor: ["its browser is closed"],
+        messages: "reach",
       },
     });
     expect(h.moveIn).not.toHaveBeenCalled();

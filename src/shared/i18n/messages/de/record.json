@@ -78,7 +78,7 @@
   },
   "recordMoreValidation": "Live-Prüfung",
   "recordMoveKeepsWorking": "Bis dahin arbeitet sie weiter.",
-  "recordMoveMessagesWait": "Nachrichten an sie warten, bis sie umgezogen ist.",
+  "recordMoveMessagesWait": "Nachrichten an sie warten, bis sie dort geöffnet ist.",
   "recordOpenKeptEvidence": "Aufbewahrten Nachweis öffnen",
   "recordPartsClosedFold": {
     "plural": "count",

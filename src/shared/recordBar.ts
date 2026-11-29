@@ -181,11 +181,17 @@ export function computerMoveLine(move: ComputerMoveView): string {
     move.state === "retiring"
       ? `Moved to ${move.to}. Removing the working copy it left on ${move.from}.`
       : move.state === "moving"
-        ? `Moving to ${move.to} now. ${m.recordMoveMessagesWait()}`
+        ? `Moving to ${move.to} now.`
         : move.waitingFor.length
-          ? `Moves to ${move.to} once ${andList(move.waitingFor)}. ${m.recordMoveKeepsWorking()}`
+          ? `Moves to ${move.to} once ${andList(move.waitingFor)}.`
           : `Moving to ${move.to}.`;
-  return move.problem ? `${line} Last try: ${move.problem}.` : line;
+  const messages =
+    move.messages === "wait"
+      ? ` ${m.recordMoveMessagesWait()}`
+      : move.messages === "reach" && move.state === "waiting" && move.waitingFor.length
+        ? ` ${m.recordMoveKeepsWorking()}`
+        : "";
+  return move.problem ? `${line}${messages} Last try: ${move.problem}.` : `${line}${messages}`;
 }
 
 function andList(items: readonly string[]): string {

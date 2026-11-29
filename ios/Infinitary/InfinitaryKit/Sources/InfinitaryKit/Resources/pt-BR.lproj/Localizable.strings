@@ -2706,7 +2706,7 @@
 "recordMoreDelivery" = "entrega";
 "recordMoreValidation" = "validação ao vivo";
 "recordMoveKeepsWorking" = "Até lá, ela continua trabalhando.";
-"recordMoveMessagesWait" = "As mensagens para ela esperam até que ela tenha sido movida.";
+"recordMoveMessagesWait" = "As mensagens para ela esperam até que ela esteja aberta lá.";
 "recordOpenKeptEvidence" = "Abrir a evidência guardada";
 "recordPartsLast" = "Aguardando a última parte dela";
 "recordPartsLastBacklog" = "A última parte dela aguarda você tocar em Iniciar";

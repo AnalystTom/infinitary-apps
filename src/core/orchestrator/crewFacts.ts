@@ -25,6 +25,7 @@ import { hasStartQueueWait, queueWaitOf } from "../tasks/queueWait";
 import { TaskService } from "../tasks/taskService";
 import { crewTally } from "../tasks/workPresentation";
 import { ciFactOf } from "./ciFact";
+import { moveHoldsLane } from "./computerMoveEligibility";
 import { costCardId } from "./costLimits";
 import type { CrewCore } from "./crewCore";
 import type { LaneHold } from "./crewRuntime";
@@ -193,19 +194,7 @@ export class CrewFacts {
         limitUsd: cost.limitUsd,
         cardId: costCardId(cost.taskId),
       };
-    // A move to another computer starts no new turn from the moment its
-    // work starts crossing until it has moved, its new conversation opened
-    // there and its dependencies installed (`restartFrom`, `preparing`,
-    // `reopenMovedTask`). A move still waiting for a safe pause holds
-    // nothing: what it waits for, such as the task's own review, may need
-    // the crewmate's next turn (INF-7437).
-    const move = record?.shape?.computer_move;
-    if (
-      move?.phase === "moving" ||
-      move?.restartFrom !== undefined ||
-      move?.preparing === true ||
-      this.core.moves.isCrossing(taskId)
-    )
+    if (moveHoldsLane(record?.shape?.computer_move, this.core.moves.isCrossing(taskId)))
       return { kind: "move" };
     // A hand-over of files still crossing: what is behind it waits for it (INF-3060).
     if (this.core.steer.handingOver(taskId)) return { kind: "hand-over" };

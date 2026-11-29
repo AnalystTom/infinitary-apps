@@ -78,7 +78,7 @@
   },
   "recordMoreValidation": "live validation",
   "recordMoveKeepsWorking": "It keeps working until then.",
-  "recordMoveMessagesWait": "Messages to it wait until it has moved.",
+  "recordMoveMessagesWait": "Messages to it wait until it is open there.",
   "recordOpenKeptEvidence": "Open kept evidence",
   "recordPartsClosedFold": {
     "plural": "count",

@@ -236,6 +236,7 @@ export class TaskMoves {
       modelName: (model) => host.modelName(model),
       beingUpdated: (id) => host.beingUpdated(id),
       waitsOnAwaySource: (record) => this.waitsOnAwaySource(record),
+      isCrossing: (id) => this.computerMoving.has(id),
     });
   }
 
@@ -1062,8 +1063,9 @@ export class TaskMoves {
    * Move a started task to another computer (docs/helper.md, "Moving a
    * started task"): the record's Move to a computer, or move_task. It keeps
    * its key, branch, working copy, files and record. It moves at a safe
-   * pause - its crewmate's turn over and nothing it started still running -
-   * and no new turn starts meanwhile. A refusal is text and changes nothing.
+   * pause - its crewmate's turn over and nothing it started still running.
+   * Its crewmate keeps working until then; the lane is held only once the
+   * work starts crossing (`moveHoldsLane`). A refusal is text and changes nothing.
    */
   async requestComputerMove(
     taskId: string,
@@ -1155,7 +1157,7 @@ export class TaskMoves {
     return {
       ok: true,
       text: waiting.length
-        ? `Asked to move ${handle} to ${toName}; it has not moved yet and moves once ${waiting.join(" and ")}. Its crewmate keeps working on ${fromName} until then; messages wait only while its work crosses.`
+        ? `Asked to move ${handle} to ${toName}; it has not moved yet and moves once ${waiting.join(" and ")}. Messages to it wait from when its work starts crossing until it is open on ${toName}.`
         : away
           ? `Asked to move ${handle} to ${toName} from commit ${away.head.slice(0, 7)}, which ${HERE.this} holds; it has not moved yet, keeps its key, cards and branch, and leaves what only ${fromName} holds there.`
           : `Asked to move ${handle} to ${toName}; it has not moved yet, and keeps its key, branch, working copy and files.`,

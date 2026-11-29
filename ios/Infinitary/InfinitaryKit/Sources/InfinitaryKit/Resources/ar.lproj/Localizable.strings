@@ -2706,7 +2706,7 @@
 "recordMoreDelivery" = "التسليم";
 "recordMoreValidation" = "التحقق المباشر";
 "recordMoveKeepsWorking" = "وتواصل العمل حتى ذلك الحين.";
-"recordMoveMessagesWait" = "تنتظر الرسائل الموجهة إليها حتى يكتمل نقلها.";
+"recordMoveMessagesWait" = "تنتظر الرسائل الموجهة إليها حتى تُفتح هناك.";
 "recordOpenKeptEvidence" = "فتح الدليل المحفوظ";
 "recordPartsLast" = "بانتظار جزئها الأخير";
 "recordPartsLastBacklog" = "جزؤها الأخير ينتظر أن تضغط «بدء»";

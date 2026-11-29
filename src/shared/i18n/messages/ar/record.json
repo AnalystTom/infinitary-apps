@@ -98,7 +98,7 @@
   },
   "recordMoreValidation": "التحقق المباشر",
   "recordMoveKeepsWorking": "وتواصل العمل حتى ذلك الحين.",
-  "recordMoveMessagesWait": "تنتظر الرسائل الموجهة إليها حتى يكتمل نقلها.",
+  "recordMoveMessagesWait": "تنتظر الرسائل الموجهة إليها حتى تُفتح هناك.",
   "recordOpenKeptEvidence": "فتح الدليل المحفوظ",
   "recordPartsClosedFold": {
     "plural": "count",

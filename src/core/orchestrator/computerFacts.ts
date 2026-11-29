@@ -6,12 +6,16 @@ import type { RunningDeviceVersion } from "../connection/connectionTypes";
  * own SSH (docs/devices.md, "What the first mate knows of SSH"): the address
  * the captain added it at, and this computer's SSH connection to it now.
  * `state` is absent while this computer keeps no such connection, such as
- * before its connections start.
+ * before its connections start. `key: "infinitary"` marks a computer that
+ * refused the captain's key at setup, where Infinitary let its own key in
+ * with the password (docs/devices.md, "The password, once"): only that key
+ * reaches it, and no task's shell ever holds it.
  */
 export type ComputerSshFact = {
   address: string;
   state?: DeviceSsh["state"];
   reason?: DeviceSsh["reason"];
+  key?: "infinitary";
 };
 
 export type RunningComputerVersion = {
@@ -24,12 +28,16 @@ export type RunningComputerVersion = {
   ssh?: ComputerSshFact;
 };
 
-function sshFact(device: DeviceView): ComputerSshFact | undefined {
+function sshFact(
+  device: DeviceView,
+  ownKeyAt: (address: string) => boolean,
+): ComputerSshFact | undefined {
   if (!device.remoteLogin) return undefined;
   return {
     address: device.remoteLogin,
     ...(device.ssh ? { state: device.ssh.state } : {}),
     ...(device.ssh?.reason ? { reason: device.ssh.reason } : {}),
+    ...(ownKeyAt(device.remoteLogin) ? { key: "infinitary" as const } : {}),
   };
 }
 
@@ -42,6 +50,8 @@ export function runningComputerVersions(input: {
   home: { name: string; version: string };
   devices: readonly DeviceView[];
   running: readonly RunningDeviceVersion[];
+  /** Whether Infinitary let its own key in at that address (`DevicePairing.ownKeyPlacedIn`). */
+  ownKeyAt: (address: string) => boolean;
 }): RunningComputerVersion[] {
   return [
     {
@@ -52,7 +62,7 @@ export function runningComputerVersions(input: {
       version: input.home.version,
     },
     ...input.devices.flatMap((device): RunningComputerVersion[] => {
-      const ssh = sshFact(device);
+      const ssh = sshFact(device, input.ownKeyAt);
       const live = input.running.filter((row) => row.deviceId === device.id);
       const lines =
         live.length > 0

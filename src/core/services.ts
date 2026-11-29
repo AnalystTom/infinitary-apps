@@ -679,8 +679,15 @@ export async function createServices(
     beforeKept: beforeAct,
     devices: workDevices,
     onThisMac: (deviceId) => devices.onThisMac(deviceId),
-    addedByAddress: (deviceId) =>
-      devices.list().some((device) => device.id === deviceId && device.remoteLogin !== undefined),
+    reachedByCaptainKey: (deviceId) =>
+      devices
+        .list()
+        .some(
+          (device) =>
+            device.id === deviceId &&
+            device.remoteLogin !== undefined &&
+            !devices.ownKeyPlacedIn(device.remoteLogin),
+        ),
     browsers: () => browsersThere,
     profiles: {
       pi: sessionFactories.pi.controlProfile,
@@ -1254,6 +1261,7 @@ export async function createServices(
     corrections,
     workDevices,
     computers,
+    ownKeyAt: (address) => devices.ownKeyPlacedIn(address),
     homeComputerName,
     host,
     runbooks,

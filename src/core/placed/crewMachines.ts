@@ -370,9 +370,9 @@ export type CrewMachines = {
    */
   takesCardFiles?(machine: string): boolean;
   /**
-   * Whether this computer reaches the computer with the captain's own SSH,
-   * as one added by its address (docs/devices.md, "What the first mate
-   * knows of SSH"); false while it is not.
+   * Whether this computer reaches the computer with the captain's own SSH
+   * key, as one added by its address where that key was let in
+   * (docs/devices.md, "What the first mate knows of SSH"); false otherwise.
    */
   reachedBySsh?(machine: string): boolean;
   takesChangePresentations?(machine: string): boolean;

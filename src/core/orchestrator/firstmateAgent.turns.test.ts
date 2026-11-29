@@ -434,7 +434,7 @@ describe("FirstmateAgent", () => {
     const f = setup({ machines, computerVersions: () => versions });
     try {
       const rule =
-        "Never tell the captain you cannot reach a computer whose ssh.state is connected.";
+        "Never tell the captain you cannot reach a computer whose ssh.state is connected and that has no ssh.key.";
       const without = decodeContext(f.agent.buildContextBlock());
       expect(String(without.computers)).toContain(
         "Each crew line's runs_on is its task's computer.",

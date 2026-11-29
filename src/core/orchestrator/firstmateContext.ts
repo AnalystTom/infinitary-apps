@@ -144,13 +144,14 @@ const COMPUTERS_RULE =
 /**
  * Served beside `COMPUTERS_RULE` only while a `computer_versions` line
  * carries `ssh` (INF-7554, piece 1): a computer added by its address, which
- * the first mate's own computer reaches with the captain's own SSH. Without
+ * the first mate's own computer reaches over SSH, with the captain's own key
+ * unless `ssh.key` says only Infinitary's does. Without
  * it, the first mate told the captain it could not restart Infinitary on a
  * computer its own computer reached over SSH. Its one home.
  */
 const SSH_REACH_RULE =
   // i18n-exempt: served to the first mate model, not shown to a person
-  "A computer_versions line with ssh is a computer your own computer reaches with the captain's own SSH key at ssh.address; ssh.state is that connection now. For Infinitary there, use the app's own actions first, such as app_change device-update and device-try-again. A one-off step no action covers, such as reading a log there or quitting a stuck program, goes to a task on your own computer (runs_on_ask this-mac) whose brief names that computer, its SSH address, the one effect and what stays untouched. Never tell the captain you cannot reach a computer whose ssh.state is connected.";
+  "A computer_versions line with ssh is a computer your own computer reaches over SSH at ssh.address; ssh.state is that connection now. Without ssh.key, the captain's own SSH key reaches it; ssh.key infinitary means only Infinitary's own key does, which no task can use. For Infinitary there, use the app's own actions first, such as app_change device-update and device-try-again. On one without ssh.key, a one-off step no action covers, such as reading a log there or quitting a stuck program, goes to a task on your own computer (runs_on_ask this-mac) whose brief names that computer, its SSH address, the one effect and what stays untouched. Never tell the captain you cannot reach a computer whose ssh.state is connected and that has no ssh.key.";
 
 /**
  * Served beside `COMPUTERS_RULE` only while every computer that runs work

@@ -35,6 +35,7 @@ describe("runningComputerVersions", () => {
       home,
       devices: [mini, studio],
       running: [{ deviceId: "dev-mini", role: "work", version: "0.8.14" }],
+      ownKeyAt: () => false,
     });
     expect(facts).toEqual([
       {
@@ -61,6 +62,7 @@ describe("runningComputerVersions", () => {
       home,
       devices: [{ ...mini, inReach: false, ssh: { state: "stopped", reason: "key-refused" } }],
       running: [],
+      ownKeyAt: () => false,
     });
     expect(stopped[1]).toEqual({
       id: "dev-mini",
@@ -71,7 +73,29 @@ describe("runningComputerVersions", () => {
       ssh: { address: "kun@mini.local", state: "stopped", reason: "key-refused" },
     });
     const { ssh: _none, ...unread } = mini;
-    const before = runningComputerVersions({ home, devices: [unread], running: [] });
+    const before = runningComputerVersions({
+      home,
+      devices: [unread],
+      running: [],
+      ownKeyAt: () => false,
+    });
     expect(before[1]?.ssh).toEqual({ address: "kun@mini.local" });
+  });
+
+  // The captain's pick on the review (mark-own-key): where the captain's key
+  // was refused at setup and Infinitary let only its own key in, the fact says
+  // so, since a task's SSH with the captain's key cannot reach it.
+  it("marks a computer only Infinitary's own key reaches", () => {
+    const facts = runningComputerVersions({
+      home,
+      devices: [mini],
+      running: [],
+      ownKeyAt: (address) => address === "kun@mini.local",
+    });
+    expect(facts[1]?.ssh).toEqual({
+      address: "kun@mini.local",
+      state: "connected",
+      key: "infinitary",
+    });
   });
 });

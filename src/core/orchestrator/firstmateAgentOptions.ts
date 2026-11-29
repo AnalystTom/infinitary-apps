@@ -28,8 +28,6 @@ import type { CrewSupervisor } from "./crewSupervisor";
 import type { Flagship } from "./flagship";
 import type { LocalOrchestratorSeat } from "./localOrchestrator";
 
-export type { RunningComputerVersion } from "./computerFacts";
-
 export type FirstmateAgentOptions = {
   paths: AppPaths;
   /**

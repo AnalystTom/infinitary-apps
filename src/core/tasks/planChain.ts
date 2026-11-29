@@ -7,8 +7,8 @@ import {
   planChangesSchema,
   planPartsSchema,
 } from "@shared/planParts";
-import type { RequiredAction } from "@shared/requiredActions";
 import type { RepoView } from "@shared/repos";
+import type { RequiredAction } from "@shared/requiredActions";
 import type { SpawnIntent } from "../orchestrator/intentBrief";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskGraphRefusal } from "./taskGraph";
@@ -38,11 +38,13 @@ function parseRefusal(error: { issues: { path: PropertyKey[]; message: string }[
 
 export function parsePlanParts(raw: unknown): PlanPart[] | { refused: string } {
   const parsed = planPartsSchema.safeParse(raw);
+  // i18n-exempt: served only to the model that declared or files the chain
   return parsed.success ? parsed.data : { refused: `parts ${parseRefusal(parsed.error)}` };
 }
 
 export function parsePlanChanges(raw: unknown): PlanChange[] | { refused: string } {
   const parsed = planChangesSchema.safeParse(raw);
+  // i18n-exempt: served only to the model that declared or files the chain
   return parsed.success ? parsed.data : { refused: `changes ${parseRefusal(parsed.error)}` };
 }
 
@@ -71,6 +73,7 @@ export function planChainRefusal(
   const stepIds = new Set(steps);
   const seen = new Set<string>();
   for (const id of [...parts.map((part) => part.id), ...steps]) {
+    // i18n-exempt: served only to the model that declared or files the chain
     if (seen.has(id)) return `${id} is declared twice; give each part and step its own id.`;
     seen.add(id);
   }
@@ -78,20 +81,25 @@ export function planChainRefusal(
   const own = new Set([planId, ...deps.tasks.graph.ancestors(planId).map((row) => row.id)]);
   for (const part of parts) {
     if (part.repo !== undefined && !resolveRepo(deps.repos, part.repo))
+      // i18n-exempt: served only to the model that declared or files the chain
       return `part ${part.id} names project ${part.repo}, which is not a project here; name one by its name or id, or leave repo out for the plan's own.`;
     for (const need of part.needs) {
+      // i18n-exempt: served only to the model that declared or files the chain
       if (need.on === part.id) return `part ${part.id} needs itself.`;
       if (partIds.has(need.on) || stepIds.has(need.on)) continue;
       const task = deps.tasks.resolve(need.on);
       if (!task)
+        // i18n-exempt: served only to the model that declared or files the chain
         return `part ${part.id} needs ${need.on}, which is no part, step or task; name a part or step id from this card, or an existing task key.`;
       if (own.has(task.id))
+        // i18n-exempt: served only to the model that declared or files the chain
         return `part ${part.id} needs ${need.on}, which is ${task.id === planId ? "this plan" : `an ancestor of ${plan?.key ?? "this plan"}`}; a part never waits on its own plan.`;
     }
   }
   for (const [step, needs] of Object.entries(stepNeeds))
     for (const on of needs)
       if (!partIds.has(on))
+        // i18n-exempt: served only to the model that declared or files the chain
         return `step ${step} needs ${on}, which is no part on this card; a step's prerequisites name parts or existing tasks.`;
   // A cycle through parts and steps: depth-first, each node's needs in turn.
   const needsOf = (id: string): string[] =>
@@ -172,10 +180,13 @@ export function resolvePlan(
     const part = parts.get(change.id);
     if (!part && !steps.has(change.id))
       return {
+        // i18n-exempt: served only to the model that declared or files the chain
         refused: `changes names ${change.id}, which the plan card did not declare; a new part needs the captain's word on a card first.`,
       };
     if (!part && (change.title || change.goal || change.repo || change.needs || change.include))
+      // i18n-exempt: served only to the model that declared or files the chain
       return { refused: `changes may only drop step ${change.id}.` };
+    // i18n-exempt: served only to the model that declared or files the chain
     if (change.drop) dropped.set(change.id, "dropped by the approval's words");
     if (change.include) included.add(change.id);
     if (part)
@@ -193,6 +204,7 @@ export function resolvePlan(
     if (!answer?.values.some((value) => part.when?.values.includes(value)))
       dropped.set(
         part.id,
+        // i18n-exempt: served only to the model that declared or files the chain
         `only when ${part.when.question} is ${part.when.values.join(" or ")}; the captain answered ${answer?.values.join(", ") || "nothing"}`,
       );
   }
@@ -348,6 +360,7 @@ export function startPlan(
     : carefulFromAnswers(chain.parts, input.answers);
   const unknownCareful = careful.find((id) => !chain.parts.some((part) => part.id === id));
   if (unknownCareful)
+    // i18n-exempt: served only to the model that declared or files the chain
     return { refused: `careful names ${unknownCareful}, which is no part on the plan card.` };
   const stepIds = new Set(resolved.steps.map((step) => step.id));
   try {
@@ -378,6 +391,7 @@ export function startPlan(
           });
           const merged = own.filter((need) => need.moment === "merged").map(keyOf);
           const named = part.needs.map((need) =>
+            // i18n-exempt: served only to the model that declared or files the chain
             stepIds.has(need.on)
               ? `the captain's step ${need.on}`
               : `${partIds.has(need.on) ? `part ${need.on}` : need.on} ${need.moment}`,
@@ -391,6 +405,7 @@ export function startPlan(
                 ...(part.kind === "plan" ? [{ kind: "read-only" as const }] : []),
                 {
                   kind: "free",
+                  // i18n-exempt: served only to the model that declared or files the chain
                   text: `Part ${part.id} of ${plan.key}'s approved plan, filed as approved. It needs: ${named.length ? named.join(", ") : "nothing, so it starts at approval"}.`,
                 },
               ],

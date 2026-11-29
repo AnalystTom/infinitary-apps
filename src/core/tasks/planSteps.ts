@@ -15,7 +15,10 @@ export function keepPlanSteps(
   tasks: Pick<TaskService, "get" | "delivery">,
   planId: string,
   shown: { id: string; offerId?: string } | undefined,
-  { requiredActions: actions, planParts: parts }: {
+  {
+    requiredActions: actions,
+    planParts: parts,
+  }: {
     requiredActions?: RequiredAction[];
     planParts?: PlanPart[];
   },

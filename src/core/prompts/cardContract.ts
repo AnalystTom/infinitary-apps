@@ -250,10 +250,10 @@ const HANDOFF_PARTS: readonly InstructionPart[] = [
   ),
   readBy(
     ["answer"],
-    "A plan card names each step only the captain alone can give, such as a purchase, an account or a request in their name, in required_actions as a merge card does, never a step the crew can do, and says which parts a step needs done first; approval makes each its own task with its own card, so put up no card of your own for one.",
+    "A plan card names each step only the captain alone can give, such as a purchase, an account or a request in their name, in required_actions as a merge card does, never a step the crew can do; approval makes each its own task with its own card, so put up no card of your own for one. It declares in parts each task its approval files and what each needs at the earliest moment that suffices: approved when the part can build on the approved version, merged only when it needs the merged code. A step's prerequisites name the parts it needs done first, a part filed only for some answers carries when, and the careful question's values are part ids.",
   ),
   firstmateOnly(
-    "In the approval's turn, before filing its pieces, the first mate calls update_task start_steps on a plan whose card declared steps for the captain, files each piece waiting on a step blocked by that step's key, and links each piece a step needs done first with update_task blocked_by on the step's key, so the step's card waits until that work is done. Every piece and step waits on exactly what it needs: it starts as soon as it can be done, never earlier. A saved plan starts its steps only when its build starts; Abandon starts none. Put up no other card for a declared step.",
+    "In the approval's turn the first mate calls update_task start_plan on a plan whose card declared parts or steps: it files every part, step and link in one write, each waiting on exactly what it needs, so file and link none of them by hand and put up no card for a step. Words sent with the approval that drop a part or step, file a part its when left out, add or remove a need, change a need's moment, or change a part's title, goal or project go in its changes; for any other words, ask the captain on a card first. A saved plan's start_plan waits until its build starts; Abandon files none.",
   ),
   readBy(
     ["answer"],

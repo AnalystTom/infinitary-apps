@@ -490,19 +490,13 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
               Type.Unsafe<PlanChange[]>({
                 type: "array",
                 items: { type: "object", additionalProperties: true },
-                description:
-                  "Your reading of words sent with the approval, each {id of a declared part or step, drop?: true, include?: true for a part whose when the answers missed, title?, goal?, repo?, needs?: replaces its needs}. [] or omitted when they change nothing.",
               }),
             ),
-            careful: Type.Optional(
-              Type.Array(Type.String(), {
-                description: "Part ids for Careful, only when the captain's words differ from the card's careful answer.",
-              }),
-            ),
+            careful: Type.Optional(Type.Array(Type.String())),
           },
           {
             description:
-              "On an approved plan's key: files every part and step its card declared, with each link, in one write, and answers each key and when it starts; a second call files nothing new.",
+              "On an approved plan's key: files every part and step its card declared, with each link, in one write, and answers each key and when it starts; a second call files nothing new. changes is your reading of words sent with the approval, each {id of a declared part or step, drop?: true, include?: true for a part whose when the answers missed, title?, goal?, repo?, needs?: replaces its needs}, omitted when they change nothing; careful names part ids for Careful only when the captain's words differ from the card's careful answer.",
           },
         ),
       ),

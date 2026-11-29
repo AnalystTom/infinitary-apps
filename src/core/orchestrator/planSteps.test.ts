@@ -17,10 +17,10 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { firstmateSeat } from "../../../tests/helpers/firstmateTools";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { EMIT_CARD_TOOL } from "../pi/cardTool";
 import type { BoundTool } from "../session/tools";
 import { bindTool } from "../session/tools";
+import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { StartedPlan } from "../tasks/planChain";
 import { seedTask } from "../tasks/seedTask";
 import type { CrewmateSpec } from "./crewSession";

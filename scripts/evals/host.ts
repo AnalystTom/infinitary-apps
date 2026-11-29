@@ -230,10 +230,12 @@ export async function approvalHost(
           tasks,
           ids[alias]!,
           { id: cardId, offerId: cards.get(cardId)?.offerId ?? `offer-${cardId}` },
-          planRefs(task.resolution.offer.requiredActions ?? []) as RequiredAction[],
-          task.resolution.offer.planParts
-            ? (planRefs(task.resolution.offer.planParts) as PlanPart[])
-            : undefined,
+          {
+            requiredActions: planRefs(task.resolution.offer.requiredActions ?? []) as RequiredAction[],
+            ...(task.resolution.offer.planParts
+              ? { planParts: planRefs(task.resolution.offer.planParts) as PlanPart[] }
+              : {}),
+          },
         );
       if (closeThroughHost) pendingChoices.push({ cardId, resolution: task.resolution });
       else cards.resolve(cardId, task.resolution.action, task.resolution.answers);

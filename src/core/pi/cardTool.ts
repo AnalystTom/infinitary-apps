@@ -8,8 +8,8 @@ import {
 } from "@shared/cards";
 import type { SqlViewName } from "@shared/personal/contracts";
 import { PANEL_READ_NAMES } from "@shared/personal/manifest";
-import type { PutOffUntil } from "@shared/putOff";
 import type { PlanPart } from "@shared/planParts";
+import type { PutOffUntil } from "@shared/putOff";
 import { declaredRequiredActionsSchema, type RequiredAction } from "@shared/requiredActions";
 import {
   RISK_DIMENSIONS,
@@ -22,7 +22,6 @@ import { TASK_BROWSER_REQUEST_MAX } from "@shared/taskBrowser";
 import { cutText } from "@shared/textCut";
 import { type Static, type TSchema, Type } from "typebox";
 import { browserCommand } from "../browser/commandWords";
-import { parsePlanParts } from "../tasks/planChain";
 import { cardMutationText } from "../orchestrator/cardMutationText";
 import {
   CARD_PARAMS,
@@ -46,6 +45,7 @@ import {
   type ToolOutput,
   zodParameter,
 } from "../session/tools";
+import { parsePlanParts } from "../tasks/planChain";
 import { MAX_CARD_BODY_LENGTH, readCardBodyFile } from "./cardBodyFile";
 import { type CardFileRoot, keepCardFiles } from "./cardFiles";
 import { type CardPictureRoot, cardPictureRoot, verifyCardImages } from "./cardImages";
@@ -1090,7 +1090,8 @@ async function emitCard(
   const { body, pictures } = await verifyCardImages(sourceBody, options.pictures);
   // Files for the captain are kept where the crewmate runs; the card holds their references.
   const files = firstmate ? [] : await keepCardFiles(params.files ?? [], options.files);
-  const planParts = firstmate || params.parts === undefined ? undefined : parsePlanParts(params.parts);
+  const planParts =
+    firstmate || params.parts === undefined ? undefined : parsePlanParts(params.parts);
   if (planParts && !Array.isArray(planParts))
     throw new CardRefusedError(`Card refused: ${planParts.refused}`, "shape", planParts.refused);
   const card: DeclaredCard = {

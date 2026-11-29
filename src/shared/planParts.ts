@@ -45,8 +45,7 @@ export const planPartSchema = z.object({
 });
 export type PlanPart = z.infer<typeof planPartSchema>;
 
-export const PLAN_PARTS_MAX = 12;
-export const planPartsSchema = z.array(planPartSchema).max(PLAN_PARTS_MAX);
+export const planPartsSchema = z.array(planPartSchema).max(20);
 
 /**
  * The first mate's reading of words sent with the approval, applied to the

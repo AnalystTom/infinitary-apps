@@ -332,11 +332,18 @@ describe("the standing list", () => {
     f.tasks.close("gemini-plan", { status: "done", reason: "answered", actor: "captain" });
     // A plan of steps alone files no part, so its filing is never called.
     const started = startPlan(
-      { tasks: f.tasks, repos: { get: () => undefined, list: () => [] }, file: () => { throw new Error("no part") } },
+      {
+        tasks: f.tasks,
+        repos: { get: () => undefined, list: () => [] },
+        file: () => {
+          throw new Error("no part");
+        },
+      },
       "gemini-plan",
       { changes: [], answers: [] },
     );
-    const step = "filed" in started ? started.filed.find((entry) => entry.kind === "step")?.task : undefined;
+    const step =
+      "filed" in started ? started.filed.find((entry) => entry.kind === "step")?.task : undefined;
     if (!step) throw new Error("the plan's step filed no task");
     seedTask(f.tasks, {
       id: "sign-in",

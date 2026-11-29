@@ -1199,15 +1199,6 @@ export class TaskStore {
   }
 
   /**
-   * The rows, open or closed and oldest first, whose required-action record
-   * holds a requirement from this source task or for one of these shared
-   * actions: what a merged close's required-action step matches against
-   * (`activateRequiredActions`). It walks only the partial
-   * `task_permissions_captain_action` index, the rows that hold such a
-   * record, and composes only the matching ones, never every task (INF-4224
-   * timed that read at 308-426 ms on a 7,847-task record).
-   */
-  /**
    * Closed plans whose plan card declared a chain that start_plan never
    * filed and whose first mate has not been told so (docs/task-graph.md, "An
    * approved plan's chain"): what the sweep's one reminder reads. It reads
@@ -1222,6 +1213,7 @@ export class TaskStore {
       });
     const ids = prepared(
       this.db,
+      // i18n-exempt: SQL, never shown to a person
       `SELECT p.task_id FROM task_permissions p JOIN tasks t ON t.id = p.task_id
        WHERE p.required_action_offer_json IS NOT NULL AND t.status = 'done'
          AND json_valid(p.required_action_offer_json)
@@ -1234,6 +1226,15 @@ export class TaskStore {
     return this.getMany(ids);
   }
 
+  /**
+   * The rows, open or closed and oldest first, whose required-action record
+   * holds a requirement from this source task or for one of these shared
+   * actions: what a merged close's required-action step matches against
+   * (`activateRequiredActions`). It walks only the partial
+   * `task_permissions_captain_action` index, the rows that hold such a
+   * record, and composes only the matching ones, never every task (INF-4224
+   * timed that read at 308-426 ms on a 7,847-task record).
+   */
   listWithRequirementFrom(source: string, sharedIds: readonly string[]): TaskRecord[] {
     if (!this.delivery.exists())
       return this.list().filter((record) =>

@@ -275,7 +275,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words:
-        '[fm-op] the captain approved plan INF-2697 "Plan the phone checks" with its card\'s default choice, and its declared parts (Fix the shared test helper, Run the checks on both projects) and steps were never filed. Call update_task start_plan on INF-2697 now, with changes for any words the captain sent with the approval. If you already filed that work by hand, file nothing more and say so in your next turn\'s report.',
+        "[fm-op] the captain approved plan INF-2697 \"Plan the phone checks\" with its card's default choice, and its declared parts (Fix the shared test helper, Run the checks on both projects) and steps were never filed. Call update_task start_plan on INF-2697 now, with changes for any words the captain sent with the approval. If you already filed that work by hand, file nothing more and say so in your next turn's report.",
     },
   ],
   "reasoning-wait": [

@@ -24,14 +24,14 @@ extension PhoneJourney {
         waitUntilEnabled(choose)
         picture("sample-home")
 
-        // A message gets the sample's one fixed reply, and stays on this phone.
+        // A message gets the sample's one fixed reply, and stays on this phone; sending closes the keyboard (MessageComposer).
         let input = app.textFields["message-box"]
         focusForPhoneTyping(input, in: app); input.typeText("When is the plant swap?")
         tapOnPhone(app.buttons["send-message"])
         let reply = app.descendants(matching: .any).matching(identifier: "last-turn-reply").firstMatch
         XCTAssertTrue(reply.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertTrue(reply.label.contains("This is a sample, so your message stayed on this phone."), reply.label)
-        try await dismissKeyboardForProbe()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForAbsence(timeout: 10), "Sending closes the keyboard")
         picture("sample-reply")
 
         // Answering a card takes it off the stack, and its task moves to Done.

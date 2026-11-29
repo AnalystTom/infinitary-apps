@@ -2,6 +2,7 @@ import { BATCH_CHECK, BATCH_STATUS_WORDS, BATCH_WAITING_WORDS } from "@shared/ba
 import { describe, expect, it } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { openInMemoryDatabase } from "../storage/db";
+import type { RunWatch } from "../storage/taskRecordTypes";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { deriveWorkPosture } from "./workPosture";
@@ -126,7 +127,11 @@ describe("host-derived work posture", () => {
 // a clock wait still outrank it.
 describe("rests on someone outside or on the captain's put-off", () => {
   const head = "a".repeat(40);
-  function contribution(state: "pending" | "success" | null) {
+  function contribution(
+    state: "pending" | "success" | null,
+    reading: { complete?: boolean; problem?: string } = {},
+    watched: { readonly runWatches?: readonly RunWatch[] } = {},
+  ) {
     const fixture = record();
     seedDelivery(fixture.tasks, "t", {
       mode: "direct-pr",
@@ -150,9 +155,11 @@ describe("rests on someone outside or on the captain's put-off", () => {
               items: [{ name: "test", state }],
               complete: true,
               absenceDeclared: false,
+              ...reading,
             },
           }
         : {}),
+      ...(watched.runWatches ? { runWatches: [...watched.runWatches] } : {}),
     });
     const saved = fixture.tasks.get("t");
     if (!saved) throw new Error("missing fixture task");
@@ -167,6 +174,27 @@ describe("rests on someone outside or on the captain's put-off", () => {
     try {
       expect(deriveWorkPosture(fixture.record, () => ({ ...base, checksWatched: true }))).toEqual({
         state: at,
+        reason: "checks",
+        maintainers: true,
+      });
+    } finally {
+      fixture.db.close();
+    }
+  });
+  // The plan's careful rule: a running check always wins over an outside wait.
+  it.each([
+    ["an incomplete reading", { complete: false }, {}],
+    ["a reading with a problem", { problem: "rate limited" }, {}],
+    [
+      "a watched run",
+      {},
+      { runWatches: [{ runId: 7, name: "phone", attempt: 1, since: 0, nextAt: 60_000 }] },
+    ],
+  ] as const)("keeps a finished-looking contribution moving with %s", (_, reading, watched) => {
+    const fixture = contribution("success", reading, watched);
+    try {
+      expect(deriveWorkPosture(fixture.record, () => ({ ...base, checksWatched: true }))).toEqual({
+        state: "active",
         reason: "checks",
         maintainers: true,
       });

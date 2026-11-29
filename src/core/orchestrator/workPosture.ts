@@ -1,5 +1,5 @@
 import { BATCH_CHECK } from "@shared/batches";
-import { waitsToStart } from "@shared/checkSnapshot";
+import { checksStillRunning, waitsToStart } from "@shared/checkSnapshot";
 import { waitingForMaintainers } from "@shared/contributions";
 import type { AccountHold, WorkPosture } from "@shared/workPosture";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -94,16 +94,23 @@ export function deriveWorkPosture(record: TaskRecord, gather: () => PostureFacts
 }
 
 /**
- * A check still runs on the offered version: no reading of that version yet,
- * or a reading with a check pending that no person has to start first.
+ * A check still runs for the offered version: a run the crew watches, no
+ * whole reading of that version yet, or a reading with a check pending that
+ * no person has to start first. Only a finished reading lets the maintainers
+ * hold it, so moving work never rests behind them.
  */
 function checksRunning(record: TaskRecord): boolean {
   const delivery = record.delivery;
+  if ((delivery?.runWatches?.length ?? 0) > 0) return true;
   const head = delivery?.headSha;
   if (!head) return false;
   const reading = delivery.checks?.headSha === head ? delivery.checks : undefined;
-  if (!reading) return true;
-  return reading.items.some((item) => item.state === "pending" && !waitsToStart(item));
+  if (!reading || reading.problem !== undefined) return true;
+  const items = reading.items.filter((item) => !waitsToStart(item));
+  return checksStillRunning({
+    items,
+    ...(reading.complete === undefined ? {} : { complete: reading.complete }),
+  });
 }
 
 function pendingBatch(record: TaskRecord): WorkPosture["batch"] {

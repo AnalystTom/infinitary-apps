@@ -161,8 +161,9 @@ export function workingRestOf(
 
 /**
  * Whether a task counts as working: listed in Working and not resting
- * there. Every Working count reads this - the collapsed Tasks list, the top
- * bar's pills and the app's own status - so they agree.
+ * there. The collapsed Tasks list, the top bar's pills and the app's own
+ * status read this, so they agree; the board's Working column counts every
+ * tile it lists, resting ones included.
  */
 export function countsAsWorking(task: NowGroupInput): boolean {
   return nowGroupOf(task) === "working" && workingRestOf(task) === null;

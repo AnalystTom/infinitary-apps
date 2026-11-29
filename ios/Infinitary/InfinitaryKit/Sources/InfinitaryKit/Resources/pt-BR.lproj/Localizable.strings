@@ -647,6 +647,7 @@
 "cardThreadSettingChanged" = "alterado";
 "cardThreadSettingsNote" = "Enviado ao autor como contexto. Uma resposta nunca aprova a construção.";
 "cardThreadSettingsSent" = "Ajustes enviados com sua resposta às %1$@";
+"cardThreadWaitModelCredits" = "Salvo, ainda não enviado: o modelo desta tarefa precisa de uso extra no seu plano %1$@, e ele acabou. Vai para %2$@ sozinho assim que o uso extra tiver espaço de novo ou o plano for renovado.";
 "cardThreadWaitReworkAuthor" = "Respondido. %1$@ ainda está atualizando este cartão para a nova versão, e ele volta para você quando terminar.";
 "cardThreadWaitReworkChecks" = "Respondido. As verificações estão em execução na nova versão, e este cartão volta para você quando terminarem.";
 "cardThreadWhoCaptain" = "você";
@@ -1194,6 +1195,7 @@
 "feedFirstMateSet" = "Imediato · %1$@";
 "feedMerged" = "Mesclada";
 "feedMergesOnItsOwn" = "mescla por conta própria";
+"feedModelCreditsRanOut" = "este modelo precisa de uso extra, e ele acabou - continua assim que o uso extra tiver espaço de novo ou o plano for renovado";
 "feedMoved" = "Passou para um modelo mais forte: continua como %1$@";
 "feedMovedOnTier" = "Passou para um modelo mais forte: %2$@; continua como %1$@";
 "feedNoChecksEnded" = "Projeto %3$@ · volta a exigir verificações: %2$@ rodou em %1$@.";

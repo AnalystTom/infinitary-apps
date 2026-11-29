@@ -150,7 +150,8 @@ export class WorkPostures {
   /**
    * The typed cut-off on the account the hold witness reads
    * (`IdleLadder.cutOffHolds`), as a card thread's waiting line names it:
-   * its class, the provider, and a spent allowance's reset.
+   * its class, the provider, a spent allowance's reset, and the model a
+   * hold for usage credits stands on.
    */
   private holdOf(record: TaskRecord): AccountHold | undefined {
     const held = this.host.heldBy(record);
@@ -166,6 +167,7 @@ export class WorkPostures {
       ...(cutOff.class === "no_headroom" && cutOff.resetsAt !== undefined
         ? { resetsAt: cutOff.resetsAt }
         : {}),
+      ...(cutOff.model ? { model: cutOff.model } : {}),
       ...(place ? { where: place.where } : {}),
     };
   }

@@ -199,14 +199,17 @@ export function recoveredWake(task: WakeTask & { crewmate: string }, failures: n
 /** What every cut-off wake's once-name starts with, so the names can be read back. */
 export const CUT_OFF_ONCE_PREFIX = "cut-off:";
 
-/** The name the cut-off wake goes out once for: the cut-off, by its account and when it began. */
-export function cutOffOnce(accountId: string, since: number): string {
-  return `${CUT_OFF_ONCE_PREFIX}${accountId}:${since}`;
+/**
+ * The name the cut-off wake goes out once for: the hold, by its key (an
+ * account id, or a `modelHoldKey` for one model) and when it began.
+ */
+export function cutOffOnce(holdKey: string, since: number): string {
+  return `${CUT_OFF_ONCE_PREFIX}${holdKey}:${since}`;
 }
 
-/** The name the back wake goes out once for: the cut-off it ends. */
-export function providerBackOnce(accountId: string, since: number): string {
-  return `provider-back:${accountId}:${since}`;
+/** The name the back wake goes out once for: the hold it ends, keyed as `cutOffOnce`. */
+export function providerBackOnce(holdKey: string, since: number): string {
+  return `provider-back:${holdKey}:${since}`;
 }
 
 /**

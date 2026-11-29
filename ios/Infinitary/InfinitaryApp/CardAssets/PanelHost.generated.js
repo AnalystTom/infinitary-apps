@@ -25509,6 +25509,35 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Settings sent with your reply at ${time2}`;
   }
+  function cardThreadWaitModelCredits(input2) {
+    const provider = input2.provider;
+    const who = input2.who;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تمّ الحفظ ولم يُرسَل بعد: يحتاج نموذج هذه المهمة إلى استخدام إضافي في باقة ${provider} لديك، وقد نفد. يصل إلى ${who} تلقائيًا عندما يتوفر الاستخدام الإضافي من جديد أو تتجدد الباقة.`;
+      case "de":
+        return `Gespeichert, noch nicht gesendet: Das Modell dieser Aufgabe braucht zusätzliche Nutzung in deinem ${provider}-Tarif, und die ist aufgebraucht. Es geht von selbst an ${who}, sobald die zusätzliche Nutzung wieder Raum hat oder der Tarif zurückgesetzt wird.`;
+      case "es":
+        return `Guardado, aún sin enviar: el modelo de esta tarea necesita uso adicional en tu plan de ${provider}, y está agotado. Le llega a ${who} por sí solo en cuanto el uso adicional vuelva a tener margen o el plan se restablezca.`;
+      case "fr":
+        return `Enregistré, pas encore envoyé : le modèle de cette tâche a besoin d’utilisation supplémentaire sur votre forfait ${provider}, et elle est épuisée. Le message part tout seul vers ${who} dès que l’utilisation supplémentaire a de nouveau de la marge ou que le forfait se réinitialise.`;
+      case "ja":
+        return `保存しました（まだ送信していません）。このタスクのモデルには ${provider} プランの追加使用量が必要ですが、使い切っています。追加使用量に余裕が戻るか、プランがリセットされると、自動で ${who} に届きます。`;
+      case "ko":
+        return `저장했어요. 아직 보내지 않았어요. 이 작업의 모델에는 ${provider} 요금제의 추가 사용량이 필요한데 모두 썼어요. 추가 사용량에 여유가 다시 생기거나 요금제가 초기화되면 ${who}에게 자동으로 전달돼요.`;
+      case "pt-BR":
+        return `Salvo, ainda não enviado: o modelo desta tarefa precisa de uso extra no seu plano ${provider}, e ele acabou. Vai para ${who} sozinho assim que o uso extra tiver espaço de novo ou o plano for renovado.`;
+      case "zh-Hans":
+        return `已保存，尚未发送：这个任务的模型需要你 ${provider} 套餐的额外用量，而它已用完。额外用量重新有余量或套餐重置后，它会自动发给 ${who}。`;
+      case "zh-Hant":
+        return `已儲存，尚未傳送：這個任務的模型需要你 ${provider} 方案的額外用量，而它已用完。額外用量重新有餘裕或方案重置後，它會自動傳給 ${who}。`;
+      case "en-XA":
+        return `[Šáṽéð, ñöţ šéñţ ýéţ: ţĥîš ţášķ'š ɱöðéļ ñééðš éẋţŕá ûšáĝé öñ ýöûŕ ${provider} þļáñ, áñð îţ îš ûšéð ûþ. Îţ ĝöéš ţö ${who} öñ îţš öŵñ öñçé éẋţŕá ûšáĝé ĥáš ŕööɱ áĝáîñ öŕ ţĥé þļáñ ŕéšéţš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Saved, not sent yet: this task's model needs extra usage on your ‬${provider}‮ plan, and it is used up. It goes to ‬${who}‮ on its own once extra usage has room again or the plan resets.‬`;
+    }
+    return `Saved, not sent yet: this task's model needs extra usage on your ${provider} plan, and it is used up. It goes to ${who} on its own once extra usage has room again or the plan resets.`;
+  }
   function cardThreadWaitReworkAuthor(input2) {
     const who = input2.who;
     switch (currentLanguage()) {
@@ -41340,6 +41369,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮merges on its own‬`;
     }
     return `merges on its own`;
+  }
+  function feedModelCreditsRanOut() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحتاج هذا النموذج إلى استخدام إضافي، وقد نفد - يستمر العمل عندما يتوفر الاستخدام الإضافي من جديد أو تتجدد الباقة`;
+      case "de":
+        return `dieses Modell braucht zusätzliche Nutzung, und die ist aufgebraucht - es geht weiter, sobald die zusätzliche Nutzung wieder Raum hat oder der Tarif zurückgesetzt wird`;
+      case "es":
+        return `este modelo necesita uso adicional, y está agotado - sigue en cuanto el uso adicional vuelva a tener margen o el plan se restablezca`;
+      case "fr":
+        return `ce modèle a besoin d’utilisation supplémentaire, et elle est épuisée - le travail reprend dès que l’utilisation supplémentaire a de nouveau de la marge ou que le forfait se réinitialise`;
+      case "ja":
+        return `このモデルには追加使用量が必要ですが、使い切っています - 追加使用量に余裕が戻るか、プランがリセットされると再開します`;
+      case "ko":
+        return `이 모델에는 추가 사용량이 필요한데 모두 썼어요 - 추가 사용량에 여유가 다시 생기거나 요금제가 초기화되면 다시 진행돼요`;
+      case "pt-BR":
+        return `este modelo precisa de uso extra, e ele acabou - continua assim que o uso extra tiver espaço de novo ou o plano for renovado`;
+      case "zh-Hans":
+        return `这个模型需要额外用量，而它已用完 - 额外用量重新有余量或套餐重置后会继续`;
+      case "zh-Hant":
+        return `這個模型需要額外用量，而它已用完 - 額外用量重新有餘裕或方案重置後會繼續`;
+      case "en-XA":
+        return `[ţĥîš ɱöðéļ ñééðš éẋţŕá ûšáĝé, áñð îţ îš ûšéð ûþ - îţ ĝöéš öñ öñçé éẋţŕá ûšáĝé ĥáš ŕööɱ áĝáîñ öŕ ţĥé þļáñ ŕéšéţš ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮this model needs extra usage, and it is used up - it goes on once extra usage has room again or the plan resets‬`;
+    }
+    return `this model needs extra usage, and it is used up - it goes on once extra usage has room again or the plan resets`;
   }
   function feedMoved(input2) {
     const key = input2.key;
@@ -120574,6 +120630,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     cardThreadSettingsCount,
     cardThreadSettingsNote,
     cardThreadSettingsSent,
+    cardThreadWaitModelCredits,
     cardThreadWaitReworkAuthor,
     cardThreadWaitReworkChecks,
     cardThreadWhoCaptain,
@@ -121130,6 +121187,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     feedFirstMateSet,
     feedMerged,
     feedMergesOnItsOwn,
+    feedModelCreditsRanOut,
     feedMoved,
     feedMovedOnTier,
     feedNoChecksEnded,
@@ -124419,6 +124477,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "cardThreadSettingsCount": ["count"],
     "cardThreadSettingsNote": [],
     "cardThreadSettingsSent": ["time"],
+    "cardThreadWaitModelCredits": ["provider", "who"],
     "cardThreadWaitReworkAuthor": ["who"],
     "cardThreadWaitReworkChecks": [],
     "cardThreadWhoCaptain": [],
@@ -124975,6 +125034,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "feedFirstMateSet": ["text"],
     "feedMerged": [],
     "feedMergesOnItsOwn": [],
+    "feedModelCreditsRanOut": [],
     "feedMoved": ["key"],
     "feedMovedOnTier": ["key", "tier"],
     "feedNoChecksEnded": ["change", "check", "name"],
@@ -138320,6 +138380,8 @@ ${FRAME_KEYBOARD_SCRIPT}
     class: _enum(CUT_OFF_CLASSES),
     provider: string(),
     resetsAt: number().optional(),
+    /** The model held for usage credits while the plan has room (`docs/quota.md`, "A hold on one model"). */
+    model: string().min(1).optional(),
     /**
      * Where the account is, for a task on a computer that runs work, which
      * runs on that computer's own sign-in ("on Mac mini", "as Builder");

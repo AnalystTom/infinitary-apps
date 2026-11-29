@@ -211,14 +211,15 @@ export class CrewFacts {
     const cause = this.core.moves.modelWaitCause(taskId);
     if (cause) return { kind: "model", cause };
     const accountId = this.core.tasks.get(taskId)?.accountId ?? record?.accountId;
-    if (
-      this.core.ladder.cutOffHolds({
-        id: taskId,
-        accountId: accountId ?? null,
-        deviceId: record?.deviceId ?? null,
-      })
-    )
-      return { kind: "account" };
+    const held = this.core.ladder.heldBy({
+      id: taskId,
+      accountId: accountId ?? null,
+      deviceId: record?.deviceId ?? null,
+    });
+    if (held)
+      return held.cutOff.model
+        ? { kind: "account", model: held.cutOff.model }
+        : { kind: "account" };
     // This computer's update, or the update of the computer the task runs on.
     if (this.core.updates.heldForUpdate(taskId)) return { kind: "update" };
     if (this.core.updates.waitsForUpdateThere(taskId)) return { kind: "update" };

@@ -673,8 +673,8 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       expect(backWakes(ops)).toHaveLength(1);
     });
 
-    // Review of the model hold, the captain's choice: crewmates on a model held
-    // for usage credits wait like the first mate, and go on when it ends.
+    // Crewmates on a model held for usage credits wait like the first mate,
+    // and go on when it ends.
     it("a credits-only model's refusal holds only the crewmates on that model, and credits in a reading wake them", async () => {
       const login = claudeLogin();
       const harness = await stopped(login.extras, claudeCrewmate());
@@ -697,6 +697,19 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       const prompts = crewmate.promptCalls.length;
       clock.now += minutes(1);
       expect(await supervisor.steer.steerCrewmate(taskId, "and the tests")).toBe("recorded-held");
+      // What the first mate's steer answer and the card's waiting line read:
+      // the held model, never the plan running out.
+      expect(supervisor.facts.laneHold(taskId)).toEqual({ kind: "account", model });
+      const record = harness.tasks.get(taskId);
+      expect(record && supervisor.postures.workPosture(record)).toMatchObject({
+        state: "paused",
+        reason: "access",
+        hold: { class: "no_headroom", provider: "Claude", model },
+      });
+      const failed = harness.tasks.timeline(taskId).find((event) => event.kind === "failed");
+      expect(typedFailureOf(failed?.data)).toEqual({
+        cutOff: { class: "no_headroom", resetsAt, model },
+      });
       await tenTicksUntil(supervisor, resetsAt - 1);
       expect(crewmate.promptCalls).toHaveLength(prompts);
       expect(ops.filter((line) => line.includes("needs usage credits"))).toEqual([

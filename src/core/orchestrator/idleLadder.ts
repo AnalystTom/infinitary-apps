@@ -1005,10 +1005,11 @@ export class IdleLadder {
     return this.heldBy(record) !== undefined;
   }
 
-  heldBy(
-    record: TaskAccount,
-  ):
-    | { account: string; cutOff: { class: CutOffClass; since: number; resetsAt?: number } }
+  heldBy(record: TaskAccount):
+    | {
+        account: string;
+        cutOff: { class: CutOffClass; since: number; resetsAt?: number; model?: string };
+      }
     | undefined {
     const account = this.servingAccount(record);
     if (!account) return undefined;
@@ -1018,7 +1019,10 @@ export class IdleLadder {
     const model = record.deviceId ? undefined : this.modelOf(record.id);
     const held = model ? this.host.serveability?.modelHeld?.(account, model) : undefined;
     return held
-      ? { account, cutOff: { class: "no_headroom", since: held.since, resetsAt: held.resetsAt } }
+      ? {
+          account,
+          cutOff: { class: "no_headroom", since: held.since, resetsAt: held.resetsAt, model },
+        }
       : undefined;
   }
 
@@ -1174,17 +1178,18 @@ export class IdleLadder {
   }
 
   /**
-   * The newest cut-off the Firstmate heard about on each account, read back
-   * from the names its wakes went out once under.
+   * The newest hold the Firstmate heard about under each hold key (an
+   * account id, or a `modelHoldKey`), read back from the names its wakes
+   * went out once under.
    */
   private cutOffsHeard(): Map<string, number> {
     const heard = new Map<string, number>();
     for (const name of this.host.inbox.wokenNames(ACCOUNT_WAKE_REF, CUT_OFF_ONCE_PREFIX)) {
       const split = name.lastIndexOf(":");
-      const accountId = name.slice(CUT_OFF_ONCE_PREFIX.length, split);
+      const holdKey = name.slice(CUT_OFF_ONCE_PREFIX.length, split);
       const since = Number(name.slice(split + 1));
-      if (!accountId || !Number.isFinite(since)) continue;
-      heard.set(accountId, Math.max(heard.get(accountId) ?? since, since));
+      if (!holdKey || !Number.isFinite(since)) continue;
+      heard.set(holdKey, Math.max(heard.get(holdKey) ?? since, since));
     }
     return heard;
   }

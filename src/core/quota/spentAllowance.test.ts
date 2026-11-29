@@ -205,8 +205,8 @@ describe("recordCutOff", () => {
     ]);
   });
 
-  // Review finding: the refused model's own weekly at 0% held the whole
-  // account, though the goal counts only the plan's own windows.
+  // The plan's own windows are the account-wide ones: a refused model's own
+  // weekly at 0% is not the plan running out.
   it("holds only the model when just that model's own weekly is spent", () => {
     const body = JSON.parse(
       readFileSync(

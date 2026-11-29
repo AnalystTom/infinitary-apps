@@ -193,12 +193,14 @@ export class CrewFacts {
         limitUsd: cost.limitUsd,
         cardId: costCardId(cost.taskId),
       };
-    // A move to another computer starts no new turn until it has moved, its
-    // new conversation opened there and its dependencies installed
-    // (`restartFrom`, `preparing`, `reopenMovedTask`).
+    // A move to another computer starts no new turn from the moment its
+    // work starts crossing until it has moved, its new conversation opened
+    // there and its dependencies installed (`restartFrom`, `preparing`,
+    // `reopenMovedTask`). A move still waiting for a safe pause holds
+    // nothing: what it waits for, such as the task's own review, may need
+    // the crewmate's next turn (INF-7437).
     const move = record?.shape?.computer_move;
     if (
-      move?.phase === "waiting" ||
       move?.phase === "moving" ||
       move?.restartFrom !== undefined ||
       move?.preparing === true ||

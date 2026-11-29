@@ -2705,6 +2705,8 @@
 "recordMoreComputerChoice" = "la elección de computadora";
 "recordMoreDelivery" = "entrega";
 "recordMoreValidation" = "validación en vivo";
+"recordMoveKeepsWorking" = "Hasta entonces sigue trabajando.";
+"recordMoveMessagesWait" = "Los mensajes para ella esperan hasta que se haya trasladado.";
 "recordOpenKeptEvidence" = "Abrir la evidencia guardada";
 "recordPartsLast" = "Esperando su última parte";
 "recordPartsLastBacklog" = "Su última parte espera que presiones Iniciar";

@@ -26,6 +26,7 @@ import {
   reboot,
   setup,
   tick,
+  typedReview,
 } from "../../../tests/helpers/crewHarness";
 import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -239,6 +240,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       install?: () => Promise<DependencyInstall>;
       retire?: () => Promise<void>;
       browser?: { current: TaskBrowserFact | undefined; withCaptain?: boolean };
+      crewmates?: FakeCrewmate[];
     } = {},
   ) {
     const crewmate = fakeCrewmate();
@@ -368,6 +370,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     const h0 = setup(crewmate, {
       realWorkspace: true,
       machines,
+      ...(options.crewmates ? { crewmates: options.crewmates } : {}),
       ...(browser
         ? {
             browsers: {
@@ -433,7 +436,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     return { ...h, taskId, cwd };
   }
 
-  it("waits for the turn to end, starts no new turn meanwhile, and carries the work to the Mac mini", async () => {
+  it("waits for the turn to end, keeps working here while it waits, and carries the work to the Mac mini", async () => {
     const h = await startedHere();
     const asked = await h.supervisor.moves.requestComputerMove(
       h.taskId,
@@ -451,7 +454,9 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       },
     });
     // The Mac mini goes out of reach: the turn ends on its own, and the
-    // task does not move, nor start a new turn, until it is back.
+    // task does not move until it is back. A waiting move holds no turn
+    // (INF-7437): a steer meanwhile starts its next turn here, and the move
+    // then waits for that turn too.
     h.reach.mini = false;
     h.crewmate.finishPrompt();
     await vi.waitFor(
@@ -459,26 +464,29 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       REAL_GIT_WAIT,
     );
     expect(await h.supervisor.steer.steerCrewmate(h.taskId, "Check the header too.")).toBe(
-      "recorded-held",
+      "mid-turn",
     );
+    await vi.waitFor(() => expect(h.crewmate.promptCalls).toHaveLength(2), REAL_GIT_WAIT);
+    expect(h.crewmate.promptCalls[1]).toContain("Check the header too.");
     await h.supervisor.watch.sweepGates(Date.now());
     expect(h.supervisor.moves.computerMoveFacts(h.tasks.get(h.taskId) as TaskRecord)).toEqual({
       computerMove: {
         from: HERE.this,
         to: "Kun's Mac mini",
         state: "waiting",
-        waitingFor: ["Kun's Mac mini is in reach"],
+        waitingFor: ["its crewmate's current turn ends", "Kun's Mac mini is in reach"],
       },
     });
-    expect(h.moveIn).not.toHaveBeenCalled();
     h.reach.mini = true;
     await h.supervisor.watch.sweepGates(Date.now());
+    expect(h.moveIn).not.toHaveBeenCalled();
+    h.crewmate.finishPrompt();
 
     await vi.waitFor(() => {
       expect(h.tasks.get(h.taskId)?.deviceId).toBe(MINI);
       expect(h.tasks.get(h.taskId)?.shape?.computer_move).toBeUndefined();
     }, REAL_GIT_WAIT);
-    expect(h.crewmate.promptCalls).toHaveLength(1);
+    expect(h.crewmate.promptCalls).toHaveLength(2);
     const work = join(h.there, "work");
     expect(await git(work, ["log", "-1", "--format=%s"])).toBe("fix: meter unit");
     expect(await git(work, ["diff", "--cached", "--name-only"])).toBe("staged.ts");
@@ -495,9 +503,12 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     expect(h.opened[0]).toMatchObject({ machine: MINI });
     // Never the conversation it left here.
     expect(JSON.stringify(h.opened[0])).not.toContain("s1.jsonl");
+    expect(await h.supervisor.steer.steerCrewmate(h.taskId, "Check the footer too.")).toBe(
+      "mid-turn",
+    );
     await vi.waitFor(() => expect(h.boot.promptCalls).toHaveLength(1), REAL_GIT_WAIT);
     expect(h.boot.promptCalls[0]).toContain("your task moved to Kun's Mac mini");
-    expect(h.boot.promptCalls[0]).toContain("Check the header too.");
+    expect(h.boot.promptCalls[0]).toContain("Check the footer too.");
     const notes = h.tasks.timeline(h.taskId).map((event) => event.text);
     expect(notes).toContain(
       `the captain moved it from ${HERE.this} to Kun's Mac mini; it keeps its key, branch, working copy and files`,
@@ -1076,6 +1087,92 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       REAL_GIT_WAIT,
     );
     expect(h.retireMoved).toHaveBeenCalledTimes(1);
+    await h.supervisor.disposeAll();
+  });
+
+  it("hands the builder its review's findings and steers while the move waits for that review, then moves once it passes", async () => {
+    // INF-7437: a move that waits for the task's review never holds what
+    // the builder needs to finish it; only the work crossing holds turns.
+    const reviewer = fakeCrewmate();
+    const h = await startedHere({ crewmates: [reviewer] });
+    const endBuilderTurn = async (text: string) => {
+      h.crewmate.emit({ type: "assistant_delta", taskId: h.taskId, text });
+      h.crewmate.emit({ type: "turn_end", taskId: h.taskId });
+      h.crewmate.finishPrompt();
+      await vi.waitFor(
+        () => expect(h.supervisor.sessions.conversationBusy(h.taskId)).toBe(false),
+        REAL_GIT_WAIT,
+      );
+    };
+    await endBuilderTurn("Intent: fix the unit. What changed: meter.ts. Risk: low.");
+    const { taskId: reviewId } = await h.supervisor.intake.commission({
+      title: "Review",
+      intent: intentOf("Fix the meter's unit."),
+      shape: { review_of: h.taskId },
+    });
+    await vi.waitFor(() => expect(reviewer.promptCalls).toHaveLength(1), REAL_GIT_WAIT);
+    expect((await h.supervisor.moves.requestComputerMove(h.taskId, MINI, "captain")).ok).toBe(true);
+    await h.supervisor.watch.sweepGates(Date.now());
+    expect(h.supervisor.moves.computerMoveFacts(h.tasks.get(h.taskId) as TaskRecord)).toEqual({
+      computerMove: {
+        from: HERE.this,
+        to: "Kun's Mac mini",
+        state: "waiting",
+        waitingFor: ["its independent review finishes"],
+      },
+    });
+
+    // The review finds a fix to make: the host hands it to the builder here.
+    await h.specs[1]!.onReport!("The unit is wrong.", undefined, {
+      validation: typedReview(h.tasks, reviewId, {
+        code: "findings",
+        findings: [
+          {
+            id: "F1",
+            severity: "error",
+            file: "meter.ts",
+            line: 1,
+            text: "the unit reads mWh",
+            action: "auto-fix",
+          },
+        ],
+        risk: { level: "low", why: "one line." },
+      }),
+    });
+    reviewer.emit({ type: "assistant_delta", taskId: reviewId, text: "The unit is wrong." });
+    reviewer.emit({ type: "turn_end", taskId: reviewId });
+    reviewer.finishPrompt();
+    await vi.waitFor(() => expect(h.crewmate.promptCalls).toHaveLength(2), REAL_GIT_WAIT);
+    expect(h.crewmate.promptCalls[1]).toContain("the unit reads mWh");
+    expect(await h.supervisor.steer.steerCrewmate(h.taskId, "Address the review's findings.")).toBe(
+      "mid-turn",
+    );
+    expect(
+      vi
+        .mocked(h.crewmate.steer)
+        .mock.calls.map(([text]) => text)
+        .join("\n"),
+    ).toContain("Address the review's findings.");
+    await endBuilderTurn("Intent: fix the unit. What changed: meter.ts. Risk: low.");
+    await h.supervisor.watch.sweepGates(Date.now());
+    expect(h.moveIn).not.toHaveBeenCalled();
+    expect(h.tasks.get(h.taskId)?.deviceId).toBeNull();
+
+    // The review closes as a pass closes it (`Reviews`): the idle builder
+    // moves at once, never behind a new turn.
+    await h.supervisor.settling.closing.closeTask(reviewId, {
+      status: "done",
+      reason: "finished",
+      actor: "host",
+      text: "review passed - Fix the meter",
+      feed: false,
+    });
+    await h.supervisor.watch.sweepGates(Date.now());
+    await vi.waitFor(() => {
+      expect(h.tasks.get(h.taskId)?.deviceId).toBe(MINI);
+      expect(h.tasks.get(h.taskId)?.shape?.computer_move).toBeUndefined();
+    }, REAL_GIT_WAIT);
+    expect(h.crewmate.promptCalls).toHaveLength(2);
     await h.supervisor.disposeAll();
   });
 

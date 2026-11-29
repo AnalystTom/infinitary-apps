@@ -2834,6 +2834,8 @@ public enum PhoneMessages {
     public static func `recordMoreDelivery`() -> String { PhoneWords.format("recordMoreDelivery", []) }
     public static func `recordMoreKnowledge`(`count`: Int) -> String { PhoneWords.format("recordMoreKnowledge", [`count`]) }
     public static func `recordMoreValidation`() -> String { PhoneWords.format("recordMoreValidation", []) }
+    public static func `recordMoveKeepsWorking`() -> String { PhoneWords.format("recordMoveKeepsWorking", []) }
+    public static func `recordMoveMessagesWait`() -> String { PhoneWords.format("recordMoveMessagesWait", []) }
     public static func `recordOpenKeptEvidence`() -> String { PhoneWords.format("recordOpenKeptEvidence", []) }
     public static func `recordPartsClosedFold`(`count`: Int) -> String { PhoneWords.format("recordPartsClosedFold", [`count`]) }
     public static func `recordPartsCountBacklog`(`count`: Int) -> String { PhoneWords.format("recordPartsCountBacklog", [`count`]) }
@@ -7930,6 +7932,8 @@ extension PhoneWords {
         "recordMoreDelivery": [],
         "recordMoreKnowledge": ["count"],
         "recordMoreValidation": [],
+        "recordMoveKeepsWorking": [],
+        "recordMoveMessagesWait": [],
         "recordOpenKeptEvidence": [],
         "recordPartsClosedFold": ["count"],
         "recordPartsCountBacklog": ["count"],

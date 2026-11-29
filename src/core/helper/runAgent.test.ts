@@ -542,6 +542,9 @@ describe("a Mac agent launchd took and did not start", () => {
     const { context, asked, job } = heldLaunchd("never");
     expect(await startRunAgent(context)).toBe("never-ran");
     expect(asked.filter((args) => args[0] === "kickstart")).toEqual([["kickstart", job]]);
+    // INF-7402's fallback: the held job is let go, so a start launchd gives it later never runs
+    // beside the window's own first mate.
+    expect(asked.at(-1)).toEqual(["bootout", job]);
   });
 
   it("starts an ended job directly for the window, and says when launchd runs nothing", async () => {

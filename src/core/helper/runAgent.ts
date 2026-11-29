@@ -245,7 +245,11 @@ export async function startRunAgent(context: RunAgentContext): Promise<InBackgro
     const file = atLogin ? loginAgentFile(context) : sessionAgentFile(context);
     writeMacAgent(context, file);
     // A run that ended stays loaded: launchd reads the file again only once it is let go.
-    return loadAgent(context.launchctl, context.uid, { label: context.label, file });
+    const loaded = await loadAgent(context.launchctl, context.uid, { label: context.label, file });
+    // The window runs the first mate itself next, so a held job is let go: a start launchd gave it
+    // later would be refused the folder's lock, and KeepAlive would retry and raise the window.
+    if (loaded === "never-ran") await stopRunAgent(context, { forget: false });
+    return loaded;
   }
   const readiness = await linuxStartup(context.systemctl, context.uid, context.runtime);
   if (readiness !== "available") return readiness;

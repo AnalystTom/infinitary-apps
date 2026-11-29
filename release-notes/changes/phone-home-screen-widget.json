@@ -9,7 +9,7 @@
       "picture": {
         "dark": "phone-home-screen-widget-dark.webp",
         "light": "phone-home-screen-widget-light.webp",
-        "alt": "Infinitary's medium widget on an iPhone Home Screen, counting four tasks waiting on you, naming the newest two decisions and counting the tasks working"
+        "alt": "Infinitary's medium widget on an iPhone Home Screen, counting one task waiting on you, naming its two newest decisions with two more cards beyond them, and counting two tasks working"
       },
       "docsSite": [
         "iphone-and-ipad"

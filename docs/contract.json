@@ -64683,7 +64683,7 @@
     },
     "inf:projects:rename": {
       "effect": "change",
-      "reach": "home",
+      "reach": "views",
       "request": {
         "type": "array",
         "prefixItems": [
@@ -64722,7 +64722,7 @@
     },
     "inf:projects:tags": {
       "effect": "change",
-      "reach": "home",
+      "reach": "views",
       "request": {
         "type": "array",
         "prefixItems": [

@@ -172,6 +172,8 @@ export type TaskMovesHost = {
   /** A model by its Settings name. */
   modelName(model: { provider: string; id: string }): string;
   beingUpdated(deviceId: string): boolean;
+  /** Something holds the task's lane now (`CrewFacts.laneHeld`), so it takes no new turn. */
+  laneHeld(taskId: string): boolean;
   clearSignInCard(taskId: string): void;
   /** The app is quitting: no move starts now. */
   disposed(): boolean;
@@ -237,6 +239,7 @@ export class TaskMoves {
       beingUpdated: (id) => host.beingUpdated(id),
       waitsOnAwaySource: (record) => this.waitsOnAwaySource(record),
       isCrossing: (id) => this.computerMoving.has(id),
+      laneHeld: (id) => host.laneHeld(id),
     });
   }
 

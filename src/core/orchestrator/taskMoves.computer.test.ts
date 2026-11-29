@@ -325,9 +325,12 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       options.install ?? (async (): Promise<DependencyInstall> => ({ outcome: "skipped" })),
     );
     const reach: Record<string, boolean> = { mini: true, air: true };
+    /** When the Mac mini came back and began catching up, while it has not yet. */
+    const catchingUp: { mini?: number } = {};
     const machines = {
       computers: () => [MINI, AIR],
       ready: (id: string) => (id === AIR ? reach.air : reach.mini),
+      catchingUpSince: (id: string) => (id === MINI ? catchingUp.mini : undefined),
       takesMoves: () => true,
       nameOf: (id: string) => NAMES[id],
       placeOf: (id: string) => ({ label: NAMES[id], where: `on ${NAMES[id]}` }),
@@ -413,6 +416,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       there,
       thereOf,
       reach,
+      catchingUp,
       taskId: "",
       /** The branch its start named, which every move keeps. */
       branch: "",
@@ -789,6 +793,28 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     }, REAL_GIT_WAIT);
     expect(await git(join(h.thereOf(AIR), "work"), ["rev-parse", "HEAD"])).toBe(h.held);
     expect(h.moveOut).not.toHaveBeenCalled();
+    await h.supervisor.disposeAll();
+  });
+
+  it("says nothing of messages reaching a task whose computer is back but still catching up", async () => {
+    // INF-7437 review F5: the lane is held while the computer it leaves
+    // catches up, so the footer never says it keeps working then.
+    const h = await onMiniWithWorkThere();
+    const record = () => h.tasks.get(h.taskId) as TaskRecord;
+    expect(await h.supervisor.steer.steerCrewmate(h.taskId, "Check the header too.")).toBe(
+      "mid-turn",
+    );
+    await vi.waitFor(() => expect(h.boot.promptCalls).toHaveLength(1), REAL_GIT_WAIT);
+    expect((await h.supervisor.moves.requestComputerMove(h.taskId, AIR, "captain")).ok).toBe(true);
+    expect(h.supervisor.moves.computerMoveFacts(record()).computerMove?.messages).toBe("reach");
+    h.reach.mini = false;
+    h.catchingUp.mini = Date.now();
+    const view = h.supervisor.moves.computerMoveFacts(record()).computerMove;
+    if (!view) throw new Error("The move has no view while the Mac mini catches up.");
+    expect(view.messages).toBeUndefined();
+    expect(computerMoveLine(view)).toBe(
+      "Moves to Kun's MacBook Air once its crewmate's current turn ends and Kun's Mac mini is in reach.",
+    );
     await h.supervisor.disposeAll();
   });
 

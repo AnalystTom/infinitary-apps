@@ -45,6 +45,7 @@ type EligibilityHost = {
   beingUpdated(deviceId: string): boolean;
   waitsOnAwaySource(record: TaskRecord): boolean;
   isCrossing(taskId: string): boolean;
+  laneHeld(taskId: string): boolean;
 };
 
 export class ComputerMoveEligibility {
@@ -109,12 +110,14 @@ export class ComputerMoveEligibility {
   /**
    * What happens to messages to a task while it moves, for its footer:
    * they wait while the move holds its lane, and reach it while a move
-   * waits on a computer in reach. A move off a computer out of reach says
-   * neither, since that computer's own hold keeps them.
+   * waits and nothing else holds the lane. Another hold - the computer it
+   * leaves out of reach, being updated or catching up, a cost limit, a
+   * spent allowance or a model wait - says neither, as that hold's own
+   * words say why it waits.
    */
   private messagesFact(taskId: string, move: ComputerMove): Pick<ComputerMoveView, "messages"> {
     if (moveHoldsLane(move, this.host.isCrossing(taskId))) return { messages: "wait" };
-    if (move.phase === "waiting" && !this.isAway(move.from, taskId)) return { messages: "reach" };
+    if (move.phase === "waiting" && !this.host.laneHeld(taskId)) return { messages: "reach" };
     return {};
   }
 

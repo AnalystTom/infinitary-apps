@@ -1,5 +1,5 @@
 ---
-source: 3f491590cda03907
+source: ff2dbb137cd53d58
 title: Karten und Entscheidungen
 description: Wie dein erster Offizier und deine Crew dir Antworten und Entscheidungen als Karten bringen und wie du sie beantwortest.
 ---
@@ -158,7 +158,7 @@ Manchmal braucht eine Änderung nach dem Zusammenführen etwas, das nur du tun k
 Die Karte zum Zusammenführen listet es dann ganz oben auf, unter „Nach dem Zusammenführen musst du …“, mit dem, was passiert, wenn du wartest.
 Auch ein Plan kann so einen Schritt brauchen, etwa einen Kauf oder eine Anfrage in deinem Namen.
 Seine Karte listet ihn ganz oben auf, unter „Schritte, die nur du erledigen kannst“, und sobald du den Plan genehmigst, warten die Teile, die den Schritt brauchen, auf ihn.
-Ein Plan in Teilen endet mit „Wann jeder Teil startet“, das jeden Teil und seinen Start auflistet, etwa sobald du den Plan freigibst oder sobald ein früherer Teil zusammengeführt ist.
+Darunter zeigt ein Plan in Teilen „Wann jeder Teil und Schritt startet“: wann jeder Teil startet, etwa sobald du den Plan freigibst oder sobald ein früherer Teil zusammengeführt ist, und wann dich die Karte jedes Schritts fragt.
 Die Karte eines Schritts kommt erst, wenn die Crew die Arbeit erledigt hat, die der Schritt braucht.
 
 Nachdem du die Änderung zusammengeführt oder den Plan genehmigt hast, kommt jedes davon als eigene Karte zurück.

@@ -53160,6 +53160,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Starts after all of these:`;
   }
+  function planPartStartsAfterAllButOne() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يبدأ بعد اكتمال كل ما يلي، وبعد دمج كل ما وُوفق على دمجه عدا واحدًا:`;
+      case "de":
+        return `Startet, sobald all das erledigt ist und alle zum Zusammenführen freigegebenen bis auf einen zusammengeführt sind:`;
+      case "es":
+        return `Empieza cuando ocurra todo esto y se hayan fusionado todas las aprobadas para fusionar menos una:`;
+      case "fr":
+        return `Démarre quand tout ceci est fait et que toutes celles approuvées pour la fusion sauf une sont fusionnées :`;
+      case "ja":
+        return `次のすべてが済み、マージが承認されたもののうち 1 つを除いてマージされると開始します：`;
+      case "ko":
+        return `다음이 모두 끝나고, 병합이 승인된 것 중 하나를 빼고 모두 병합되면 시작해요:`;
+      case "pt-BR":
+        return `Começa quando tudo isto acontecer e todas as aprovadas para mesclagem, menos uma, forem mescladas:`;
+      case "zh-Hans":
+        return `以下全部完成，且获准合并的项除一项外都已合并后开始：`;
+      case "zh-Hant":
+        return `以下全部完成，且獲准合併的項目除一項外都已合併後開始：`;
+      case "en-XA":
+        return `[Šţáŕţš áƒţéŕ áļļ öƒ ţĥéšé, öñçé áļļ ƀûţ öñé öƒ ţĥöšé áþþŕöṽéð ţö ɱéŕĝé ĥáṽé ɱéŕĝéð: ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Starts after all of these, once all but one of those approved to merge have merged:‬`;
+    }
+    return `Starts after all of these, once all but one of those approved to merge have merged:`;
+  }
   function planPartStartsAtApproval() {
     switch (currentLanguage()) {
       case "ar":
@@ -53190,29 +53217,111 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function planPartsLead() {
     switch (currentLanguage()) {
       case "ar":
-        return `متى يبدأ كل جزء`;
+        return `متى يبدأ كل جزء وكل خطوة`;
       case "de":
-        return `Wann jeder Teil startet`;
+        return `Wann jeder Teil und Schritt startet`;
       case "es":
-        return `Cuándo empieza cada parte`;
+        return `Cuándo empieza cada parte y cada paso`;
       case "fr":
-        return `Quand chaque partie démarre`;
+        return `Quand chaque partie et chaque étape démarre`;
       case "ja":
-        return `各パートの開始タイミング`;
+        return `各パートとステップの開始タイミング`;
       case "ko":
-        return `각 부분이 시작되는 때`;
+        return `각 부분과 단계가 시작되는 때`;
       case "pt-BR":
-        return `Quando cada parte começa`;
+        return `Quando cada parte e etapa começa`;
       case "zh-Hans":
-        return `各部分何时开始`;
+        return `各部分和步骤何时开始`;
       case "zh-Hant":
-        return `各部分何時開始`;
+        return `各部分和步驟何時開始`;
       case "en-XA":
-        return `[Ŵĥéñ éáçĥ þáŕţ šţáŕţš ~~~~~~~]`;
+        return `[Ŵĥéñ éáçĥ þáŕţ áñð šţéþ šţáŕţš ~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮When each part starts‬`;
+        return `‮When each part and step starts‬`;
     }
-    return `When each part starts`;
+    return `When each part and step starts`;
+  }
+  function planStepAsksAfter(input2) {
+    const need = input2.need;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يسألك بعد ${need}`;
+      case "de":
+        return `Fragt dich, sobald ${need}`;
+      case "es":
+        return `Te pregunta cuando ${need}`;
+      case "fr":
+        return `Vous sollicite quand ${need}`;
+      case "ja":
+        return `${need}と確認します`;
+      case "ko":
+        return `${need} 물어봐요`;
+      case "pt-BR":
+        return `Pergunta a você quando ${need}`;
+      case "zh-Hans":
+        return `等${need}后来问你`;
+      case "zh-Hant":
+        return `等${need}後來問你`;
+      case "en-XA":
+        return `[Åšķš ýöû áƒţéŕ ${need} ~~~~~]`;
+      case "ar-XB":
+        return `‮Asks you after ‬${need}`;
+    }
+    return `Asks you after ${need}`;
+  }
+  function planStepAsksAfterAll() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يسألك بعد اكتمال كل ما يلي:`;
+      case "de":
+        return `Fragt dich, sobald all das erledigt ist:`;
+      case "es":
+        return `Te pregunta cuando ocurra todo esto:`;
+      case "fr":
+        return `Vous sollicite quand tout ceci est fait :`;
+      case "ja":
+        return `次のすべてが済むと確認します：`;
+      case "ko":
+        return `다음이 모두 끝나면 물어봐요:`;
+      case "pt-BR":
+        return `Pergunta a você quando tudo isto acontecer:`;
+      case "zh-Hans":
+        return `以下全部完成后来问你：`;
+      case "zh-Hant":
+        return `以下全部完成後來問你：`;
+      case "en-XA":
+        return `[Åšķš ýöû áƒţéŕ áļļ öƒ ţĥéšé: ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Asks you after all of these:‬`;
+    }
+    return `Asks you after all of these:`;
+  }
+  function planStepAsksAtApproval() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يسألك عندما توافق على هذه الخطة`;
+      case "de":
+        return `Fragt dich, sobald du diesen Plan freigibst`;
+      case "es":
+        return `Te pregunta cuando apruebes este plan`;
+      case "fr":
+        return `Vous sollicite quand vous approuvez ce plan`;
+      case "ja":
+        return `この計画を承認すると確認します`;
+      case "ko":
+        return `이 계획을 승인하면 물어봐요`;
+      case "pt-BR":
+        return `Pergunta a você quando você aprovar este plano`;
+      case "zh-Hans":
+        return `你批准这个计划后来问你`;
+      case "zh-Hant":
+        return `你核准這個計畫後來問你`;
+      case "en-XA":
+        return `[Åšķš ýöû ŵĥéñ ýöû áþþŕöṽé ţĥîš þļáñ ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Asks you when you approve this plan‬`;
+    }
+    return `Asks you when you approve this plan`;
   }
   function policyAsksFirst() {
     switch (currentLanguage()) {
@@ -123631,8 +123740,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     planPartPlansFirst,
     planPartStartsAfter,
     planPartStartsAfterAll,
+    planPartStartsAfterAllButOne,
     planPartStartsAtApproval,
     planPartsLead,
+    planStepAsksAfter,
+    planStepAsksAfterAll,
+    planStepAsksAtApproval,
     policyAsksFirst,
     policyCareBound,
     policyHelper,
@@ -127559,8 +127672,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "planPartPlansFirst": [],
     "planPartStartsAfter": ["need"],
     "planPartStartsAfterAll": [],
+    "planPartStartsAfterAllButOne": [],
     "planPartStartsAtApproval": [],
     "planPartsLead": [],
+    "planStepAsksAfter": ["need"],
+    "planStepAsksAfterAll": [],
+    "planStepAsksAtApproval": [],
     "policyAsksFirst": [],
     "policyCareBound": [],
     "policyHelper": [],
@@ -140716,12 +140833,12 @@ a:hover {
   .inf-followup-word { color: var(--fg-3); white-space: nowrap; }
   .inf-followup[data-followup="hold"] .inf-followup-word { color: var(--warn); }
   /* When each part of a plan starts, drawn by the host at the end of a plan card (planPartsStrip). */
-  .inf-plan-parts { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-m); }
+  .inf-plan-parts { margin: var(--space-3) 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-m); }
   .inf-plan-parts-k { font-size: var(--text-xs); color: var(--fg-3); letter-spacing: var(--tracking-label); text-transform: uppercase; margin-bottom: var(--space-1); }
   .inf-plan-parts ol { list-style: none; margin: 0; padding: 0; }
   .inf-plan-parts ol > li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-2); align-items: baseline; }
   .inf-plan-parts ol > li + li { margin-top: var(--space-2); }
-  .inf-plan-part-n { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--fg-3); }
+  .inf-plan-part-n { min-width: 2ch; text-align: end; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--fg-3); }
   .inf-plan-parts strong { color: var(--fg-1); font-weight: 500; }
   .inf-plan-parts p { margin: 0; font-size: var(--text-sm); color: var(--fg-2); }
   .inf-plan-parts ul { margin: 0; padding-left: var(--space-4); font-size: var(--text-sm); color: var(--fg-2); }

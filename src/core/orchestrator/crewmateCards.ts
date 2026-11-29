@@ -901,7 +901,6 @@ export class CrewmateCards {
     // What the click sends, drawn by the host from its own record after the
     // lint (FI3-1571): the author words why, never the call itself.
     const strip =
-      planPartsStrip(this.options, task.id, input) +
       (this.requestStrip(task.id, shown.actions) ?? "") +
       (input.validationDecision
         ? this.validationRequestStrip(
@@ -931,7 +930,12 @@ export class CrewmateCards {
     };
     const seen = ownMerge ? seenBefore(record?.delivery, offered) : undefined;
     const summary = seen ? sinceSeenSection(sinceSeen, seen) : "";
-    const card = strip || summary ? { ...shown, body: `${summary}${shown.body}${strip}` } : shown;
+    // When each part and step starts sits first, under the plan's steps lead.
+    const parts = planPartsStrip(this.options, task.id, input);
+    const card =
+      strip || summary || parts
+        ? { ...shown, body: `${summary}${parts}${shown.body}${strip}` }
+        : shown;
     // The merge card of a task that merges on its own is the app's own
     // merge (INF-2744): the app approves it as it goes up (`mergeFromCard`).
     // Its crewmate's asks-first declaration, or a hold, leaves it to the

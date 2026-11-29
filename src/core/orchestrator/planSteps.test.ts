@@ -505,37 +505,51 @@ describe("an approved plan's chain", () => {
   });
 
   // INF-7341's approved plan, part 3, the captain's pick "Yes, the app draws it from what the
-  // card declares": the plan card shows when each part starts, worded where it is drawn.
-  describe("the plan card's strip of when each part starts", () => {
+  // card declares": the plan card shows when each part and step starts, worded where it is
+  // drawn, by the rule the graph starts the filed parts by (docs/task-graph.md, "A part that
+  // starts at approval").
+  describe("the plan card's strip of when each part and step starts", () => {
     const shownBody = (h: Awaited<ReturnType<typeof plannerWithPlanCard>>) =>
       h.cardStore.listOpen().find((card) => card.taskId === h.taskId)?.body ?? "";
     const lines = (body: string) =>
-      [...body.matchAll(/<(?:p|span)[^>]*data-inf-said="[^"]*"[^>]*>([^<]*)</g)].map((hit) =>
+      [...body.matchAll(/<(?:p|span|div)[^>]*data-inf-said="[^"]*"[^>]*>([^<]*)</g)].map((hit) =>
         (hit[1] ?? "").replaceAll("&quot;", '"'),
       );
-    const strip = (body: string) => body.slice(body.indexOf('<section class="inf-plan-parts"'));
+    const strip = (body: string) => body.slice(0, body.indexOf("</section>"));
+    const batchedProject = async (h: Awaited<ReturnType<typeof plannerWithPlanCard>>) => {
+      const { repo } = await h.repos.setup({ kind: "init", name: "meter" });
+      return h.repos.configure(repo.id, {
+        origin: "https://github.com/o/meter.git",
+        delivery: "queue-pr",
+      });
+    };
 
-    it("names each part's start after the card's own words, by the rule start_plan files by", async () => {
+    it("leads the body with each part's and step's start, by the rule the graph starts them by", async () => {
       const h = await plannerWithPlanCard(CHAIN);
       const body = shownBody(h);
-      expect(body.startsWith("<p>Part 1 adds the guard.")).toBe(true);
+      expect(body.startsWith('<section class="inf-plan-parts"')).toBe(true);
+      expect(body).toContain("</section><p>Part 1 adds the guard.");
       expect(lines(strip(body))).toEqual([
+        "When each part and step starts",
         "Starts when you approve this plan",
         "Starts when you approve this plan",
         "Starts after all of these:",
         "you finish “Ask Google to verify the app's sign-in”",
         "part 2 merges",
+        "Asks you after part 1 merges",
       ]);
       expect(strip(body)).toContain(`<strong>${SIGN_IN.title}</strong>`);
+      expect(strip(body)).toContain(`<strong>${STEP.title}</strong>`);
       // The same facts in another language, as the Mac and the phone word them.
-      expect(lines(inLanguage("de", () => wordSaidMarks(strip(body)))).slice(2)).toEqual([
+      expect(lines(inLanguage("de", () => wordSaidMarks(strip(body)))).slice(3)).toEqual([
         "Startet, sobald all das erledigt ist:",
         "du „Ask Google to verify the app's sign-in“ erledigt hast",
         "Teil 2 zusammengeführt ist",
+        "Fragt dich, sobald Teil 1 zusammengeführt ist",
       ]);
     });
 
-    it("reads an approved need in another project as its merge, and a part's condition by its option's words", async () => {
+    it("reads every need as its merge on a project that does not merge in batches, and a part's condition by its option's words", async () => {
       const h = await plannerWithPlanCard({ parts: [GUARD], required_actions: [] });
       const site = h.repos.ensurePersonal(scratchDir("plan-strip-site-"));
       await h.planCard({
@@ -559,11 +573,80 @@ describe("an approved plan's chain", () => {
         ],
         required_actions: [],
       });
-      expect(lines(strip(shownBody(h)))).toEqual([
+      expect(lines(strip(shownBody(h))).slice(1)).toEqual([
         "Starts when you approve this plan",
         "Starts after part 1 merges",
-        "Starts after part 1 is approved to merge",
+        "Starts after part 1 merges",
         "Only if you choose “Yes, the phone draws it”",
+      ]);
+    });
+
+    it("on batched pull requests starts a part at one approval only when that need's chain carries the others", async () => {
+      const h = await plannerWithPlanCard({ parts: [GUARD], required_actions: [] });
+      const meter = await batchedProject(h);
+      const part = (id: string, needs: { on: string; moment?: "merged" }[]) => ({
+        id,
+        title: `Build the ${id} piece`,
+        goal: `The ${id} piece works.`,
+        repo: meter.name,
+        needs,
+      });
+      await h.planCard({
+        parts: [
+          part("store", []),
+          part("sync", []),
+          part("screen", [{ on: "store" }, { on: "sync" }]),
+          part("export", [{ on: "screen" }]),
+          part("share", [{ on: "store" }, { on: "export" }]),
+        ],
+        required_actions: [],
+      });
+      expect(lines(strip(shownBody(h))).slice(1)).toEqual([
+        "Starts when you approve this plan",
+        "Starts when you approve this plan",
+        "Starts after all of these, once all but one of those approved to merge have merged:",
+        "part 1 is approved to merge",
+        "part 2 is approved to merge",
+        "Starts after part 3 is approved to merge",
+        "Starts after all of these:",
+        "part 1 is approved to merge",
+        "part 4 is approved to merge",
+      ]);
+    });
+
+    it("reads a need on an earlier plan's step as the captain finishing it", async () => {
+      const h = await plannerWithPlanCard();
+      h.supervisor.cardActions.act(h.plan.id, "build");
+      await tick();
+      const [step] = stepsOf(h.supervisor.startPlan(h.taskId));
+      const { taskId } = await h.supervisor.intake.commission({
+        title: "Plan the Gemini models list",
+        intent: {
+          ...intentOf("plan the Gemini models list"),
+          constraints: [{ kind: "read-only" }],
+        },
+      });
+      await tick();
+      await bindTool(EMIT_CARD_TOOL, h.specs.at(-1) as CrewmateSpec).run({
+        id: "models-plan",
+        title: "List the Gemini models once the sign-in is verified",
+        body: "<p>One part, after your request to Google.</p>",
+        actions: [
+          { id: "abandon", label: "Abandon" },
+          { id: "build", label: "Approve and build", default: true },
+        ],
+        parts: [
+          {
+            id: "models",
+            title: "List the Gemini models",
+            goal: "List them.",
+            needs: [{ on: step?.key ?? "" }],
+          },
+        ],
+      } as never);
+      const body = h.cardStore.listOpen().find((card) => card.taskId === taskId)?.body ?? "";
+      expect(lines(strip(body)).slice(1)).toEqual([
+        "Starts after you finish “Ask Google to verify the app's sign-in”",
       ]);
     });
 

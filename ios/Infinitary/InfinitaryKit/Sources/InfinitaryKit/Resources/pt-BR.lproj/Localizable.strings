@@ -2592,8 +2592,12 @@
 "planPartPlansFirst" = "Planeja primeiro e pergunta a você antes de construir";
 "planPartStartsAfter" = "Começa quando %1$@";
 "planPartStartsAfterAll" = "Começa quando tudo isto acontecer:";
+"planPartStartsAfterAllButOne" = "Começa quando tudo isto acontecer e todas as aprovadas para mesclagem, menos uma, forem mescladas:";
 "planPartStartsAtApproval" = "Começa quando você aprovar este plano";
-"planPartsLead" = "Quando cada parte começa";
+"planPartsLead" = "Quando cada parte e etapa começa";
+"planStepAsksAfter" = "Pergunta a você quando %1$@";
+"planStepAsksAfterAll" = "Pergunta a você quando tudo isto acontecer:";
+"planStepAsksAtApproval" = "Pergunta a você quando você aprovar este plano";
 "policyAsksFirst" = "Pergunta antes";
 "policyCareBound" = "A mesclagem local usa o cuidado Padrão; o Cuidadoso continua pedido para solicitações de pull.";
 "policyHelper" = "Peça ao seu imediato para mudar isto nesta tarefa.";

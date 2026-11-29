@@ -10,6 +10,10 @@
   "planPartPlansFirst": "يضع خطة أولًا، ويسألك قبل أن يبني",
   "planPartStartsAfter": "يبدأ بعد {need}",
   "planPartStartsAfterAll": "يبدأ بعد اكتمال كل ما يلي:",
+  "planPartStartsAfterAllButOne": "يبدأ بعد اكتمال كل ما يلي، وبعد دمج كل ما وُوفق على دمجه عدا واحدًا:",
   "planPartStartsAtApproval": "يبدأ عندما توافق على هذه الخطة",
-  "planPartsLead": "متى يبدأ كل جزء"
+  "planPartsLead": "متى يبدأ كل جزء وكل خطوة",
+  "planStepAsksAfter": "يسألك بعد {need}",
+  "planStepAsksAfterAll": "يسألك بعد اكتمال كل ما يلي:",
+  "planStepAsksAtApproval": "يسألك عندما توافق على هذه الخطة"
 }

@@ -2592,8 +2592,12 @@
 "planPartPlansFirst" = "Plant zuerst und fragt dich, bevor er baut";
 "planPartStartsAfter" = "Startet, sobald %1$@";
 "planPartStartsAfterAll" = "Startet, sobald all das erledigt ist:";
+"planPartStartsAfterAllButOne" = "Startet, sobald all das erledigt ist und alle zum Zusammenführen freigegebenen bis auf einen zusammengeführt sind:";
 "planPartStartsAtApproval" = "Startet, sobald du diesen Plan freigibst";
-"planPartsLead" = "Wann jeder Teil startet";
+"planPartsLead" = "Wann jeder Teil und Schritt startet";
+"planStepAsksAfter" = "Fragt dich, sobald %1$@";
+"planStepAsksAfterAll" = "Fragt dich, sobald all das erledigt ist:";
+"planStepAsksAtApproval" = "Fragt dich, sobald du diesen Plan freigibst";
 "policyAsksFirst" = "Fragt vorher";
 "policyCareBound" = "Lokales Zusammenführen nutzt die Sorgfalt „Standard“; für Pull Requests bleibt „Sorgfältig“ angefordert.";
 "policyHelper" = "Bitte deinen ersten Offizier, das für diese Aufgabe zu ändern.";

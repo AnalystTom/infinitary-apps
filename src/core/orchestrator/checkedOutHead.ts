@@ -25,6 +25,35 @@ export async function checkedOutHead(
   return (await options.workspace.branchHead(record.worktreeDir, "HEAD")) ?? undefined;
 }
 
+/** How many of a branch's unpushed commits the record keeps by id (`TaskDelivery.unpushed`). */
+export const UNPUSHED_COMMITS_KEPT = 50;
+
+/**
+ * The commits a task's working copy holds past the version where the
+ * project lives (INF-7438), read with git in the working copy on this
+ * computer. Undefined when nothing is ahead, when the pushed version is
+ * not in the working copy, or when the working copy lives on another
+ * computer, whose answer names only its tip and not which way it differs.
+ */
+export async function unpushedCommits(
+  options: { workspace: Pick<WorkspaceService, "branchHead"> },
+  record: TaskRecord,
+): Promise<NonNullable<TaskRecord["delivery"]>["unpushed"]> {
+  const pushed = record.delivery?.headSha;
+  const dir = record.worktreeDir;
+  if (record.deviceId || !pushed || !dir || !existsSync(dir)) return undefined;
+  const head = await checkedOutHead(options, record);
+  if (!head || head === pushed) return undefined;
+  const range = `${pushed}..${head}`;
+  try {
+    const listed = await git(dir, ["rev-list", `--max-count=${UNPUSHED_COMMITS_KEPT}`, range]);
+    return listed ? { pushed, head, commits: listed.split("\n") } : undefined;
+  } catch {
+    // The pushed version is not in this working copy: nothing says the tip is ahead of it.
+    return undefined;
+  }
+}
+
 /**
  * The branch a task's working copy has checked out where it lives, when
  * that is not the task's own: the branch its crewmate committed on, as a

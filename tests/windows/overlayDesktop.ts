@@ -422,31 +422,34 @@ export async function holdHotKey(
   };
 }
 
-/** The inbound rule's name, so the journey removes only its own. */
-const QUIET_RULE = "Infinitary card overlay check";
-
 /**
- * Gives the installed app an inbound rule before it starts, so Windows
- * Firewall never asks about it: a packaged app listens for devices on the
- * network (docs/devices.md), and Windows' question would sit over the
- * window the journey clicks. The rule blocks, since nothing here dials in.
- * It needs the runner's administrator rights, which the fresh machine's
- * runner account has.
+ * Waits up to `seconds` for Windows Firewall's question about the app
+ * ("Do you want to allow public and private networks to access this app?")
+ * and answers Cancel through UI Automation, as a person would: a packaged
+ * app listens for devices on the network (docs/devices.md), and the question
+ * would sit over the window the journey clicks. The runner's account cannot
+ * add a firewall rule instead, as that needs an administrator. Answers
+ * whether the question came.
  */
-export function keepFirewallQuiet(executable: string): { end: () => void } {
-  ps(
+export function cancelFirewallQuestion(seconds: number): boolean {
+  return ps<boolean>(
     `
     $ErrorActionPreference = 'Stop'
-    New-NetFirewallRule -DisplayName $env:RULE_NAME -Direction Inbound -Action Block -Program $env:APP_EXE -Profile Any | Out-Null
-    $true`,
-    { RULE_NAME: QUIET_RULE, APP_EXE: executable },
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $A = [System.Windows.Automation.AutomationElement]
+    $named = { param($name) New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name) }
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $answered = $false
+    while (-not $answered -and $clock.Elapsed.TotalSeconds -lt [double]$env:WAIT_SECONDS) {
+      $question = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, (& $named 'Windows Security'))
+      if ($question -and $question.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (& $named 'Infinitary'))) {
+        $cancel = $question.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (& $named 'Cancel'))
+        if (-not $cancel) { throw 'Windows Firewall asked about the app, with no Cancel to press' }
+        $cancel.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $answered = $true
+      } else { Start-Sleep -Milliseconds 250 }
+    }
+    $answered`,
+    { WAIT_SECONDS: String(seconds) },
   );
-  return {
-    end: () => {
-      ps(
-        "Remove-NetFirewallRule -DisplayName $env:RULE_NAME -ErrorAction SilentlyContinue; $true",
-        { RULE_NAME: QUIET_RULE },
-      );
-    },
-  };
 }

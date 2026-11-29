@@ -20,13 +20,13 @@ import {
   overlayCards,
 } from "./overlayCards";
 import {
+  cancelFirewallQuestion,
   clickAt,
   type DeskWindow,
   EX_STYLE,
   frontWindow,
   HOT_KEY_MOD,
   holdHotKey,
-  keepFirewallQuiet,
   keyDown,
   keyRepeats,
   keyUp,
@@ -135,13 +135,14 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
   const executable = join(dirname(uninstallerOf(entry)), "Infinitary.exe");
   process.env.INFINITARY_INSTALLED_APP = executable;
 
-  const firewall = keepFirewallQuiet(executable);
   const app = await launchInstalled({ scenarios: [overlayCards] });
   let game: StandInGame | undefined;
   const appPid = app.process.pid ?? 0;
   try {
     const { page } = app;
     expect((await page.evaluate(() => window.infinitary.app.healthcheck())).platform).toBe("win32");
+    // The app starts listening for devices as it launches, and Windows asks about it once.
+    keep("firewall-question.json", JSON.stringify({ cancelled: cancelFirewallQuestion(30) }));
     const row = page.locator('[data-setting="keyboard-card-overlay"]');
     const toggle = row.getByRole("switch", { name: m.settingsKeyboardCardOverlay(), exact: true });
     const alert = row.getByRole("alert");
@@ -438,6 +439,5 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
     if (game) keep("game-events.json", JSON.stringify(game.events(), null, 2));
     game?.end();
     await app.close();
-    firewall.end();
   }
 });

@@ -1320,13 +1320,15 @@ public struct PhoneNotice: Equatable, Sendable {
         // INF-6476: a read waits on the socket from the greeting until the socket ends, while the frames before it are
         // still being read. URLSession keeps the computer's close code only for a read waiting when the close arrives:
         // a send after the close, with no read waiting, fails the whole socket with no code, so a removal pushed right
-        // behind a frame the phone answers was read as a lost connection. The reader ends when `transport` closes.
+        // behind a frame the phone answers was read as a lost connection. The reader ends when `transport` closes; the
+        // sample's connection has no transport, so its socket is cancelled as this serve ends, which ends its reader.
         // INF-7084: a send still going as the close arrives loses the code even with a read waiting, so a computer
         // that lists `removalNotice` says `unpaired` as a frame first, which the reader always gets.
         let (messages, delivered) = AsyncThrowingStream<URLSessionWebSocketTask.Message, Error>.makeStream()
         Task.detached { [socket] in
             do { while true { delivered.yield(try await socket.receive()) } } catch { delivered.finish(throwing: error) }
         }
+        defer { if transport == nil { socket.cancel(with: .goingAway, reason: nil) } }
         var reading = messages.makeAsyncIterator()
         var welcomed = false
         do {

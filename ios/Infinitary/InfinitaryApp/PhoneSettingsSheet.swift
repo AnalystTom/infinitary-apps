@@ -171,6 +171,7 @@ struct PhoneSettingsSheet: View {
                     Link(PhoneMessages.phoneSettingsPrivacy(), destination: privacy)
                         .font(PhoneFont.callout).foregroundStyle(PhoneTheme.accent).frame(minHeight: 44)
                         .padding(.top, PhoneTheme.space3).accessibilityIdentifier("privacy-policy")
+                        .pressedByKeys { openURL(privacy) }
                 }
             }
         case .appearance:
@@ -184,7 +185,8 @@ struct PhoneSettingsSheet: View {
                 Text(capability).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary)
                 Text(PhoneMessages.phoneSettingsConversationStays()).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary)
                 if let secrets, secrets.standing != .unavailable { approvals(secrets) }
-                if let pushes { PhonePushSection(session: session, pushes: pushes).padding(.top, PhoneTheme.space3) }
+                // The sample asks for no notifications (docs/ios.md, "The sample").
+                if !session.isSample, let pushes { PhonePushSection(session: session, pushes: pushes).padding(.top, PhoneTheme.space3) }
             }
         case .projects, .intelligence, .runbooks, .usage, .automation:
             EmptyView()

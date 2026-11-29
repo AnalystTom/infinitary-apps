@@ -76,6 +76,9 @@ final class PhoneSampleHome: @unchecked Sendable {
         case PhoneRequest.detail.rawValue:
             guard let task = tasks.first(where: { $0["id"] as? String == card }) else { break }
             return [result(task)]
+        // A started task's Crewmate tab reads both; an empty transcript keeps it from saying the session is unreadable.
+        case PhoneRequest.crew.rawValue: return [result(["taskId": card ?? "", "earlier": 0, "lines": [Any]()])]
+        case PhoneRequest.live.rawValue: return [result(["text": "", "since": NSNull()])]
         case PhoneCardRequest.thread.rawValue:
             return [result(["cardId": card ?? "", "messages": threads[card ?? ""] ?? []])]
         case PhoneCardRequest.seen.rawValue, PhoneCardRequest.seenUpdate.rawValue:

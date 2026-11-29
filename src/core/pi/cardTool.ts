@@ -648,7 +648,14 @@ export function cardReadsOf(
   };
 }
 
-/** docs/task-graph.md, "An approved plan's chain". */
+/**
+ * docs/task-graph.md, "An approved plan's chain". The careful-question sentence
+ * is a ceiling (docs/principles.md, "Build the agent's reach, never its
+ * verdicts"): it repeats the card contract's rule for plan cards because, in
+ * the plan-chain evaluation, planners that read the rule only in the card
+ * contract left the question off every two-part card. It stays until the
+ * planner cases of that evaluation pass without it.
+ */
 const PLAN_PARTS_DESCRIPTION = `Only on an answer task's plan card: the tasks its approval files, each {id (kebab-case), title (at most ${TASK_TITLE_MAX} characters), goal, repo? (project name, the plan's own when absent), kind? (plan: a read-only plan of its own), when? {question, values}: filed only when the captain's answer holds one, needs: [{on: a part id, step id or task key, moment: approved (default) or merged}], [] when none}. A step's prerequisites may name part ids. With two or more parts, the card's body also asks the careful question: one optional checkbox per part, its value the part's id, in a fieldset marked data-inf-options-only. The first mate's one start_plan files them all.`;
 
 const crewmateCardParams = Type.Object({

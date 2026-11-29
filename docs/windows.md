@@ -141,12 +141,13 @@ That journey checks, in order:
 
 The job then installs the same checked installer again, silently and without opening it, and runs `tests/windows/card-overlay-windows.spec.ts`, the card overlay's journey (`docs/card-overlay.md`, "On Windows").
 The Git for Windows the first journey installed stays, so the app offers nothing at its launch.
-The packaged app listens for devices on the network, so on a computer with Windows Firewall's listen notifications on, Windows asks whether to let it, and while that question is up it takes no click in the app's window. The question takes no input a program sends and the runner's standard account cannot add a firewall rule, so the journey needs a runner whose image turns those notifications off (`Set-NetFirewallProfile -All -NotifyOnListen False`, as an administrator), and fails at once, saying so, where the question still comes.
+The packaged app listens for devices on the network, so on a computer with Windows Firewall's listen notifications on, Windows asks whether to let it, and while that question is up it takes no click in the app's window.
+The question takes no input a program sends and the runner's standard account cannot add a firewall rule, so the journey needs a runner whose image turns those notifications off (`Set-NetFirewallProfile -All -NotifyOnListen False`, as an administrator), and fails at once, saying so, where the question still comes.
 Launched with the mock provider and the `tests/windows/overlayCards.ts` scenario, it checks, through Windows' own input and user32's readings (`tests/windows/overlayDesktop.ts`):
 
 1. Settings → Keyboard shows the overlay's row off, with Ctrl+Shift+O and the Windows description.
-2. With a stand-in program holding Ctrl+Shift+O, turning the switch on is refused as a key Windows did not accept, and the switch stays off; Ctrl+C, pressed on the keyboard while recording, is refused as one of Windows' own keys.
-3. Turned on, the row shows no error, and the first mate puts up a decision.
+2. With a stand-in program holding Ctrl+Shift+O, turning the switch on is refused as a key Windows did not accept, and the switch stays off.
+3. Turned on, the row shows no error, and Ctrl+C, pressed on the keyboard while recording, is then refused as one of Windows' own keys while the switch keeps Ctrl+Shift+O (an off switch asks Windows about no key); the first mate puts up a decision.
 4. Over a stand-in borderless game, a window with no border covering the whole display that logs every key, click and change of focus it gets, the key opens the panel with the keys: topmost, a tool window with no taskbar button, at the work area's trailing edge and its full height; the card's place belongs to the panel and the clear area beside it to the game.
 5. A reply clicked into and typed in the card reaches the first mate and its answer shows, and no key of it reaches the game.
 6. Escape, a click beside the card (which the game receives), Ctrl+Q, Ctrl+W, Alt+F4 and the key again each send the panel away, the app still running and the game back in front with the keys.

@@ -20,10 +20,10 @@ import {
   overlayCards,
 } from "./overlayCards";
 import {
-  expectNoFirewallQuestion,
   clickAt,
   type DeskWindow,
   EX_STYLE,
+  expectNoFirewallQuestion,
   frontWindow,
   HOT_KEY_MOD,
   holdHotKey,
@@ -182,31 +182,6 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
       }
     });
 
-    await test.step("one of Windows' own keys, pressed on the keyboard, is refused as Windows'", async () => {
-      const window = mainWindow(appPid);
-      if (!window) throw new Error("The app shows no window");
-      const change = row.getByRole("button", {
-        name: m.settingsKeyboardCardOverlayChangeLabel(),
-        exact: true,
-      });
-      // A real click, so Windows puts the window in front and the keys that follow reach it.
-      const at = await onScreen(window, change);
-      clickAt(at.x, at.y);
-      await expect(change).toHaveAttribute("aria-pressed", "true");
-      await expect(row).toContainText(m.settingsKeyboardCardOverlayPressWindows());
-      pressKeys(VK.ctrl, VK.c);
-      await expect(alert).toHaveText(
-        m.settingsKeyboardCardOverlaySystem({
-          system: WINDOWS,
-          key: chordLabel({ key: "c", ctrl: true }, "ctrl"),
-        }),
-      );
-      const file = picture("keyboard-row-system.png");
-      if (file) await row.screenshot({ path: file });
-      if ((await change.getAttribute("aria-pressed")) === "true") pressKeys(VK.escape);
-      await expect(change).toHaveAttribute("aria-pressed", "false");
-    });
-
     await test.step("turned on, the switch keeps Ctrl+Shift+O and says nothing is wrong", async () => {
       await toggle.click();
       await expect(toggle).toHaveAttribute("aria-checked", "true");
@@ -229,6 +204,36 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
           },
         );
       }
+    });
+
+    await test.step("one of Windows' own keys, pressed on the keyboard, is refused as Windows', and the switch keeps Ctrl+Shift+O", async () => {
+      const window = mainWindow(appPid);
+      if (!window) throw new Error("The app shows no window");
+      const change = row.getByRole("button", {
+        name: m.settingsKeyboardCardOverlayChangeLabel(),
+        exact: true,
+      });
+      // A real click, so Windows puts the window in front and the keys that follow reach it.
+      const at = await onScreen(window, change);
+      clickAt(at.x, at.y);
+      await expect(change).toHaveAttribute("aria-pressed", "true");
+      await expect(row).toContainText(m.settingsKeyboardCardOverlayPressWindows());
+      pressKeys(VK.ctrl, VK.c);
+      await expect(alert).toHaveText(
+        m.settingsKeyboardCardOverlaySystem({
+          system: WINDOWS,
+          key: chordLabel({ key: "c", ctrl: true }, "ctrl"),
+        }),
+      );
+      await expect(toggle).toHaveAttribute("aria-checked", "true");
+      await expect(row.locator("[data-keyboard-card-overlay-key]")).toHaveAttribute(
+        "data-keyboard-card-overlay-key",
+        KEY,
+      );
+      const file = picture("keyboard-row-system.png");
+      if (file) await row.screenshot({ path: file });
+      if ((await change.getAttribute("aria-pressed")) === "true") pressKeys(VK.escape);
+      await expect(change).toHaveAttribute("aria-pressed", "false");
     });
 
     await test.step("the first mate puts up a decision that waits", async () => {

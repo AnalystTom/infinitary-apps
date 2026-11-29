@@ -39,7 +39,7 @@ import { type IdleRule, type IdleTurn, idleTurn, type Witnesses } from "./report
 import { wakeBuiltOn } from "./reportWakes";
 import { asksAbout } from "./reviewCard";
 import { proofAwaitingReaderOf } from "./reviewCarry";
-import { nothingMergedWake, planPartsOf, planPartsWaitWake } from "./startWakes";
+import { carryWaitsOn } from "./startWakes";
 import { waitingGuidance } from "./waitingGuidance";
 import type { TypedWake, WakeFacts, WakeTask } from "./wakes";
 
@@ -1690,27 +1690,12 @@ export class IdleLadder {
       const dead = tasks.graph.waitingOn(record.id).find((blocker) => blocker.status === "dropped");
       if (dead) this.host.wakeDeadGate(record, dead);
     }
-    // A side-effect task's wait whose answer carries on in other work moves
-    // there before anything reads it as finished; one whose every wait then
-    // closed with nothing merged stays unstarted and is one wake
-    // (docs/task-graph.md, "A side-effect task"). The wake waits until the
-    // first mate has finished a turn on each wait's close, since that turn
-    // may file the work built on it, which takes the wait.
-    tasks.graph.carryAnswers("host");
-    for (const { record, waits } of tasks.graph.listNothingMerged()) {
-      if (waits.some((wait) => this.host.closeUnhandled?.(wait.id))) continue;
-      this.host.notifyOp(nothingMergedWake(record, waits), "agent", record.id);
-    }
-    // A wait on an answered plan whose card declared parts moves to the parts
-    // it filed; one no part took stays unstarted and is one wake, once the
-    // first mate has finished a turn on the plan's close, since that turn is
-    // where it files them (docs/task-graph.md, "A wait on a later plan").
-    tasks.graph.carryLatePlanWaits("host");
-    for (const { record, plans } of tasks.graph.listAwaitingPlanParts()) {
-      if (plans.some((plan) => this.host.closeUnhandled?.(plan.id))) continue;
-      const named = plans.map((plan) => planPartsOf(plan, tasks.graph.filedPlanParts(plan)));
-      this.host.notifyOp(planPartsWaitWake(record, named), "agent", record.id);
-    }
+    // Waits whose answer carries on in other work move there, and those left
+    // unstarted are one wake each (docs/task-graph.md).
+    carryWaitsOn(tasks.graph, {
+      closeUnhandled: (id) => this.host.closeUnhandled?.(id) ?? false,
+      notify: (wake, record) => this.host.notifyOp(wake, "agent", record.id),
+    });
     this.host.remindUnfiledPlans?.();
     // The ready query (design section 7): everything it lists starts now,
     // in priority order. On-request rows never appear in it.

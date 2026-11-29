@@ -13,6 +13,7 @@ import { softHoldWords } from "@shared/holds";
 import type { PlacementRequirements, WorkSystem } from "@shared/placement";
 import type { LeftOut, LeftOutReason } from "../routing/placementEngine";
 import type { TaskRecord } from "../storage/taskRecords";
+import type { TaskGraph } from "../tasks/taskGraph";
 import { RESULT_WORDS, resultText } from "../tasks/taskResult";
 import { type NamedModel, namedModelWords } from "./namedModel";
 import type { KindWords, TypedWake, WakeFacts, WakeKeyedTask, WakeTask } from "./wakes";
@@ -519,4 +520,44 @@ export function planUnfiledWake(
     },
     once: `plan-unfiled:${record.id}`,
   };
+}
+
+/**
+ * The idle sweep's carried waits, in this order:
+ *
+ * A side-effect task's wait whose answer carries on in other work moves there
+ * before anything reads it as finished; one whose every wait then closed with
+ * nothing merged stays unstarted and is one wake (docs/task-graph.md, "A
+ * side-effect task").
+ *
+ * A wait on an answered plan whose card declared parts moves to the parts it
+ * filed; one no part took stays unstarted and is one wake (docs/task-graph.md,
+ * "A wait on a later plan").
+ *
+ * Each wake waits until the first mate has finished a turn on each wait's
+ * close, since that turn may file the work that takes the wait.
+ */
+export function carryWaitsOn(
+  graph: TaskGraph,
+  host: {
+    closeUnhandled(taskId: string): boolean;
+    notify(wake: TypedWake, record: TaskRecord): void;
+  },
+): void {
+  graph.carryAnswers("host");
+  for (const { record, waits } of graph.listNothingMerged()) {
+    if (waits.some((wait) => host.closeUnhandled(wait.id))) continue;
+    host.notify(nothingMergedWake(record, waits), record);
+  }
+  graph.carryLatePlanWaits("host");
+  for (const { record, plans } of graph.listAwaitingPlanParts()) {
+    if (plans.some((plan) => host.closeUnhandled(plan.id))) continue;
+    host.notify(
+      planPartsWaitWake(
+        record,
+        plans.map((plan) => planPartsOf(plan, graph.filedPlanParts(plan))),
+      ),
+      record,
+    );
+  }
 }

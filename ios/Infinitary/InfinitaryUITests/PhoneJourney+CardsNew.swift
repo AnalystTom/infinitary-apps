@@ -14,7 +14,7 @@ extension PhoneJourney {
 
         let taken = try await newCards(round: 1)
         XCTAssertEqual(fresh.label, "3 new")
-        try await walk(taken, counts: ["2 new", "1 new", nil], fresh: fresh)
+        try await pressNew(taken, counts: ["2 new", "1 new", nil], fresh: fresh)
         XCTAssertEqual(pager.label, "4 of 4")
         try await waitForSeen(Set(taken), "The computer took every sighting")
         picture("cards-new-taken")
@@ -23,7 +23,7 @@ extension PhoneJourney {
         let refused = try await newCards(round: 2)
         XCTAssertEqual(fresh.label, "3 new")
         // Each card's sighting is refused, so all four stay new and the shown one is never counted.
-        try await walk(refused, counts: ["3 new", "3 new", nil], fresh: fresh)
+        try await pressNew(refused, counts: ["3 new", "3 new", nil], fresh: fresh)
         XCTAssertEqual(pager.label, "4 of 4")
         XCTAssertFalse(app.buttons["card-new"].exists, "N new went round again after showing each new card once")
         let marked = try await seenTitles()
@@ -51,7 +51,7 @@ extension PhoneJourney {
 
     /// Presses "N new" once for each card after the first, waiting each time for the card it shows to draw at rest,
     /// and reads the count that card leaves; nil is no count.
-    private func walk(_ titles: [String], counts: [String?], fresh: XCUIElement) async throws {
+    private func pressNew(_ titles: [String], counts: [String?], fresh: XCUIElement) async throws {
         let headings = app.staticTexts.matching(identifier: "card-title")
         for (title, count) in zip(titles.dropFirst(), counts) {
             XCTAssertTrue(fresh.waitForPresence(timeout: 10), "N new went away before \(title) showed")

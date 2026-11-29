@@ -1,7 +1,9 @@
+import { ForgeAllowanceSpent, ForgeError } from "../../forge";
+
 /**
  * Whether a project's checks read the review record the app writes at the
- * end of a story (`pipelineAttestationSection`, docs/forge.md, "The review
- * record"): its default branch's check files name no-mistakes' check, its
+ * end of a story (`pipelineAttestationSection`, docs/forge.md, "No-mistakes'
+ * attestation"): its default branch's check files name no-mistakes' check, its
  * signature line or its record. The check files are the workflows under
  * `.github/workflows` and every workflow a rule on the default branch
  * requires, read at the branch's newest version. A read GitHub refuses
@@ -42,7 +44,16 @@ export async function checksReadRecord(
   repoPath: string,
   json: (path: string) => Promise<unknown>,
 ): Promise<boolean> {
-  const get = (path: string): Promise<unknown> => json(path).catch(() => undefined);
+  // A missing file or a refused read names nothing, and that answer holds for the version;
+  // any other failure, such as a timeout or a spent rate allowance, answers this call alone.
+  let settled = true;
+  const get = (path: string): Promise<unknown> =>
+    json(path).catch((caught: unknown) => {
+      const failure = caught instanceof ForgeError ? caught.failure : undefined;
+      const refused = failure === "not-found" || failure === "permission";
+      if (!refused || caught instanceof ForgeAllowanceSpent) settled = false;
+      return undefined;
+    });
   const repo = (await get(repoPath)) as { default_branch?: string } | undefined;
   const branch = repo?.default_branch;
   if (!branch) return false;
@@ -87,5 +98,7 @@ export async function checksReadRecord(
   })();
   read.set(key, answer);
   if (read.size > KEPT) read.delete(read.keys().next().value as string);
-  return answer;
+  const found = await answer;
+  if (!settled && read.get(key) === answer) read.delete(key);
+  return found;
 }

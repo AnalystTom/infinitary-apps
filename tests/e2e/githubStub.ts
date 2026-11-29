@@ -164,6 +164,8 @@ export type GitHubStub = {
    * is a workflow another project keeps that a rule set can require.
    */
   setCheckFiles: (files: Record<string, string>) => void;
+  /** Every read of a check file or the workflow folder answers this status until cleared. */
+  setCheckFileReadFailure: (status: number | undefined) => void;
   /**
    * Serve this change for the first branch the app asks about (the app
    * mints the branch), with the title and body it was opened with. Its head
@@ -356,6 +358,7 @@ export async function startGitHubStub(
   const hostQueue = new Set<number>();
   let rulesets: StubRuleset[] = [];
   let checkFiles: Record<string, string> = {};
+  let checkFileReadFailure: number | undefined;
   // The default branch's version follows its check files, as a commit id follows its tree, so
   // two stand-ins with different files never share the app's answer for one version.
   let checkFilesVersion = createHash("sha1").update("{}").digest("hex");
@@ -710,6 +713,14 @@ export async function startGitHubStub(
           return;
         }
         const kept = /^\/repositories\/(\d+)\/contents\/(.+)$/.exec(path);
+        if (
+          method === "GET" &&
+          checkFileReadFailure &&
+          (kept || /\/contents\/\.github\//.test(path))
+        ) {
+          send(checkFileReadFailure, { message: "Service Unavailable" });
+          return;
+        }
         if (method === "GET" && kept) {
           const file = decodeURIComponent(kept[2] ?? "");
           const answer = fileAnswer(checkFiles[`repositories/${kept[1]}/${file}`], file);
@@ -1494,6 +1505,9 @@ export async function startGitHubStub(
     comments: (number) => (issueComments.get(number) ?? []).map(({ id, body }) => ({ id, body })),
     setRulesets: (sets) => {
       rulesets = sets;
+    },
+    setCheckFileReadFailure: (status) => {
+      checkFileReadFailure = status;
     },
     setCheckFiles: (files) => {
       checkFiles = { ...files };

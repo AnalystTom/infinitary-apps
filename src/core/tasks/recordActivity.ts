@@ -340,8 +340,8 @@ export function condenseActivity(
 
 /**
  * The steers kept on the lane for the turn after a running one, by event,
- * that no turn has delivered yet: the record says their lane rows went out
- * (`CrewTurns.deliverPendingToTask`), and a later report or the task's
+ * that no turn has delivered yet: the record says their lane rows reached
+ * the session (`CrewTurns.noteKeptGuidance`), and a later report or the task's
  * close ends the wait too, since nothing still waits on a turn after either.
  */
 function waitingSteers(events: readonly TaskEventView[]): Set<number> {

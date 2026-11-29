@@ -1380,3 +1380,36 @@ describe("review F4/F5 recovery report bounds", () => {
     db.close();
   });
 });
+
+// INF-7440, failure B: guidance a busy review keeps for its next turn reads
+// as waiting until a note names it delivered, and is named delivered once.
+describe("guidance kept for a task's next turn", () => {
+  it("names only kept steers no note has yet named delivered", () => {
+    const { tasks, tick } = setup();
+    tasks.create({ id: "t", title: "T", prompt: "p", repoId: "r1", status: "active" });
+    const steer = (text: string, outcome: string, inboxId: number) => {
+      tick();
+      tasks.turns.recordSteer("t", {
+        text,
+        actor: "firstmate",
+        outcome,
+        via: "tool",
+        decision: null,
+        cardId: null,
+        inboxId,
+      });
+    };
+    steer("Status check: what are you waiting on?", "queued-next-turn", 7);
+    steer("Second status check: reply in one line.", "queued-next-turn", 8);
+    steer("Look at the meter test first.", "mid-turn", 9);
+    expect(tasks.turns.queuedSteersAmong("t", [7, 8, 9])).toEqual([7, 8]);
+
+    tick();
+    tasks.note("t", "Delivered guidance that waited for its turn to end", {
+      news: false,
+      data: { delivered: [7] },
+    });
+    expect(tasks.turns.queuedSteersAmong("t", [7, 8, 9])).toEqual([8]);
+    expect(tasks.turns.queuedSteersAmong("t", [7])).toEqual([]);
+  });
+});

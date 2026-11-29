@@ -466,6 +466,7 @@ export class CrewWatch {
           ids,
           pictures.images,
         );
+        this.core.turns.noteKeptGuidance(taskId, ids);
       } catch (caught) {
         // A conversation that did not open there again: they go back unspent.
         if (caught instanceof NotOpenThere) this.core.options.inbox.reparkUndelivered(ids);

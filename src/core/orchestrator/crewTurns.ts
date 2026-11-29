@@ -255,6 +255,7 @@ export class CrewTurns {
     text: string,
     inboxIds: number[] = [],
     images?: TurnImage[],
+    options: { announce?: boolean } = {},
   ): Promise<void> {
     // A new conversation hears why first, on this turn, even when the row
     // was queued after the message it rides.
@@ -303,6 +304,7 @@ export class CrewTurns {
       const conversation = task.session?.sessionId;
       if (directions && conversation)
         task.directions = handedDirections(conversation, directions, served);
+      this.noteKeptGuidance(task.id, ids, options.announce === true);
       if (images?.length) await task.session?.prompt(served, images, order);
       else if (order) await task.session?.prompt(served, undefined, order);
       else await task.session?.prompt(served);
@@ -1506,21 +1508,34 @@ export class CrewTurns {
       void this.recoverContext(task, { sent: options.sent });
       return;
     }
-    const ids = this.deliverRows(task.id, rows, { announce });
+    const ids = this.deliverRows(task.id, rows);
     const text = laneTurnText(rows);
     void this.runTurn(
       task,
       backlog ? `${BACKLOG_STEER_LINE}\n\n${text}` : text,
       ids,
       pictures.images,
+      { announce },
     );
   }
 
   /**
-   * The record names the lane rows of guidance that waited for a later turn
-   * as they go out, so the Activity line of each stops reading as waiting
-   * (`condenseActivity`).
+   * Kept guidance among lane rows whose words just reached the session:
+   * a turn's prompt as it is sent (`runTurn`) or a steer the session took.
+   * Every path that hands kept guidance to a session comes through one of
+   * those. The record names each row once, so its Activity line stops
+   * reading as waiting (`condenseActivity`), and the quiet watch lets it go;
+   * rows that went back to the lane before that stay waiting.
+   * `announce` says the guidance waited for a turn to end, in the feed too.
    */
+  noteKeptGuidance(taskId: string, ids: readonly number[], announce = false): void {
+    const delivered = this.core.options.tasks.turns.queuedSteersAmong(taskId, ids);
+    const task = this.core.tasks.get(taskId);
+    if (task && delivered.length > 0)
+      task.queuedSteers = task.queuedSteers.filter((steer) => !delivered.includes(steer.inboxId));
+    this.noteQueuedGuidance(taskId, announce, delivered);
+  }
+
   private noteQueuedGuidance(
     taskId: string,
     announce: boolean,
@@ -1542,25 +1557,13 @@ export class CrewTurns {
    * out for the first time the crewmate's center spark flies now, as it
    * reaches it (INF-759). The crewmate's own rows - a job's result, a
    * renewed conversation's reason - were sent by nobody and draw nothing;
-   * a row delivered again already drew its spark. Every path that hands
-   * lane rows to a turn comes through here, so the record and the quiet
-   * watch learn here which kept guidance went out; `announce` says the
-   * guidance waited for a turn to end, in the feed too.
+   * a row delivered again already drew its spark.
    */
-  deliverRows(
-    taskId: string,
-    rows: readonly InboxRow[],
-    options: { announce?: boolean } = {},
-  ): number[] {
+  deliverRows(taskId: string, rows: readonly InboxRow[]): number[] {
     const ids = rows.map((row) => row.id);
     const sent = rows.some(
       (row) => row.lastAttemptAt === null && !OWN_LANE_KINDS.has(row.facts?.kind ?? ""),
     );
-    const delivered = new Set(this.core.options.tasks.turns.queuedSteersAmong(taskId, ids));
-    const task = this.core.tasks.get(taskId);
-    if (task && delivered.size > 0)
-      task.queuedSteers = task.queuedSteers.filter((steer) => !delivered.has(steer.inboxId));
-    this.noteQueuedGuidance(taskId, options.announce === true, [...delivered]);
     this.core.options.inbox.markDelivered(ids);
     if (sent) this.core.steer.announceReach(taskId);
     return ids;

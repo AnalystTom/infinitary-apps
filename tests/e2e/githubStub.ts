@@ -153,6 +153,8 @@ export type GitHubStub = {
   queueRemoves: (number: number) => void;
   /** Contributor request text and review comments, as the host holds them. */
   requestText: (number: number) => { title: string; description: string } | undefined;
+  /** A person changes a pull request's description on GitHub's own page, outside the app. */
+  editDescription: (number: number, edit: (body: string) => string) => void;
   /** A pull request's conversation comments, oldest first, as the host holds them. */
   comments: (number: number) => { id: number; body: string }[];
   /** The rule sets holding the default branch; none by default. */
@@ -1501,6 +1503,11 @@ export async function startGitHubStub(
         [...opened.values()].find((pull) => pull.number === number) ??
         (anyPull?.number === number ? anyPull : undefined);
       return pull ? { title: pull.title, description: pull.body ?? "" } : undefined;
+    },
+    editDescription: (number, edit) => {
+      const pull = [...opened.values()].find((open) => open.number === number);
+      if (!pull) throw new Error(`No pull request ${number} to edit.`);
+      pull.body = edit(pull.body ?? "");
     },
     comments: (number) => (issueComments.get(number) ?? []).map(({ id, body }) => ({ id, body })),
     setRulesets: (sets) => {

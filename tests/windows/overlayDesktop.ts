@@ -426,6 +426,8 @@ export async function holdHotKey(
 export type FirewallQuestion = {
   cancelled: boolean;
   windows: { name: string; className: string; pid: number; owner: string }[];
+  /** Every visible top-level window as user32 lists it, which UI Automation may not show. */
+  shown: { title: string; className: string; pid: number; program: string }[];
 };
 
 /**
@@ -486,7 +488,41 @@ export function cancelFirewallQuestion(appPid: number, seconds: number): Firewal
       try { [pscustomobject]@{ name = $_.element.Current.Name; className = $_.element.Current.ClassName; pid = $_.element.Current.ProcessId; owner = $_.owner } }
       catch {}
     })
-    [pscustomobject]@{ cancelled = $answered; windows = $seen }`,
+    Add-Type -TypeDefinition @'
+    using System;
+    using System.Collections.Generic;
+    using System.Runtime.InteropServices;
+    using System.Text;
+    public static class Listed {
+      delegate bool EnumProc(IntPtr window, IntPtr param);
+      [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr param);
+      [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+      [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+      [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr window, StringBuilder text, int size);
+      [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder name, int size);
+      public static string[] Shown() {
+        var found = new List<string>();
+        EnumWindows((window, param) => {
+          if (!IsWindowVisible(window)) return true;
+          uint pid;
+          GetWindowThreadProcessId(window, out pid);
+          var title = new StringBuilder(256);
+          GetWindowTextW(window, title, 256);
+          var name = new StringBuilder(256);
+          GetClassNameW(window, name, 256);
+          found.Add(pid + "\t" + name + "\t" + title);
+          return true;
+        }, IntPtr.Zero);
+        return found.ToArray();
+      }
+    }
+'@
+    $shown = @([Listed]::Shown() | ForEach-Object {
+      $part = $_ -split "\t", 3
+      $program = try { (Get-Process -Id ([int]$part[0])).ProcessName } catch { '' }
+      [pscustomobject]@{ title = $part[2]; className = $part[1]; pid = [int]$part[0]; program = $program }
+    })
+    [pscustomobject]@{ cancelled = $answered; windows = $seen; shown = $shown }`,
     { WAIT_SECONDS: String(seconds), APP_PID: String(appPid) },
   );
 }

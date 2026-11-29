@@ -192,13 +192,22 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
       });
       // The question can come after the launch's wait, and the first real click goes under it.
       if (!atLaunch.cancelled)
-        keep(
-          "firewall-question-at-click.json",
-          JSON.stringify(cancelFirewallQuestion(appPid, 10)),
-        );
+        keep("firewall-question-at-click.json", JSON.stringify(cancelFirewallQuestion(appPid, 10)));
       // A real click, so Windows puts the window in front and the keys that follow reach it.
       const at = await onScreen(window, change);
       clickAt(at.x, at.y);
+      const pressed = await expect(change)
+        .toHaveAttribute("aria-pressed", "true", { timeout: 3_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      // The question can also come as the window first comes in front, under that very click.
+      if (!pressed) {
+        const afterClick = cancelFirewallQuestion(appPid, 10);
+        keep("firewall-question-after-click.json", JSON.stringify(afterClick));
+        if (afterClick.cancelled) clickAt(at.x, at.y);
+      }
       await expect(change).toHaveAttribute("aria-pressed", "true");
       await expect(row).toContainText(m.settingsKeyboardCardOverlayPressWindows());
       pressKeys(VK.ctrl, VK.c);

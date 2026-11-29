@@ -304,6 +304,8 @@ export async function placed(
     /** Its work starts in Firstmate 3000's folder, before its first update to Infinitary (`moveComputer`). */
     inOlderFolder?: boolean;
     retryMs?: readonly number[];
+    /** How long the computer's stop waits for what it holds to let go (`HELPER_LET_GO_MS`). */
+    letGoMs?: number;
     /** A filtered Claude give-up signal, injected at the bound-tool seam independently of the test model. */
     toolSignal?: AbortSignal;
     /** Tools of the test's own, in place of the crewmate's; the spec names them too. */
@@ -361,6 +363,7 @@ export async function placed(
       dataDir,
       say: () => {},
       retryMs: options.retryMs ?? [20],
+      ...(options.letGoMs ? { letGoMs: options.letGoMs } : {}),
       conversations: async ({ dataDir: dir, ask, homeVersion, belowUi: below }) => {
         belowUi = below;
         const copies = options.copies ? folderCopies(dir) : undefined;
@@ -498,6 +501,10 @@ export async function placed(
       await connection.settled();
       await inReach();
     },
+    /** The home's connection, as the home reads it. */
+    connection: () => connection,
+    /** The computer's run stops, without starting again. */
+    stopComputer: () => run.stop(),
     /** The computer's own process quits, and starts again from the same folder. */
     restartComputer: async () => {
       await run.stop();

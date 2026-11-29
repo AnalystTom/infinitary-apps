@@ -29,10 +29,11 @@ describe("a conversation held on a computer that runs work", () => {
     await at.order("inf:session:prompt", [{ orderId: "rows:5", task: TASK, text: "Go." }]);
     await report.reached;
 
-    // INF-2280: Pi closure waits for callbacks already in flight. Start the
-    // quit while this report is held, observe its durable interrupted end,
-    // then let the callback return so shutdown can finish before restarting.
+    // The quit starts while this report is held. The home's events wait, so
+    // the interrupted end is seen on disk before the run that starts next
+    // tells the home.
     const tasks = new PlacedTasks(at.dataDir);
+    const events = at.home.hold("inf:work:events");
     const restarting = at.restartComputer();
     try {
       await expect
@@ -40,6 +41,7 @@ describe("a conversation held on a computer that runs work", () => {
         .toMatchObject([{ event: { turn: 1, outcome: "interrupted" } }]);
       expect(at.home.types()).not.toContain("turn_ended");
     } finally {
+      events.open();
       report.open();
       await restarting;
     }

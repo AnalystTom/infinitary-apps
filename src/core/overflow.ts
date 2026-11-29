@@ -104,6 +104,11 @@ export type MessageFile = {
 export const CUT_FILE_FIRSTMATE_HINT =
   "[First mate: only the part above reached you. If the ask needs the rest, start a crewmate from this message; it gets the whole file. Do not ask for the text again.]";
 
+/** A first mate's copy of cut files as a crewmate reads it: the same pointers, without the line. */
+export function withoutFirstmateHint(files: string): string {
+  return files.replaceAll(`\n${CUT_FILE_FIRSTMATE_HINT}`, "");
+}
+
 export function withPastedFiles(
   text: string,
   files: readonly { text: string; name?: string }[] = [],

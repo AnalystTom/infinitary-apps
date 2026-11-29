@@ -47,6 +47,7 @@ import type { CardInteractionEvidence } from "./cardEvidence";
 import type { CardService } from "./cardService";
 import {
   chromeValue,
+  forCrewmate,
   gestureSchema,
   interactionOf,
   type KeptCarried,
@@ -672,9 +673,7 @@ export class CardActions {
     let checkYes = false;
     // What else the field sent goes on the choice's record, its pictures
     // copied once for every reader (`choice-attachments.md`).
-    const kept = chrome?.carried
-      ? keepCarried(chrome.carried, cardAnswerer(card) === "crewmate" ? "crewmate" : "firstmate")
-      : undefined;
+    const kept = chrome?.carried ? keepCarried(chrome.carried) : undefined;
     if (kept) evidence.carried = kept.record;
     let closedAnswer: ReturnType<CardService["resolve"]>;
     try {
@@ -1057,7 +1056,7 @@ export class CardActions {
             source,
             card: { title: card.title, id: card.id },
             // Its pictures ride the steer, kept on the lane row by reference.
-            choice,
+            choice: forCrewmate(choice),
             ...(source === "chrome" ? this.captainFrom() : {}),
             ...(browserGone ? { browserGone } : {}),
             ...(carriedOut ? { carriedOut } : {}),
@@ -1099,7 +1098,7 @@ export class CardActions {
         // After the review closed, no reviewer reads the answer: the builder
         // delivers a chosen change as a new version.
         stage: review && TaskService.isClosed(review) ? "decided" : "decision",
-        excerpt: `The captain chose "${choice.label}" on "${card.title}".${carriedText(choice.carried)}`,
+        excerpt: `The captain chose "${choice.label}" on "${card.title}".${carriedText(forCrewmate(choice).carried)}`,
         history: reviewHistory(this.core.options.tasks, builder),
       },
       once: `review-decision:${card.id}:${card.offerId ?? card.lifecycleId ?? ""}`,

@@ -4,12 +4,13 @@
  * read is needed". The first mate reads a cut file on three paths - the main
  * message box, a reply on its own card and the files a choice on its own card
  * carries - and each gets the hint under the pointer. A crewmate, which can
- * open the file, gets none. Each case drives the real composer or a real
- * CrewSupervisor through the crew harness.
+ * open the file, gets none. On a crewmate's card the files go where the
+ * choice goes: a choice the app carries out tells the first mate. Each case
+ * drives the real composer or a real CrewSupervisor through the crew harness.
  */
 import type { Card } from "@shared/cards";
 import { withAnythingElse } from "@shared/cards";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
@@ -58,7 +59,14 @@ function firstmateCard(h: ReturnType<typeof setup>): string {
   return id;
 }
 
-async function crewmateCard() {
+type Action = { id: string; label: string; default?: boolean; effect?: unknown };
+
+const LOOK_OR_SKIP: Action[] = [
+  { id: "look", label: "Look into it", default: true },
+  { id: "skip", label: "Skip it" },
+];
+
+async function crewmateCard(actions: Action[] = LOOK_OR_SKIP) {
   prepared();
   const crewmate = fakeCrewmate();
   const h = setup(crewmate);
@@ -71,10 +79,7 @@ async function crewmateCard() {
   await emitCard.run({
     title: "Which module should I look at first",
     body: "<p>Paste the build log and I will pick.</p>",
-    actions: [
-      { id: "look", label: "Look into it", default: true },
-      { id: "skip", label: "Skip it" },
-    ],
+    actions,
   });
   crewmate.emit({ type: "turn_end", taskId });
   crewmate.finishPrompt();
@@ -101,11 +106,17 @@ describe("a cut file's hint goes to the first mate only", () => {
     prepared();
     const h = setup(fakeCrewmate());
     const id = firstmateCard(h);
+    const converse = vi.fn();
+    h.supervisor.setFirstmateHooks({
+      notifyOp: vi.fn(),
+      retryConverse: vi.fn(),
+      converseAboutCard: converse,
+    });
     h.supervisor.cardActions.replyToCard(id, "Here it is", undefined, undefined, undefined, [
       { name: "build.log", text: LOG },
     ]);
-    const sent = h.supervisor.cards.thread(id).messages.findLast((m) => m.who === "captain");
-    expect(sent?.text).toMatch(POINTER_THEN_HINT);
+    expect(converse).toHaveBeenCalledTimes(1);
+    expect(converse.mock.calls[0]?.[1]).toMatch(POINTER_THEN_HINT);
   });
 
   it("follows the pointer in the files a choice on a first mate card carries", () => {
@@ -143,5 +154,28 @@ describe("a cut file's hint goes to the first mate only", () => {
     const heard = lastHeard(h.crewmate);
     expect(heard).toContain("[truncated ");
     expect(heard).not.toContain(CUT_FILE_FIRSTMATE_HINT);
+  });
+
+  it("follows the pointer when a crewmate card's choice the app carries out tells the first mate", async () => {
+    const h = await crewmateCard([
+      {
+        id: "settings",
+        label: "Open settings",
+        default: true,
+        effect: { kind: "open", target: "settings" },
+      },
+      { id: "skip", label: "Skip it" },
+    ]);
+    const steers = h.crewmate.steer.mock.calls.length;
+    const before = h.ops.length;
+    h.supervisor.cardActions.act(h.card.id, "settings", "chrome", {
+      answers: withAnythingElse([], "Here it is"),
+      files: [{ name: "build.log", text: LOG }],
+    });
+    await tick();
+    const told = h.ops.slice(before);
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatch(POINTER_THEN_HINT);
+    expect(h.crewmate.steer.mock.calls.length).toBe(steers);
   });
 });

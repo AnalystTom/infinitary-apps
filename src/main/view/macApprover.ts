@@ -35,7 +35,7 @@ export type MacApproverOptions = {
   /** The other Mac's name, for the words this Mac says. */
   home: () => string;
   invoke: (channel: CoreInvokeChannel, args: unknown[]) => Promise<unknown>;
-  /** Whether this Mac approves changed, so the window's cards are shown again. */
+  /** Whether this Mac approves, or which waiting brings hand kept keys, changed, so the window's cards are shown again. */
   changed?: () => void;
 };
 
@@ -70,7 +70,11 @@ export class MacApprover {
     return this.native ?? undefined;
   }
 
-  /** Read this Mac's standing on the home and offer its key once the captain asked for it. */
+  /**
+   * Read this Mac's standing on the home and offer its key once the captain
+   * asked for it, and read which waiting brings hand kept keys to their
+   * program, in a window with no approver too.
+   */
   refresh(): Promise<void> {
     this.reading ??= this.read().finally(() => {
       this.reading = null;

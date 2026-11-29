@@ -358,7 +358,7 @@ export class ViewBackend {
       label: () => (options.name ? options.name() : computerName()),
       home: () => this.homeName(),
       invoke: (channel, args) => this.link.invoke(channel, args),
-      // The window's cards follow whether this Mac approves.
+      // The window's cards follow whether this Mac approves and which waiting brings hand kept keys.
       changed: () => {
         if (this.cardsHeard !== undefined)
           options.broadcast("inf:cards", this.approver.shown(this.cardsHeard));

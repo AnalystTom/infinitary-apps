@@ -1,4 +1,4 @@
-import { statSync, truncateSync } from "node:fs";
+import { statSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { destination, GB, move, oldHome } from "../../../tests/helpers/homeMoveHarness";
@@ -11,9 +11,11 @@ vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
 
-// Real git, SQLite backups and files crossing between two folders: five times
-// the slowest test's fastest measured run (1.3 s), rounded up (docs/test-cohorts.md).
-vi.setConfig({ testTimeout: 10_000 });
+// Real git in the old home's projects, read for the Ready list: the slowest test's
+// fastest measured run is 0.45 s, so five times it fits vitest's 5 s default (docs/test-cohorts.md).
+
+// Intent: the approved plan to count what a move writes on the Ready list's
+// space line, rather than twice the record (docs/devices.md, "The Ready list").
 
 describe("the Ready list's room for a move", () => {
   /** A record of 40 GB without writing it: a sparse file the walk counts by its size. */
@@ -60,6 +62,30 @@ describe("the Ready list's room for a move", () => {
       needs: 67 * GB,
     });
     expect(spaceShort(size, { freeBytes: 67 * GB, holdingFreeBytes: 45 * GB })).toBeNull();
+  });
+
+  // INF-7295's plan: a record of many files must not hold the app while the
+  // sheet measures it; the 32 s stall ended the destination's connection.
+  it("gives the turn back while it measures the record", async () => {
+    const old = oldHome();
+    const sessions = join(old.userData, "crewmates", "task-1", "sessions");
+    for (let index = 0; index < 200; index++)
+      writeFileSync(join(sessions, `${index}.jsonl`), '{"a":1}\n');
+    let turned = false;
+    let turnedBeforeTasks: boolean | undefined;
+    const { outgoing } = move(old, destination(), {
+      projects: () => [],
+      walkSliceMs: 0,
+      localTasks: async () => {
+        turnedBeforeTasks ??= turned;
+        return [];
+      },
+    });
+    setImmediate(() => {
+      turned = true;
+    });
+    await outgoing.ready("mini");
+    expect(turnedBeforeTasks).toBe(true);
   });
 
   it("blocks the move when this computer lacks the room to stage the database's copy", async () => {

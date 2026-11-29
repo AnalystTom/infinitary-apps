@@ -1014,9 +1014,6 @@ describe("moving the first mate to a computer that runs work", () => {
   });
 });
 
-// Intent: the approved plan to count what a move writes on the Ready list's
-// space line, rather than twice the record (docs/devices.md, "The Ready list").
-
 // Intent: part 1 of INF-7294's approved plan, from the captain's "can we truly
 // not move secrets? that's a huge pain if the user needs to manually move
 // them": the Secrets cross in every move after one fresh confirmation on the

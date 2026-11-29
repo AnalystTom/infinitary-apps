@@ -1,6 +1,7 @@
 import { generateKeyPairSync, type KeyObject, sign } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { cp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Card } from "@shared/cards";
 import { secretName } from "@shared/secretNames";
 import {
@@ -33,6 +34,10 @@ import { SHORT_READ_USES } from "./readAccess";
 import type { RecoveryFiles } from "./recoveryArchive";
 import { type EndedUseReceipt, SECRET_REQUEST_LIFETIME_MS } from "./requests";
 import { SecretsSettings } from "./settings";
+
+// A `/bin/sh` script runs the real file behind /bin/sh (dash on Debian and
+// Ubuntu), and the card names the program that runs.
+const SH = basename(realpathSync("/bin/sh"));
 
 // Intent: INF-1109's trusted Settings controls and INF-30's selections: secure
 // entry, metadata-only views, exact-use/rule confirmation, global discovery
@@ -512,9 +517,7 @@ describe("trusted Secrets settings", () => {
     const listed = await otherProject.inject(use(INPUT.ref));
     expect(listed.state).toBe("waiting");
     // INF-7339's plan: a program's run names the program, and the task stays in the line above.
-    expect(f.cards.at(-1)?.title).toBe(
-      SECRET_APPROVAL_CARD_WORDS.titleProgram([INPUT.label], "sh"),
-    );
+    expect(f.cards.at(-1)?.title).toBe(SECRET_APPROVAL_CARD_WORDS.titleProgram([INPUT.label], SH));
     expect(f.cards.at(-1)?.meta).toBe(TASK_TITLES["task-b"]);
     expect(f.confirms()).toBe(0);
     expect((await otherProject.inject(use("internal-root"))).state).toBe("unavailable");
@@ -1099,7 +1102,7 @@ describe("trusted Secrets settings", () => {
       });
     return { run, cwd };
   }
-  const STAGING = SECRET_APPROVAL_CARD_WORDS.titleProgram(["Website deployment"], "sh");
+  const STAGING = SECRET_APPROVAL_CARD_WORDS.titleProgram(["Website deployment"], SH);
 
   it("Always allow runs the shown use now and saves it, under one confirmation", async () => {
     const f = fixture();

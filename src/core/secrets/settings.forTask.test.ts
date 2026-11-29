@@ -1,5 +1,6 @@
+import { realpathSync } from "node:fs";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Card } from "@shared/cards";
 import { SECRET_APPROVAL_CARD_WORDS, SECRETS_WORDS } from "@shared/secrets";
 import { describe, expect, it, vi } from "vitest";
@@ -9,6 +10,10 @@ import { ProtectedSecrets } from "./protected";
 import type { RecoveryFiles } from "./recoveryArchive";
 import { SECRET_REQUEST_LIFETIME_MS } from "./requests";
 import { SecretsSettings } from "./settings";
+
+// A `/bin/sh` script runs the real file behind /bin/sh (dash on Debian and
+// Ubuntu), and an allowance names the program that runs.
+const SH = basename(realpathSync("/bin/sh"));
 
 // Intent: INF-7339's approved plan, piece 4, with the captain's answers: a
 // Secrets ask waits for the captain instead of ending after five minutes; a
@@ -278,7 +283,7 @@ describe("Allow for this task", () => {
     const history = (await f.settings.view()).history;
     expect(history.find((item) => item.request === again.request)?.forTask).toBe(true);
     expect((await f.settings.view()).allowances).toMatchObject([
-      { program: "sh", secrets: ["release-key"], task: "Upload the release build" },
+      { program: SH, secrets: ["release-key"], task: "Upload the release build" },
     ]);
   });
 

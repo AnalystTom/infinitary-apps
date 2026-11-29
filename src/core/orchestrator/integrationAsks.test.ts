@@ -160,16 +160,25 @@ describe("the first mate's integration approval card (INF-1108)", () => {
   });
 });
 
-// INF-2993: Allow for the rest of this task is a crewmate's choice only; the
-// first mate's and a panel's cards keep their three buttons, and Only this
-// time stays the default for a change.
-describe("the approval card's Allow for the rest of this task (INF-2993)", () => {
+// INF-2993: Allow for this task is a crewmate's choice only; the first
+// mate's and a panel's cards keep their three buttons, and Only this time
+// stays the default for a change. INF-7339 piece 1, the captain's pick
+// "Answer in the footer": the card names the project and the request in
+// plain words, folds the exact call, and says beside each yes how far it
+// reaches, with one quiet line for what still asks.
+describe("the approval card's Allow for this task (INF-2993, INF-7339)", () => {
   const scope = {
-    key: "POST /repos/octo/queue-proof-4ca5",
-    words: "POST requests to octo/queue-proof-4ca5",
+    key: "changes /repos/octo/queue-proof-4ca5",
+    words: "adds and changes in octo/queue-proof-4ca5",
+    forge: {
+      size: "changes" as const,
+      project: "octo/queue-proof-4ca5",
+      path: "contents/total.txt",
+      removes: false,
+    },
   };
   const ask: IntegrationAsk = {
-    id: "pulls",
+    id: "total",
     kind: "integration",
     integration: "github",
     connection: "c-github",
@@ -178,17 +187,22 @@ describe("the approval card's Allow for the rest of this task (INF-2993)", () =>
     label: "Change something on GitHub",
     description: "POST, PATCH, PUT or DELETE one path through the captain's GitHub sign-in.",
     effect: "changes",
-    reason: "Open the proof pull request the task asks for.",
+    reason: "Write the total the task asks for.",
     signature: '["POST, PATCH, PUT or DELETE one path","changes"]',
-    input: JSON.stringify({ method: "POST", path: "/repos/octo/queue-proof-4ca5/pulls" }),
+    input: JSON.stringify({
+      method: "PUT",
+      path: "/repos/octo/queue-proof-4ca5/contents/total.txt",
+    }),
     scope,
     at: 1,
   };
-  const task = { id: "task-1", title: "Open the proof pull request" };
+  const task = { id: "task-1", title: "Write the total" };
   const labels = (card: ReturnType<typeof integrationApprovalCard>) =>
     (card.actions ?? []).map((action) => `${action.label}${action.default ? " (default)" : ""}`);
+  /** The card's body with its fold of the whole request taken out. */
+  const open = (body: string) => body.replace(/<details[\s\S]*?<\/details>/, "");
 
-  it("offers it on a crewmate's card that names its place, with one line saying what it covers", () => {
+  it("offers it on a crewmate's card that names its place, with each yes's reach beside it", () => {
     const card = integrationApprovalCard(ask, task);
     expect(labels(card)).toEqual([
       INTEGRATION_APPROVAL_WORDS.deny,
@@ -196,12 +210,79 @@ describe("the approval card's Allow for the rest of this task (INF-2993)", () =>
       INTEGRATION_APPROVAL_WORDS.always,
       INTEGRATION_APPROVAL_WORDS.task,
     ]);
-    // The footer draws its default last (`footerGroups`), so this order draws
-    // Not now, Always allow, this choice, then Only this time.
-    expect(card.body).toContain(
-      `${INTEGRATION_APPROVAL_WORDS.task} lets this crewmate run this action for POST requests to octo/queue-proof-4ca5 without asking, until the task closes.`,
+    expect(card.title).toBe("Allow a change on GitHub?");
+    const body = card.body ?? "";
+    expect(body).toContain(
+      '<dt>Project</dt><dd><span class="inf-mono">octo/queue-proof-4ca5</span></dd>',
     );
-    expect(card.title).toBe("Allow Change something on GitHub?");
+    expect(body).toContain(
+      '<dt>Request</dt><dd>Add or change <span class="inf-mono">contents/total.txt</span>',
+    );
+    expect(body).toContain("<dt>Crewmate’s reason</dt><dd>Write the total the task asks for.</dd>");
+    expect(body).toContain(
+      '<dl class="inf-asks-buttons" data-inf-ask-reach><dt>Only this time</dt><dd>This one request</dd><dt>Allow for this task</dt><dd>Any add or change in this project</dd><dt>Always allow</dt><dd>Every use of this action, from any task, until removed in Settings</dd></dl>',
+    );
+    expect(body).toContain(
+      '<p class="inf-grants-note" data-inf-ask-still>Deleting anything in it still asks.</p>',
+    );
+    // The method and the exact call show only once the fold opens.
+    expect(body).toMatch(
+      /<details class="inf-grants-more" data-inf-ask-whole><summary>The whole request<\/summary>[\s\S]*PUT/,
+    );
+    expect(open(body)).not.toContain("PUT");
+    expect(open(body)).not.toContain("/repos/");
+  });
+
+  it("titles a removal apart and says that adds and changes still ask", () => {
+    const card = integrationApprovalCard(
+      {
+        ...ask,
+        input: JSON.stringify({
+          method: "DELETE",
+          path: "/repos/octo/queue-proof-4ca5/contents/total.txt",
+        }),
+        scope: {
+          key: "removals /repos/octo/queue-proof-4ca5",
+          words: "removals in octo/queue-proof-4ca5",
+          forge: { ...scope.forge, size: "removals", removes: true },
+        },
+      },
+      task,
+    );
+    expect(card.title).toBe("Allow a removal on GitHub?");
+    expect(card.body).toContain('Remove <span class="inf-mono">contents/total.txt</span>');
+    expect(card.body).toContain("<dt>Allow for this task</dt><dd>Any removal in this project</dd>");
+    expect(card.body).toContain("Adding or changing anything in it still asks.");
+  });
+
+  it("names a change to the project itself without a path, and leaves anything else asking", () => {
+    const card = integrationApprovalCard(
+      {
+        ...ask,
+        input: JSON.stringify({ method: "PATCH", path: "/repos/octo/queue-proof-4ca5" }),
+        scope: {
+          key: "project PATCH /repos/octo/queue-proof-4ca5",
+          words: "PATCH requests to octo/queue-proof-4ca5 itself",
+          forge: { ...scope.forge, size: "project", path: "" },
+        },
+      },
+      task,
+    );
+    expect(card.body).toContain("<dt>Request</dt><dd>Change the project’s own settings");
+    expect(card.body).toContain(
+      "<dt>Allow for this task</dt><dd>The same kind of request to the project itself</dd>",
+    );
+    expect(card.body).toContain("Anything else still asks.");
+  });
+
+  it("escapes a path the crewmate gave around the catalog's own words", () => {
+    const card = integrationApprovalCard(
+      { ...ask, scope: { ...scope, forge: { ...scope.forge, path: "contents/<b>.txt" } } },
+      task,
+    );
+    expect(card.body).toContain(
+      'Add or change <span class="inf-mono">contents/&lt;b&gt;.txt</span>',
+    );
   });
 
   it("keeps three buttons for an ask with no place, the first mate's and a panel's", () => {

@@ -1,13 +1,13 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { WHOLE_ACTION } from "../../src/core/integrations/scopes";
 import { WRITE_ANSWERED_LEAD } from "../../src/core/orchestrator/deliveryWakes";
 import { ACTIONS } from "../../src/shared/actions";
 import { formatNumber } from "../../src/shared/i18n/format";
 import * as m from "../../src/shared/i18n/messages.generated";
 import {
   INTEGRATION_APPROVAL_WORDS,
+  INTEGRATION_ASK_WORDS,
   INTEGRATION_NAME_MAX,
   INTEGRATION_RULE_WORDS,
   INTEGRATIONS_BROWSER_SIGN_IN_WORDS,
@@ -15,7 +15,6 @@ import {
   INTEGRATIONS_WORDS,
   integrationApprovalsTitle,
   integrationApprovalTitle,
-  integrationTaskAllowLine,
   MCP_RUNS_MAX,
   NOT_ALLOWED_WHY,
 } from "../../src/shared/integrations";
@@ -386,7 +385,7 @@ test("a crewmate's change allowed for the rest of its task runs its next call wi
   const card = await approval(page, title);
   // An MCP server's action is covered whole (src/core/integrations/scopes.ts).
   await expect(cardBody(page, title).locator("body")).toContainText(
-    integrationTaskAllowLine(WHOLE_ACTION.words),
+    INTEGRATION_ASK_WORDS.taskWhole,
   );
   const held = (await page.evaluate(() => window.infinitary.cards.list())).find(
     (shown) => shown.title === title,

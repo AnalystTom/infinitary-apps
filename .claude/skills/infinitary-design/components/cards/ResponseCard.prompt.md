@@ -224,6 +224,7 @@ The title names the kind of change (“Allow a change on GitHub?”, “Allow a 
 When one card lists several integration asks of a task to one connection, each ask is a row (`.inf-ask`): its number in mono `--fg-3`, the action name, a `--accent-dim` tag when it joined while the card waited, a 3 px `--ok` bar on the row's left, and on the right an Allow checkbox, ticked as the card comes: a selection reads positive, and no state word repeats what the box says.
 Under the head sit the input on `--bg-0` with `--radius-s`, a flat object one field per line with its name in `--fg-3`, and the crewmate's reason in `--text-sm` `--fg-2`.
 An unticked row loses its bar and fill and its name, input and reason are struck through at reduced opacity; a tally under the rows reads how many of them are ticked to run on the click, and a two-column legend says what each button does to the rows.
+When every row offers Allow for this task, the single ask's muted line (`.inf-grants-note`) follows the legend and names what the task's yes leaves asking.
 A live validation gap decision ends in the same `.inf-call` panel, without a heading: its micro label reads “<approval button label> lets this go ahead without live proof of”, followed by the scenario in the call line.
 The muted line reads “This version and later ones while this gap stays the same.
 It records no live pass and merges nothing.”

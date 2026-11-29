@@ -37,8 +37,21 @@ function sshFact(
     address: device.remoteLogin,
     ...(device.ssh ? { state: device.ssh.state } : {}),
     ...(device.ssh?.reason ? { reason: device.ssh.reason } : {}),
-    ...(ownKeyAt(device.remoteLogin) ? { key: "infinitary" as const } : {}),
+    ...(reachedByCaptainKey(device, ownKeyAt) ? {} : { key: "infinitary" as const }),
   };
+}
+
+/**
+ * Whether a task's own SSH, with the captain's key, reaches this computer:
+ * it was added by its address and Infinitary did not have to let its own key
+ * in there. The fact's `key` mark and the crewmate computers note both read
+ * this, so the two never disagree.
+ */
+export function reachedByCaptainKey(
+  device: DeviceView,
+  ownKeyAt: (address: string) => boolean,
+): boolean {
+  return device.remoteLogin !== undefined && !ownKeyAt(device.remoteLogin);
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { DeviceView } from "@shared/devices";
 import { describe, expect, it } from "vitest";
-import { runningComputerVersions } from "./computerFacts";
+import { reachedByCaptainKey, runningComputerVersions } from "./computerFacts";
 
 // Intent: INF-7554, piece 1 of the approved plan. The first mate said it could
 // not restart Infinitary on a computer its own computer reached over SSH,
@@ -97,5 +97,14 @@ describe("runningComputerVersions", () => {
       state: "connected",
       key: "infinitary",
     });
+  });
+
+  // The same pick keeps a crewmate from being told its own SSH reaches such a
+  // computer: PlacedSessions reads this to set the computers note's flag.
+  it("says the captain's key reaches only a computer added by its address where Infinitary let no key of its own in", () => {
+    const ownKeyAtMini = (address: string) => address === "kun@mini.local";
+    expect(reachedByCaptainKey(mini, () => false)).toBe(true);
+    expect(reachedByCaptainKey(mini, ownKeyAtMini)).toBe(false);
+    expect(reachedByCaptainKey(studio, () => false)).toBe(false);
   });
 });

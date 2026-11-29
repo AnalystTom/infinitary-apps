@@ -36,7 +36,9 @@ type Running = OpenRequest & {
 const current = new AsyncLocalStorage<{
   step(step: string): void;
   touch(): void;
-  running: Running;
+  /** Aborted when the home gives up on the work, so late work stops where it can. */
+  signal: AbortSignal;
+  running?: Running;
 }>();
 
 /**
@@ -53,6 +55,47 @@ export function noteProgress(): void {
 }
 
 /**
+ * `noteProgress` bound to the request running now, for a stream whose chunks
+ * may be read outside that request's async context, such as by fetch's body
+ * pump.
+ */
+export function progressCounter(): () => void {
+  const store = current.getStore();
+  return () => store?.touch();
+}
+
+/**
+ * A fetch's own signal joined with the current work's, which aborts when the
+ * home gives up on it; outside such work, the fetch's own signal alone.
+ */
+export function requestSignal(own: AbortSignal): AbortSignal {
+  const signal = current.getStore()?.signal;
+  return signal ? AbortSignal.any([own, signal]) : own;
+}
+
+/**
+ * The current work's signal as fetch options, for a fetch whose own time
+ * limit `fetchWithin` already sets; outside such work, none.
+ */
+export function requestAbort(): { signal?: AbortSignal } {
+  const signal = current.getStore()?.signal;
+  return signal ? { signal } : {};
+}
+
+/** Throws once the home has given up on the current work, before a late write. */
+export function throwIfGivenUp(): void {
+  current.getStore()?.signal.throwIfAborted();
+}
+
+/**
+ * Work the host bounds itself, such as the check watch's read of a task: it
+ * names no steps, and `signal` aborts the fetches inside it that join theirs.
+ */
+export function underSignal<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+  return current.run({ step: () => undefined, touch: () => undefined, signal }, work);
+}
+
+/**
  * Work inside a crewmate request that holds a marker until it settles, raced
  * against that request's limit, so the marker's own `finally` frees it when
  * the home gives up rather than when the stuck work ends, which may be never.
@@ -61,7 +104,7 @@ export function noteProgress(): void {
 export function untilLimit<T>(work: () => Promise<T>): Promise<T> {
   const store = current.getStore();
   const run = work();
-  return store ? Promise.race([run, store.running.limited]) : run;
+  return store?.running ? Promise.race([run, store.running.limited]) : run;
 }
 
 /** What the crewmate hears when the home gives up on a request. */
@@ -132,6 +175,7 @@ export class RequestLimit {
     const tasks = this.open.get(taskId) ?? new Set<Running>();
     tasks.add(running);
     this.open.set(taskId, tasks);
+    const abort = new AbortController();
     let cancel: () => void = () => undefined;
     let hit = false;
     const close = () => {
@@ -151,7 +195,9 @@ export class RequestLimit {
         hit = true;
         const again = this.limitedLast.get(taskId) === tool;
         this.limitedLast.set(taskId, tool);
-        fail(new Error(limitText(channel, tool, running.step)));
+        const said = new Error(limitText(channel, tool, running.step));
+        fail(said);
+        abort.abort(said);
         this.options.onLimit({
           taskId,
           tool,
@@ -165,6 +211,7 @@ export class RequestLimit {
     arm(REQUEST_QUIET_MS);
     const store = {
       running,
+      signal: abort.signal,
       step: (step: string) => {
         running.step = step;
         running.touched = this.options.now();

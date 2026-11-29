@@ -3,8 +3,13 @@ import {
   type LimitedRequest,
   noteProgress,
   noteStep,
+  progressCounter,
   REQUEST_QUIET_MS,
   RequestLimit,
+  requestAbort,
+  requestSignal,
+  throwIfGivenUp,
+  underSignal,
   untilLimit,
 } from "./requestLimit";
 
@@ -146,5 +151,62 @@ describe("RequestLimit", () => {
     void stuck();
     await vi.advanceTimersByTimeAsync(REQUEST_QUIET_MS);
     expect(limited.map((l) => l.again)).toEqual([false, true, false]);
+  });
+
+  it("keeps a request whose upload's chunks are counted outside its async context", async () => {
+    const { requests, limited } = limit();
+    let count: () => void = () => undefined;
+    const upload = heard(
+      requests.run("t1", "github_write", "inf:work:github-write", async () => {
+        count = progressCounter();
+        await new Promise((resolve) => setTimeout(resolve, 8 * 60_000));
+        return "uploaded";
+      }),
+    );
+    // A body pump reads the file's chunks from its own callbacks, one a minute.
+    const pump = () =>
+      setTimeout(() => {
+        count();
+        pump();
+      }, 60_000);
+    pump();
+    await vi.advanceTimersByTimeAsync(8 * 60_000);
+    expect(upload.value).toBe("uploaded");
+    expect(limited).toEqual([]);
+  });
+
+  it("aborts the signal its fetches join at the limit, and stops a late write", async () => {
+    const { requests } = limit();
+    const own = new AbortController();
+    let joined: AbortSignal | undefined;
+    let wrote = false;
+    void requests
+      .run("t1", "show_merge_card", "inf:work:show-merge-card", async () => {
+        joined = requestSignal(own.signal);
+        await new Promise((resolve) => setTimeout(resolve, REQUEST_QUIET_MS + 60_000));
+        throwIfGivenUp();
+        wrote = true;
+      })
+      .catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(REQUEST_QUIET_MS - 1);
+    expect(joined?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(joined?.aborted).toBe(true);
+    expect(own.signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(wrote).toBe(false);
+  });
+
+  it("joins the check watch's own signal under underSignal, and leaves a fetch alone outside any work", async () => {
+    const own = new AbortController().signal;
+    expect(requestSignal(own)).toBe(own);
+    expect(requestAbort()).toEqual({});
+    const watch = new AbortController();
+    const joined = await underSignal(watch.signal, async () => requestSignal(own));
+    expect(joined.aborted).toBe(false);
+    const given = await underSignal(watch.signal, async () => requestAbort().signal);
+    watch.abort();
+    expect(joined.aborted).toBe(true);
+    expect(given?.aborted).toBe(true);
   });
 });

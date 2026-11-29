@@ -1,6 +1,6 @@
 import { isForkReview } from "@shared/mergeReview";
 import { allowanceResetOf, BATCH_CHECK, isRedCheckState } from "../forge";
-import { REQUEST_QUIET_MS } from "../session/requestLimit";
+import { REQUEST_QUIET_MS, underSignal } from "../session/requestLimit";
 import type { InboxStore } from "../storage/inboxStore";
 import type { CiWatch, TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
@@ -315,7 +315,8 @@ export class CheckWatcher {
    * One read of a task, let go after `REQUEST_QUIET_MS` (INF-7527 part B):
    * a read that never settles then counts as a failed read, whose mark in
    * `refreshAfter` stays, so a later pass reads the task again instead of
-   * waiting for that read until a restart. The work behind it runs on.
+   * waiting for that read until a restart. Its fetches that join the
+   * request signal are aborted then, so a stuck read does not pile up.
    */
   private async pollRecord(record: TaskRecord, now: number): Promise<void> {
     const mark = {};
@@ -324,8 +325,10 @@ export class CheckWatcher {
     if (this.host.working?.(record) === true) this.readWhileWorking.add(record.id);
     else this.readWhileWorking.delete(record.id);
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const abort = new AbortController();
     const limit = new Promise<void>((resolve) => {
       timer = setTimeout(() => {
+        abort.abort();
         console.warn(
           `[crew] check watch let go of a read of ${record.id} after ${REQUEST_QUIET_MS / 60_000} minutes without an answer`,
         );
@@ -333,7 +336,7 @@ export class CheckWatcher {
       }, REQUEST_QUIET_MS);
     });
     try {
-      await Promise.race([this.readRecord(record, now), limit]);
+      await Promise.race([underSignal(abort.signal, () => this.readRecord(record, now)), limit]);
     } finally {
       clearTimeout(timer);
       if (this.reading.get(record.id) === mark) this.reading.delete(record.id);

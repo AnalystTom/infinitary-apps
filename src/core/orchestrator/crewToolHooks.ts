@@ -28,7 +28,12 @@ import type { PanelPlaceResult } from "../personal/personalExtensions";
 import { renderPlaceText } from "../pi/panelTools";
 import { followCompletions } from "../session/followCompletions";
 import { APP_TOOL_REQUESTS } from "../session/openReads";
-import { type LimitedRequest, RequestLimit, untilLimit } from "../session/requestLimit";
+import {
+  type LimitedRequest,
+  RequestLimit,
+  throwIfGivenUp,
+  untilLimit,
+} from "../session/requestLimit";
 import {
   type ClientBackgroundTask,
   LOCAL_MACHINE_ID,
@@ -112,6 +117,10 @@ export class CrewToolHooks {
     if (knowledge)
       out.knowledge = {
         ...knowledge,
+        read: (...args: Parameters<typeof knowledge.read>) =>
+          this.requests.run(taskId, "knowledge", APP_TOOL_REQUESTS.knowledge, () =>
+            knowledge.read(...args),
+          ),
         record: (...args: Parameters<typeof knowledge.record>) =>
           this.requests.run(taskId, "record_knowledge", APP_TOOL_REQUESTS.record_knowledge, () =>
             knowledge.record(...args),
@@ -695,13 +704,12 @@ export class CrewToolHooks {
                     this.core.crewmateCards.whileShowing(task.id, () =>
                       // The showing mark is let go at the request's limit,
                       // so a stuck gate never stops the app's redraws.
-                      untilLimit(async () =>
-                        this.core.crewmateCards.showMergeCard(
-                          task,
-                          await mergeCardSteps(task.id, input.story),
-                          input.card,
-                        ),
-                      ),
+                      untilLimit(async () => {
+                        const steps = await mergeCardSteps(task.id, input.story);
+                        // A card written after the home gave up would race the redraw the mark kept apart.
+                        throwIfGivenUp();
+                        return this.core.crewmateCards.showMergeCard(task, steps, input.card);
+                      }),
                     ),
                 }
               : {}),

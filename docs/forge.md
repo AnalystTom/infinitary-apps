@@ -1234,7 +1234,7 @@ A change's own commits are those its approved version holds and the default bran
 So another change's work, a commit someone already put on the default branch with the same patch, and a merge of the default branch into the branch credit nobody.
 Each counted commit gives its author and the people its `Co-authored-by` lines name.
 Names and addresses go through the `.mailmap` the default branch holds, never one checked out in the project's folder, so a project that folds an old address into a current one credits the current one.
-An address nobody can own is passed over: the app's own (`infinitary@localhost`), one with no dot after the `@`, and one under a name reserved for examples, tests or a local network, such as `example.com`, `.test` or `.local` (`creditable`, `src/shared/batches.ts`).
+An address that names no person who could be credited is passed over: the app's own (`infinitary@localhost`), one with no dot after the `@`, one under a name reserved for examples, tests or a local network, such as `example.com`, `.test` or `.local`, and a known AI model's or bot's, such as `noreply@anthropic.com` or GitHub's `[bot]` and Copilot addresses, so the commit credits people and never a model (`creditable`, `src/shared/batches.ts`).
 The first person met, oldest commit first and each commit's author before its `Co-authored-by` people, is the commit's author, and everyone else gets one `Co-authored-by` line in the order met, each person once by address; so where the oldest commit's author is passed over, a person that commit names or a later commit's author comes first.
 The lines are the message's last paragraph, after any `BREAKING CHANGE:` footer, since git reads trailers only from there; the release check finds that footer anywhere in the body.
 A change with no one to credit keeps the name its own last commit carries.
@@ -1246,7 +1246,7 @@ Where only a squash is allowed, a batch of one's squash words end with a `Co-aut
 A task's own merge card keeps squash first, so delivery outside batches is unchanged (`changeMergeWay`).
 
 After the merge the app reads each member's landed commit and compares its author and `Co-authored-by` lines with the credit it wrote, by address (`missingCredit`), fetching the default branch first when it does not hold the commit.
-Where no member's own commit is found and the commit the host says the merge wrote has a single parent, the host squashed the batch into that commit, so every member is compared with it.
+Where no member's own commit is found and the commit the host says the merge wrote has a single parent and a subject that is no member's title, the host squashed the batch into that commit under words of its own, so every member is compared with it; a rebase merge's last commit keeps its change's title, so it is never read as a squash.
 A person the landed commit no longer names, such as after a host's merge queue that squashes with words of its own, is kept on that change's receipt (`BatchReceipt.creditMissing`), and the Activity feed says it once, naming the change (`BATCH_WORDS.creditMissing`); no card asks anything, since a merged commit cannot be changed.
 A landed commit that cannot be read reports nothing missing, never guessed.
 

@@ -5,6 +5,7 @@ import {
   batchAnswerSchema,
   batchHoldState,
   batchRepairOf,
+  creditable,
   crewHolds,
   keepsCommits,
   type MergeWays,
@@ -197,5 +198,22 @@ describe("who has a held batch's next step", () => {
     ).toBeUndefined();
     const { hold: _hold, ...checking } = one;
     expect(batchRepairOf({ ...checking, repair: "t-repair" }, undefined)).toBeUndefined();
+  });
+});
+
+// Intent: the captain's answer to the review of the batch credit (INF-7363): a batch's commit
+// passes over known AI model and bot addresses, so it credits people and never a model.
+describe("who a batch's commit can credit", () => {
+  it("passes over AI models and bots, and keeps people", () => {
+    const passedOver = [
+      "noreply@anthropic.com",
+      "cursoragent@cursor.com",
+      "41898282+github-actions[bot]@users.noreply.github.com",
+      "49699333+dependabot[bot]@users.noreply.github.com",
+      "198982749+Copilot@users.noreply.github.com",
+    ];
+    const kept = ["583231+octocat@users.noreply.github.com", "alice@meter.dev"];
+    expect(passedOver.filter(creditable)).toEqual([]);
+    expect(kept.filter(creditable)).toEqual(kept);
   });
 });

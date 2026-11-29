@@ -898,6 +898,17 @@ describe("a batch on a branch with GitHub's merge queue", () => {
     expect(home.host.merges).toHaveLength(1);
   });
 
+  // The independent review's finding: a queue that squashes the batch under words of its own
+  // leaves no member's commit to find, so the credit check reads the commit GitHub says it wrote.
+  it("checks the credit against the commit GitHub's queue says it wrote", async () => {
+    const home = await queuedBatch();
+    home.host.queued.delete(31);
+    const squash = home.host.land(31, "squash", { title: "Two changes (#31)" });
+    await home.pass();
+    expect(home.record().open).toBeUndefined();
+    expect(home.heard.creditMerged).toEqual([squash]);
+  });
+
   it("holds a batch GitHub removed from its queue, never sends that version again, and sends the new version Try again makes", async () => {
     const home = await queuedBatch();
     const head = home.open().head;

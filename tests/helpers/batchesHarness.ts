@@ -445,6 +445,8 @@ export function setup(
     combinedOn: [] as (readonly string[] | undefined)[],
     excludedHeads: [] as (readonly string[] | undefined)[],
     landedReads: 0,
+    /** The commit the host said each merge wrote, as the credit check was given it (`missingCredit`). */
+    creditMerged: [] as (string | undefined)[],
     /** Each time the open batch's checks reading changed (`BatchesOptions.checksRead`). */
     checksRead: [] as string[],
     /** Each crewmate told to rebuild on the open batch: its task, version and the batch version. */
@@ -609,15 +611,17 @@ export function setup(
           ]),
         );
       },
-      creditLost: async (input) =>
-        new Map(
+      creditLost: async (input) => {
+        heard.creditMerged.push(input.merged);
+        return new Map(
           input.members.flatMap((member) => {
             const lost = lostCredit.get(member.taskId);
             return member.credit && input.landed.get(member.taskId) && lost
               ? [[member.taskId, lost] as const]
               : [];
           }),
-        ),
+        );
+      },
       branchName: () => names.shift() as string,
     });
   let batches = start();

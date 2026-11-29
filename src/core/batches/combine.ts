@@ -675,7 +675,7 @@ const RECORD = "\x1e";
  * builds on (`builtOn`), whose commits are another change's. Names and
  * addresses go through the `.mailmap` of `base`, never the one checked out in
  * the project folder. Each commit gives its author and its `Co-authored-by`
- * people, oldest commit first; an address nobody can own (`creditable`) is
+ * people, oldest commit first; an address that names no person (`creditable`) is
  * passed over, the first person left is the author, and everyone else is
  * credited once. Undefined when no commit gives anyone to credit, or when
  * the history cannot be read, so credit never holds a batch back.
@@ -757,8 +757,9 @@ function parsePerson(value: string): CreditPerson | undefined {
  * "Credit on a batch's commit"), by member: a person counts as named when
  * the commit's author or one of its `Co-authored-by` lines has their address.
  * Where no member's own commit was found and the commit the host says the
- * merge wrote (`merged`) has one parent, the host squashed the batch into it
- * under words of its own, so every member is read against that commit.
+ * merge wrote (`merged`) has one parent and no member's title, the host
+ * squashed the batch into it under words of its own, so every member is
+ * read against that commit.
  * A member with no credit, or whose commit cannot be read even after
  * fetching the default branch, is left out, never guessed.
  */
@@ -796,12 +797,16 @@ export async function missingCredit(input: {
         ],
         network(input.timeoutMs),
       );
-    // A merge commit or a rebase's last commit has another parent or answers a member above.
+    // A merge commit has a second parent, and a rebase's last commit keeps its change's title,
+    // even when the merged commits could not be read to match it.
+    const read =
+      squash && (await readable(input.repoDir, squash))
+        ? (await git(input.repoDir, ["log", "-1", "--format=%P%x00%s", squash])).split(FIELD)
+        : undefined;
     const squashed =
-      squash &&
-      (await readable(input.repoDir, squash)) &&
-      (await git(input.repoDir, ["rev-list", "--parents", "-n", "1", squash])).split(" ").length ===
-        2;
+      read !== undefined &&
+      (read[0] ?? "").split(" ").length === 1 &&
+      !input.members.some((member) => member.title === read[1]);
     for (const member of credited) {
       const sha = squashed ? squash : input.landed.get(member.taskId);
       if (!sha || !(await readable(input.repoDir, sha))) continue;

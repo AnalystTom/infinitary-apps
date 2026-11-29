@@ -361,7 +361,7 @@ describe("the credit check after a batch merged", () => {
 
   // The independent review's finding: a host's merge queue that squashes the batch under words
   // of its own leaves no member's commit to find, so the check reads the commit the merge wrote.
-  it("reads a merge queue's squash against every member, and a merge commit against none", async () => {
+  it("reads a merge queue's squash against every member, and a merge commit or a rebase's last commit against none", async () => {
     const at = host();
     run(at.work, "checkout", "--quiet", "-B", "fm/task-parser", "origin/main");
     commitAs(at, ALICE, "fix(parser): zone", { "src/parser.ts": "// zone\n" });
@@ -400,6 +400,14 @@ describe("the credit check after a batch merged", () => {
     );
     const mergeCommit = run(at.work, "rev-parse", "HEAD");
     run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+    // A rebase merge's last commit, which the merged commits' reading could not match.
+    run(at.work, "checkout", "--quiet", "-B", "rebased", "origin/main");
+    commitAs(at, { name: "Bob Okafor", email: "41@users.noreply.github.com" }, PARSER.title, {
+      "src/rebased.ts": "// rebased\n",
+    });
+    const rebasedLast = run(at.work, "rev-parse", "HEAD");
+    run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/rebased");
+    run(at.home, "fetch", "--quiet", "origin", "rebased");
     const nothingFound = new Map([[member.taskId, undefined]]);
 
     const squashed = await missingCredit({
@@ -417,8 +425,17 @@ describe("the credit check after a batch merged", () => {
       merged: mergeCommit,
     });
 
+    const rebased = await missingCredit({
+      repoDir: at.home,
+      defaultBranch: "main",
+      members: [member],
+      landed: nothingFound,
+      merged: rebasedLast,
+    });
+
     expect([...squashed]).toEqual([["task-parser", [ALICE, BOB]]]);
     expect(merged.size).toBe(0);
+    expect(rebased.size).toBe(0);
   });
 
   it("guesses nothing for a landed commit it cannot read", async () => {

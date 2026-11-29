@@ -378,7 +378,7 @@ export type ProtocolState = {
   answerName: string;
   /** Each ask let run or still waiting, by its document's session and number. */
   asking: Map<string, { context: number; sessionId?: string; end: () => void }>;
-  /** What the page's guard told of its clipboard and its menu since the captain's input began (`captainInput`). */
+  /** What the page's guard told of its clipboard and its menu since the page opened, which each captain input compares at its own turn. */
   copying: Copying;
   /** The captain's last input to reach the page, which the next one waits for. */
   inputs: Promise<void>;
@@ -387,8 +387,9 @@ export type ProtocolState = {
 
 /**
  * What a page's documents did with the clipboard and a right click, as
- * their guards tell it: writes still running, whether one ended or a copy
- * ran, and a right click left to the browser.
+ * their guards tell it: writes still running, how many succeeded and how
+ * many copies ran since the page opened, and a right click left to the
+ * browser.
  */
 type Copying = {
   writes: number;

@@ -163,6 +163,54 @@ describe("a practice combine of the changes waiting in line", () => {
     expect(home.record().practiced).toBeUndefined();
   });
 
+  it("tells a version rebuilt on a practice version that a change it carries moved, not that it clashes with the one it resolved", async () => {
+    const at = host();
+    const first = report(at, "task-first", "'date', 'total', 'tax'", 1_000);
+    const legend = change(at, {
+      taskId: "task-legend",
+      title: "feat(chart): draw a legend",
+      files: { "src/legend.ts": "export const legend = true;\n" },
+      approvedAt: 1_500,
+    });
+    const third = report(at, "task-third", "'date', 'total', 'fee'", 2_000);
+    const home = practiceAt(at, { line: [first, legend, third] });
+
+    await home.run();
+    const [{ told }] = home.told as [Told];
+    expect(told).toMatchObject({
+      taskId: "task-third",
+      members: [
+        { taskId: "task-first", head: first.head },
+        { taskId: "task-legend", head: legend.head },
+      ],
+    });
+    const rebuilt = rebuild(at, third, told.branch, told.on, "'date', 'total', 'tax', 'fee'");
+    // The legend's crewmate pushes again, adding a file and keeping its first one as it was.
+    const moved = change(at, {
+      taskId: "task-legend",
+      title: legend.title,
+      files: {
+        "src/legend.ts": "export const legend = true;\n",
+        "src/key.ts": "export const key = 1;\n",
+      },
+      approvedAt: 1_500,
+    });
+    home.set({
+      line: [first, moved, { ...rebuilt, onBatch: { head: told.on, members: told.members } }],
+    });
+
+    await home.run();
+
+    expect(home.told).toHaveLength(2);
+    const retold = home.told[1] as Told;
+    expect(retold.taskId).toBe("task-third");
+    expect(retold.reason).toBe(LEFT_OUT_WORDS.batchChanged(told.on));
+    expect(retold.told.members).toEqual([
+      { taskId: "task-first", head: first.head },
+      { taskId: "task-legend", head: moved.head },
+    ]);
+  });
+
   it("tells the second of two changes rebuilt on one open batch that clash with each other to rebuild on the first", async () => {
     const at = host();
     const member = change(at, {

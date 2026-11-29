@@ -2554,6 +2554,29 @@ public enum PhoneMessages {
     public static func `phoneSettingsThisPhone`() -> String { PhoneWords.format("phoneSettingsThisPhone", []) }
     public static func `phoneSettingsThisPhoneInline`() -> String { PhoneWords.format("phoneSettingsThisPhoneInline", []) }
     public static func `phoneSettingsVersion`(`version`: String) -> String { PhoneWords.format("phoneSettingsVersion", [`version`]) }
+    public static func `phoneShortcutCardType`() -> String { PhoneWords.format("phoneShortcutCardType", []) }
+    public static func `phoneShortcutCards`(`cards`: String) -> String { PhoneWords.format("phoneShortcutCards", [`cards`]) }
+    public static func `phoneShortcutCheckDescription`() -> String { PhoneWords.format("phoneShortcutCheckDescription", []) }
+    public static func `phoneShortcutCheckTitle`() -> String { PhoneWords.format("phoneShortcutCheckTitle", []) }
+    public static func `phoneShortcutFrom`(`computer`: String, `time`: String) -> String { PhoneWords.format("phoneShortcutFrom", [`computer`, `time`]) }
+    public static func `phoneShortcutMessageAsk`() -> String { PhoneWords.format("phoneShortcutMessageAsk", []) }
+    public static func `phoneShortcutMessageDescription`() -> String { PhoneWords.format("phoneShortcutMessageDescription", []) }
+    public static func `phoneShortcutMessageTitle`() -> String { PhoneWords.format("phoneShortcutMessageTitle", []) }
+    public static func `phoneShortcutMessageWords`() -> String { PhoneWords.format("phoneShortcutMessageWords", []) }
+    public static func `phoneShortcutMoreCards`(`count`: Int) -> String { PhoneWords.format("phoneShortcutMoreCards", [`count`]) }
+    public static func `phoneShortcutNoWords`() -> String { PhoneWords.format("phoneShortcutNoWords", []) }
+    public static func `phoneShortcutNothingWaiting`(`computer`: String) -> String { PhoneWords.format("phoneShortcutNothingWaiting", [`computer`]) }
+    public static func `phoneShortcutOpenCard`() -> String { PhoneWords.format("phoneShortcutOpenCard", []) }
+    public static func `phoneShortcutOpenDescription`() -> String { PhoneWords.format("phoneShortcutOpenDescription", []) }
+    public static func `phoneShortcutOpenTitle`() -> String { PhoneWords.format("phoneShortcutOpenTitle", []) }
+    public static func `phoneShortcutOutOfReach`(`computer`: String) -> String { PhoneWords.format("phoneShortcutOutOfReach", [`computer`]) }
+    public static func `phoneShortcutPhraseCheck`(`app`: String) -> String { PhoneWords.format("phoneShortcutPhraseCheck", [`app`]) }
+    public static func `phoneShortcutPhraseMessage`(`app`: String) -> String { PhoneWords.format("phoneShortcutPhraseMessage", [`app`]) }
+    public static func `phoneShortcutPhraseOpen`(`app`: String) -> String { PhoneWords.format("phoneShortcutPhraseOpen", [`app`]) }
+    public static func `phoneShortcutSent`(`computer`: String) -> String { PhoneWords.format("phoneShortcutSent", [`computer`]) }
+    public static func `phoneShortcutUnconfirmed`(`computer`: String) -> String { PhoneWords.format("phoneShortcutUnconfirmed", [`computer`]) }
+    public static func `phoneShortcutWaiting`(`computer`: String, `count`: Int) -> String { PhoneWords.format("phoneShortcutWaiting", [`computer`, `count`]) }
+    public static func `phoneShortcutWorking`(`count`: Int) -> String { PhoneWords.format("phoneShortcutWorking", [`count`]) }
     public static func `phoneSshJoinAddressInvalid`() -> String { PhoneWords.format("phoneSshJoinAddressInvalid", []) }
     public static func `phoneSshJoinComputerTooOld`(`host`: String) -> String { PhoneWords.format("phoneSshJoinComputerTooOld", [`host`]) }
     public static func `phoneSshJoinFailed`(`host`: String) -> String { PhoneWords.format("phoneSshJoinFailed", [`host`]) }
@@ -7604,6 +7627,29 @@ extension PhoneWords {
         "phoneSettingsThisPhone": [],
         "phoneSettingsThisPhoneInline": [],
         "phoneSettingsVersion": ["version"],
+        "phoneShortcutCardType": [],
+        "phoneShortcutCards": ["cards"],
+        "phoneShortcutCheckDescription": [],
+        "phoneShortcutCheckTitle": [],
+        "phoneShortcutFrom": ["computer", "time"],
+        "phoneShortcutMessageAsk": [],
+        "phoneShortcutMessageDescription": [],
+        "phoneShortcutMessageTitle": [],
+        "phoneShortcutMessageWords": [],
+        "phoneShortcutMoreCards": ["count"],
+        "phoneShortcutNoWords": [],
+        "phoneShortcutNothingWaiting": ["computer"],
+        "phoneShortcutOpenCard": [],
+        "phoneShortcutOpenDescription": [],
+        "phoneShortcutOpenTitle": [],
+        "phoneShortcutOutOfReach": ["computer"],
+        "phoneShortcutPhraseCheck": ["app"],
+        "phoneShortcutPhraseMessage": ["app"],
+        "phoneShortcutPhraseOpen": ["app"],
+        "phoneShortcutSent": ["computer"],
+        "phoneShortcutUnconfirmed": ["computer"],
+        "phoneShortcutWaiting": ["computer", "count"],
+        "phoneShortcutWorking": ["count"],
         "phoneSshJoinAddressInvalid": [],
         "phoneSshJoinComputerTooOld": ["host"],
         "phoneSshJoinFailed": ["host"],
@@ -10209,6 +10255,9 @@ extension PhoneWords {
         "phoneRecordResultLines": "count",
         "phoneRowMoveMustFinishFirst": "count",
         "phoneSceneProgramParts": "count",
+        "phoneShortcutMoreCards": "count",
+        "phoneShortcutWaiting": "count",
+        "phoneShortcutWorking": "count",
         "phoneTaskFactsPartsDoWork": "count",
         "phoneTaskFactsWaitingOnTasks": "count",
         "phoneWidgetMore": "count",

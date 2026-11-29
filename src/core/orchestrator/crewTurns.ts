@@ -1123,8 +1123,11 @@ export class CrewTurns {
       // looks first, so no waiting message beats it to this boundary; one
       // that cannot go yet, such as one waiting for the review its builder
       // is answering, leaves the next turn to start here (INF-7437).
-      void this.core.moves.runComputerMove(task.id);
-      this.deliverPendingToTask(task, { announce: true });
+      // Delivery waits for the look's answer, so a look that awaits
+      // anything before it claims the pause never loses that race.
+      void this.core.moves.runComputerMove(task.id, () =>
+        this.deliverPendingToTask(task, { announce: true }),
+      );
     } else {
       this.deliverPendingToTask(task, { announce: true });
     }

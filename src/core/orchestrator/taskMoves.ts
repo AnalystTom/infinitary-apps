@@ -1389,15 +1389,20 @@ export class TaskMoves {
    * brief and where the earlier conversation is, and the old working copy
    * goes. A failure before that commit leaves the task where it was.
    */
-  runComputerMove(taskId: string): Promise<void> {
-    return this.trackComputerMove(this.runComputerMoveOperation(taskId));
+  runComputerMove(taskId: string, stays?: () => void): Promise<void> {
+    return this.trackComputerMove(
+      this.runComputerMoveOperation(taskId).then((started) => {
+        if (!started) stays?.();
+      }),
+    );
   }
 
-  private async runComputerMoveOperation(taskId: string): Promise<void> {
-    if (this.computerMoving.has(taskId) || this.host.disposed()) return;
+  /** Resolves true once the move started carrying the work, false when it stays put for now. */
+  private async runComputerMoveOperation(taskId: string): Promise<boolean> {
+    if (this.computerMoving.has(taskId) || this.host.disposed()) return false;
     const record = this.options.tasks.get(taskId);
     let move = record?.shape?.computer_move;
-    if (!record || move?.phase !== "waiting") return;
+    if (!record || move?.phase !== "waiting") return false;
     if (move.away && !this.eligibility.isAway(move.from, taskId)) {
       const { away: _back, ...whole } = move;
       move = whole;
@@ -1409,12 +1414,12 @@ export class TaskMoves {
     const away = move.away;
     if ((await this.sourceSilent(move, taskId)) || this.eligibility.pauseBlockers(taskId).length) {
       this.host.broadcastCrewCounts();
-      return;
+      return false;
     }
     // The ask above waited: a move another call started or changed meanwhile is that call's.
     const fresh = this.options.tasks.get(taskId)?.shape?.computer_move;
-    if (fresh?.phase !== "waiting" || fresh.at !== move.at) return;
-    if (this.computerMoving.has(taskId) || this.host.disposed()) return;
+    if (fresh?.phase !== "waiting" || fresh.at !== move.at) return false;
+    if (this.computerMoving.has(taskId) || this.host.disposed()) return false;
     this.sourceAsked.delete(taskId);
     this.computerMoving.add(taskId);
     const machines = this.options.machines;
@@ -1443,7 +1448,7 @@ export class TaskMoves {
             problem: `the working copy it left on ${this.computerName(move.to)} could not be removed first: ${errorText(caught)}`,
           });
           this.host.broadcastCrewCounts();
-          return;
+          return true;
         }
       }
       this.options.tasks.placement.setComputerMove(taskId, {
@@ -1493,7 +1498,7 @@ export class TaskMoves {
         });
         this.packFailedThere.add(taskId);
         this.host.broadcastCrewCounts();
-        return;
+        return true;
       }
       const toName = this.computerName(move.to);
       let cwd: string;
@@ -1587,6 +1592,7 @@ export class TaskMoves {
       this.host.deliverLane(taskId);
       await this.retireMovedSource(taskId);
     }
+    return true;
   }
 
   /**

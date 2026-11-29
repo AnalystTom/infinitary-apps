@@ -24,7 +24,7 @@ extension PhoneGlance {
             }
             .prefix(taskLimit).map { Task(id: $0.element.id, key: $0.element.key, title: $0.element.title) }
         return PhoneGlance(computer: computer, at: at.timeIntervalSince1970, waiting: pills.waiting, working: pills.working,
-                           cards: Array(cards), tasks: Array(working), colors: colors)
+                           open: stack.count, cards: Array(cards), tasks: Array(working), colors: colors)
     }
 
     /// What a card asks: a merge, a choice among its buttons, or nothing but to be read.

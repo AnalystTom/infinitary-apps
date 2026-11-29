@@ -49,10 +49,10 @@ struct GlanceFacts {
     func link(_ card: PhoneGlance.Card) -> URL { PhoneGlanceLink.card(id: card.id, computer: computer.pin).url }
     func link(_ task: PhoneGlance.Task) -> URL { PhoneGlanceLink.task(id: task.id, computer: computer.pin).url }
 
-    /// The cards a size shows and how many more wait beyond them.
+    /// The cards a size shows and how many more Home holds open beyond them.
     func cards(_ limit: Int) -> (shown: [PhoneGlance.Card], more: Int) {
         let shown = Array(glance.cards.prefix(limit))
-        return (shown, max(0, waitingCount - shown.count))
+        return (shown, max(0, glance.open - shown.count))
     }
 }
 

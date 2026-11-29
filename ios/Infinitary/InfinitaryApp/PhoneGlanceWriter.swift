@@ -8,11 +8,6 @@ import WidgetKit
 /// to draw the widget again; leaving or forgetting the computer shown, or showing none, writes a record that names no
 /// computer, so the widget keeps no card of a computer the phone let go of.
 @MainActor final class PhoneGlanceWriter {
-    /// The facts last written, so a board change that moves nothing the widget shows writes nothing.
-    private var written: PhoneGlance?
-    /// When the slot was last written; facts unchanged for this long are written again with a newer time.
-    private var writtenAt = Date.distantPast
-    static let restamp: TimeInterval = 5 * 60
     /// The colors last drawn, kept for a record that names no computer.
     private(set) var colors: PhoneGlance.Colors?
     private let save: (PhoneGlance) throws -> Void
@@ -24,25 +19,25 @@ import WidgetKit
         self.redraw = redraw
     }
 
-    /// Writes what Home shows for `session` once its board is read; before then the last record stays, with its time.
-    func shown(_ session: ReadOnlySession, colors: PhoneGlance.Colors?, now: Date = Date(), force: Bool = false) {
-        if let colors { self.colors = colors }
-        guard let board = session.board else { return }
-        let computer = PhoneGlance.Computer(pin: session.mac.pin, name: session.mac.name)
-        keep(.of(computer: computer, board: board, stack: session.openStack, at: now, colors: self.colors), now: now, force: force)
+    /// Writes `facts`, what Home shows of the computer shown, stamped with when that computer was last heard: a write
+    /// made while it is out of reach, or as the app leaves, never tells the widget old facts were true just now.
+    func shown(_ facts: PhoneGlance, heard: Date?, now: Date = Date()) {
+        if let colors = facts.colors { self.colors = colors }
+        // A board the session never heard has no time its facts were true; the last record stays, with its own.
+        guard let heard else { return }
+        var record = facts
+        record.at = min(heard, now).timeIntervalSince1970
+        keep(record)
     }
 
     /// No computer shows: the widget says to open Infinitary.
     func none(now: Date = Date()) {
-        keep(.none(at: now.timeIntervalSince1970, colors: colors), now: now, force: false)
+        keep(.none(at: now.timeIntervalSince1970, colors: colors))
     }
 
-    private func keep(_ glance: PhoneGlance, now: Date, force: Bool) {
-        var facts = glance; facts.at = 0
-        guard force || facts != written || now.timeIntervalSince(writtenAt) >= Self.restamp else { return }
+    private func keep(_ glance: PhoneGlance) {
         // A write the Keychain refuses, such as before the first unlock, is tried again at the next change.
         do { try save(glance) } catch { return }
-        written = facts; writtenAt = now
         redraw()
     }
 
@@ -71,7 +66,7 @@ import WidgetKit
 }
 
 /// Watches what the widget shows of the computer shown, apart from Home's own views, so a board change redraws only
-/// this empty view. Leaving the app stamps the record with the time the facts were last seen true.
+/// this empty view. Leaving the app writes the record again, stamped with the last time the computer was heard.
 struct PhoneGlanceWatch: View {
     let session: ReadOnlySession
     let writer: PhoneGlanceWriter
@@ -85,8 +80,10 @@ struct PhoneGlanceWatch: View {
                            stack: session.openStack, at: .distantPast, colors: colors)
         }
         Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
-            .onChange(of: facts, initial: true) { writer.shown(session, colors: colors) }
-            .onChange(of: phase) { _, phase in if phase == .background { writer.shown(session, colors: colors, force: true) } }
+            .onChange(of: facts, initial: true) { _, facts in if let facts { writer.shown(facts, heard: session.heardAt) } }
+            .onChange(of: phase) { _, phase in
+                if phase == .background, let facts { writer.shown(facts, heard: session.heardAt) }
+            }
     }
 }
 

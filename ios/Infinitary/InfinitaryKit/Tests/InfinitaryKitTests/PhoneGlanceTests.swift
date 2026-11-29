@@ -13,9 +13,12 @@ struct PhoneGlanceTests {
     }
     private struct Pills: Decodable { let waiting: Int; let working: Int }
 
+    private func fixtureURL() throws -> URL {
+        try #require(Bundle.module.url(forResource: "PhoneProjectFocus.generated", withExtension: "json", subdirectory: "Fixtures"))
+    }
+
     private func fixture() throws -> Fixture {
-        let url = try #require(Bundle.module.url(forResource: "PhoneProjectFocus.generated", withExtension: "json", subdirectory: "Fixtures"))
-        return try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
+        try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: fixtureURL()))
     }
 
     private let mac = PhoneGlance.Computer(pin: "9f2c41d0", name: "Studio")
@@ -25,7 +28,7 @@ struct PhoneGlanceTests {
     }
 
     private func glance(_ computer: PhoneGlance.Computer?, at: Double, waiting: Int = 1) -> PhoneGlance {
-        PhoneGlance(computer: computer, at: at, waiting: waiting, working: 0,
+        PhoneGlance(computer: computer, at: at, waiting: waiting, working: 0, open: 1,
                     cards: [.init(id: "card-1", task: "t-1", key: "INF-1", title: "Answer the harbour master", ask: .note, project: "Infinitary")],
                     tasks: [], colors: nil)
     }
@@ -40,6 +43,8 @@ struct PhoneGlanceTests {
         #expect(record.at == 1_793_984_400)
         #expect(record.waiting == home.pills.waiting)
         #expect(record.working == home.pills.working)
+        // Four tasks wait, but Home holds seven cards open: "+N more" counts the cards, not the tasks.
+        #expect(record.open == 7)
         #expect(record.cards == [
             .init(id: "card-1", task: "t-1", key: "INF-1", title: "Answer the harbour master", ask: .note, project: "Infinitary"),
             .init(id: "card-5", task: "t-5", key: "HAR-5", title: "Relight the lamp", ask: .note, project: "Harbour"),
@@ -52,6 +57,31 @@ struct PhoneGlanceTests {
             .init(id: "t-3", key: "INF-3", title: "Rebuild the pier"),
             .init(id: "t-4", key: "INF-4", title: "Sink the piles"),
         ])
+    }
+
+    /// The fixture's board with each named task's fields replaced.
+    private func fixture(changing changes: [String: [String: Any]]) throws -> Fixture {
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL())) as? [String: Any])
+        var board = try #require(json["board"] as? [String: Any])
+        var tasks = try #require(board["tasks"] as? [[String: Any]])
+        for i in tasks.indices { for (field, value) in changes[tasks[i]["id"] as? String ?? ""] ?? [:] { tasks[i][field] = value } }
+        board["tasks"] = tasks; json["board"] = board
+        return try JSONDecoder().decode(Fixture.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    // The plan's working tasks are the most recently written first; the board's order breaks only a tie.
+    @Test func theNewestWorkingTasksComeFirst() throws {
+        let home = try fixture(changing: ["t-7": ["updatedAt": 1_793_984_400_000], "t-3": ["updatedAt": 1_793_984_390_000]])
+        let record = PhoneGlance.of(computer: mac, board: home.board, stack: home.cards, at: Date(timeIntervalSince1970: 1), colors: nil)
+        #expect(record.tasks.map(\.id) == ["t-7", "t-3", "t-2"])
+    }
+
+    // The fixture waits on four tasks and works four, so one task closed tells the waiting total from the working one.
+    @Test func theCountsAreWaitingThenWorking() throws {
+        let home = try fixture(changing: ["t-7": ["status": "done", "closedAt": 1_793_984_400_000]])
+        let record = PhoneGlance.of(computer: mac, board: home.board, stack: home.cards, at: Date(timeIntervalSince1970: 1), colors: nil)
+        #expect(record.waiting == 4)
+        #expect(record.working == 3)
     }
 
     // The widget words what a card asks: a merge, a decision among buttons, or a note to read.
@@ -68,7 +98,7 @@ struct PhoneGlanceTests {
     @Test func theRecordKeepsFourCardsAndThreeTasks() {
         let cards = (1...6).map { PhoneGlance.Card(id: "c-\($0)", task: nil, key: nil, title: "Card \($0)", ask: .note, project: nil) }
         let tasks = (1...5).map { PhoneGlance.Task(id: "t-\($0)", key: "INF-\($0)", title: "Task \($0)") }
-        let record = PhoneGlance(computer: mac, at: 1, waiting: 6, working: 5, cards: cards, tasks: tasks, colors: nil)
+        let record = PhoneGlance(computer: mac, at: 1, waiting: 6, working: 5, open: 6, cards: cards, tasks: tasks, colors: nil)
         #expect(record.cards.map(\.id) == ["c-1", "c-2", "c-3", "c-4"])
         #expect(record.tasks.map(\.id) == ["t-1", "t-2", "t-3"])
         #expect(record.waiting == 6)
@@ -80,10 +110,10 @@ struct PhoneGlanceTests {
         let record = glance(mac, at: 1_793_984_400)
         let bytes = try PhoneGlanceCoding.encode(record)
         let fields = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
-        #expect(Set(fields.keys) == ["v", "computer", "at", "waiting", "working", "cards", "tasks"])
+        #expect(Set(fields.keys) == ["v", "computer", "at", "waiting", "working", "open", "cards", "tasks"])
         #expect(fields["v"] as? Int == 1)
         #expect(PhoneGlanceCoding.decode(bytes) == record)
-        let later = #"{"v":2,"at":1,"waiting":0,"working":0,"cards":[],"tasks":[]}"#
+        let later = #"{"v":2,"at":1,"waiting":0,"working":0,"open":0,"cards":[],"tasks":[]}"#
         #expect(PhoneGlanceCoding.decode(Data(later.utf8)) == nil)
         #expect(PhoneGlanceCoding.decode(Data("not a record".utf8)) == nil)
     }

@@ -162,12 +162,13 @@ struct PhoneTasks: View {
             messageContext.taskID = task.id; selected = task
         }
         // INF-3830 piece 3: a panel's tap on a task opens it as a row's tap does (`openTask`), or straight to its record
-        // (`openRecord`); closed work the board left out is read first, as for a card's task key.
-        .onChange(of: "\(messageContext.pointTask?.id ?? "")|\(messageContext.pointTask?.record == true)|\(session.board?.closedLeftOut == nil)",
+        // (`openRecord`); closed work the board left out is read first, as for a card's task key. A point that comes
+        // before the board is read, as a widget's tap on a cold launch or on another computer does, waits for it.
+        .onChange(of: "\(messageContext.pointTask?.id ?? "")|\(messageContext.pointTask?.record == true)|\(session.board == nil)|\(session.board?.closedLeftOut == nil)",
                   initial: true) { _, _ in
-            guard takesPoints, let point = messageContext.pointTask else { return }
-            guard let task = session.board?.tasks.first(where: { $0.id == point.id }) else {
-                if session.board?.closedLeftOut != nil { session.readClosedRows() } else { messageContext.pointTask = nil }
+            guard takesPoints, let point = messageContext.pointTask, let board = session.board else { return }
+            guard let task = board.tasks.first(where: { $0.id == point.id }) else {
+                if board.closedLeftOut != nil { session.readClosedRows() } else { messageContext.pointTask = nil }
                 return
             }
             messageContext.pointTask = nil

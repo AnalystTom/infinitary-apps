@@ -53,7 +53,7 @@ struct GlanceTimeline: TimelineProvider {
 /// What the gallery draws before the phone has joined a computer.
 enum GlanceSample {
     static var waiting: PhoneGlance {
-        PhoneGlance(computer: .init(pin: "", name: ""), at: Date().timeIntervalSince1970, waiting: 1, working: 0,
+        PhoneGlance(computer: .init(pin: "", name: ""), at: Date().timeIntervalSince1970, waiting: 1, working: 0, open: 1,
                     cards: [.init(id: "1", task: nil, key: nil, title: PhoneMessages.welcomeTitle(), ask: .note, project: nil)],
                     tasks: [], colors: nil)
     }

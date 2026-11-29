@@ -10,7 +10,8 @@ let package = Package(
         .library(name: "InfinitaryKit", targets: ["InfinitaryKit"]),
         // INF-4794: the notification part opens card pushes with this alone (docs/ios.md, "Card pushes").
         .library(name: "InfinitaryPush", targets: ["InfinitaryPush"]),
-        // INF-7417: the Home Screen widget's record, which the widget part reads (docs/ios.md, "The Home Screen widget").
+        // INF-7417: the Home Screen widget's record, for the notification part to write linking this alone (INF-7404
+        // piece 3); the widget part reads it through InfinitaryKit (docs/ios.md, "The Home Screen widget").
         .library(name: "InfinitaryGlance", targets: ["InfinitaryGlance"]),
     ],
     dependencies: [

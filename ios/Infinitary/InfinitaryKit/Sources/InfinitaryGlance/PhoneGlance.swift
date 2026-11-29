@@ -2,10 +2,11 @@ import Foundation
 import Security
 
 /// INF-7417, piece 1 of INF-7404's approved plan (docs/ios.md, "The Home Screen widget"): what the Home Screen widget
-/// draws, kept apart from the rest of the phone's code so the widget part and, later, the notification part read and
-/// write it without the app's connection code. It holds only what Home already shows: the computer shown, when its
-/// facts were true, the two totals the project filter gives, up to four waiting cards and up to three working tasks,
-/// and the colors the app draws in.
+/// draws, kept apart from the rest of the phone's code so the notification part (INF-7404 piece 3) can write it while
+/// linking this alone, as it links InfinitaryPush alone; the widget part links all of InfinitaryKit for its words. It
+/// holds only what Home already shows: the computer shown, when its facts were true, the two totals the project
+/// filter gives, how many cards Home holds open, up to four of them and up to three working tasks, and the colors the
+/// app draws in.
 public struct PhoneGlance: Codable, Equatable, Sendable {
     /// The record's shape; a reader skips a record of another shape and draws none.
     public static let version = 1
@@ -21,6 +22,9 @@ public struct PhoneGlance: Codable, Equatable, Sendable {
     /// `PhoneProjectFocus.pills(board)`'s totals: every project on the computer shown.
     public var waiting: Int
     public var working: Int
+    /// How many cards Home holds open, minimized ones left out: the widget's "+N more" counts from it, since a task can
+    /// wait with more than one card and the first mate's notes wait with no task.
+    public var open: Int
     /// The open stack's newest first, at most `cardLimit`.
     public var cards: [Card]
     /// Working tasks, at most `taskLimit`.
@@ -75,16 +79,17 @@ public struct PhoneGlance: Codable, Equatable, Sendable {
         }
     }
 
-    public init(computer: Computer?, at: Double, waiting: Int, working: Int, cards: [Card], tasks: [Task], colors: Colors?) {
+    public init(computer: Computer?, at: Double, waiting: Int, working: Int, open: Int, cards: [Card], tasks: [Task],
+                colors: Colors?) {
         v = Self.version
-        self.computer = computer; self.at = at; self.waiting = waiting; self.working = working
+        self.computer = computer; self.at = at; self.waiting = waiting; self.working = working; self.open = open
         self.cards = Array(cards.prefix(Self.cardLimit)); self.tasks = Array(tasks.prefix(Self.taskLimit))
         self.colors = colors
     }
 
     /// A record for a phone that shows no computer: nothing waits, nothing works, nothing is named.
     public static func none(at: Double, colors: Colors?) -> PhoneGlance {
-        PhoneGlance(computer: nil, at: at, waiting: 0, working: 0, cards: [], tasks: [], colors: colors)
+        PhoneGlance(computer: nil, at: at, waiting: 0, working: 0, open: 0, cards: [], tasks: [], colors: colors)
     }
 
     /// Which writer a slot belongs to. Each slot has one writer, so neither overwrites the other's facts.

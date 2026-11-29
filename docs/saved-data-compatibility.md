@@ -521,7 +521,7 @@ No database migration or saved-data format boundary changes.
 
 ## A Mac's latest background start
 
-The data folder's optional `mac-start.json` records how the window's run agent last started on a Mac where launchd did not run it at once, with its own versioned schema (`readMacStart`, `src/core/helper/runAgent.ts`).
+The data folder's optional `mac-start.json` records the window's run agent's latest Mac start, a normal start at load included, with its own versioned schema (`readMacStart`, `src/core/helper/runAgent.ts`).
 Only a problem report reads it; a missing, unreadable or other-version record supplies no fact, and an older app never reads it.
 No database migration or saved-data format boundary changes.
 

@@ -536,10 +536,10 @@ export type JobStart =
   | { start: "started" | "never-started"; print: string; runs: number };
 
 /**
- * A Mac start of a job that launchd took and did not start at once, as typed
- * facts a problem report carries (docs/feedback.md, "What a report holds"):
- * whether it ran in the end, its run count then, and whether launchd was asked
- * directly to start it.
+ * A Mac start of a job launchd took, a normal start at load included, as
+ * typed facts a problem report carries (docs/feedback.md, "What a report
+ * holds"): whether it ran in the end, its run count then, and whether launchd
+ * was asked directly to start it.
  */
 export type MacStartFacts = {
   outcome: "started" | "never-ran";

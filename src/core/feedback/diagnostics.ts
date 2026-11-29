@@ -15,7 +15,7 @@ export type FeedbackDiagnostics = {
   /** Model connections by provider kind, project hosts by kind. */
   models: string[];
   projectHosts: string[];
-  /** On a Mac, the latest start of this computer's background first mate launchd did not run at once. */
+  /** On a Mac, the latest start of this computer's background first mate, a normal one included. */
   macStart?: MacStartFacts;
   task?: FeedbackTaskFacts;
 };

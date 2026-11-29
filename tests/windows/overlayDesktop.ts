@@ -151,9 +151,6 @@ const DESK = `
       Send(new List<Input> { Key(0x1b, false), Key(0x1b, true) });
       return GoneWithin(window, 5000);
     }
-      PostMessageW(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
-      return GoneWithin(window, 5000) ? "close" : "stayed";
-    }
     /** The top-level window a click at the point reaches, as Windows hit-tests it. */
     public static DeskWindow At(int x, int y) { return Window(GetAncestor(WindowFromPoint(new Point { x = x, y = y }), 2)); }
     /** Every visible top-level window of the processes named, in Windows' order, frontmost first. */

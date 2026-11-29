@@ -414,7 +414,6 @@ describe("an approved plan's chain", () => {
     expect(h.tasks.get(h.taskId)?.delivery?.requiredActionOffer?.chain?.filed).toBeUndefined();
   });
 
-  // INF-7341's own approval: a part only for one answer, and the careful answer naming parts.
   // The live plan-chain evaluation: a first mate that could not read the declared part ids
   // guessed one, was refused, and filed the parts by hand.
   it("shows the declared parts on the plan's read, and a change naming no declared id lists them", async () => {
@@ -432,6 +431,7 @@ describe("an approved plan's chain", () => {
     expect(h.tasks.list()).toHaveLength(before);
   });
 
+  // INF-7341's own approval: a part only for one answer, and the careful answer naming parts.
   it("files a part with a when only for its answer, include files it anyway, and careful parts are Careful", async () => {
     const PHONE = {
       id: "phone",

@@ -5,6 +5,7 @@ import {
   chainPlanCase,
   evaluation,
   phoneChecksCase,
+  savedStartCase,
   scoreApprovedRun,
   signInDropCase,
 } from "../scripts/evals/planSteps";
@@ -45,6 +46,7 @@ describe("the plan-chain evaluation's first mate fixtures", { timeout: 10_000 },
   const right: Record<string, { changes?: Record<string, unknown>[] }> = {
     [signInDropCase.id]: { changes: [{ id: "guard", drop: true }] },
     [phoneChecksCase.id]: {},
+    [savedStartCase.id]: {},
     [chainPlanCase.id]: {
       changes: [
         {
@@ -112,6 +114,26 @@ describe("the plan-chain evaluation's first mate fixtures", { timeout: 10_000 },
       expect(scoreApprovedRun(chainPlanCase, runOf(host, calls))).toEqual([
         "part-4 waits on part-2; expected part-1",
         "part-4 is Careful; expected the default",
+      ]);
+    } finally {
+      await host.close();
+    }
+  });
+
+  // The captain's choice that a saved plan's Start behaves as Approve and build on its card.
+  it("fails a turn that starts a saved plan's build whole beside start_plan", async () => {
+    const host = await evaluation.host(savedStartCase, scratchDir("eval-plan-chain-"), model, []);
+    try {
+      const calls = [
+        await call(host, "update_task", { task: host.ids.PLAN, start_plan: {} }),
+        {
+          name: "update_task",
+          args: { task: "SAVED", start_now: true },
+          result: "success" as const,
+        },
+      ];
+      expect(scoreApprovedRun(savedStartCase, runOf(host, calls))).toEqual([
+        "The saved build was started whole with start_now",
       ]);
     } finally {
       await host.close();

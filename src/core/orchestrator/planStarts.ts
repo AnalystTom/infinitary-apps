@@ -9,6 +9,8 @@ import {
   splitPlanDeclaration,
   startPlan,
 } from "../tasks/planChain";
+import { TaskGraphRefusal } from "../tasks/taskGraph";
+import { TaskService } from "../tasks/taskService";
 import type { CardService } from "./cardService";
 import type { CrewSupervisorOptions, FirstmateHooks } from "./crewSupervisorOptions";
 import type { TaskIntake } from "./intake";
@@ -26,8 +28,8 @@ export type PlanStartHost = {
   options: Pick<CrewSupervisorOptions, "tasks" | "repos">;
   cards: Pick<CardService, "newestResolutionForTask" | "holdStepsForTurn">;
   intake: Pick<TaskIntake, "plan" | "announcePlanned" | "closeUnhandled" | "dropTask">;
-  /** Ends a captain's pending Start without starting the task (`HostOps.forgetPendingStart`). */
-  forgetPendingStart(taskId: string): boolean;
+  /** The captain's pending Starts (`HostOps.pendingStarts`), and ending one without a start. */
+  pendingStarts: { has(taskId: string): boolean; forget(taskId: string): boolean };
   notifyOp: FirstmateHooks["notifyOp"];
   sweepGates: () => void;
   now: () => number;
@@ -76,8 +78,8 @@ export function checkPlanDeclaration(
  * conditional parts and its careful ones. Each step's card goes up at the end
  * of the first mate's turn, once what it waits on is done, and one sweep
  * starts each part nothing holds. A saved build of the plan the captain
- * pressed Start on is their approval, so the chain takes its place and it is
- * dropped; other open work on the plan stays for the first mate to read.
+ * pressed Start on is their approval, so the parts take its place
+ * (`giveWay`); other open work on the plan stays for the first mate to read.
  */
 export function startApprovedPlan(
   host: PlanStartHost,
@@ -103,23 +105,50 @@ export function startApprovedPlan(
   const open = host.options.tasks.graph
     .builtOn(planId)
     .filter((task) => task.status === "open" && task.kind === "work" && !filed.has(task.id));
-  const replaced = open.filter((task) => host.forgetPendingStart(task.id));
-  // The first part filed carries the saved build's work, so the drop names it as its replacement.
-  const carrier = started.filed.find((entry) => entry.kind === "part")?.task;
-  for (const task of replaced)
-    host.intake.dropTask(task.id, {
-      // i18n-exempt: recorded as the drop's reason, as the first mate's own drop reasons are
-      reason: "its plan's chain was filed in its place",
-      ...(carrier ? { replacedBy: carrier.id } : {}),
-    });
+  const parts = started.filed.flatMap((entry) => (entry.kind === "part" ? [entry.task] : []));
   host.cards.holdStepsForTurn(
     started.filed.flatMap((entry) => (entry.kind === "step" ? [entry.task.id] : [])),
   );
-  host.intake.announcePlanned(
-    started.filed.flatMap((entry) => (entry.kind === "part" ? [entry.task] : [])),
-  );
+  host.intake.announcePlanned(parts);
+  // A plan of steps alone still needs its saved build, so only parts take its place.
+  const replaced = parts.length
+    ? open.filter((task) => host.pendingStarts.has(task.id) && giveWay(host, task, parts))
+    : [];
   host.sweepGates();
   return { ...started, replaced, standing: open.filter((task) => !replaced.includes(task)) };
+}
+
+/**
+ * The saved build the captain started gives way to the plan's parts: each
+ * live wait on it becomes a wait on every part, keeping its merge mark, as a
+ * wait on a later plan moves to what it files; the build is dropped, carried
+ * on by the first part, and its Start ends. A build the close rule holds, such
+ * as one with open work under it, keeps its Start and stays.
+ */
+function giveWay(host: PlanStartHost, build: TaskRecord, parts: TaskRecord[]): boolean {
+  const { graph } = host.options.tasks;
+  const [carrier, ...rest] = parts;
+  if (!carrier || graph.closeRefusal(build.id)) return false;
+  for (const link of graph.linksFrom(build.id)) {
+    const waiter = host.options.tasks.get(link.toId);
+    if (link.type !== "blocks" || !waiter || TaskService.isClosed(waiter)) continue;
+    for (const part of rest) {
+      try {
+        graph.link(part.id, waiter.id, "blocks", "host", link.holdsMerge);
+      } catch (caught) {
+        // A wait whose move would close a cycle stays where it is, as a replaced-by move leaves it.
+        if (!(caught instanceof TaskGraphRefusal)) throw caught;
+      }
+    }
+  }
+  host.intake.dropTask(build.id, {
+    // i18n-exempt: recorded as the drop's reason, as the first mate's own drop reasons are
+    reason: "its plan's parts were filed in its place",
+    replacedBy: carrier.id,
+  });
+  if (host.options.tasks.get(build.id)?.status === "open") return false;
+  host.pendingStarts.forget(build.id);
+  return true;
 }
 
 /**

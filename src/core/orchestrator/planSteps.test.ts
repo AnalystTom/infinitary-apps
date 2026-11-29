@@ -525,66 +525,157 @@ describe("an approved plan's chain", () => {
 
   // The captain's choice on the plan chain's review: "this should behave as if i clicked
   // \"approve and build\" on the original card where i pressed \"save\"".
-  it("files a saved plan's chain on the captain's Start of its build, which gives way to it", async () => {
-    const h = await plannerWithPlanCard({ parts: [GUARD], required_actions: [] });
-    h.supervisor.cardActions.act(h.plan.id, "defer");
-    await tick();
-    const build = h.supervisor.intake.plan({
-      title: "Build the saved plan: Gemini sign-in",
-      intent: intentOf("plan a Google sign-in for Gemini plans"),
-      shape: { kind: "implement", basis: h.taskId },
-    });
-    h.supervisor.setFirstmateHooks({
-      notifyOp: (wake, origin, ref) => h.inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref),
-      firstmateCannotAnswer: () => undefined,
-      retryConverse: vi.fn(),
-    });
-    h.inbox.ack(h.inbox.allFor(FIRSTMATE_RECIPIENT).map((row) => row.id));
-    expect(h.supervisor.hostOps.runTaskOp(build.id, "start-task")).toBeUndefined();
-    await tick();
-    const [row] = h.inbox.allFor(FIRSTMATE_RECIPIENT);
-    expect(row?.facts).toMatchObject({
-      kind: "captain-start",
-      task: { id: build.id },
-      savedPlan: { id: h.taskId, key: h.tasks.get(h.taskId)?.key },
+  describe("a saved plan's build", () => {
+    /** A plan saved with Save and defer, its saved build filed and the first mate's seat hooked. */
+    async function saved(declared: Record<string, unknown>, cannot?: string) {
+      const h = await plannerWithPlanCard(declared);
+      h.supervisor.cardActions.act(h.plan.id, "defer");
+      await tick();
+      const build = h.supervisor.intake.plan({
+        title: "Build the saved plan: Gemini sign-in",
+        intent: intentOf("plan a Google sign-in for Gemini plans"),
+        shape: { kind: "implement", basis: h.taskId },
+      });
+      h.supervisor.setFirstmateHooks({
+        notifyOp: (wake, origin, ref) =>
+          h.inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref),
+        firstmateCannotAnswer: () => cannot,
+        retryConverse: vi.fn(),
+      });
+      h.inbox.ack(h.inbox.allFor(FIRSTMATE_RECIPIENT).map((row) => row.id));
+      const wakes = () => h.inbox.allFor(FIRSTMATE_RECIPIENT).map((row) => row.facts);
+      return { ...h, build, wakes };
+    }
+    const TWO_PARTS = { parts: [PRIVACY, GUARD], required_actions: [] };
+
+    it("gives way to the parts the first mate's start_plan files on the captain's Start", async () => {
+      const h = await saved(TWO_PARTS);
+      const waiter = h.supervisor.intake.plan({
+        title: "Announce the sign-in",
+        intent: intentOf("announce it"),
+        blockedBy: [h.build.id],
+      });
+      expect(h.supervisor.hostOps.runTaskOp(h.build.id, "start-task")).toBeUndefined();
+      await tick();
+      const [row] = h.inbox.allFor(FIRSTMATE_RECIPIENT);
+      expect(row?.facts).toMatchObject({
+        kind: "captain-start",
+        task: { id: h.build.id },
+        savedPlan: { id: h.taskId, key: h.tasks.get(h.taskId)?.key },
+      });
+
+      const started = h.supervisor.startPlan(h.taskId);
+      if ("refused" in started) throw new Error(started.refused);
+      expect(started.replaced.map((task) => task.id)).toEqual([h.build.id]);
+      const privacy = byTitle(h, PRIVACY.title);
+      // Work another task carries on closes done through it.
+      expect(h.tasks.get(h.build.id)).toMatchObject({ status: "done", closedReason: "superseded" });
+      expect(h.tasks.graph.replacementOf(h.build.id)).toBe(h.tasks.get(privacy?.id ?? "")?.key);
+      // Work that waited on the saved plan now waits on every part it filed.
+      expect(blockersOf(h, waiter.title).toSorted()).toEqual([GUARD.title, PRIVACY.title]);
+      // The first mate's turn ends with no start_now, and the dropped build does not start.
+      expect(h.supervisor.hostOps.firstmateTurnEnded([row?.id ?? 0], "clean")).toEqual([]);
+      await tick();
+      expect(h.tasks.get(h.build.id)?.status).toBe("done");
+      expect(h.tasks.starts.startAttemptOf(h.build.id)).toBeUndefined();
     });
 
-    const started = h.supervisor.startPlan(h.taskId);
-    if ("refused" in started) throw new Error(started.refused);
-    expect(started.replaced.map((task) => task.id)).toEqual([build.id]);
-    const guard = byTitle(h, GUARD.title);
-    // Work another task carries on closes done through it.
-    expect(h.tasks.get(build.id)).toMatchObject({ status: "done", closedReason: "superseded" });
-    expect(h.tasks.graph.replacementOf(build.id)).toBe(h.tasks.get(guard?.id ?? "")?.key);
-    // The first mate's turn ends with no start_now, and the dropped build does not start.
-    expect(h.supervisor.hostOps.firstmateTurnEnded([row?.id ?? 0], "clean")).toEqual([]);
-    await tick();
-    expect(h.tasks.get(build.id)?.status).toBe("done");
-    expect(h.tasks.starts.startAttemptOf(build.id)).toBeUndefined();
-  });
+    it("treats a drag to Queued as its Start", async () => {
+      const h = await saved(TWO_PARTS);
+      expect(h.supervisor.hostOps.runTaskOp(h.build.id, "queue-task")).toBeUndefined();
+      await tick();
+      expect(h.wakes()).toEqual([
+        expect.objectContaining({
+          kind: "captain-start",
+          move: "start",
+          savedPlan: expect.anything(),
+        }),
+      ]);
+      expect(h.tasks.get(h.build.id)).toMatchObject({ status: "open", startPolicy: "on-request" });
+    });
 
-  it("names a saved build in the Start's wake only while its plan's chain is unfiled", async () => {
-    const h = await plannerWithPlanCard({ parts: [GUARD], required_actions: [] });
-    h.supervisor.cardActions.act(h.plan.id, "build");
-    await tick();
-    const started = h.supervisor.startPlan(h.taskId);
-    if ("refused" in started) throw new Error(started.refused);
-    const later = h.supervisor.intake.plan({
-      title: "Polish the sign-in",
-      intent: intentOf("polish it"),
-      shape: { kind: "implement", basis: h.taskId },
+    it("starts nothing whole while the first mate cannot answer, or when its turn files nothing", async () => {
+      const h = await saved(TWO_PARTS, "your first mate is paused");
+      h.supervisor.hostOps.runTaskOp(h.build.id, "start-task");
+      await tick();
+      expect(h.tasks.get(h.build.id)?.status).toBe("open");
+      const [row] = h.inbox.allFor(FIRSTMATE_RECIPIENT);
+      expect(row?.facts).toMatchObject({ kind: "captain-start", savedPlan: expect.anything() });
+      h.inbox.ack([row?.id ?? 0]);
+      h.supervisor.hostOps.firstmateTurnEnded([row?.id ?? 0], "clean");
+      await tick();
+      expect(h.tasks.get(h.build.id)?.status).toBe("open");
+      expect(h.tasks.starts.startAttemptOf(h.build.id)).toBeUndefined();
+      expect(h.wakes()).toEqual([
+        expect.objectContaining({
+          kind: "plan-unfiled",
+          savedBuild: expect.objectContaining({ id: h.build.id }),
+        }),
+      ]);
     });
-    h.supervisor.setFirstmateHooks({
-      notifyOp: (wake, origin, ref) => h.inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref),
-      firstmateCannotAnswer: () => undefined,
-      retryConverse: vi.fn(),
+
+    it("keeps its Start on a plan of steps alone, whose steps do not build the plan", async () => {
+      const h = await saved({ required_actions: [GOOGLE_REQUEST] });
+      h.supervisor.hostOps.runTaskOp(h.build.id, "start-task");
+      await tick();
+      const [row] = h.inbox.allFor(FIRSTMATE_RECIPIENT);
+      expect(row?.facts).toMatchObject({ kind: "captain-start", task: { id: h.build.id } });
+      expect(row?.facts).not.toHaveProperty("savedPlan");
+      const started = h.supervisor.startPlan(h.taskId);
+      if ("refused" in started) throw new Error(started.refused);
+      expect(started.replaced).toEqual([]);
+      expect(started.standing.map((task) => task.id)).toEqual([h.build.id]);
+      expect(h.supervisor.hostOps.pendingStarts.has(h.build.id)).toBe(true);
     });
-    h.inbox.ack(h.inbox.allFor(FIRSTMATE_RECIPIENT).map((row) => row.id));
-    h.supervisor.hostOps.runTaskOp(later.id, "start-task");
-    await tick();
-    const [row] = h.inbox.allFor(FIRSTMATE_RECIPIENT);
-    expect(row?.facts).toMatchObject({ kind: "captain-start", task: { id: later.id } });
-    expect(row?.facts).not.toHaveProperty("savedPlan");
+
+    it("stays with its Start when the close rule holds it, and the answer lists it", async () => {
+      const h = await saved(TWO_PARTS);
+      h.supervisor.intake.plan({
+        title: "Draft the sign-in copy",
+        intent: intentOf("draft it"),
+        parent: h.build.id,
+      });
+      const waiter = h.supervisor.intake.plan({
+        title: "Announce the sign-in",
+        intent: intentOf("announce it"),
+        blockedBy: [h.build.id],
+      });
+      h.supervisor.hostOps.runTaskOp(h.build.id, "start-task");
+      await tick();
+      const started = h.supervisor.startPlan(h.taskId);
+      if ("refused" in started) throw new Error(started.refused);
+      expect(started.replaced).toEqual([]);
+      expect(started.standing.map((task) => task.id)).toEqual([h.build.id]);
+      expect(h.tasks.get(h.build.id)?.status).toBe("open");
+      // Its waits stay where they are, on the build.
+      expect(blockersOf(h, waiter.title)).toEqual([h.build.title]);
+      expect(h.supervisor.hostOps.pendingStarts.has(h.build.id)).toBe(true);
+    });
+
+    it("is named in the Start's wake only while its plan's parts are unfiled", async () => {
+      const h = await plannerWithPlanCard({ parts: [GUARD], required_actions: [] });
+      h.supervisor.cardActions.act(h.plan.id, "build");
+      await tick();
+      const started = h.supervisor.startPlan(h.taskId);
+      if ("refused" in started) throw new Error(started.refused);
+      const later = h.supervisor.intake.plan({
+        title: "Polish the sign-in",
+        intent: intentOf("polish it"),
+        shape: { kind: "implement", basis: h.taskId },
+      });
+      h.supervisor.setFirstmateHooks({
+        notifyOp: (wake, origin, ref) =>
+          h.inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref),
+        firstmateCannotAnswer: () => undefined,
+        retryConverse: vi.fn(),
+      });
+      h.inbox.ack(h.inbox.allFor(FIRSTMATE_RECIPIENT).map((row) => row.id));
+      h.supervisor.hostOps.runTaskOp(later.id, "start-task");
+      await tick();
+      const [row] = h.inbox.allFor(FIRSTMATE_RECIPIENT);
+      expect(row?.facts).toMatchObject({ kind: "captain-start", task: { id: later.id } });
+      expect(row?.facts).not.toHaveProperty("savedPlan");
+    });
   });
 
   // The approved plan: a missed call after a default-choice approval wakes the first mate once.

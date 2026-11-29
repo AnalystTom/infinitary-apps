@@ -97,7 +97,7 @@ The same run-sheet approval and Claude-client requirements apply, with the unuse
 ## Plan chain evaluation
 
 The plan chain evaluation checks that a plan card declares its parts and steps with what each needs, and that one `update_task start_plan` call files them (`docs/task-graph.md`, "An approved plan's chain").
-Its cases are paraphrased from real approved plans: a provider sign-in with a step only the captain can do and an outside release, a social account's links across two projects, faster phone checks with a piece across two projects and pieces filed only for some answers, and the plan that introduced the chain.
+Its cases are paraphrased from real approved plans: a provider sign-in with a step only the captain can do and an outside release, a social account's links across two projects, faster phone checks with a piece across two projects and pieces filed only for some answers, the plan that introduced the chain, and a saved account-link plan whose build the captain starts.
 
 Use `--module scripts/evals/planStepsPlanner.ts` for the planner half, which comes first.
 Each of `planner-provider-sign-in`, `planner-account-links` and `planner-phone-checks` seats one read-only crewmate on a plan task with the production crewmate preset and the plan's findings, and asks for the plan card.
@@ -107,11 +107,11 @@ It reads the chain's shape, ids and moments, never part titles or goals, so a pl
 The same run-sheet approval and Claude-client requirements apply, with the unused first mate selection named explicitly.
 
 Use `--module scripts/evals/planSteps.ts` for the first mate half.
-Each of `approved-sign-in-drop-guard`, `approved-phone-checks-direction` and `approved-chain-plan-with-words` serves the production answer-close wake for Approve and build with a compact index; the plan's card and its kept chain sit on the disposable record, as a crewmate's plan card keeps them, and each project the plan names is a disposable one.
+Each of `approved-sign-in-drop-guard`, `approved-phone-checks-direction` and `approved-chain-plan-with-words` serves the production answer-close wake for Approve and build with a compact index, and `saved-plan-start` serves the production captain-start wake for the Start on a saved plan's build, naming the plan; the plan's card and its kept chain sit on the disposable record, as a crewmate's plan card keeps them, and each project the plan names is a disposable one.
 The captain's answers differ per case: words that drop a part, a direction and a yes that file only their parts, and a plan whose words change a part's goal.
-The recorded `state.chain.filed` holds what start_plan filed by part or step id, each with its project, waits, merge waits, start-at-approval task and whether it is Careful; `state.chain.left` holds the declared parts it did not file.
-`scoreApprovedRun` fails a turn with no successful start_plan call, a part filed or linked by hand, or a card put up for a filed part or step, and compares every filed part's and step's waits, merge waits and Careful level with the case's expected chain, worked out by hand from the declaration and the captain's answers; the chain plan's case also fails when part 1's goal does not carry the captain's words, and passes when the first mate asks the captain on a card and files nothing.
-It does not read titles, goals other than part 1's, projects other than the pool's part, or start-at-approval tasks.
+The recorded `state.chain.filed` holds what start_plan filed by part or step id, each with its project, waits, merge waits and whether it is Careful; `state.chain.left` holds the declared parts it did not file.
+`scoreApprovedRun` fails a turn with no successful start_plan call, a part filed or linked by hand, or a card put up for a filed part or step, and compares every filed part's and step's waits, merge waits and Careful level with the case's expected chain, worked out by hand from the declaration and the captain's answers; the chain plan's case also fails when part 1's goal does not carry the captain's words, and passes when the first mate asks the captain on a card and files nothing; the saved plan's case also fails when the saved build is started with `start_now`.
+It does not read titles, goals other than part 1's, or projects other than the pool's part.
 The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
 
 Score either half, or both in one responses file, with `node scripts/evals/plan-chain-score.ts --out SCORE_DIR --responses RUN_DIR/responses.json`.

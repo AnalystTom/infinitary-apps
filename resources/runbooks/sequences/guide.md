@@ -72,8 +72,8 @@ it.
 - The plan is the ideation plan line, relayed whole; wait for my choice.
 - implement: on request until I accept, then Queued. Ground it on the plan (basis) - its
   recorded spec and my choice - from the plan's branch if it has one; on Save and defer it
-  waits on request until I press Start or ask, and then a plan whose card declared parts or
-  steps files them with start_plan in its place, as Approve and build would have. The
+  waits on request until I press Start or ask, and then a plan whose card declared parts
+  files them with start_plan in its place, as Approve and build would have. The
   simplest change that meets the accepted plan.
 - pieces: siblings under the approved answer's parent, that answer as basis; reuse
   successors. For a plan whose card declared no parts, file every piece the plan names

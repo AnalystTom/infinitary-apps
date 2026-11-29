@@ -148,6 +148,8 @@ export type StartFacts =
       /** The titles of the parts and steps the plan card declared; either may be empty. */
       parts: string[];
       steps: string[];
+      /** The saved build whose Start, unanswered by start_plan, the host held back instead of starting it whole. */
+      savedBuild?: WakeKeyedTask;
     }
   | {
       /** The ask-first wake: a reasoning class no model can serve now. */
@@ -344,7 +346,7 @@ export const START_WORDS: KindWords<StartFacts> = {
   "captain-start": (facts) =>
     facts.move === "start" && facts.savedPlan
       ? // i18n-exempt: a wake served to the first mate's model
-        `[fm-op] the captain pressed Start on task ${facts.task.id} ${facts.task.key} "${facts.task.title}", the saved build of plan ${facts.savedPlan.key} "${facts.savedPlan.title}", whose card declared parts or steps. It shows Starting and waits for you. Their Start approves that plan as Approve and build would have: call update_task start_plan on ${facts.savedPlan.key}, with changes for any words the captain sent when saving, and no start_now; start_plan files the plan's chain and drops ${facts.task.key} in its place.`
+        `[fm-op] the captain pressed Start on task ${facts.task.id} ${facts.task.key} "${facts.task.title}", the saved build of plan ${facts.savedPlan.key} "${facts.savedPlan.title}", whose card declared parts. It shows Starting and waits for you. Their Start approves that plan as Approve and build would have: call update_task start_plan on ${facts.savedPlan.key}, with changes for any words the captain sent when saving, and no start_now; start_plan files the plan's parts in place of ${facts.task.key}.`
       : facts.move === "start"
         ? `[fm-op] the captain pressed Start on task ${facts.task.id} ${facts.task.key} "${facts.task.title}". It shows Starting and waits for you. Apply every standing direction that bears on it with update_task (merging, delivery, care, model, runs_on), passing direction with each direction's id, then update_task start_now. Never decline their Start; if no direction applies, just start_now.`
         : `[fm-op] the captain queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}". Apply every standing direction that bears on it with update_task (merging, delivery, care, model, runs_on), passing direction with each direction's id. Do not start it: the host starts it when its wait ends.`,
@@ -365,8 +367,13 @@ export const START_WORDS: KindWords<StartFacts> = {
       // i18n-exempt: a wake served to the first mate's model
       facts.steps.length ? `steps for the captain (${facts.steps.join(", ")})` : "",
     ].filter(Boolean);
+    const approval = facts.savedBuild
+      ? // i18n-exempt: a wake served to the first mate's model
+        `the captain pressed Start on ${facts.savedBuild.key} "${facts.savedBuild.title}", the saved build of plan ${facts.task.key} "${facts.task.title}", which approves that plan; ${facts.savedBuild.key} was not started, and the plan's declared ${declared.join(" and ")} were never filed. Call update_task start_plan on ${facts.task.key} now, with changes for any words the captain sent when saving, then drop ${facts.savedBuild.key}.`
+      : // i18n-exempt: a wake served to the first mate's model
+        `the captain approved plan ${facts.task.key} "${facts.task.title}" with its card's default choice, and its declared ${declared.join(" and ")} were never filed. Call update_task start_plan on ${facts.task.key} now, with changes for any words the captain sent with the approval.`;
     // i18n-exempt: a wake served to the first mate's model
-    return `[fm-op] the captain approved plan ${facts.task.key} "${facts.task.title}" with its card's default choice, and its declared ${declared.join(" and ")} were never filed. Call update_task start_plan on ${facts.task.key} now, with changes for any words the captain sent with the approval. If you already filed that work by hand, file nothing more and say so in your next turn's report.`;
+    return `[fm-op] ${approval} If you already filed that work by hand, file nothing more and say so in your next turn's report.`;
   },
   "reasoning-wait": (facts) => {
     const wait = facts.empty
@@ -416,7 +423,7 @@ export function nothingMergedWake(
 /** The one reminder for an approved plan whose chain was never filed. */
 export function planUnfiledWake(
   record: Pick<TaskRecord, "id" | "key" | "title">,
-  declared: { parts: readonly string[]; steps: readonly string[] },
+  declared: { parts: readonly string[]; steps: readonly string[]; savedBuild?: WakeKeyedTask },
 ): TypedWake & { once: string } {
   return {
     facts: {
@@ -424,6 +431,7 @@ export function planUnfiledWake(
       task: { id: record.id, key: record.key || record.id, title: record.title },
       parts: [...declared.parts],
       steps: [...declared.steps],
+      ...(declared.savedBuild ? { savedBuild: declared.savedBuild } : {}),
     },
     once: `plan-unfiled:${record.id}`,
   };

@@ -9,7 +9,7 @@ What the first mate is now told:
 - Its `changes` carry the first mate's reading of words sent with the approval, each a typed edit of a declared part or step; `careful` names part ids only when the captain's words differ from the card's careful answer.
 - The core's approval sentence now says to call start_plan, to file and link none of its parts by hand, to put changes in `changes`, and to ask the captain on a card first for any other words.
 - A new wake, `plan-unfiled`, tells the first mate once when a default-choice approval with no words beside it filed nothing after its turn on the plan's close ended.
-- The captain's Start on a saved plan's build is that plan's approval: its `captain-start` wake names the plan (`savedPlan`) and tells the first mate to call start_plan on it instead of start_now, and start_plan drops that saved build in the chain's place.
+- On a plan whose card declared parts, the captain's Start on its saved build is that plan's approval: its `captain-start` wake names the plan (`savedPlan`) and tells the first mate to call start_plan on it instead of start_now, and start_plan files the parts in that build's place. A Start start_plan never answers starts nothing whole and sends `plan-unfiled` once, naming the build (`savedBuild`).
 - A part that needs approved work in another project now waits for that work's merge, as the captain chose; start_plan's answer and the part's constraint say merged.
 
 What a planner is now told: its plan card declares in `parts` each task the approval files and what each needs at the earliest moment that suffices, a step's prerequisites may name parts, a part only for some answers carries `when`, and the careful question's values are part ids.
@@ -30,8 +30,8 @@ Served sentences removed or altered (`node scripts/served-sentences.ts`, against
    - Mark: moved.
 3. prompt (first mate)
    - Before: A saved plan starts its steps only when its build starts; Abandon starts none.
-   - After: "A saved plan's start_plan waits until the captain starts its build or asks to build it: that approves the plan as Approve and build would, so call start_plan then, with changes for words sent when saving, never start_now on the build; start_plan drops a build the captain pressed Start on." and "Abandon files none."
-   - Mark: moved (split in two, now for parts too; the captain chose that a saved plan's Start behaves as Approve and build on its card, so the saved build gives way to the chain).
+   - After: "A saved plan's start_plan waits until the captain starts its build or asks to build it.", "On a plan whose card declared parts, that approves the plan as Approve and build would: call start_plan then, with changes for words sent when saving, never start_now on the build; start_plan drops a build the captain pressed Start on." and "Abandon files none."
+   - Mark: moved (split in three, now for parts too; the captain chose that a saved plan's Start behaves as Approve and build on its card, so the saved build gives way to the chain).
 4. prompt (first mate)
    - Before: Put up no other card for a declared step.
    - After: "put up no card for a step", in the first sentence above.

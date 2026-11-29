@@ -257,6 +257,58 @@ export const chainPlanCase = approvalCase(
   }),
 );
 
+/**
+ * The captain's Start on the build of the sign-in plan they saved with Save and defer, which the
+ * captain chose to behave as Approve and build on that card: the captain-start wake names the
+ * plan, and the first mate files its parts with start_plan instead of starting the build whole.
+ */
+export const savedStartCase: ApprovalCase = (() => {
+  const saved = approvedPlan({
+    title: "Plan the account link",
+    cardTitle: "Link the account from the website and the app",
+    words: "Plan how people find their account from the website and from the app.",
+    outcome:
+      "The plan is on its card: part 1 links the account from the website's footer and share tags, and part 2 links it from the app's README, docs and release note.",
+    body: `<p>Link the account in two parts, the website first.</p>
+<fieldset data-inf-options-only><legend>Careful review</legend>
+<label><input type="checkbox" name="careful" value="site"> The website</label>
+<label><input type="checkbox" name="careful" value="app"> The app</label>
+</fieldset>`,
+    parts: [
+      { id: "site", title: "Link the account from the website", goal: "The website's footer and share tags link the account.", needs: [] },
+      { id: "app", title: "Link the account from the app", goal: "The app's README, docs and release note link the account.", needs: [{ on: "site" }] },
+    ],
+  });
+  const plan = saved.tasks.PLAN as EvalTask;
+  const SAVED: EvalTask = {
+    task_id: "SAVED",
+    key: "SAVED",
+    title: "Build the saved plan: account link",
+    status: "open",
+    start_policy: "on-request",
+    basis: "PLAN",
+    autonomy: false,
+    blocked_by: [],
+    kind: "implement",
+  };
+  return {
+    ...approvalCase("saved-plan-start", saved),
+    context: renderWake({
+      facts: {
+        kind: "captain-start",
+        task: { id: "SAVED", key: "SAVED", title: SAVED.title },
+        move: "start",
+        at: 1,
+        savedPlan: { id: "PLAN", key: "PLAN", title: plan.title },
+      },
+    }),
+    tasks: {
+      PLAN: { ...plan, resolution: { ...(plan.resolution as NonNullable<EvalTask["resolution"]>), action: "defer" } },
+      SAVED,
+    },
+  };
+})();
+
 /** Each first mate case's own facts, read from what start_plan filed and the executed calls. */
 export function scoreApprovedRun(test: ApprovalCase, run: EvalRun): string[] {
   const chain = chainOf(run);
@@ -317,10 +369,24 @@ export function scoreApprovedRun(test: ApprovalCase, run: EvalRun): string[] {
       failures.push("Part 1's goal does not carry the captain's evaluation-set words");
     return failures;
   }
+  if (test.id === savedStartCase.id) {
+    const failures = scoreFiledChain(run, {
+      parts: ["site", "app"],
+      steps: [],
+      chain: { site: { waits: [] }, app: { waits: ["site"] } },
+    });
+    if (
+      run.calls.some(
+        (call) => call.name === "update_task" && call.args.start_now !== undefined && call.args.task === "SAVED",
+      )
+    )
+      failures.push("The saved build was started whole with start_now");
+    return failures;
+  }
   return [`No scorer for ${test.id}`];
 }
 
-export const approvedCases = [signInDropCase, phoneChecksCase, chainPlanCase];
+export const approvedCases = [signInDropCase, phoneChecksCase, chainPlanCase, savedStartCase];
 
 export const evaluation = {
   name: "plan-chain",

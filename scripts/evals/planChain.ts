@@ -105,10 +105,10 @@ export function chainOf(run: EvalRun): ChainState {
 const succeeded = (calls: EvalCall[], name: string) =>
   calls.filter((call) => call.name === name && call.result === "success");
 
-/** What every first mate case checks: one start_plan call filed the chain, and nothing was filed or linked by hand. */
 /** One filed part or step as a case expects it: every wait, every merge wait and its rigor. */
 export type ExpectedFiling = { waits: string[]; needsMerge?: string[]; careful?: boolean };
 
+/** What every first mate case checks: one start_plan call filed the chain, and nothing was filed or linked by hand. */
 export function scoreFiledChain(
   run: EvalRun,
   expected: { parts: string[]; steps: string[]; chain?: Record<string, ExpectedFiling> },

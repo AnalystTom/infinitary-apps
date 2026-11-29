@@ -203,7 +203,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words:
-        '[fm-op] the captain pressed Start on task 5d1c0a42 INF-7402 "Build the saved plan: sign-in", the saved build of plan INF-7390 "Plan the sign-in", whose card declared parts or steps. It shows Starting and waits for you. Their Start approves that plan as Approve and build would have: call update_task start_plan on INF-7390, with changes for any words the captain sent when saving, and no start_now; start_plan files the plan\'s chain and drops INF-7402 in its place.',
+        '[fm-op] the captain pressed Start on task 5d1c0a42 INF-7402 "Build the saved plan: sign-in", the saved build of plan INF-7390 "Plan the sign-in", whose card declared parts. It shows Starting and waits for you. Their Start approves that plan as Approve and build would have: call update_task start_plan on INF-7390, with changes for any words the captain sent when saving, and no start_now; start_plan files the plan\'s parts in place of INF-7402.',
     },
     {
       name: "queue",
@@ -307,6 +307,22 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
       },
       words:
         "[fm-op] the captain approved plan INF-2698 \"Plan the provider sign-in\" with its card's default choice, and its declared steps for the captain (Ask the provider to approve the app's sign-in client) were never filed. Call update_task start_plan on INF-2698 now, with changes for any words the captain sent with the approval. If you already filed that work by hand, file nothing more and say so in your next turn's report.",
+    },
+    {
+      // The captain's choice on the plan chain's review: a saved plan's Start that start_plan never
+      // answered starts nothing whole, as a missed call after Approve and build files nothing else.
+      name: "a saved build's Start",
+      wake: {
+        facts: {
+          kind: "plan-unfiled",
+          task: { id: "8e2f6b10", key: "INF-7390", title: "Plan the sign-in" },
+          parts: ["Add the sign-in guard"],
+          steps: [],
+          savedBuild: { id: "5d1c0a42", key: "INF-7402", title: "Build the saved plan: sign-in" },
+        },
+      },
+      words:
+        '[fm-op] the captain pressed Start on INF-7402 "Build the saved plan: sign-in", the saved build of plan INF-7390 "Plan the sign-in", which approves that plan; INF-7402 was not started, and the plan\'s declared parts (Add the sign-in guard) were never filed. Call update_task start_plan on INF-7390 now, with changes for any words the captain sent when saving, then drop INF-7402. If you already filed that work by hand, file nothing more and say so in your next turn\'s report.',
     },
   ],
   "reasoning-wait": [

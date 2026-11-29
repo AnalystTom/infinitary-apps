@@ -108,8 +108,10 @@ The plan records what it filed, so a second call files nothing new and answers t
 The parts reach the feed and the gate sweep only after the write commits.
 
 A plan saved with Save and defer files its chain only when the captain starts its saved build or asks to build it, which approves the plan as Approve and build would have.
-The captain's Start on a saved build whose plan declared an unfiled chain names that plan in the `captain-start` wake (`savedPlan`), so the first mate calls `start_plan` on the plan, with `changes` for words sent when saving, instead of `start_now`.
-That call ends the pending Start and drops the saved build, the first part filed named as its replacement (`startApprovedPlan`); other open work built on the plan stays, listed in the answer for the first mate to read.
+On a plan whose card declared parts, the captain's Start on its saved build, or a drag of it to Queued, which counts as a Start, names that plan in the `captain-start` wake (`savedPlan`), so the first mate calls `start_plan` on the plan, with `changes` for words sent when saving, instead of `start_now` (`HostOps.unfiledPlanOf`).
+That call files the parts in the build's place (`giveWay`): each live wait on the build becomes a wait on every filed part, keeping its merge mark, the build is dropped as carried on by the first part, and its pending Start ends; a build the close rule holds keeps its Start, and other open work built on the plan stays, each listed in the answer for the first mate to read.
+Such a build never starts whole: while the first mate cannot answer its Start waits for it, and a turn that ends, fails or loses the wake without `start_plan` ends the Start, starts nothing and sends the `plan-unfiled` wake once, naming the build (`savedBuild`).
+A plan of steps alone keeps its saved build, which starts as any Start does, since the steps do not build the plan.
 
 When the first mate's turn on the plan's close has ended and a plan the captain approved with its card's default choice, with no words beside it, still has its chain unfiled, the sweep tells the first mate once (the `plan-unfiled` wake, `TaskStore.listUnfiledPlans`); any other choice or words are the first mate's to read, so they wake nothing.
 

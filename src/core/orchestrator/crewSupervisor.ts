@@ -1003,7 +1003,10 @@ export class CrewSupervisor {
       options: this.options,
       cards: this.cards,
       intake: this.intake,
-      forgetPendingStart: (taskId) => this.hostOps.forgetPendingStart(taskId),
+      pendingStarts: {
+        has: (taskId) => this.hostOps.pendingStarts.has(taskId),
+        forget: (taskId) => this.hostOps.forgetPendingStart(taskId),
+      },
       notifyOp: (wake, origin, ref) => this.hooks.notifyOp(wake, origin, ref),
       sweepGates: () => void this.watch.sweepGates(this.now()),
       now: () => this.now(),

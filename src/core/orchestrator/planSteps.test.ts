@@ -703,15 +703,18 @@ describe("an approved plan's chain", () => {
       approveMerge(h, id("sync"));
       // Both approved, neither merged: the screen still waits, as its all-but-one lead says.
       expect(startsNow(h, filed)).toEqual(["store", "sync"]);
-      merge(h, id("store"));
-      expect(startsNow(h, filed)).toEqual(["sync", "screen"]);
+      merge(h, id("sync"));
+      expect(startsNow(h, filed)).toEqual(["store", "screen"]);
       startOnApproval(h, id("screen"));
       approveMerge(h, id("screen"));
-      expect(startsNow(h, filed)).toContain("export");
+      expect(startsNow(h, filed)).toEqual(["store", "screen", "export"]);
       startOnApproval(h, id("export"));
+      expect(startsNow(h, filed)).not.toContain("share");
       approveMerge(h, id("export"));
-      // The export's branch carries the screen's, so the share starts at the export's approval.
-      expect(startsNow(h, filed)).toContain("share");
+      // The export's branch carries the store's through the screen, so the share starts at the
+      // export's approval while the store is still approved and unmerged.
+      expect(h.tasks.get(id("store"))?.status).toBe("open");
+      expect(startsNow(h, filed)).toEqual(["store", "screen", "export", "share"]);
     });
 
     it("on batched pull requests carries an existing task's approved work through what is built on it", async () => {

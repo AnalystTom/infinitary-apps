@@ -214,10 +214,13 @@ const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
  * transient `ForgeError`, and so does any read of its body still under way;
  * only then is the request aborted and its body cancelled.
  *
- * A timer race, not only the fetch signal: a signal does not end a body read
- * that nothing pulls, such as a cache's copy of the stream (`tee`) whose
- * cancel waits on the other copy, and a wrapped `fetcher` may read the body
- * before it answers.
+ * A race, not only the fetch signal. A wrapped `fetcher`, such as the
+ * conditional-read store, may read the body before it answers. And the
+ * fetch's own timeout signal was seen never to fire once memory was
+ * collected (INF-7527's lab): Node keeps a timeout signal alive only while
+ * a listener holds it, so this deadline keeps its own listener until the
+ * answer ends. The deadline comes from `AbortSignal.timeout`, so a unit test
+ * can count it on its load clock (`requestDeadlinesOnLoadClock`).
  */
 export function fetchWithin(
   fetcher: typeof fetch,
@@ -235,14 +238,15 @@ export function fetchWithin(
   let body: ReadableStreamDefaultController<Uint8Array> | undefined;
   let inner: ReadableStreamDefaultReader<Uint8Array> | undefined;
   let failHeaders: ((error: ForgeError) => void) | undefined;
-  const timer = setTimeout(() => {
+  const deadline = AbortSignal.timeout(ms);
+  const onLate = () => {
     failHeaders?.(late);
     body?.error(late);
     abort.abort(late);
     inner?.cancel(late).catch(() => {});
-  }, ms);
-  // An answer whose body nobody reads keeps the timer only until the limit, never the process.
-  timer.unref?.();
+  };
+  deadline.addEventListener("abort", onLate, { once: true });
+  const release = () => deadline.removeEventListener("abort", onLate);
   const sent = fetcher(input, { ...init, signal });
   // A request answered after its limit settles with nobody waiting.
   sent.catch(() => {});
@@ -253,7 +257,7 @@ export function fetchWithin(
     (response) => {
       failHeaders = undefined;
       if (!response.body || NULL_BODY_STATUSES.has(response.status)) {
-        clearTimeout(timer);
+        release();
         return response;
       }
       const reader = response.body.getReader();
@@ -266,16 +270,16 @@ export function fetchWithin(
           try {
             const { done, value } = await reader.read();
             if (done) {
-              clearTimeout(timer);
+              release();
               controller.close();
             } else controller.enqueue(value);
           } catch (caught) {
-            clearTimeout(timer);
+            release();
             throw caught;
           }
         },
         cancel(reason) {
-          clearTimeout(timer);
+          release();
           // Never awaited: a copy's cancel can wait on a read that never comes.
           reader.cancel(reason).catch(() => {});
         },
@@ -287,7 +291,7 @@ export function fetchWithin(
       });
     },
     (caught) => {
-      clearTimeout(timer);
+      release();
       throw caught;
     },
   );

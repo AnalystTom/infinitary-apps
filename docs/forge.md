@@ -1680,7 +1680,10 @@ The app builds a new client for each call, so the store lives in the home's forg
 
 Every request to where the project lives has a time limit that covers its whole answer, the body included: `fetchWithin` in `src/core/forge/api.ts`, which each provider's request path calls with its own limit (30 seconds for an API call or a download hop, 60 for an evidence upload, 30 minutes for a release file).
 At the limit the request fails as `transient` (the host did not finish answering), and so does a read of its body still under way; only then is the request aborted and its body cancelled.
-It races a timer rather than relying on the fetch signal alone, because a signal does not end a body read that nothing pulls, such as the conditional-read store's copy of an answer, which the store reads before the request answers.
+It races its own deadline rather than relying on the fetch signal alone, for two reasons.
+A wrapped fetch can read the body before the request answers, as the conditional-read store does.
+And the fetch's own timeout signal was seen never to fire once memory was collected, so the deadline keeps a listener of its own until the answer ends, since Node keeps a timeout signal alive only while a listener holds it.
+The deadline is an `AbortSignal.timeout`, so a unit test counts it on its worker's load clock (`docs/test-cohorts.md`, "Budgets").
 
 ## Failures are typed
 

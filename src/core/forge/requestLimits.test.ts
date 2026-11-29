@@ -93,10 +93,35 @@ const clients: Record<string, (url: string, fetcher: typeof fetch) => () => Prom
 
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
-  vi.useRealTimers();
+  vi.restoreAllMocks();
   await close?.();
   close = undefined;
 });
+
+/**
+ * `AbortSignal.timeout` on a clock the test moves, where an ordinary run's
+ * load clock would count it (`requestDeadlinesOnLoadClock`).
+ */
+function deadlineClock() {
+  let now = 0;
+  let waiting: { at: number; controller: AbortController }[] = [];
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    waiting.push({ at: now + ms, controller });
+    return controller.signal;
+  });
+  return {
+    advance(ms: number) {
+      now += ms;
+      const due = waiting.filter(({ at }) => at <= now);
+      waiting = waiting.filter(({ at }) => at > now);
+      for (const { controller } of due)
+        controller.abort(
+          new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+        );
+    },
+  };
+}
 
 /** Whether `pending` has settled, after the event loop has had its turn. */
 async function settled(pending: Promise<unknown>): Promise<boolean> {
@@ -117,7 +142,7 @@ describe("a request to where the project lives ends at its time limit", () => {
   for (const [name, client] of Object.entries(clients)) {
     for (const stall of ["no-answer", "body-never-ends"] as const) {
       it(`${name}: a host that ${stall === "no-answer" ? "never answers" : "never finishes the body"} fails as transient at ${LIMIT_MS / 1000} seconds`, async () => {
-        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const clock = deadlineClock();
         const host = await stallingHost(stall);
         close = host.close;
         const { fetcher, headers } = watchedFetch();
@@ -126,16 +151,56 @@ describe("a request to where the project lives ends at its time limit", () => {
         await host.requested;
         if (stall === "body-never-ends") await headers;
 
-        vi.advanceTimersByTime(LIMIT_MS - 1);
-        expect(await settled(pending)).toBe(false);
-        vi.advanceTimersByTime(1);
+        await expectTransientAtLimit(pending, clock);
+      });
+    }
+  }
+});
 
-        const failure = await pending.then(
-          () => undefined,
-          (caught: unknown) => caught,
-        );
-        expect(failure).toBeInstanceOf(ForgeError);
-        expect((failure as ForgeError).failure).toBe("transient");
+/** A request still pending just before its limit, and failed as transient at it. */
+async function expectTransientAtLimit(
+  pending: Promise<unknown>,
+  clock: ReturnType<typeof deadlineClock>,
+) {
+  clock.advance(LIMIT_MS - 1);
+  expect(await settled(pending)).toBe(false);
+  clock.advance(1);
+  const failure = await pending.then(
+    () => undefined,
+    (caught: unknown) => caught,
+  );
+  expect(failure).toBeInstanceOf(ForgeError);
+  expect((failure as ForgeError).failure).toBe("transient");
+  // The limit's own words, not a cut-off body that failed to parse.
+  expect((failure as ForgeError).message).toContain(`within ${LIMIT_MS / 1000} seconds`);
+}
+
+// The incident's condition: the request's own abort no longer reaches the
+// stuck read, so only the race on the answer and on its body can end it.
+const deafFetches: Record<string, typeof fetch> = {
+  "never answers": (() => new Promise<Response>(() => {})) as typeof fetch,
+  "never finishes the body, and its cancel never settles": (async () =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"workflow_runs":['));
+        },
+        pull: () => new Promise<void>(() => {}),
+        cancel: () => new Promise<void>(() => {}),
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    )) as typeof fetch,
+};
+
+describe("a request that ignores its abort still ends at its time limit", () => {
+  for (const [name, client] of Object.entries(clients)) {
+    for (const [stall, fetcher] of Object.entries(deafFetches)) {
+      it(`${name}: a request that ${stall} fails as transient at ${LIMIT_MS / 1000} seconds`, async () => {
+        const clock = deadlineClock();
+        const pending = client("http://127.0.0.1:9", fetcher)();
+        pending.catch(() => {});
+        await new Promise((resolve) => setImmediate(resolve));
+        await expectTransientAtLimit(pending, clock);
       });
     }
   }

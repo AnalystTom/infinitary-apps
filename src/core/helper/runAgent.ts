@@ -7,13 +7,17 @@ import {
   bootPlist,
   bootUnit,
   type InBackgroundNow,
+  jobRunsOf,
+  type Launchctl,
   type Launcher,
   launchctlOf,
   loadAgent,
+  type MacLoad,
   runAgentEnv,
   type ServiceManager,
   systemctlOf,
   wantedBy,
+  watchJobStart,
 } from "./background";
 import { linuxStartup } from "./linuxStartup";
 import { holderAlive, processAlive } from "./lock";
@@ -221,12 +225,13 @@ function ensureUnit(context: RunAgentContext): void {
 /**
  * Sets the agent up and starts the run now: `running` once the service
  * manager took it, `at-login` with no login session to give it to, and
- * `failed`, `unavailable` or `unknown` when it cannot start here, where the
- * window runs its first mate itself instead. A Mac's file is written anew
- * where it is, so it starts the program this window is, keeping the
- * settings file and log `start-at-boot` gave it.
+ * `failed`, `unavailable` or `unknown` when it cannot start here, or on a
+ * Mac `never-ran` where launchd took it and never started it (`loadAgent`),
+ * where the window runs its first mate itself instead. A Mac's file is
+ * written anew where it is, so it starts the program this window is,
+ * keeping the settings file and log `start-at-boot` gave it.
  */
-export async function startRunAgent(context: RunAgentContext): Promise<InBackgroundNow> {
+export async function startRunAgent(context: RunAgentContext): Promise<InBackgroundNow | MacLoad> {
   if ("schtasks" in context) {
     // Registered anew, so it runs the program this window is, keeping the
     // settings file and sign-in trigger the task in place had.
@@ -429,6 +434,67 @@ export async function restartRunAgent(
     return started.ok ? "restarted" : "failed";
   }
   return (await systemctlOf(context)(["start", context.label])).ok ? "restarted" : "failed";
+}
+
+/**
+ * What a direct start of a Mac's agent did (`kickRunAgent`): started a run,
+ * or one already ran; never started one, as launchd took the ask and ran
+ * nothing; or failed, where launchd does not hold the job or cannot say.
+ */
+export type KickOutcome = "started" | "never-ran" | "failed";
+
+/**
+ * Asks launchd to start the agent's run now, for a window whose run ended
+ * and was not started again in its wait (docs/run.md, "When the command
+ * stops"): launchd may hold the start it owes an ended job, as in its
+ * on-demand-only mode, and a direct start runs it. `kickstart` without
+ * `-k` leaves a run that started meanwhile alone.
+ */
+export async function kickRunAgent(context: RunAgentContext): Promise<KickOutcome> {
+  if (!("launchctl" in context)) return "failed";
+  const launchctl = launchctlOf(context);
+  const job = `gui/${context.uid}/${context.label}`;
+  const before = await launchctl(["print", job]);
+  const runs = before.ok ? jobRunsOf(before.output) : null;
+  if (!runs) return "failed";
+  if (runs.running) return "started";
+  const kick = await launchctl(["kickstart", job]);
+  const after = await watchJobStart(launchctl, job, runs.runs);
+  if (after.start === "started") return "started";
+  if (after.start === "unreadable") return "failed";
+  console.warn(
+    `[launchd] ${job} was asked to start and never started (${kick.output || `exit ${kick.code ?? "unknown"}`}):\n${after.print}`,
+  );
+  return "never-ran";
+}
+
+/** How long an update's end waits for launchd to end it before it ends by itself (`restartOwnJob`). */
+const OWN_RESTART_WAIT_MS = 10_000;
+
+/**
+ * An update's or restart's end of a run a Mac's agent started (docs/run.md, "After an update"),
+ * once its crew stopped: rather than leave its next start to KeepAlive, which launchd may hold, as
+ * in its on-demand-only mode, the run asks launchd to start its job again directly. `kickstart
+ * -k` ends this process with a stop signal and starts the job anew whatever the exit says, so
+ * `exit` runs at that signal, and also once the ask answers or the wait ends, for a launchd that
+ * did not end it.
+ */
+export function restartOwnJob(
+  launchctl: Launchctl,
+  uid: number,
+  label: string,
+  exit: () => void,
+): void {
+  let ended = false;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    process.off("SIGTERM", end);
+    exit();
+  };
+  process.once("SIGTERM", end);
+  setTimeout(end, OWN_RESTART_WAIT_MS).unref();
+  void launchctl(["kickstart", "-k", `gui/${uid}/${label}`]).then(end, end);
 }
 
 /**

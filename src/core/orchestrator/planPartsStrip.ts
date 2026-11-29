@@ -1,11 +1,12 @@
 import { type DomNode, ELEMENT_TYPES, NON_COPY, textOf } from "@shared/cardHeadings";
 import { type Said, type SaidPart, said, saidMark, saidPart } from "@shared/i18n/said";
-import type { PlanPart } from "@shared/planParts";
+import type { PlanNeed, PlanPart } from "@shared/planParts";
 import type { RequiredAction } from "@shared/requiredActions";
 import { effectiveTaskPolicies } from "@shared/taskPolicies";
 import { parseDocument } from "htmlparser2";
 import type { TaskRecord } from "../storage/taskRecords";
 import { needWaitsForMerge, partRepoId } from "../tasks/planChain";
+import { TaskGraph } from "../tasks/taskGraph";
 import { escapeCardText } from "./cardText";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 
@@ -55,6 +56,39 @@ export function planPartsStrip(
     if (!tasks.policiesOf(task)) return { said: saidPart("planNeedTaskDone", words) };
     return { said: saidPart("planNeedTaskMerged", words), change: task };
   };
+  // The work a need starts its part at the approval of on batched pull
+  // requests: a part or an existing task whose merge the captain approves,
+  // in the part's own project, unless the need waits for its merge.
+  const approvalOf = (need: PlanNeed, from: PlanPart): Approval | undefined => {
+    if (steps.has(need.on)) return undefined;
+    const other = byId.get(need.on);
+    if (other)
+      return policiesOf(other) && !needWaitsForMerge(need, repoOf(other), repoOf(from))
+        ? { key: `part:${other.id}`, part: other }
+        : undefined;
+    const task = tasks.resolve(need.on) as TaskRecord;
+    return !task.delivery?.captainAction &&
+      tasks.policiesOf(task) &&
+      !needWaitsForMerge(need, task.repoId ?? undefined, repoOf(from))
+      ? { key: `task:${task.id}`, task }
+      : undefined;
+  };
+  // Whether work started at `from`'s approval carries `to`'s: a part is built
+  // on the approved work it needs, and an existing task on the unmerged,
+  // approved work its record names, as `TaskGraph.carriedBy` walks it.
+  const carries = (from: Approval, to: string, seen = new Set<string>()): boolean => {
+    if (seen.has(from.key)) return false;
+    seen.add(from.key);
+    if (from.part)
+      return from.part.needs.some((need) => {
+        const under = approvalOf(need, from.part as PlanPart);
+        return under !== undefined && (under.key === to || carries(under, to, seen));
+      });
+    const under = from.task ? tasks.graph.unmergedBuiltOn(from.task)?.task : undefined;
+    if (!under || tasks.isClosed(under) || !TaskGraph.approvedToMerge(under)) return false;
+    const next = { key: `task:${under.id}`, task: under };
+    return next.key === to || carries(next, to, seen);
+  };
   const list = (none: Said, one: (need: SaidPart) => Said, all: Said, needs: SaidPart[]): string =>
     needs.length === 0
       ? line(none)
@@ -63,31 +97,30 @@ export function planPartsStrip(
         : `${line(all)}<ul>${needs.map((need) => `<li>${saidMark(need as Said)}</li>`).join("")}</ul>`;
 
   const partRows = parts.map((part, at) => {
-    const repoId = repoOf(part);
     const batched = policiesOf(part)?.delivery.value === "queue-pr";
-    const approvals: string[] = [];
+    const approvals: Approval[] = [];
     const needs = part.needs.map((need): SaidPart => {
       const step = steps.get(need.on);
       if (step) return saidPart("planNeedStepDone", { title: step.title });
       const other = byId.get(need.on);
       if (other) {
         if (!policiesOf(other)) return saidPart("planNeedPartDone", named(other.id));
-        if (!batched || needWaitsForMerge(need, repoOf(other), repoId))
-          return saidPart("planNeedPartMerged", named(other.id));
-        approvals.push(other.id);
+        const approval = batched ? approvalOf(need, part) : undefined;
+        if (!approval) return saidPart("planNeedPartMerged", named(other.id));
+        approvals.push(approval);
         return saidPart("planNeedPartApproved", named(other.id));
       }
       const { said: done, change } = taskDone(need.on);
       if (!change) return done;
-      const words = { key: change.key || need.on, title: change.title };
-      if (!batched || needWaitsForMerge(need, change.repoId ?? undefined, repoId)) return done;
-      approvals.push(change.id);
-      return saidPart("planNeedTaskApproved", words);
+      const approval = batched ? approvalOf(need, part) : undefined;
+      if (!approval) return done;
+      approvals.push(approval);
+      return saidPart("planNeedTaskApproved", { key: change.key || need.on, title: change.title });
     });
     // The graph starts a part at one approval only, the one whose chain
     // carries the rest; with none such, all but one must merge first.
     const carried = approvals.some((base) =>
-      approvals.every((other) => other === base || reaches(byId, repoOf, base, other)),
+      approvals.every((other) => other.key === base.key || carries(base, other.key)),
     );
     const starts = list(
       said("planPartStartsAtApproval"),
@@ -141,34 +174,8 @@ function row(id: string, number: string, title: string, lines: string): string {
   return `<li data-inf-plan-part="${escapeCardText(id)}"><span class="inf-plan-part-n">${number}</span><div><strong>${escapeCardText(title)}</strong>${lines}</div></li>`;
 }
 
-/**
- * Whether part `from` reaches part `to` through declared approved needs in
- * its own project: what a part started at approval is built on, so its
- * branch carries that work (`TaskGraph.carriedBy`).
- */
-function reaches(
-  parts: ReadonlyMap<string, PlanPart>,
-  repoOf: (part: PlanPart) => string | undefined,
-  from: string,
-  to: string,
-): boolean {
-  const seen = new Set<string>();
-  const walk = (id: string): boolean => {
-    if (seen.has(id)) return false;
-    seen.add(id);
-    const part = parts.get(id);
-    if (!part) return false;
-    return part.needs.some((need) => {
-      const other = parts.get(need.on);
-      return (
-        other !== undefined &&
-        !needWaitsForMerge(need, repoOf(other), repoOf(part)) &&
-        (need.on === to || walk(need.on))
-      );
-    });
-  };
-  return walk(from);
-}
+/** Work a part may start at the approval of, keyed by kind and id. */
+type Approval = { key: string; part?: PlanPart; task?: TaskRecord };
 
 type LabelNode = DomNode & { attribs?: Record<string, string>; parent?: LabelNode | null };
 

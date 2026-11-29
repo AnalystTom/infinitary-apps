@@ -295,7 +295,7 @@ export const FRAME_BASE_STYLE = `
   .inf-followup-title { color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .inf-followup-word { color: var(--fg-3); white-space: nowrap; }
   .inf-followup[data-followup="hold"] .inf-followup-word { color: var(--warn); }
-  /* When each part of a plan starts, drawn by the host at the end of a plan card (planPartsStrip). */
+  /* When each part and step of a plan starts, drawn by the host at the start of a plan card's body, under the steps lead (planPartsStrip). */
   .inf-plan-parts { margin: var(--space-3) 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-m); }
   .inf-plan-parts-k { font-size: var(--text-xs); color: var(--fg-3); letter-spacing: var(--tracking-label); text-transform: uppercase; margin-bottom: var(--space-1); }
   .inf-plan-parts ol { list-style: none; margin: 0; padding: 0; }

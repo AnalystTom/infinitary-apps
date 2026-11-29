@@ -19,6 +19,7 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { firstmateSeat } from "../../../tests/helpers/firstmateTools";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { EMIT_CARD_TOOL } from "../pi/cardTool";
 import type { BoundTool } from "../session/tools";
 import { bindTool } from "../session/tools";
@@ -523,6 +524,59 @@ describe("an approved plan's chain", () => {
         delivery: "queue-pr",
       });
     };
+    type Harness = Awaited<ReturnType<typeof plannerWithPlanCard>>;
+    // The captain approves the plan and the first mate's start_plan files it: each part's task by
+    // its declared id.
+    const fileChain = async (h: Harness) => {
+      h.supervisor.cardActions.act(h.plan.id, "build");
+      await tick();
+      const started = h.supervisor.startPlan(h.taskId);
+      if ("refused" in started) throw new Error(started.refused);
+      return new Map(started.filed.map((entry) => [entry.id, entry.task.id]));
+    };
+    // Which filed parts the graph's ready query would start now, or a gate sweep already started.
+    const startsNow = (h: Harness, filed: Map<string, string>) => {
+      const ready = new Set(h.tasks.graph.listReady().map((row) => row.id));
+      return [...filed]
+        .filter(([, id]) => ready.has(id) || h.tasks.get(id)?.status === "active")
+        .map(([part]) => part);
+    };
+    const approveMerge = (h: Harness, id: string) =>
+      seedDelivery(h.tasks, id, {
+        mergeAuthorization: {
+          version: 1,
+          id: `approval-${id}`,
+          generation: 1,
+          issuer: "captain",
+          at: 1,
+          card: { id: "merge-card", offerId: "offer-1", actionId: "merge" },
+          target: {
+            repoId: h.tasks.get(id)?.repoId ?? "",
+            host: "github.com",
+            owner: "o",
+            name: "meter",
+            branch: `inf/${id}`,
+            delivery: "direct-pr",
+            method: "squash",
+          },
+          approvedHead: "0f3c9a1e4b7d2c6a8e5f1b3d9c7a2e4f6b8d0c1a",
+          proceedWithOpen: false,
+          status: "standing",
+          lineage: [],
+        },
+      });
+    const merge = (h: Harness, id: string) =>
+      h.tasks.close(id, { status: "done", reason: "merged", actor: "host" });
+    // A part the ready query lists starts on its approved base, as the start path records it.
+    const startOnApproval = (h: Harness, id: string) => {
+      const base = h.tasks.graph.approvedBase(h.tasks.get(id) as never);
+      if (!base) throw new Error("the part has no approved base to start on");
+      h.tasks.placement.setBuiltOn(id, {
+        task: base.task.key,
+        branch: base.branch,
+        head: base.head,
+      });
+    };
 
     it("leads the body with each part's and step's start, by the rule the graph starts them by", async () => {
       const h = await plannerWithPlanCard(CHAIN);
@@ -546,6 +600,26 @@ describe("an approved plan's chain", () => {
         "du „Ask Google to verify the app's sign-in“ erledigt hast",
         "Teil 2 zusammengeführt ist",
         "Fragt dich, sobald Teil 1 zusammengeführt ist",
+      ]);
+
+      // What start_plan files starts at exactly those moments.
+      const filed = await fileChain(h);
+      const step = h.steps()[0];
+      if (!step) throw new Error("the plan's step filed no task");
+      const stepCard = () => h.cardStore.listOpen().find((shown) => shown.taskId === step.id);
+      h.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+      await h.supervisor.watch.sweepGates(Date.now());
+      expect(startsNow(h, filed)).toEqual(["privacy-page", "guard"]);
+      expect(stepCard()).toBeUndefined();
+      merge(h, filed.get("privacy-page") as string);
+      await h.supervisor.watch.sweepGates(Date.now());
+      expect(stepCard()?.title).toBe(STEP.title);
+      approveMerge(h, filed.get("guard") as string);
+      expect(startsNow(h, filed)).not.toContain("sign-in");
+      merge(h, filed.get("guard") as string);
+      expect(startsNow(h, filed)).not.toContain("sign-in");
+      expect(h.tasks.graph.waitingOn(filed.get("sign-in") as string).map((row) => row.id)).toEqual([
+        step.id,
       ]);
     });
 
@@ -579,6 +653,15 @@ describe("an approved plan's chain", () => {
         "Starts after part 1 merges",
         "Only if you choose “Yes, the phone draws it”",
       ]);
+
+      // Off batched pull requests the graph holds both until the guard merges, approved or not.
+      const filed = await fileChain(h);
+      expect(startsNow(h, filed)).toEqual(["guard"]);
+      approveMerge(h, filed.get("guard") as string);
+      expect(startsNow(h, filed)).toEqual(["guard"]);
+      merge(h, filed.get("guard") as string);
+      // The phone part is filed only for its answer, and the captain chose none.
+      expect(startsNow(h, filed)).toEqual(["site"]);
     });
 
     it("on batched pull requests starts a part at one approval only when that need's chain carries the others", async () => {
@@ -612,6 +695,78 @@ describe("an approved plan's chain", () => {
         "part 1 is approved to merge",
         "part 4 is approved to merge",
       ]);
+
+      const filed = await fileChain(h);
+      const id = (part: string) => filed.get(part) as string;
+      expect(startsNow(h, filed)).toEqual(["store", "sync"]);
+      approveMerge(h, id("store"));
+      approveMerge(h, id("sync"));
+      // Both approved, neither merged: the screen still waits, as its all-but-one lead says.
+      expect(startsNow(h, filed)).toEqual(["store", "sync"]);
+      merge(h, id("store"));
+      expect(startsNow(h, filed)).toEqual(["sync", "screen"]);
+      startOnApproval(h, id("screen"));
+      approveMerge(h, id("screen"));
+      expect(startsNow(h, filed)).toContain("export");
+      startOnApproval(h, id("export"));
+      approveMerge(h, id("export"));
+      // The export's branch carries the screen's, so the share starts at the export's approval.
+      expect(startsNow(h, filed)).toContain("share");
+    });
+
+    it("on batched pull requests carries an existing task's approved work through what is built on it", async () => {
+      const h = await plannerWithPlanCard({ parts: [GUARD], required_actions: [] });
+      const meter = await batchedProject(h);
+      const existing = (id: string, title: string) =>
+        seedTask(h.tasks, {
+          id,
+          title,
+          status: "queued",
+          repoId: meter.id,
+          shape: { kind: "implement" },
+        });
+      const api = existing("api", "Add the export API");
+      const docs = existing("docs", "Document the export API");
+      approveMerge(h, api.id);
+      approveMerge(h, docs.id);
+      h.tasks.placement.setBuiltOn(docs.id, {
+        task: api.key,
+        branch: "inf/api",
+        head: "0f3c9a1e4b7d2c6a8e5f1b3d9c7a2e4f6b8d0c1a",
+      });
+      const part = (id: string, needs: { on: string }[]) => ({
+        id,
+        title: `Build the ${id} piece`,
+        goal: `The ${id} piece works.`,
+        repo: meter.name,
+        needs,
+      });
+      await h.planCard({
+        parts: [
+          part("client", [{ on: api.key }]),
+          part("panel", [{ on: api.key }, { on: "client" }]),
+          part("guide", [{ on: api.key }, { on: docs.key }]),
+        ],
+        required_actions: [],
+      });
+      expect(lines(strip(shownBody(h))).slice(1)).toEqual([
+        `Starts after ${api.key} “Add the export API” is approved to merge`,
+        "Starts after all of these:",
+        `${api.key} “Add the export API” is approved to merge`,
+        "part 1 is approved to merge",
+        "Starts after all of these:",
+        `${api.key} “Add the export API” is approved to merge`,
+        `${docs.key} “Document the export API” is approved to merge`,
+      ]);
+
+      const filed = await fileChain(h);
+      const id = (piece: string) => filed.get(piece) as string;
+      // The guide starts at the docs' approval, whose branch carries the API's.
+      expect(startsNow(h, filed)).toEqual(["client", "guide"]);
+      startOnApproval(h, id("client"));
+      approveMerge(h, id("client"));
+      // The client's branch carries the API's, so the panel starts at the client's approval.
+      expect(startsNow(h, filed)).toEqual(["client", "panel", "guide"]);
     });
 
     it("reads a need on an earlier plan's step as the captain finishing it", async () => {

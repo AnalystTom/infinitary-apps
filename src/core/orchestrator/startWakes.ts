@@ -152,6 +152,23 @@ export type StartFacts =
       savedBuild?: WakeKeyedTask;
     }
   | {
+      /**
+       * Queued work waiting on an answered plan whose card declared parts
+       * (docs/task-graph.md, "A wait on a later plan"): it stays unstarted,
+       * since the plan's answer is not the work it needs, and no filed part
+       * took its wait.
+       */
+      kind: "plan-parts-wait";
+      task: WakeKeyedTask;
+      /**
+       * Each such plan. Unfiled, `parts` are the titles its card declared;
+       * filed, they are the keys of the parts start_plan filed, none when the
+       * approval dropped them all, and otherwise parts whose wait would close
+       * a cycle.
+       */
+      plans: (WakeKeyedTask & { filed: boolean; parts: string[] })[];
+    }
+  | {
       /** The ask-first wake: a reasoning class no model can serve now. */
       kind: "reasoning-wait";
       task: WakeTask;
@@ -375,6 +392,22 @@ export const START_WORDS: KindWords<StartFacts> = {
     // i18n-exempt: a wake served to the first mate's model
     return `[fm-op] ${approval} If you already filed that work by hand, file nothing more and say so in your next turn's report.`;
   },
+  "plan-parts-wait": (facts) => {
+    const plans = facts.plans.map((plan) => {
+      // i18n-exempt: a wake served to the first mate's model
+      const named = `plan ${plan.key} "${plan.title}"`;
+      if (!plan.filed)
+        // i18n-exempt: a wake served to the first mate's model
+        return `${named}, whose declared parts (${plan.parts.join(", ")}) were never filed`;
+      if (plan.parts.length)
+        // i18n-exempt: a wake served to the first mate's model
+        return `${named}, whose filed parts (${plan.parts.join(", ")}) cannot take its wait without closing a cycle`;
+      // i18n-exempt: a wake served to the first mate's model
+      return `${named}, whose approval filed none of its declared parts`;
+    });
+    // i18n-exempt: a wake served to the first mate's model
+    return `[fm-op] queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}" stays unstarted: it waits on ${plans.join(", and on ")}. A plan's answer is not the work its parts do, so the wait moves to the parts when start_plan files them. Call update_task start_plan on a plan the captain approved; a plan saved for later files its parts when the captain starts its saved build, so leave the task waiting. Otherwise link the work that builds the plan, drop the task, or start it with update_task start_now on the captain's word.`;
+  },
   "reasoning-wait": (facts) => {
     const wait = facts.empty
       ? `no model is placed at ${facts.requested}, so no quota reset will start it; it waits until one is placed at ${facts.requested} in Settings → Intelligence → Models`
@@ -418,6 +451,51 @@ export function nothingMergedWake(
       .toSorted()
       .join(",")}`,
   };
+}
+
+/**
+ * The one wake for queued work an answered plan's parts still hold: told
+ * once for each plan and whether its chain was filed, so a filing that
+ * leaves the wait in place is new information.
+ */
+export function planPartsWaitWake(
+  record: Pick<TaskRecord, "id" | "key" | "title">,
+  plans: readonly (Pick<TaskRecord, "id" | "key" | "title"> & {
+    filed: boolean;
+    parts: readonly string[];
+  })[],
+): TypedWake & { once: string } {
+  return {
+    facts: {
+      kind: "plan-parts-wait",
+      task: { id: record.id, key: record.key || record.id, title: record.title },
+      plans: plans.map((plan) => ({
+        id: plan.id,
+        key: plan.key || plan.id,
+        title: plan.title,
+        filed: plan.filed,
+        parts: [...plan.parts],
+      })),
+    },
+    once: `plan-parts-wait:${record.id}:${plans
+      .map((plan) => `${plan.id}${plan.filed ? ":filed" : ""}`)
+      .toSorted()
+      .join(",")}`,
+  };
+}
+
+/**
+ * A plan as its waiter's wake names it: unfiled, the part titles its card
+ * declared; filed, the keys of the parts start_plan filed that still stand.
+ */
+export function planPartsOf(
+  plan: TaskRecord,
+  filedParts: readonly Pick<TaskRecord, "id" | "key">[] | undefined,
+): Pick<TaskRecord, "id" | "key" | "title"> & { filed: boolean; parts: string[] } {
+  const parts = filedParts
+    ? filedParts.map((part) => part.key || part.id)
+    : (plan.delivery?.requiredActionOffer?.chain?.parts ?? []).map((part) => part.title);
+  return { id: plan.id, key: plan.key, title: plan.title, filed: filedParts !== undefined, parts };
 }
 
 /** The one reminder for an approved plan whose chain was never filed. */

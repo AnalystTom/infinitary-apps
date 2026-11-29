@@ -39,7 +39,7 @@ import { type IdleRule, type IdleTurn, idleTurn, type Witnesses } from "./report
 import { wakeBuiltOn } from "./reportWakes";
 import { asksAbout } from "./reviewCard";
 import { proofAwaitingReaderOf } from "./reviewCarry";
-import { nothingMergedWake } from "./startWakes";
+import { nothingMergedWake, planPartsOf, planPartsWaitWake } from "./startWakes";
 import { waitingGuidance } from "./waitingGuidance";
 import type { TypedWake, WakeFacts, WakeTask } from "./wakes";
 
@@ -1700,6 +1700,16 @@ export class IdleLadder {
     for (const { record, waits } of tasks.graph.listNothingMerged()) {
       if (waits.some((wait) => this.host.closeUnhandled?.(wait.id))) continue;
       this.host.notifyOp(nothingMergedWake(record, waits), "agent", record.id);
+    }
+    // A wait on an answered plan whose card declared parts moves to the parts
+    // it filed; one no part took stays unstarted and is one wake, once the
+    // first mate has finished a turn on the plan's close, since that turn is
+    // where it files them (docs/task-graph.md, "A wait on a later plan").
+    tasks.graph.carryLatePlanWaits("host");
+    for (const { record, plans } of tasks.graph.listAwaitingPlanParts()) {
+      if (plans.some((plan) => this.host.closeUnhandled?.(plan.id))) continue;
+      const named = plans.map((plan) => planPartsOf(plan, tasks.graph.filedPlanParts(plan)));
+      this.host.notifyOp(planPartsWaitWake(record, named), "agent", record.id);
     }
     this.host.remindUnfiledPlans?.();
     // The ready query (design section 7): everything it lists starts now,

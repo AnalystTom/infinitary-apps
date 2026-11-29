@@ -41,8 +41,8 @@ export function queueWaitOf(
   parts: readonly TaskRecord[] = [],
   /**
    * The ready sweep leaves it for a start of the first mate's own
-   * (`TaskGraph.nothingMerged`): a side-effect task whose every wait closed
-   * with nothing merged.
+   * (`TaskGraph.awaitsFirstmateGo`): a side-effect task whose every wait
+   * closed with nothing merged, or work waiting on an answered plan's parts.
    */
   awaitsGo = false,
   /**

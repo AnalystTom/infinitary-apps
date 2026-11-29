@@ -582,12 +582,13 @@ export class TaskGraph {
       .filter((record) => this.approvedBase(record) !== undefined);
     // A release-moment task's merged work with no first release, a merged wait
     // or a finished wait's merged part, still holds its start ("A side-effect
-    // task"); the store's query reads only status.
+    // task"), and so do a side-effect task's waits closed with nothing merged
+    // and a wait on an answered plan whose parts are still to come ("A wait on
+    // a later plan"); the store's query reads only status.
     const ready = this.writer.store
       .listReady()
       .filter(
-        (record) =>
-          this.nothingMerged(record) === undefined && this.awaitingRelease(record).length === 0,
+        (record) => !this.awaitsFirstmateGo(record) && this.awaitingRelease(record).length === 0,
       );
     if (approved.length === 0) return ready;
     return [...ready, ...approved].sort(
@@ -905,6 +906,144 @@ export class TaskGraph {
     return run();
   }
 
+  /**
+   * The plans an open task still waits on for their parts (docs/task-graph.md,
+   * "A wait on a later plan"): each wait that closed done on a plan whose
+   * card declared parts. Its close answered the plan, not the work, so the
+   * task stays unstarted until the wait moves to the parts start_plan files
+   * (`carryPlanWaits`), which removes it. Side-effect work is left out: its
+   * own rule already holds a wait closed with nothing merged
+   * (`nothingMerged`).
+   */
+  awaitingPlanParts(record: Pick<TaskRecord, "id" | "status" | "kind" | "shape">): TaskRecord[] {
+    if (record.status !== "open" || record.kind !== "work" || record.shape?.side_effect) return [];
+    const links = this.writer.projection
+      ? this.linksTo(record.id).filter((link) => link.type === "blocks")
+      : this.writer.links.listTo(record.id, "blocks");
+    const plans = this.writer.store.donePlansWithParts(links.map((link) => link.fromId));
+    return this.writer.store.getAmong(plans, ["done"]).filter(TaskGraph.declaresParts);
+  }
+
+  /** An answer whose plan card declared parts for its approval to file. */
+  static declaresParts(record: TaskRecord): boolean {
+    return (
+      record.shape?.deliverable === "answer" &&
+      (record.delivery?.requiredActionOffer?.chain?.parts.length ?? 0) > 0
+    );
+  }
+
+  /**
+   * The parts start_plan filed for a plan that still stand, in the plan's
+   * order; undefined while its chain is unfiled. A dropped part takes no
+   * wait, since its replacement carries the waits it had.
+   */
+  filedPlanParts(plan: TaskRecord): TaskRecord[] | undefined {
+    const filed = plan.delivery?.requiredActionOffer?.chain?.filed;
+    if (!filed) return undefined;
+    return filed.parts.flatMap(({ id }) => {
+      const part = filed.tasks[id] ? this.writer.store.get(filed.tasks[id]) : undefined;
+      return part && part.status !== "dropped" ? [part] : [];
+    });
+  }
+
+  /** Whether only a start of the first mate's own begins this open work, though nothing it waits on is unfinished. */
+  awaitsFirstmateGo(record: TaskRecord): boolean {
+    return this.nothingMerged(record) !== undefined || this.awaitingPlanParts(record).length > 0;
+  }
+
+  /**
+   * Moves each wait on a plan whose chain start_plan filed to every part it
+   * filed (docs/task-graph.md, "A wait on a later plan"): the waiter needs
+   * the plan built, and the parts build it. Only unstarted waiters move,
+   * since a started one already chose to work past the plan. The first part
+   * takes the wait through `carryWait`, keeping its merge mark, when it
+   * began and a merge need on the plan, and every other part gets a wait of
+   * its own with the same mark and need. A part whose wait would close a
+   * cycle is skipped, and a waiter no part can take keeps its wait on the
+   * plan, so `awaitingPlanParts` still holds it. Answers each move made.
+   */
+  carryPlanWaits(
+    planId: string,
+    actor: TaskEventActor,
+  ): { waiter: TaskRecord; to: TaskRecord[] }[] {
+    const plan = this.writer.store.get(planId);
+    const parts = plan ? (this.filedPlanParts(plan) ?? []) : [];
+    if (parts.length === 0) return [];
+    const at = this.writer.now();
+    const run = this.writer.write(() =>
+      this.writer.links.listFrom(planId, "blocks").flatMap((link) => {
+        const waiter = this.writer.store.get(link.toId);
+        if (
+          waiter?.status !== "open" ||
+          TaskService.isDeliveryChild(waiter) ||
+          parts.some((part) => part.id === waiter.id)
+        )
+          return [];
+        const needsMerge = this.namedInNeedsMerge(waiter, planId).length > 0;
+        const to: TaskRecord[] = [];
+        for (const part of parts) {
+          if (to.length === 0) {
+            if (this.carryWait(planId, waiter.id, part.id, actor, at)) to.push(part);
+            continue;
+          }
+          try {
+            this.insertLink(
+              part.id,
+              waiter.id,
+              "blocks",
+              actor,
+              at,
+              link.holdsMerge,
+              link.createdAt,
+            );
+          } catch (caught) {
+            if (!(caught instanceof TaskGraphRefusal)) throw caught;
+            continue;
+          }
+          to.push(part);
+          const current = this.writer.store.get(waiter.id);
+          if (needsMerge && current && this.namedInNeedsMerge(current, part.id).length === 0)
+            this.writer.patch(waiter.id, {
+              shape: withShapeKey(current.shape, "needs_merge", [
+                ...(current.shape?.needs_merge ?? []),
+                keyOrId(part),
+              ]),
+            });
+        }
+        return to.length ? [{ waiter, to }] : [];
+      }),
+    );
+    return run();
+  }
+
+  /**
+   * The sweep's carry for waits `start_plan`'s own write did not move, such
+   * as one linked after the plan filed its parts: each when-ready waiter's
+   * wait on a filed plan moves to its parts before the ready query reads it.
+   */
+  carryLatePlanWaits(actor: TaskEventActor): { waiter: TaskRecord; to: TaskRecord[] }[] {
+    const plans = new Set(
+      this.writer.store
+        .listReady()
+        .flatMap((record) => this.awaitingPlanParts(record))
+        .filter((plan) => (this.filedPlanParts(plan)?.length ?? 0) > 0)
+        .map((plan) => plan.id),
+    );
+    return [...plans].flatMap((planId) => this.carryPlanWaits(planId, actor));
+  }
+
+  /**
+   * Open, unheld, when-ready work an answered plan's parts still hold, each
+   * with those plans: the ready sweep's one wake each, once the first mate
+   * has finished a turn on the plan's close.
+   */
+  listAwaitingPlanParts(): { record: TaskRecord; plans: TaskRecord[] }[] {
+    return this.writer.store.listReady().flatMap((record) => {
+      const plans = this.awaitingPlanParts(record);
+      return plans.length ? [{ record, plans }] : [];
+    });
+  }
+
   /** Open, unheld work waiting on a dropped task - a wait that cannot end. */
   listDeadBlocked(): TaskRecord[] {
     return this.writer.store.listDeadBlocked();
@@ -969,8 +1108,7 @@ export class TaskGraph {
       return {
         blocked,
         held,
-        ready:
-          record.kind === "work" && !blocked && !held && this.nothingMerged(record) === undefined,
+        ready: record.kind === "work" && !blocked && !held && !this.awaitsFirstmateGo(record),
         deadBlocker: waiting.some((blocker) => blocker.status === "dropped"),
       };
     }

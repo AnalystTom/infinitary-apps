@@ -18,7 +18,7 @@ type Row = { modelHolds?: Record<string, ModelHold> };
  * hold it has, learning a new reset. Answers whether a new hold began, and
  * whether the row changed at all.
  */
-export function holdModel(
+function holdModel(
   row: Row,
   model: string,
   hold: { resetsAt: number; creditsLeft?: number },
@@ -42,13 +42,13 @@ export function holdModel(
 }
 
 /** The hold standing on `model`, or undefined once its reset has passed. */
-export function standingHold(row: Row, model: string, now: number): ModelHold | undefined {
+function standingHold(row: Row, model: string, now: number): ModelHold | undefined {
   const standing = row.modelHolds?.[model];
   return standing && standing.resetsAt > now ? { ...standing } : undefined;
 }
 
 /** The held models whose reset has passed. */
-export function lapsedHolds(row: Row, now: number): string[] {
+function lapsedHolds(row: Row, now: number): string[] {
   return Object.entries(row.modelHolds ?? {})
     .filter(([, hold]) => hold.resetsAt <= now)
     .map(([model]) => model);
@@ -61,7 +61,7 @@ export function lapsedHolds(row: Row, now: number): string[] {
  * refusal, so the hold keeps it. Answers the models whose hold ends, and
  * whether the row changed.
  */
-export function creditsRose(row: Row, creditsLeft: number): { ended: string[]; changed: boolean } {
+function creditsRose(row: Row, creditsLeft: number): { ended: string[]; changed: boolean } {
   const holds = row.modelHolds;
   if (!holds) return { ended: [], changed: false };
   const ended: string[] = [];
@@ -83,7 +83,7 @@ export function creditsRose(row: Row, creditsLeft: number): { ended: string[]; c
 }
 
 /** End the named holds, or every one. Answers whether any ended. */
-export function endHolds(row: Row, models?: readonly string[]): boolean {
+function endHolds(row: Row, models?: readonly string[]): boolean {
   if (!row.modelHolds) return false;
   const kept = Object.entries(row.modelHolds).filter(
     ([model]) => models !== undefined && !models.includes(model),

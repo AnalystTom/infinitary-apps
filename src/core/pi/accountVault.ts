@@ -191,7 +191,7 @@ export type AccountCutOff = {
 };
 
 /** What the sensor showed when a spent allowance was held (`noteCutOff`). */
-type HoldSeen = { leftPercent?: number; creditsLeft?: number };
+export type HoldSeen = { leftPercent?: number; creditsLeft?: number };
 
 type Registry = {
   version: number;

@@ -195,11 +195,6 @@ export function moveLabel(to: string): string {
   return `Move to ${to}`;
 }
 
-/** A paused seat's card title when only its model is held (`FirstmatePauseCard.modelHeld`). */
-export function firstmateModelCreditsTitle(): string {
-  return m.cardModelCreditsTitle();
-}
-
 /** A paused seat's card title: what stopped it, never how. */
 export function firstmatePauseTitle(pause: SeatPauseClass, providerName: string): string {
   switch (pause) {
@@ -284,7 +279,7 @@ export function firstmatePauseCard(id: string, input: FirstmatePauseCard): HostC
       input.pause === "signed_out" && input.access
         ? CLAUDE_ACCESS_PAUSE_TITLE
         : input.modelHeld
-          ? firstmateModelCreditsTitle()
+          ? m.cardModelCreditsTitle()
           : firstmatePauseTitle(input.pause, input.providerName),
     meta: FIRSTMATE_CARD_META,
     body: input.body,
@@ -300,45 +295,28 @@ function firstmatePauseActions(input: FirstmatePauseCard): CardAction[] {
     // Credits the account already has come first: one click keeps it going.
     // A model held alone leads with the move to another of its models,
     // which the account still serves; a recheck waits on credits coming back.
-    const credits = input.credits !== undefined;
-    if (input.modelHeld && input.move)
-      return [
-        {
-          id: "move-flagship",
-          label: moveLabel(input.move.providerName),
-          variant: "primary",
-          default: true,
-          effect: { kind: "host", op: "move-flagship", arg: input.move.providerId },
-        },
-        {
-          id: "recheck-allowance",
-          label: RECHECK_ALLOWANCE_LABEL,
-          variant: "secondary",
-          effect: { kind: "host", op: "try-again", arg: input.accountId },
-        },
-        ...(input.attempt
-          ? [
-              {
-                id: "try-again",
-                label: tryAgainLabel(input.providerName),
-                variant: "secondary" as const,
-                effect: {
-                  kind: "host" as const,
-                  op: "try-again" as const,
-                  arg: spentAttemptArg(input.accountId),
-                },
-              },
-            ]
-          : []),
-      ];
+    const move = input.modelHeld ? input.move : undefined;
+    const credits = !move && input.credits !== undefined;
+    const recheckLeads = !move && !credits;
     return [
+      ...(move
+        ? [
+            {
+              id: "move-flagship",
+              label: moveLabel(move.providerName),
+              variant: "primary" as const,
+              default: true,
+              effect: { kind: "host" as const, op: "move-flagship" as const, arg: move.providerId },
+            },
+          ]
+        : []),
       ...(credits ? [keepGoingAction(input.accountId, true)] : []),
-      ...(input.savedResets ? [redeemSavedResetAction(input.accountId, false)] : []),
+      ...(!move && input.savedResets ? [redeemSavedResetAction(input.accountId, false)] : []),
       {
         id: "recheck-allowance",
         label: RECHECK_ALLOWANCE_LABEL,
-        variant: credits ? "secondary" : "primary",
-        ...(credits ? {} : { default: true }),
+        variant: recheckLeads ? "primary" : "secondary",
+        ...(recheckLeads ? { default: true } : {}),
         effect: { kind: "host", op: "try-again", arg: input.accountId },
       },
       ...(input.attempt
@@ -355,19 +333,27 @@ function firstmatePauseActions(input: FirstmatePauseCard): CardAction[] {
             },
           ]
         : []),
-      input.move
-        ? {
-            id: "move-flagship",
-            label: moveLabel(input.move.providerName),
-            variant: "secondary",
-            effect: { kind: "host", op: "move-flagship", arg: input.move.providerId },
-          }
-        : {
-            id: "open-settings",
-            label: "Open settings",
-            variant: "secondary",
-            effect: { kind: "open", target: "settings" },
-          },
+      ...(move
+        ? []
+        : [
+            input.move
+              ? {
+                  id: "move-flagship",
+                  label: moveLabel(input.move.providerName),
+                  variant: "secondary" as const,
+                  effect: {
+                    kind: "host" as const,
+                    op: "move-flagship" as const,
+                    arg: input.move.providerId,
+                  },
+                }
+              : {
+                  id: "open-settings",
+                  label: "Open settings",
+                  variant: "secondary" as const,
+                  effect: { kind: "open" as const, target: "settings" as const },
+                },
+          ]),
     ];
   }
   const wayBack: CardAction[] =

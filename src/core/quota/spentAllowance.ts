@@ -1,6 +1,7 @@
 import type { CutOff } from "@shared/authFailure";
 import type { QuotaSnapshotView, QuotaWindowView } from "@shared/quota";
 import { boundsNothing, classifyProviderWindows } from "@shared/quotaSignals";
+import type { HoldSeen } from "../pi/accountVault";
 
 /**
  * What a provider's refusal of a spent allowance (xAI's 402, which names no
@@ -112,7 +113,7 @@ export function spentAllowanceHold(
   spent: SpentAllowance | undefined,
   sensedLeft: number | undefined,
   sensedRoom?: SensedRoom,
-): { cutOff: CutOff; seen?: { leftPercent?: number; creditsLeft?: number } } {
+): { cutOff: CutOff; seen?: HoldSeen } {
   if (cutOff.model) {
     // A refusal that names one model's credits holds that model only while
     // the sensor reads room in the plan's account-wide allowance; otherwise
@@ -164,11 +165,7 @@ export type SpentAllowanceSeams = {
   /** The account's room in the sensor's own latest reading (`roomOf`); undefined before one. */
   sensedRoom?(accountId: string): SensedRoom | undefined;
   /** `AccountVault.noteCutOff`. */
-  hold(
-    accountId: string,
-    cutOff: CutOff,
-    seen?: { leftPercent?: number; creditsLeft?: number },
-  ): void;
+  hold(accountId: string, cutOff: CutOff, seen?: HoldSeen): void;
   /** Whether a spent allowance stands on the account after `hold`. */
   holding(accountId: string): boolean;
   /** Lay a refused reading for one window over the meter until its reset. */

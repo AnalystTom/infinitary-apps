@@ -37,9 +37,7 @@ const DESK = `
     [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint code, uint type);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr window);
-    [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
@@ -139,18 +137,20 @@ const DESK = `
       return false;
     }
     /**
-     * Answers a system question no as a person does: brings it in front and
-     * presses Escape, else asks it to close. Windows lets a program bring a
-     * window in front only when it sent the last input, so a Shift press goes first.
-     * Answers how it went: "escape", "close" or "stayed".
+     * Answers a system question no as a person does: a click on its heading
+     * gives it the keyboard, then Escape. Windows will not let another program
+     * bring it in front, and closing its window leaves the question drawn.
+     * The question sits where its window does; the heading is its top part.
      */
-    public static string Dismiss(long handle) {
+    public static bool Dismiss(long handle) {
       var window = new IntPtr(handle);
-      Send(new List<Input> { Key(0x10, false), Key(0x10, true) });
-      if (SetForegroundWindow(window) && GetForegroundWindow() == window) {
-        Send(new List<Input> { Key(0x1b, false), Key(0x1b, true) });
-        if (GoneWithin(window, 5000)) return "escape";
-      }
+      Rect r;
+      GetWindowRect(window, out r);
+      Click((r.left + r.right) / 2, r.top + (r.bottom - r.top) / 8);
+      Thread.Sleep(300);
+      Send(new List<Input> { Key(0x1b, false), Key(0x1b, true) });
+      return GoneWithin(window, 5000);
+    }
       PostMessageW(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
       return GoneWithin(window, 5000) ? "close" : "stayed";
     }
@@ -461,8 +461,8 @@ export async function holdHotKey(
   };
 }
 
-/** How the journey met Windows Firewall's question: not at all, or answered no by Escape or by closing it. */
-export type FirewallQuestion = "none" | "escape" | "close";
+/** Whether the journey met Windows Firewall's question, and where it was. */
+export type FirewallQuestion = { answered: boolean; at?: DeskWindow };
 
 /**
  * Waits up to `seconds` for Windows Firewall's question about the app
@@ -470,7 +470,7 @@ export type FirewallQuestion = "none" | "escape" | "close";
  * and answers no, so it never sits over the window the journey clicks: a
  * packaged app listens for devices on the network (docs/devices.md). The
  * runner's account cannot add a firewall rule instead, as that needs an
- * administrator. Windows 11 shows the question as a "Windows Security"
+ * administrator. Windows 11 shows the question in a "Windows Security"
  * window of PickerHost's that UI Automation does not reach, so it is found
  * by its user32 class.
  */
@@ -479,14 +479,14 @@ export function cancelFirewallQuestion(seconds: number): FirewallQuestion {
   for (;;) {
     const question = desk<DeskWindow | null>("[Desk]::FirstOf('Shell_SystemDialogProxy')");
     if (question) {
-      const how = desk<string>("[Desk]::Dismiss([long]$env:DESK_WINDOW)", {
+      const gone = desk<boolean>("[Desk]::Dismiss([long]$env:DESK_WINDOW)", {
         DESK_WINDOW: String(question.hwnd),
       });
-      if (how === "stayed")
-        throw new Error("Windows Firewall's question stayed after Escape and a close");
-      return how as FirewallQuestion;
+      if (!gone)
+        throw new Error("Windows Firewall's question stayed after a click on it and Escape");
+      return { answered: true, at: question };
     }
     // Each look starts a Windows PowerShell, about a second, so the looks need no pause between.
-    if (Date.now() > deadline) return "none";
+    if (Date.now() > deadline) return { answered: false };
   }
 }

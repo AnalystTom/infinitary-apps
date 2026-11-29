@@ -142,7 +142,9 @@ test("on Windows the card overlay's key opens the waiting card over a borderless
     const { page } = app;
     expect((await page.evaluate(() => window.infinitary.app.healthcheck())).platform).toBe("win32");
     // The app starts listening for devices as it launches, and Windows asks about it once.
-    keep("firewall-question.json", JSON.stringify({ answered: cancelFirewallQuestion(30) }));
+    keep("firewall-question.json", JSON.stringify(cancelFirewallQuestion(30)));
+    const afterQuestion = picture("firewall-question-answered.png");
+    if (afterQuestion) screenshot(afterQuestion);
     const row = page.locator('[data-setting="keyboard-card-overlay"]');
     const toggle = row.getByRole("switch", { name: m.settingsKeyboardCardOverlay(), exact: true });
     const alert = row.getByRole("alert");

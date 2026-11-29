@@ -364,6 +364,8 @@ export class PersonalExtensions {
   private readonly log: (message: string) => void;
   /** The live tasks whose edits a reconcile stamps (Step 4, `holder`); usually one. */
   private readonly liveTasks = new Set<string>();
+  /** Tasks whose turn commit is called, not done: the supervisor marks the turn idle first. */
+  private readonly committing: string[] = [];
   /**
    * The working trees a crewmate put on the rails with `place_panel`
    * ("Placed on the rail"), by extension: the rails take each from here
@@ -523,9 +525,10 @@ export class PersonalExtensions {
   }
 
   /**
-   * A live task is building: from now until `endLiveTask`, every reconcile
-   * stamps the task onto the extensions with uncommitted changes, so the
-   * running dot follows the crewmate's first save. Runs one pass at once,
+   * A live task is building: from now until `endLiveTask`, a reconcile
+   * stamps it onto the extensions with uncommitted changes it holds
+   * (`holder`; every one while it is the only live task), so the running
+   * dot follows the crewmate's first save. Runs one pass at once,
    * for files the crewmate wrote before the task was announced.
    */
   beginLiveTask(taskId: string): void {
@@ -562,9 +565,20 @@ export class PersonalExtensions {
   private async holder(id: string, ending: string | null): Promise<string | null> {
     const stamped = await readStamp(this.options.workspaceDir, id);
     return panelHolder(stamped, [...this.liveTasks], ending, (taskId) => {
+      if (this.committing.includes(taskId)) return true;
       const activity = this.options.tasks.get(taskId)?.activity;
       return activity === "running" || activity === "starting";
     });
+  }
+
+  /** Stamps each uncommitted panel with its holder, if it has one; answers the panels. */
+  private async stamp(): Promise<string[]> {
+    const touched = await this.touched();
+    for (const id of touched) {
+      const holder = await this.holder(id, null);
+      if (holder) await stampOrigin(this.options.workspaceDir, id, holder).catch(() => false);
+    }
+    return touched;
   }
 
   /**
@@ -578,6 +592,7 @@ export class PersonalExtensions {
    * waits for any git write still going (`serialWrite`).
    */
   async commitTurn(taskId: string, message: string): Promise<LiveTurnCommit> {
+    this.committing.push(taskId);
     const { touched, findings, commit } = await this.serialWrite(async () => {
       const touched: string[] = [];
       const others: string[] = [];
@@ -597,7 +612,7 @@ export class PersonalExtensions {
         namingRule: this.options.namingRule?.() ?? null,
       });
       return { touched, findings, commit };
-    });
+    }).finally(() => this.committing.splice(this.committing.indexOf(taskId), 1));
     // The last commit holds the working files now, placed or newer: the
     // rails take it from there.
     this.unplace(taskId);
@@ -871,8 +886,9 @@ export class PersonalExtensions {
   }
 
   /**
-   * Runs one git write on the workspace - the seed's heal, a turn's commit,
-   * a removal - once every write before it has finished, failed or not.
+   * Runs one git write on the workspace - the seed's heal, a live task's
+   * reconcile stamps, a turn's commit, a removal - once every write before
+   * it has finished, failed or not.
    * Two at once race for git's index lock, and the loser fails on
    * `index.lock: File exists` or `cannot lock ref 'HEAD'`, which leaves a
    * turn's work uncommitted. The core is one process, so this queue is the
@@ -1057,17 +1073,12 @@ export class PersonalExtensions {
     // the manifest the load reads already names the task.
     const generation = this.generation;
     if (!this.enabled) return;
-    // In the write queue: a stamp landing while a turn's `git add` reads the
-    // manifest would commit whatever half of it was on disk.
-    const touched = await this.serialWrite(async () => {
-      const touched = await this.touched();
-      if (this.liveTasks.size === 0) return touched;
-      for (const id of touched) {
-        const holder = await this.holder(id, null);
-        if (holder) await stampOrigin(this.options.workspaceDir, id, holder).catch(() => false);
-      }
-      return touched;
-    });
+    // A live task's stamps go in the write queue: a stamp landing while a
+    // turn's `git add` reads the manifest would commit whatever half of it
+    // was on disk. With none live there is nothing to stamp, and the start's
+    // first pass never waits behind the seed's heal commit.
+    const touched =
+      this.liveTasks.size === 0 ? await this.touched() : await this.serialWrite(() => this.stamp());
     if (!this.enabled || generation !== this.generation) return;
     const ids = await this.discover();
     // Built apart: what a crewmate is building, the rails take from its

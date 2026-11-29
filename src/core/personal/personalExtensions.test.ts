@@ -735,9 +735,8 @@ describe("PersonalExtensions live build loop (Step 4)", () => {
 
   it("credits a panel only to the live task whose turn changed it, with a second task live", async () => {
     // INF-7603's reported steps: a committed panel, two live tasks, task A
-    // revising the panel while task B works elsewhere, their turns ending
-    // in turn. Every reconcile stamped each live task in order (B last), and
-    // B's turn commit stamped B onto A's edits.
+    // revising the panel while task B works elsewhere, their turns ending in
+    // turn. Neither a reconcile nor B's turn commit may credit B with A's edits.
     const h = await harness();
     seedTask(h.tasks, { id: "t-a", title: "Task A revises the clock", status: "running" });
     seedTask(h.tasks, { id: "t-b", title: "Task B works elsewhere", status: "idle" });
@@ -791,6 +790,44 @@ describe("PersonalExtensions live build loop (Step 4)", () => {
           encoding: "utf8",
         }),
       ).toBe("start\nline 1\nline 2\n");
+    } finally {
+      service.dispose();
+    }
+  });
+
+  it("credits a second live task that revises a panel an open, idle task built", async () => {
+    // The INF-7603 fix's review: task A's committed stamp stays in the
+    // manifest while A waits open, and B's revision must still be B's.
+    const h = await harness();
+    seedTask(h.tasks, { id: "t-a", title: "Task A built the clock", status: "idle" });
+    seedTask(h.tasks, { id: "t-b", title: "Task B revises the clock", status: "running" });
+    const service = await PersonalExtensions.start({ ...h, watch: false });
+    try {
+      h.write(
+        "clock/manifest.json",
+        `${JSON.stringify({ api: 2, title: "Clock", origin: { taskId: "t-a" } }, null, 2)}\n`,
+      );
+      h.write("clock/panel.tsx", PANEL);
+      commitAll(h.workspaceDir, "chore: task A's clock panel");
+      service.beginLiveTask("t-a");
+      service.beginLiveTask("t-b");
+      h.write("clock/panel.tsx", `${PANEL}\n// rows are smaller`);
+      await service.refresh();
+      expect(
+        JSON.parse(readFileSync(join(h.workspaceDir, "clock/manifest.json"), "utf8")).origin,
+      ).toEqual({ taskId: "t-b" });
+      expect(await service.commitTurn("t-b", "The clock rows are smaller.")).toMatchObject({
+        committed: true,
+        touched: ["clock"],
+      });
+      expect(await service.touched()).toEqual([]);
+      expect(
+        JSON.parse(
+          execFileSync("git", ["-C", h.workspaceDir, "show", "HEAD:clock/manifest.json"], {
+            encoding: "utf8",
+          }),
+        ).origin,
+      ).toEqual({ taskId: "t-b" });
     } finally {
       service.dispose();
     }

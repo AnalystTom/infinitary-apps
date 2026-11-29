@@ -52,10 +52,10 @@ const PORCELAIN_LINE = /^([ MADRCU?!]{1,2}) (.+)$/;
 
 /**
  * The workspace-relative paths git reports as changed, staged or not, untracked included.
- * A live task's reconcile reads this while the host commits the turn, so the
- * read never takes git's optional index lock: a read holding it makes the
- * turn's `git add` or `git commit` fail on `index.lock: File exists`
- * (`commitWorkspace`).
+ * The lint and place tools, and a reconcile with no live task, read this
+ * while the host may be committing a turn, so the read never takes git's
+ * optional index lock: a read holding it makes the turn's `git add` or
+ * `git commit` fail on `index.lock: File exists` (`commitWorkspace`).
  */
 export async function changedPaths(workspaceDir: string): Promise<string[]> {
   const out = await git(workspaceDir, [
@@ -177,10 +177,12 @@ export async function stampOrigin(
 /**
  * The live task a panel with uncommitted changes belongs to, from the task
  * its stamp names (`stamped`). The host cannot see who saved a file, so a
- * stamp naming a live task holds until that task's turn commits, and no
- * other live task's stamp or turn takes the panel over. One no live task
- * holds goes to the turn now ending (`ending`), else to the only live task,
- * else to the only one whose turn is `underway`, since a crewmate writes
+ * stamp holds the panel while the task it names has its turn `underway`
+ * (its commit queued counts): no other live task's stamp or turn takes the
+ * panel over then. A stamp left by a turn already committed holds nothing,
+ * so a second task revising a panel an open task built takes it. A panel
+ * nobody holds goes to the turn now ending (`ending`), else to the only live
+ * task, else to the only one whose turn is underway, since a crewmate writes
  * during its own turn; with several underway it stays unclaimed (null) for
  * a turn's end to take.
  */
@@ -190,7 +192,7 @@ export function panelHolder(
   ending: string | null,
   underway: (taskId: string) => boolean,
 ): string | null {
-  if (stamped && live.includes(stamped)) return stamped;
+  if (stamped && live.includes(stamped) && underway(stamped)) return stamped;
   if (ending) return ending;
   const candidates = live.length === 1 ? live : live.filter(underway);
   return candidates.length === 1 ? (candidates[0] ?? null) : null;

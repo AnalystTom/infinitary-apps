@@ -116,8 +116,8 @@ describe("liveWorkspace", () => {
   });
 
   it("never lets a reader see the manifest empty or partial while it is stamped", async () => {
-    // INF-7603: the stamp truncated manifest.json before writing it, and a
-    // turn's `git add` reading in that window committed it empty.
+    // INF-7603: a turn's `git add` read the manifest mid-stamp and committed
+    // it empty. Every read made while stamps land must parse whole.
     const dir = repo();
     mkdirSync(join(dir, "clock"));
     writeFileSync(join(dir, "clock", "panel.tsx"), "export default () => null;");

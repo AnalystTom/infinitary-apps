@@ -29,22 +29,19 @@ describe("a conversation held on a computer that runs work", () => {
     await at.order("inf:session:prompt", [{ orderId: "rows:5", task: TASK, text: "Go." }]);
     await report.reached;
 
-    // The quit starts while this report is held. The home's events wait, so
-    // the interrupted end is seen on disk before the run that starts next
-    // tells the home.
+    // The quit finishes while this report is held: its interrupted end is on
+    // disk, and the stopping run never tells the home itself.
     const tasks = new PlacedTasks(at.dataDir);
-    const events = at.home.hold("inf:work:events");
-    const restarting = at.restartComputer();
     try {
-      await expect
-        .poll(() => tasks.outbox(TASK, 0).filter((record) => record.event.type === "turn_ended"))
-        .toMatchObject([{ event: { turn: 1, outcome: "interrupted" } }]);
+      await at.stopComputer();
+      expect(
+        tasks.outbox(TASK, 0).filter((record) => record.event.type === "turn_ended"),
+      ).toMatchObject([{ event: { turn: 1, outcome: "interrupted" } }]);
       expect(at.home.types()).not.toContain("turn_ended");
     } finally {
-      events.open();
       report.open();
-      await restarting;
     }
+    await at.restartComputer();
     await at.ended(1);
     expect(at.home.events.at(-1)?.event).toMatchObject({
       type: "turn_ended",

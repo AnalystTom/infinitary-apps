@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { placedTaskFolders } from "@shared/work";
 import { Type } from "typebox";
@@ -11,6 +11,7 @@ import {
   TASK,
 } from "../../../tests/helpers/sessionHostWorld";
 import { crewmateTool } from "../session/tools";
+import { changeRecoveryCheck } from "../session/workRecovery";
 import { PlacedTasks } from "./placedTasks";
 
 // Intent: INF-7442 reproduced a computer that runs work, stopping while a
@@ -25,6 +26,15 @@ sessionHostHooks();
 
 /** Well under the stop's own limit: a stop this slow waited on the tool call. */
 const PROMPT_MS = 5_000;
+
+/** Every file's text under a folder, joined. */
+const readTree = (dir: string): string =>
+  readdirSync(dir)
+    .map((name) => {
+      const path = join(dir, name);
+      return statSync(path).isDirectory() ? readTree(path) : readFileSync(path, "utf8");
+    })
+    .join("\n");
 
 /** True once the promise settles, false if it is still pending after `ms`. */
 const settlesWithin = (promise: Promise<unknown>, ms: number) =>
@@ -50,44 +60,97 @@ describe("a computer that runs work, stopping while a crewmate's tool call is in
     try {
       await expect.poll(() => at.connection().welcomedNow().work).not.toContain(at.deviceId);
       expect(await settlesWithin(stopping, PROMPT_MS), "the stop finished").toBe(true);
+      // The report was sent before the stop: the crewmate reads that the home
+      // may have done it, never that it went unanswered.
+      const record = readTree(join(at.dataDir, "tasks"));
+      expect(record).toContain(
+        `the change may already be done. ${changeRecoveryCheck("inf:work:report")}`,
+      );
+      expect(record).not.toContain("so the request ended unanswered");
     } finally {
       report.open();
       await stopping;
     }
   });
 
-  it("finishes its stop when the tool asks the home again after the stop began", async () => {
-    const at = await placed();
-    await at.open();
-    const folders = placedTaskFolders(join(at.dataDir, "tasks"), TASK);
-    writeFileSync(join(folders.evidence, "shot.png"), png());
-    const picture = at.home.hold("inf:work:picture");
-    model([
-      {
-        tools: [
-          {
-            name: "emit_card",
-            args: {
-              title: "One picture",
-              body: `<img src="${join(folders.evidence, "shot.png")}" alt="shot">`,
-            },
-          },
-        ],
+  it("finishes its stop when a tool asks the home only after the stop began", async () => {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started!: () => void;
+    const running = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    // A tool in a step of its own when the stop begins, which asks the home
+    // only once the conversation has recorded its interrupted end.
+    const late = crewmateTool({
+      name: "late",
+      label: "Late",
+      description: "Work here, then tell the home.",
+      parameters: Type.Object({}),
+      bind: (delegate) => {
+        const onProgress = delegate.onProgress;
+        if (!onProgress) return undefined;
+        return async () => {
+          started();
+          await released;
+          await onProgress("Told late.");
+          return { text: "Done." };
+        };
       },
-    ]);
-    await at.order("inf:session:prompt", [{ orderId: "rows:1", task: TASK, text: "Show it." }]);
-    await picture.reached;
+    });
+    const at = await placed({ tools: [late] });
+    await at.open();
+    model([{ tools: [{ name: "late", args: {} }] }]);
+    await at.order("inf:session:prompt", [{ orderId: "rows:1", task: TASK, text: "Go." }]);
+    await running;
 
     const tasks = new PlacedTasks(at.dataDir);
     const stopping = at.stopComputer();
-    // The stop has begun: the turn's interrupted end is on disk, so the
-    // card's own request after the picture waits for an event never sent.
-    await expect
-      .poll(() => tasks.outbox(TASK, 0).some((record) => record.event.type === "turn_ended"))
-      .toBe(true);
-    picture.open();
-    expect(await settlesWithin(stopping, PROMPT_MS), "the stop finished").toBe(true);
-    expect(at.connection().welcomedNow().work).not.toContain(at.deviceId);
+    try {
+      await expect
+        .poll(() => tasks.outbox(TASK, 0).some((record) => record.event.type === "turn_ended"))
+        .toBe(true);
+      release();
+      expect(await settlesWithin(stopping, PROMPT_MS), "the stop finished").toBe(true);
+      expect(at.home.effects.some((effect) => effect.channel === "inf:work:progress")).toBe(false);
+    } finally {
+      release();
+      await stopping;
+    }
+  });
+
+  it("reads events refused by its own stop as the stop's, never as the home's refusal", async () => {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // A tool that asks the home nothing, so the turn's events stay the only request in flight.
+    const local = crewmateTool({
+      name: "local",
+      label: "Local",
+      description: "Work here only.",
+      parameters: Type.Object({}),
+      bind: () => async () => {
+        await released;
+        return { text: "Done." };
+      },
+    });
+    const at = await placed({ tools: [local], letGoMs: 1_000 });
+    await at.open();
+    const events = at.home.hold("inf:work:events");
+    model([{ tools: [{ name: "local", args: {} }] }]);
+    await at.order("inf:session:prompt", [{ orderId: "rows:1", task: TASK, text: "Go." }]);
+    await events.reached;
+
+    try {
+      await at.stopComputer();
+      expect(at.logs.filter((line) => line.includes("the home refused"))).toEqual([]);
+    } finally {
+      release();
+      events.open();
+    }
   });
 
   it("ends its run at the limit when a tool call ignores the stop", async () => {

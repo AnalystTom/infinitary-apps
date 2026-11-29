@@ -355,6 +355,8 @@ export async function placed(
   const deviceId = joined.grant.deviceId;
 
   let host: SessionHost | undefined;
+  /** Each line the computer's conversations logged, in order. */
+  const logs: string[] = [];
   let belowUi: boolean | undefined;
   /** Each session spec this computer's Pi factory was asked to open, in order. */
   const opened: SessionSpec[] = [];
@@ -414,7 +416,7 @@ export async function placed(
           ...(options.updateReturnMs !== undefined
             ? { updateReturnMs: options.updateReturnMs }
             : {}),
-          log: () => {},
+          log: (line) => logs.push(line),
         });
         const held = host;
         return { host: held, close: () => held.close() };
@@ -501,6 +503,7 @@ export async function placed(
       await connection.settled();
       await inReach();
     },
+    logs,
     /** The home's connection, as the home reads it. */
     connection: () => connection,
     /** The computer's run stops, without starting again. */

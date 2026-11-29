@@ -562,6 +562,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   // The conversations the home opened here, loaded with the first one: a
   // computer never given work never loads a model's code.
   let conversations: Promise<Conversations> | undefined;
+  /** The conversations once started, which a stop tells synchronously, before the link closes. */
+  let conversationsHeld: Conversations | undefined;
   const holding = (): Promise<Conversations> => {
     conversations ??= leftSignedOut
       .then(() =>
@@ -592,7 +594,9 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
         }),
       )
       .then((held) => {
-        if (link.state().contact === "in-reach") held.host.reached();
+        conversationsHeld = held;
+        if (stopped) held.host.stopping();
+        else if (link.state().contact === "in-reach") held.host.reached();
         return held;
       });
     return conversations;
@@ -603,7 +607,9 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     stopped = true;
     // The home hears this computer leave before anything here lets go: it
     // stops reading it as in reach and placing work on it, and every request
-    // still waiting on the home is refused, so no tool call holds the stop.
+    // still waiting on the home is refused. The conversations hear the stop
+    // first, so they read those refusals as the stop's, not the home's.
+    conversationsHeld?.host.stopping();
     link.close();
     clearInterval(alive);
     takeOver?.dispose();

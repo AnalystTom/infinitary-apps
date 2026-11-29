@@ -53,7 +53,6 @@ import type { SecretAskAnswer, SecretAskEnded, SecretAskInput } from "./asks";
 import { SecretAsks } from "./askToKeep";
 import type { ApprovalDevice, Rule } from "./authority";
 import { type BrokeredUse, type SecretBroker, validBrokeredUse } from "./brokers";
-import type { StandbyFiles } from "./carriedApprovers";
 import type { SecretClipboard } from "./clipboard";
 import { SecretHandoffs } from "./handoffs";
 import type { HistoryItem } from "./journal";
@@ -831,7 +830,7 @@ export class SecretsSettings {
 
   /** Takes a copy's or a move's sealed values as a restore would, where none are kept here or by choice. */
   async adoptStandby(
-    files: StandbyFiles,
+    files: import("./carriedApprovers").StandbyFiles,
     replaceOwn = false,
   ): Promise<RecoveryRestore | "kept-own"> {
     const owner = this.choosingRecovery ? undefined : await this.openOwner(true);

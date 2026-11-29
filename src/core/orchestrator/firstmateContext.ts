@@ -1002,7 +1002,8 @@ export class FirstmateContext {
               ? {
                   waiting: [
                     ...(times.calls ?? []).map(
-                      (call) => `inside ${call.tool} since ${iso(call.since)}`,
+                      (call) =>
+                        `inside ${call.tool} since ${iso(call.since)}${call.step ? ` at ${call.step}` : ""}`,
                     ),
                     ...(times.steersUnread
                       ? [

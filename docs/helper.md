@@ -804,6 +804,13 @@ Its parts sit beside it in `src/core/placed/`: what the crew reads of the comput
   On this Mac a read open since the quiet stretch began is answered; on a computer that runs work the home asks `inf:session:answer-reads` with the newest event it has taken (`through`), and that computer answers each read that began by that event, so neither clock decides.
   The timeline notes each read answered, and no "may be stuck" alert goes on that pass.
   A steer still unread at the next twenty-minute pass wakes the first mate once (`steer-unread`), naming what it waits behind.
+- **The home's limit on a request (INF-7527 part B).**
+  The home answers each request of the app's own crewmate tools within five minutes without progress (`REQUEST_QUIET_MS`, `RequestLimit` in `src/core/session/requestLimit.ts`), at the hooks `CrewToolHooks` gives a crewmate's session, so it holds for a crewmate on this Mac and on a computer that runs work alike.
+  Progress is a step the handler names as it goes (`noteStep`, such as `check_change`'s reading of the default branch's checks) or bytes a transfer moves (`noteProgress`); the limit counts from the request's start or its latest progress.
+  At the limit a read answers that nothing was changed and it may be asked again, and a change answers the warning a begun change gets after a restart, naming the operation and what to check before trying again (`src/core/session/workRecovery.ts`).
+  On a computer that runs work that answer is kept under its call id like any other (`PlacedLedger`), so a repeat of the same call reads it and a new call runs afresh; a late end of the work behind it changes nothing the crewmate heard.
+  Work that holds a mark until it settles, such as `show_merge_card`'s hold on the app's redraws of that task's merge card (`CrewmateCards.whileShowing`), lets the mark go at the limit (`untilLimit`).
+  The timeline notes each request answered this way with the step it stopped at; the quiet note, its wakes and the crew status name the step a request the home still works on is at; and the same tool reaching the limit twice in a row on one task, with no answer of its own between, wakes the first mate once (`request-limit`).
   The two-hour wake goes even while a background job runs, naming the job and any open call.
   A steer reaches a turn the crewmate carries on by itself: the computer delivers it while the live session streams, not only while a prompt it took runs.
 - **This Mac restarts.**

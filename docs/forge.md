@@ -1573,6 +1573,7 @@ The design follows the firstmate repo's PR poll: a watcher that is not a model, 
   A merge card held for the read after the turn starts it at once (`CheckWatcher.readAfterTurn`), and a failed read counts as done (`afterTurnReadOwed`).
   A read that starts while the crewmate's turn or one of its background jobs runs (`working`) can miss a push that work still makes, so the read after that work ends is owed again.
   A reading at a new version arms a watch only when a check there is running or queued: none started, or only checks a person starts, arms none.
+- **Never stuck on one read** (INF-7527 part B): a read of a task that has not settled after five minutes (`REQUEST_QUIET_MS`) is let go and counts as a failed read, so a later pass reads the task again; the work behind it runs on, and its late end clears no newer read's mark.
 - **Bound to the head**: a new head where the project lives re-arms the watch for it, and only the head it last saw is woken about.
   A reading the crewmate takes itself that finds the checks finished ends the watch (it already knows); the merge card gate's does not, so the crewmate still hears.
 - **Two wakes at most** for one head, each a `checks-settled` steer on the crewmate's own lane, the supervisor's, through the ordinary steer path (it resumes an idle task).

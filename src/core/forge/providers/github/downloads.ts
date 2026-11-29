@@ -1,5 +1,6 @@
 import { GITHUB_COM } from "@shared/forge";
 import { notSignedInText } from "@shared/forges";
+import { noteProgress } from "../../../session/requestLimit";
 import { fetchWithin } from "../../api";
 import { ForgeError } from "../../forge";
 import type { ArchiveRanges } from "../../workflows";
@@ -195,6 +196,8 @@ async function boundedBytes(
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
+      // Bytes moving are a crewmate request's progress at the home's limit.
+      noteProgress();
       size += value.byteLength;
       if (size > maxBytes) {
         await reader.cancel();

@@ -11,7 +11,7 @@ import {
 import type { PlacedSecretBringAnswer, PlacedSecretBringInput } from "@shared/workSecrets";
 import { z } from "zod";
 import { askedFromAView } from "../askedFromAView";
-import type { RemoteDecision } from "./approvals";
+import type { ChallengeNonce, RemoteDecision } from "./approvals";
 import { bringCardBody, bringCardId, bringCardTitle } from "./bringCard";
 import type { SourceOutput } from "./bringOutput";
 import { type BringRead, readBrought } from "./bringRead";
@@ -709,9 +709,7 @@ export class SecretBrings {
    * Each waiting bring that hands kept keys to its program and has a Bring to
    * press now, with the challenge `nonce` gives its prepared run.
    */
-  keyBrings(
-    nonce: (request: string, digest: string, expires: number) => string | null,
-  ): KeyBring[] {
+  keyBrings(nonce: ChallengeNonce): KeyBring[] {
     const found: KeyBring[] = [];
     for (const [key, prepared] of this.unlocks) {
       const bring = this.book.get(key);

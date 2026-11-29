@@ -1,5 +1,5 @@
 ---
-source: e4f88b53ba36b66c
+source: fcd8e988b8979c12
 title: Intégrations
 description: Connectez GitHub, GitLab, Bitbucket, Google et des serveurs MCP pour que votre second et votre équipage puissent les joindre, et choisissez ce que chacun peut faire sans vous demander.
 ---

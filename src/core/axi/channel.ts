@@ -767,6 +767,7 @@ export class AxiChannel {
           const { rows } = (message.input ?? {}) as IntegrationOpInput["integrations.ahead"];
           if (!integrations.ahead)
             return {
+              // i18n-exempt: words served to the crew, which stay English
               text: "Refused: asking ahead is not open to this task. Call each action when it is needed.",
               refused: "refused",
             };

@@ -1,5 +1,5 @@
 ---
-source: e4f88b53ba36b66c
+source: fcd8e988b8979c12
 title: Integraciones
 description: Conecta GitHub, GitLab, Bitbucket, Google y servidores MCP para que tu primer oficial y tu tripulación puedan alcanzarlos, y elige lo que cada uno puede hacer sin preguntarte.
 ---

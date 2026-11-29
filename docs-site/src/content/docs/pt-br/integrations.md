@@ -1,5 +1,5 @@
 ---
-source: e4f88b53ba36b66c
+source: fcd8e988b8979c12
 title: Integrações
 description: Conecte GitHub, GitLab, Bitbucket, Google e servidores MCP para que seu imediato e sua tripulação possam alcançá-los, e escolha o que cada um pode fazer sem perguntar a você.
 ---

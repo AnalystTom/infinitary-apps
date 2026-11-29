@@ -206,9 +206,10 @@ export type IntegrationAsk = {
    * for this task keeps a yes for its scope and nothing else. Such an ask
    * carries its signature here and none at the top, so a build that
    * predates asking ahead refuses it as a changed action instead of running
-   * the example.
+   * the example. `request` is the `at` of the first row its one request
+   * kept, shared by every row of that request.
    */
-  ahead?: { signature: string };
+  ahead?: { signature: string; request?: number };
   /**
    * The place stopped this call to ask the captain first (Google's
    * confirmation, docs/integrations.md, "Google"): its own words, question
@@ -302,8 +303,6 @@ export type IntegrationAllowance = {
 export function allowanceCovers(allowance: IntegrationAllowance, ask: IntegrationAsk): boolean {
   return (
     ask.by === undefined &&
-    // A row asked ahead runs nothing, so no yes ever runs it.
-    ask.ahead === undefined &&
     ask.scope !== undefined &&
     ask.connection === allowance.connection &&
     ask.action === allowance.action &&

@@ -480,15 +480,18 @@ A task on this Mac is granted the command whenever the host has a command proces
 
 ## Asking ahead
 
-A crewmate that knows the calls its job needs asks the captain once, before the first (INF-7339 piece 3): `infinitary-integrations-axi ask-ahead` with a JSON list of one to `AHEAD_ROWS_MAX` rows, as many as a task keeps asks (`WRITE_ASK_CAP`), each an integration, an action, an example input in the action's own shape and a reason (`askAhead`, `src/core/integrations/askAhead.ts`).
+A crewmate that knows the calls its job needs asks the captain once, before the first (INF-7339 piece 3): `infinitary-integrations-axi ask-ahead` with a JSON list of one to `WRITE_ASK_CAP` rows, as many as a task keeps asks, each an integration, an action, an example input in the action's own shape and a reason (`askAhead`, `src/core/integrations/askAhead.ts`).
 Nothing runs.
 Each row is checked as its call would be (`IntegrationsService.checked`): a paused integration, an Off action, an input that does not fit, a file-saving action the task cannot take and a call with no scope are refused on their row, and a row an existing yes covers - Always allowed, a place Always allow here kept, or this task's own - is answered at once with what covers it.
 A row whose connection, action and scope an earlier row of the same request already names is answered as the same.
 Every other row is kept as an ask marked `ahead`, its scope derived from the example input by the action's own scope function, and raises one card per task and connection; a later ask ahead joins that card, while a call joins only a card of calls.
+The rows of one request share `ahead.request`, the `at` of its first kept row, so only a row of a later request is tagged as joined while the card waited.
 An unsafe data reader cannot ask ahead: its calls wait one at a time ("A reader's integrations").
 
-The card is titled Allow this task to use GitHub? (`integrationAheadCard`, `src/core/orchestrator/integrationAheadCard.ts`): the crewmate's reason once when every row shares it, then The job needs, one ticked line per row saying in the task yes's words what its yes covers, such as Any add or change in octo/meterlab, a removal marked in the warning color, with each row's example request folded.
-Its muted line says Your yes covers the ticked lines until this task closes. Anything else still asks.
+The card is titled Allow this task to use GitHub?
+(`integrationAheadCard`, `src/core/orchestrator/integrationAheadCard.ts`): the crewmate's reason once when every row shares it, then The job needs, one ticked line per row saying in the task yes's words what its yes covers, such as Any add or change in octo/meterlab, a removal marked in the warning color, with each row's example request folded.
+Its muted line says Your yes covers the ticked lines until this task closes.
+Anything else still asks.
 Its buttons are Not now and Allow for this task, the default; a view older than major 15 drops Allow for this task, as it does on every card ("The rules"), so it offers only Not now.
 The click keeps one task allowance per ticked row (`IntegrationsService.sendTaken`), after checking again that the connection, the action's signature and Off state, and the scope the example input names are unchanged; an unticked row is refused with `NOT_ALLOWED_WHY`, and no row ever runs.
 An allowance kept this way also runs the task's ordinary asks already waiting inside it, as any Allow for this task does, and one `write-answered` steer names each row allowed or not (outcome `allowed`).

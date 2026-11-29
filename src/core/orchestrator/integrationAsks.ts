@@ -71,7 +71,16 @@ export class IntegrationAsks {
         )?.card;
     const card = open ?? `integration-ask-${ask.id}`;
     this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
-    this.showAsks(taskId, card, open ? new Set([ask.id]) : undefined);
+    // A row of the same request as rows already on the card arrived with them, not while the card waited.
+    const sameRequest =
+      ask.ahead?.request !== undefined &&
+      listedOn(task.delivery?.writeAsks, card).some(
+        (kept) =>
+          kept.id !== ask.id &&
+          kept.kind === "integration" &&
+          kept.ahead?.request === ask.ahead?.request,
+      );
+    this.showAsks(taskId, card, open && !sameRequest ? new Set([ask.id]) : undefined);
     return open !== undefined;
   }
 
@@ -290,6 +299,7 @@ export function writeSentLine(sent: WriteAskSent): string {
     case "ran":
       return `Ran ${sent.call} on ${sent.place} once, on the captain's click.`;
     case "allowed":
+      // i18n-exempt: words served to the crew, which stay English
       return `The captain allowed ${sent.call} on ${sent.place} for the rest of this task, asked ahead${sent.allowance ? `, for ${sent.allowance.words}` : ""}. Nothing ran.`;
     case "unknown":
       return `Sent ${sent.call} to ${sent.place} once, on the captain's click; what came of it is unknown (${sent.outcome.why}). It is never sent again.`;

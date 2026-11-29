@@ -167,6 +167,8 @@ describe("rows asked ahead on the task's cards (INF-7339 piece 3)", () => {
     const card = h.supervisor.cards.get(cardId);
     expect(card?.title).toBe("Allow this task to use GitHub?");
     expect(rowsOn(card?.body ?? "")).toHaveLength(3);
+    // The three rows came in one request, so none joined while the card waited.
+    expect(card?.body).not.toContain("inf-ask-joined");
     expect(h.supervisor.cards.get("integration-ask-ia-call")?.title).not.toBe(card?.title);
     const prompts = crewmate.promptCalls.length;
 

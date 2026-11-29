@@ -15,16 +15,13 @@ import { type AskedCall, askOf } from "./keptAsks";
  * ticked row's scope (`IntegrationsService.sendTaken`).
  */
 
-/** The most rows one ask ahead may name: as many asks as a task keeps. */
-export const AHEAD_ROWS_MAX = WRITE_ASK_CAP;
-
 const aheadRowSchema = z.object({
   name: z.string().trim().min(1),
   action: z.string().trim().min(1),
   input: z.record(z.string(), z.unknown()).optional(),
   reason: z.string().trim().min(1),
 });
-const aheadRowsSchema = z.array(aheadRowSchema).min(1).max(AHEAD_ROWS_MAX);
+const aheadRowsSchema = z.array(aheadRowSchema).min(1).max(WRITE_ASK_CAP);
 
 /** One row as the crewmate gave it. */
 export type AheadRow = z.infer<typeof aheadRowSchema>;
@@ -85,7 +82,7 @@ export async function askAhead(
   if (!parsed.success)
     return {
       // i18n-exempt: words served to the crew, which stay English
-      text: `Not kept: ask ahead with a JSON list of 1 to ${AHEAD_ROWS_MAX} rows, each {"name", "action", "input", "reason"} with a reason: ${parsed.error.issues
+      text: `Not kept: ask ahead with a JSON list of 1 to ${WRITE_ASK_CAP} rows, each {"name", "action", "input", "reason"} with a reason: ${parsed.error.issues
         .map((issue) => `${issue.path.join(".") || "list"}: ${issue.message}`)
         .join("; ")}.`,
       refused: "invalid",
@@ -93,6 +90,7 @@ export async function askAhead(
   const answered: Record<string, unknown>[] = [];
   const kept = new Map<string, number>();
   let last = 0;
+  let request: number | undefined;
   for (const [index, row] of parsed.data.entries()) {
     const line = { row: index + 1, integration: row.name, action: row.action };
     const checked = await options.check(row);
@@ -127,7 +125,8 @@ export async function askAhead(
     // to keep the crewmate's order.
     const at = Math.max(asked.at, last + 1);
     last = at;
-    const ask: IntegrationAsk = { ...asked, at, ahead: { signature: call.signature } };
+    request ??= at;
+    const ask: IntegrationAsk = { ...asked, at, ahead: { signature: call.signature, request } };
     try {
       const dropped = asks.keep(taskId, ask) ?? [];
       asks.present?.(taskId, ask, dropped);
@@ -135,6 +134,7 @@ export async function askAhead(
       answered.push({
         ...line,
         state: "refused",
+        // i18n-exempt: words served to the crew, which stay English
         why: `The app could not keep this row: ${error instanceof Error ? error.message : String(error)}`,
       });
       continue;

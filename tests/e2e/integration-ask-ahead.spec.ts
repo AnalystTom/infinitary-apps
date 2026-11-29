@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import * as m from "../../src/shared/i18n/messages.generated";
 import {
   AHEAD_CARD_WORDS,
   INTEGRATION_APPROVAL_WORDS,
@@ -68,9 +69,11 @@ test("a crewmate asks ahead with three rows on one card, and the captain's yes o
   await expect(facts).toContainText(AHEAD_CARD_WORDS.needs);
   const rows = body.locator("[data-inf-ahead] > li");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("Any add or change in octo/meterlab");
-  await expect(rows.nth(1)).toContainText("Any add or change in octo/meterbox");
-  await expect(rows.nth(2)).toContainText("Any removal in octo/meterlab");
+  await expect(rows.nth(0)).toContainText(m.integrationsPlaceChanges({ project: "octo/meterlab" }));
+  await expect(rows.nth(1)).toContainText(m.integrationsPlaceChanges({ project: "octo/meterbox" }));
+  await expect(rows.nth(2)).toContainText(
+    m.integrationsPlaceRemovals({ project: "octo/meterlab" }),
+  );
   await expect(body.locator("[data-inf-ask-still]")).toHaveText(AHEAD_CARD_WORDS.note);
   // Nothing ran on the ask.
   expect(github.requests().filter((line) => !line.startsWith("GET "))).toEqual([]);

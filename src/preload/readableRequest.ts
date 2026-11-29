@@ -43,6 +43,14 @@ export const REQUEST_COPY = {
     prefix: "Could not answer this held batch: ",
   },
   "inf:repos:setup": { fallback: "Could not add this project. Please try again.", prefix: "" },
+  "inf:projects:rename": {
+    fallback: "Could not rename this project. Please try again.",
+    prefix: "",
+  },
+  "inf:projects:tags": {
+    fallback: "Could not save this tag change. Please try again.",
+    prefix: "",
+  },
   "inf:forges:projects-listed": {
     fallback: "Could not read your repos. Please try again.",
     prefix: "",

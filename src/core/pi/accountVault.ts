@@ -174,9 +174,6 @@ export type AccountRecord = {
  * A stamp part the note could not see is adopted from the next read that
  * does, never counted as a change.
  */
-/** What the sensor showed when a spent allowance was held (`noteCutOff`). */
-type HoldSeen = { leftPercent?: number; creditsLeft?: number };
-
 export type AccountCutOff = {
   class: CutOffClass;
   /** When it was observed, epoch ms. */
@@ -192,6 +189,9 @@ export type AccountCutOff = {
   leftPercent?: number;
   stamp: CredentialStamp;
 };
+
+/** What the sensor showed when a spent allowance was held (`noteCutOff`). */
+type HoldSeen = { leftPercent?: number; creditsLeft?: number };
 
 type Registry = {
   version: number;

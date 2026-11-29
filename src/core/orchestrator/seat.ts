@@ -124,8 +124,11 @@ export type SeatBackend = SeatBinding["backend"];
  */
 export type SeatPauseClass = CutOffClass | "client" | "unavailable";
 
-/** A paused seat's class, with a spent allowance's reset when it is known. */
-/** `model`: a spent allowance held on the seat's model alone (`AccountVault.modelHold`). */
+/**
+ * A paused seat's class, with a spent allowance's reset when it is known,
+ * and `model` when the allowance is held on the seat's model alone
+ * (`AccountVault.modelHolds`).
+ */
 export type SeatPause = { class: SeatPauseClass; resetsAt?: number; model?: string };
 
 /**

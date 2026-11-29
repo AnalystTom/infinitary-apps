@@ -79,7 +79,7 @@ export type FlagshipVaultView = {
   keepsGoingOnCredits?(accountId: string): boolean;
   /** The typed cut-off standing on the account (`AccountVault.noteCutOff`). */
   cutOff(accountId: string): { class: CutOffClass; resetsAt?: number } | undefined;
-  /** A spent allowance held on one model of the account (`AccountVault.modelHold`). */
+  /** A spent allowance held on one model of the account (`AccountVault.modelHolds`). */
   modelHolds?: { held(accountId: string, model: string): { resetsAt: number } | undefined };
   /** The captain's "Try again" on a refusal; answers whether one stood. */
   tryAgain(accountId: string): boolean;

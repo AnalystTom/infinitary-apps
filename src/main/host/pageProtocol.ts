@@ -355,7 +355,10 @@ export type ProtocolPage = {
 /** The part of the computer's clipboard a page's paste and copy use (`systemClipboard`). */
 export type PageClipboard = {
   readText: () => string;
-  /** What puts back every form Electron reads in it now, or nothing when it may hold another form. */
+  /**
+   * What puts back every form Electron reads in it now, or nothing when it
+   * lists another form, lists none, or holds a secret's marker.
+   */
   keep: () => (() => void) | undefined;
   clear: () => void;
   /** It holds nothing, in any form. */
@@ -389,10 +392,10 @@ export type ProtocolState = {
  */
 type Copying = {
   writes: number;
-  /** A write the page made succeeded. */
-  wrote: boolean;
-  /** The page ran its copy or cut. */
-  copied: boolean;
+  /** The page's writes that succeeded, ever: an input compares the count at its turn with the count after. */
+  wrote: number;
+  /** The copies and cuts the page ran, ever, counted as `wrote` is. */
+  copied: number;
   menu: boolean;
   /** A carried copy key's put-back still waiting, which the next copy key takes over. */
   putBack?: PutBack;
@@ -422,7 +425,7 @@ export function protocolState(
     pickerBinding: `b${randomUUID().replaceAll("-", "")}`,
     answerName: `a${randomUUID().replaceAll("-", "")}`,
     asking: new Map(),
-    copying: { writes: 0, wrote: false, copied: false, menu: false },
+    copying: { writes: 0, wrote: 0, copied: 0, menu: false },
     inputs: Promise.resolve(),
     frames: new PageFrames(
       page.sendTo,
@@ -502,13 +505,13 @@ export function protocolMessage(
       state.copying.settled?.();
     } else if (payload === "written") {
       state.copying.writes = Math.max(0, state.copying.writes - 1);
-      state.copying.wrote = true;
+      state.copying.wrote += 1;
       state.copying.settled?.();
     } else if (payload === "refused") {
       state.copying.writes = Math.max(0, state.copying.writes - 1);
       state.copying.settled?.();
     } else if (payload === "copy") {
-      state.copying.copied = true;
+      state.copying.copied += 1;
       state.copying.settled?.();
     } else if (payload === "menu") state.copying.menu = true;
     else if (payload.startsWith("ask ")) {
@@ -992,6 +995,9 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       const carry = options?.carry === true;
       let putBack: PutBack | undefined;
       let held = "";
+      // What the guard had told when this input reached the page, so a later
+      // input never hides what the page did after this one.
+      let since = { wrote: copying.wrote, copied: copying.copied };
       let ran: Promise<unknown> = Promise.resolve();
       let synced: Promise<unknown> = Promise.resolve();
       // Inputs reach the page in the order they came, so a release never
@@ -1000,10 +1006,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       const turn = state.inputs.then(async () => {
         // The site his press reaches may write the clipboard while he holds the browser.
         if (pressed) await page.grants.allowWrites(originOf(page.url())).catch(() => undefined);
-        if (watched) {
-          copying.copied = false;
-          copying.wrote = false;
-        }
+        if (watched) since = { wrote: copying.wrote, copied: copying.copied };
         if (input.kind === "pointer" && input.button === "right" && input.type === "down") {
           copying.menu = false;
         }
@@ -1046,15 +1049,17 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         return answer;
       }
       // A site's copy button may write only once its own work is done.
-      const signalled = () => copying.copied || copying.wrote || copying.writes > 0;
+      const wrote = () => copying.wrote > since.wrote;
+      const copied = () => copying.copied > since.copied;
+      const signalled = () => wrote() || copied() || copying.writes > 0;
       if (!signalled()) await told(copying, WRITE_START_MS);
       if (!signalled()) return answer;
       await writesEnd(copying);
       const text = await changedText(page.clipboard, held);
       // A write the page made is its copy whatever its words; a copy event is
       // one only when it changed the words, since a copy of nothing leaves them.
-      const copied = copying.wrote || (copying.copied && text !== held);
-      if (copied && text && text.length <= TASK_BROWSER_PASTE_MAX) answer.copied = text;
+      if ((wrote() || (copied() && text !== held)) && text && text.length <= TASK_BROWSER_PASTE_MAX)
+        answer.copied = text;
       return answer;
     },
   };

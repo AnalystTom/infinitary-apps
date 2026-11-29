@@ -17,7 +17,8 @@ import {
  * grant, inputs waiting on each other's answers, a copy key for a window on
  * another computer losing what the page's computer held or reading another
  * copy key's put-back, and a refused write or a copy of nothing bringing the
- * old words back as a copy while a write of the same words brought nothing. The engine is a stand-in that answers the protocol
+ * old words back as a copy while a write of the same words brought nothing,
+ * even after a later click. The engine is a stand-in that answers the protocol
  * as the browser does and tells what the page's guard tells; both real
  * engines are driven by the task's live proof.
  */
@@ -238,6 +239,29 @@ describe("a site's copy button for a window on another computer", () => {
       guard("written");
     });
     expect(answer).toEqual({ copied: "words held before" });
+  });
+
+  it("brings back its words when another click comes while it waits", async () => {
+    let p: ReturnType<typeof page> | undefined;
+    let releases = 0;
+    p = page((_, params) => {
+      if (params.type !== "mouseReleased" || !p) return;
+      releases += 1;
+      if (releases > 1) return;
+      p.guard("write");
+      p.clipboard.forms.set("text/plain", "words held before");
+      p.guard("written");
+    });
+    p.clipboard.forms.set("text/plain", "words held before");
+    await p.commands.input(click("down"), { carry: true });
+    const button = p.commands.input(click("up"), { carry: true });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const elsewhere = [
+      p.commands.input(click("down"), { carry: true }),
+      p.commands.input(click("up"), { carry: true }),
+    ];
+    expect(await button).toEqual({ copied: "words held before" });
+    await Promise.all(elsewhere);
   });
 
   it("brings back nothing when its write was refused", async () => {

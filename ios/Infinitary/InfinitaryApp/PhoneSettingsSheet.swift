@@ -167,6 +167,11 @@ struct PhoneSettingsSheet: View {
                     .accessibilityIdentifier("app-version")
                 // INF-4012's direction 1: Infinitary on the computer, its version and update, where it answers them.
                 if session.homeUpdates { PhoneHomeUpdateControls(session: session, row: true).padding(.top, PhoneTheme.space3) }
+                if let privacy = URL(string: PhoneContract.privacyPolicyPage) {
+                    Link(PhoneMessages.phoneSettingsPrivacy(), destination: privacy)
+                        .font(PhoneFont.callout).foregroundStyle(PhoneTheme.accent).frame(minHeight: 44)
+                        .padding(.top, PhoneTheme.space3).accessibilityIdentifier("privacy-policy")
+                }
             }
         case .appearance:
             if let appearance { theme(appearance) }

@@ -1,0 +1,74 @@
+import XCTest
+
+/// The sample part (scripts/phone-test-plan.ts): its test and the steps only it takes.
+extension PhoneJourney {
+    /// The first screen's sample (docs/ios.md, "The sample"): made-up cards, tasks and Activity drawn by the app's own
+    /// views, with no computer joined. Data: the sample's own English words. Completion: an answered card leaves and its
+    /// task is done, a message gets the sample's fixed reply, Settings links the privacy policy, and leaving from the
+    /// line under the bar or from Your computer returns to the first screen. The disposable test home stays unjoined.
+    func testSample() async throws {
+        try await launchFresh()
+        // The first screen says the app needs Infinitary on a computer, and links where to get it.
+        XCTAssertTrue(app.staticTexts["This app works with Infinitary on your computer."].exists, app.debugDescription)
+        XCTAssertTrue(app.links["get-infinitary"].exists, app.debugDescription)
+        let open = app.buttons["open-sample"]
+        XCTAssertTrue(open.waitForPresence(timeout: 10), app.debugDescription)
+        picture("sample-first-screen")
+
+        tapOnPhone(open)
+        let photo = cardHeading("Pick the photo for the garden club’s home page")
+        XCTAssertTrue(photo.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["This is a sample with made-up work."].exists, "The line under the bar says it is a sample")
+        let choose = app.buttons["card-action-sunflowers"]
+        XCTAssertTrue(choose.waitForPresence(timeout: 10), app.debugDescription)
+        waitUntilEnabled(choose)
+        picture("sample-home")
+
+        // A message gets the sample's one fixed reply, and stays on this phone.
+        let input = app.textFields["message-box"]
+        focusForPhoneTyping(input, in: app); input.typeText("When is the plant swap?")
+        tapOnPhone(app.buttons["send-message"])
+        let reply = app.descendants(matching: .any).matching(identifier: "last-turn-reply").firstMatch
+        XCTAssertTrue(reply.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(reply.label.contains("This is a sample, so your message stayed on this phone."), reply.label)
+        try await dismissKeyboardForProbe()
+        picture("sample-reply")
+
+        // Answering a card takes it off the stack, and its task moves to Done.
+        tapOnPhone(choose)
+        XCTAssertTrue(photo.waitForAbsence(timeout: 10), "The answered card left the stack")
+        tab("Tasks")
+        XCTAssertTrue(app.staticTexts["Write the spring newsletter"].waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.buttons["group-waiting"].exists, "Nothing waits on you once the photo card is answered")
+        picture("sample-tasks")
+        tab("Activity")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'activity-text' AND label CONTAINS %@",
+            "Started writing the spring newsletter")).firstMatch.waitForPresence(timeout: 10), app.debugDescription)
+        picture("sample-activity")
+
+        // Settings opens from the keyboard; General links the privacy policy, and Your computer leaves the sample.
+        try await pressPhoneKey(",", modifiers: .command, in: app)
+        let general = app.buttons["phone-settings-general"]
+        XCTAssertTrue(general.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.buttons["phone-settings-integrations"].exists, "The sample shows only this phone's own pages")
+        tapOnPhone(general)
+        XCTAssertTrue(app.links["privacy-policy"].waitForPresence(timeout: 10), app.debugDescription)
+        picture("sample-settings-general")
+        closeComputerDetails()
+        try await pressPhoneKey("i", modifiers: .command, in: app)
+        XCTAssertTrue(app.staticTexts["home-name"].waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(app.staticTexts["home-name"].label, "Sample computer")
+        XCTAssertFalse(app.buttons["add-computer"].exists, "The sample's page adds no computer")
+        let leave = app.buttons.matching(identifier: "leave-sample").firstMatch
+        tapOnPhone(leave)
+        XCTAssertTrue(app.buttons["paste-link"].waitForPresence(timeout: 10), "Leaving returns to the first screen")
+
+        // The line under the bar leaves too, and a sample opened again starts over.
+        tapOnPhone(app.buttons["open-sample"])
+        XCTAssertTrue(photo.waitForPresence(timeout: 10), "The sample starts over: \(app.debugDescription)")
+        tapOnPhone(app.buttons.matching(identifier: "leave-sample").firstMatch)
+        XCTAssertTrue(app.buttons["paste-link"].waitForPresence(timeout: 10), "Leaving returns to the first screen")
+        let state = try await home("state", method: "GET")
+        XCTAssertEqual((state["devices"] as? [Any])?.count, 0, "The sample joined nothing")
+    }
+}

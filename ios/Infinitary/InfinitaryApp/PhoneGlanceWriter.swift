@@ -12,16 +12,16 @@ import WidgetKit
     private(set) var colors: PhoneGlance.Colors?
     private let save: (PhoneGlance) throws -> Void
     private let forgetPushed: () throws -> Void
-    private let forgetPushedOf: (String) throws -> Void
+    private let read: (PhoneGlance.Slot) throws -> PhoneGlance?
     private let redraw: () -> Void
 
     init(save: @escaping (PhoneGlance) throws -> Void = { try PhoneGlanceStore.save($0, in: .app) },
          forgetPushed: @escaping () throws -> Void = { try PhoneGlanceStore.forget(.push) },
-         forgetPushedOf: @escaping (String) throws -> Void = { _ = try PhoneGlanceStore.forgetPushed(of: $0) },
+         read: @escaping (PhoneGlance.Slot) throws -> PhoneGlance? = { try PhoneGlanceStore.read($0) },
          redraw: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() }) {
         self.save = save
         self.forgetPushed = forgetPushed
-        self.forgetPushedOf = forgetPushedOf
+        self.read = read
         self.redraw = redraw
     }
 
@@ -42,10 +42,11 @@ import WidgetKit
                                              forgetPushed: forgetPushed) }
     }
 
-    /// A computer the app does not show was forgotten: its push record leaves the Keychain (`PhoneGlanceStore.forgetPushed`).
-    /// The widget never draws it, so nothing is drawn again; one the Keychain refuses now is replaced by the next push of the computer shown or emptied by `none`.
+    /// A computer the app does not show was forgotten: the widget's record lets go of it (`PhoneGlanceStore.forgot`).
+    /// A slot the Keychain cannot read or empty now is replaced by the next record of the computer shown or by `none`.
     func forgot(computer pin: String) {
-        try? forgetPushedOf(pin)
+        try? PhoneGlanceStore.forgot(pin, shown: { try read(.app) }, kept: { try read(.push) },
+                                     showNone: { none() }, forgetPushed: forgetPushed)
     }
 
     private func keep(_ glance: PhoneGlance) {

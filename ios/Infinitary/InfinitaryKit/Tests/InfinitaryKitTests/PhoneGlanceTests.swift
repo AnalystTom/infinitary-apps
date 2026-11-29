@@ -216,15 +216,31 @@ struct PhoneGlanceTests {
     }
 
     /// INF-7419 and the plan's "clears the record when a computer is left or forgotten": forgetting a computer the app
-    /// does not show empties the push slot only when it names that computer.
-    @Test func forgettingAComputerNotShownEmptiesOnlyItsPushRecord() throws {
+    /// does not show shows no computer while the app record still names it, as before the next computer's board is
+    /// read, and otherwise empties the push slot only when it names that computer.
+    @Test func forgettingAComputerNotShownLetsGoOfItsRecords() throws {
         let other = PhoneGlance.Computer(pin: "4b7e02a9", name: "Office")
+        var app: PhoneGlance? = glance(mac, at: 100)
         var pushed: PhoneGlance? = glance(other, at: 200)
-        #expect(try !PhoneGlanceStore.forgetPushed(of: mac.pin, kept: { pushed }, forget: { pushed = nil }))
-        #expect(pushed == glance(other, at: 200))
-        #expect(try PhoneGlanceStore.forgetPushed(of: other.pin, kept: { pushed }, forget: { pushed = nil }))
+        var shownNone = 0
+        func forget(_ pin: String) throws {
+            try PhoneGlanceStore.forgot(pin, shown: { app }, kept: { pushed }, showNone: { shownNone += 1; app = nil; pushed = nil },
+                                        forgetPushed: { pushed = nil })
+        }
+        // The app shows one computer and the push slot names the other: forgetting the other empties only the push slot.
+        try forget(other.pin)
+        #expect(app == glance(mac, at: 100))
         #expect(pushed == nil)
-        #expect(try !PhoneGlanceStore.forgetPushed(of: other.pin, kept: { pushed }, forget: { pushed = nil }))
+        #expect(shownNone == 0)
+        // A push slot naming the computer shown stays when a third computer is forgotten.
+        pushed = glance(mac, at: 200)
+        try forget("e1c9a7f3")
+        #expect(pushed == glance(mac, at: 200))
+        #expect(shownNone == 0)
+        // The app record still names the forgotten computer: no computer shows.
+        try forget(mac.pin)
+        #expect(shownNone == 1)
+        #expect(app == nil && pushed == nil)
     }
 
     // The plan's links carry ids only and open the card, the task, Home ready to type, or Home.

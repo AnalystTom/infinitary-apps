@@ -30,6 +30,7 @@ struct PhoneSettingsSheet: View {
     @FocusState private var foldFocused: Bool
     @FocusState private var pencilFocused: Bool
     @FocusState private var groupingFocused: Bool
+    @FocusState private var privacyFocused: Bool
     @Environment(\.openURL) private var openURL
     @State private var section: Section?
     /// The pages opened inside a section, outermost first: an automation, its review, a project.
@@ -171,7 +172,10 @@ struct PhoneSettingsSheet: View {
                     Link(PhoneMessages.phoneSettingsPrivacy(), destination: privacy)
                         .font(PhoneFont.callout).foregroundStyle(PhoneTheme.accent).frame(minHeight: 44)
                         .padding(.top, PhoneTheme.space3).accessibilityIdentifier("privacy-policy")
-                        .pressedByKeys { openURL(privacy) }
+                        // The page's only control on a sample or a computer that offers no update, so it holds focus from
+                        // the start, as Appearance's Theme does, and Return opens it.
+                        .pressedByKeys { openURL(privacy) }.focused($privacyFocused)
+                        .onAppear { if !session.homeUpdates { privacyFocused = true } }
                 }
             }
         case .appearance:

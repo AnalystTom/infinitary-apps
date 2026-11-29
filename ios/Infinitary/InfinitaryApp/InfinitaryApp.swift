@@ -76,8 +76,8 @@ struct PhoneView: View {
     @State private var settings: PhoneSettingsOpening?
     @State private var filtering = false
     @State private var keyboardVisible = false
-    /// The first screen's get-Infinitary link or sample row, while a keyboard rings it.
-    @FocusState private var firstScreenFocus: String?
+    /// The first screen's get-Infinitary link or sample row, while a keyboard rings it; nowhere until a key is pressed.
+    @State private var firstScreenRing: String?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -267,9 +267,7 @@ struct PhoneView: View {
                 if let downloads = URL(string: PhoneContract.downloadsPage) {
                     Link(PhoneMessages.phoneJoinGetInfinitary(), destination: downloads)
                         .foregroundStyle(PhoneTheme.accent).frame(minHeight: 44).accessibilityIdentifier("get-infinitary")
-                        .pressedByKeys { openURL(downloads) }
-                        .focused($firstScreenFocus, equals: "get-infinitary")
-                        .onPlainKey(.downArrow) { firstScreenFocus = "open-sample" }
+                        .phoneStop(Self.getInfinitaryStop, PhoneStopRing(at: firstScreenRing), outset: 4)
                 }
             }.font(PhoneFont.caption).multilineTextAlignment(.center)
             if model.busy { ProgressView(PhoneMessages.phoneJoinJoining()).accessibilityIdentifier("joining") }
@@ -291,9 +289,7 @@ struct PhoneView: View {
                 Button { model.openSample() } label: {
                     PhoneRow(symbol: .cards, title: PhoneMessages.phoneSampleOpenTitle(), line: PhoneMessages.phoneSampleOpenLine(), chevron: true)
                 }.accessibilityIdentifier("open-sample")
-                    .pressedByKeys { model.openSample() }
-                    .focused($firstScreenFocus, equals: "open-sample")
-                    .onPlainKey(.upArrow) { firstScreenFocus = "get-infinitary" }
+                    .phoneStop(Self.openSampleStop, PhoneStopRing(at: firstScreenRing))
             }.buttonStyle(PhoneRowStyle()).disabled(model.busy)
             // Nearby is one plain line: the way to find a computer, or each computer announcing Infinitary.
             VStack(spacing: 0) {
@@ -311,6 +307,34 @@ struct PhoneView: View {
                     }.buttonStyle(.plain).accessibilityLabel(PhoneMessages.phoneJoinNearbyScanLabel(computer: mac.name))
                 }
             }.disabled(model.busy)
+        }
+        // SwiftUI focus never takes Tab here, so the scene's native keyboard owner walks the link and the sample row, as a
+        // Settings page walks its stops: Tab or Down puts the ring on the first, then moves it, and Return or Space presses.
+        .background {
+            PhoneBrowsingKeys(active: !model.busy, returnOpens: true, keys: [.up, .down, .next, .open, .stop],
+                              yieldsToPresentations: true) { key in
+                let stops = [Self.getInfinitaryStop, Self.openSampleStop]
+                let at = firstScreenRing.flatMap { stops.firstIndex(of: $0) }
+                switch key {
+                case .up: firstScreenRing = stops[max((at ?? 1) - 1, 0)]
+                case .down: firstScreenRing = stops[at.map { min($0 + 1, stops.count - 1) } ?? 0]
+                case .next: firstScreenRing = stops[at.map { ($0 + 1) % stops.count } ?? 0]
+                case .open: pressFirstScreen(firstScreenRing)
+                case .stop: firstScreenRing = nil
+                case .left, .right: break
+                }
+            }.frame(width: 0, height: 0).accessibilityHidden(true)
+        }
+    }
+
+    private static let getInfinitaryStop = "get-infinitary" // i18n-exempt: a keyboard stop's name, not shown
+    private static let openSampleStop = "open-sample" // i18n-exempt: a keyboard stop's name, not shown
+
+    private func pressFirstScreen(_ stop: String?) {
+        switch stop {
+        case Self.getInfinitaryStop: if let downloads = URL(string: PhoneContract.downloadsPage) { openURL(downloads) }
+        case Self.openSampleStop: model.openSample()
+        default: break
         }
     }
 

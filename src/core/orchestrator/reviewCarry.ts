@@ -1,11 +1,15 @@
+import type { ChangePresentation } from "@shared/changePresentation";
 import * as m from "@shared/i18n/messages.generated";
 import {
+  acceptedValidation,
   latestValidationRun,
   type ProofAwaitingReader,
   proofAwaitingReader,
   type SameFiles,
   sameFilesIn,
 } from "@shared/liveValidation";
+import { liveValidationSummary } from "@shared/liveValidationSummary";
+import { presentationValidation } from "@shared/presentationValidation";
 import type { TaskDelivery, TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
 import { readFilesTree } from "../workspace/git";
@@ -47,6 +51,25 @@ function readingOf(delivery: TaskDelivery | null | undefined, head: string): str
 /** The same-files rule over the tree ids and readings this task stored (INF-7520). */
 export function sameFilesOf(delivery: TaskDelivery | null | undefined): SameFiles {
   return sameFilesIn(delivery?.versionTrees, (head) => readingOf(delivery, head));
+}
+
+/** The task's live validation summary at `head`, under its same-files rule. */
+export function validationSummaryOf(delivery: TaskDelivery | null | undefined, head: string) {
+  return liveValidationSummary(delivery?.liveValidation, head, false, sameFilesOf(delivery));
+}
+
+/** A story's live validation table at `head`, under the task's same-files rule. */
+export function storyValidationOf(
+  delivery: TaskDelivery | null | undefined,
+  head: string,
+  rows: ChangePresentation["validationRows"],
+) {
+  return presentationValidation(delivery?.liveValidation, head, rows, sameFilesOf(delivery));
+}
+
+/** Whether the task's proof is accepted at `head`, under its same-files rule. */
+export function acceptedValidationOf(delivery: TaskDelivery | null | undefined, head: string) {
+  return acceptedValidation(delivery?.liveValidation, head, sameFilesOf(delivery));
 }
 
 /** The task's recorded proof that waits for a reader, under its same-files rule. */

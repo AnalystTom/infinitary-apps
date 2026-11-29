@@ -237,7 +237,7 @@ describe("the widget's facts in each push", () => {
         }),
       );
     s.pushes.observe(stage(false));
-    // Seen on the computer: one fewer task waits as the withdrawal goes.
+    // The facts change before the cards are seen, so the withdrawal must read them as it goes, not as they were at the push.
     facts = { ...facts, waiting: 2 };
     s.pushes.observe(stage(true));
     await s.pushes.settled();

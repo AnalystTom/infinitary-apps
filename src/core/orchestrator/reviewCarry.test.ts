@@ -16,6 +16,8 @@ import { carryPassedReview, reviewCoversHead, sameFilesOf } from "./reviewCarry"
 // the reviewed one keeps both its code review and its accepted live proof;
 // one changed byte keeps neither; an update from main with the same change
 // reading keeps only the code review while the proof waits for a reviewer.
+// Review INF-7550 finding 1: the reviewed tree squashed onto a moved main
+// (the PR #913 mistake in docs/delivery-rigor.md) keeps neither.
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, {
@@ -177,6 +179,25 @@ describe("a version offered after a passed review and accepted proof", () => {
     expect(proof.missing).toBe(
       "The latest run is at another version and no review at this version judged it; the crewmate runs the scenarios again, or the reviewer reviews that the earlier run still reaches this version.",
     );
+  });
+
+  it("keeps neither when the reviewed files are squashed onto a moved main with a soft reset", async () => {
+    git(repo, "checkout", "-q", "main");
+    writeFileSync(join(repo, "readme.md"), "Chart\n\nA bar chart of the week.\n");
+    git(repo, "commit", "-q", "-am", "docs: describe the chart");
+    git(repo, "checkout", "-q", "task");
+    git(repo, "reset", "-q", "--soft", "main");
+    git(repo, "commit", "-q", "-m", "feat(chart): label the bars");
+    const squashed = git(repo, "rev-parse", "HEAD");
+    expect(git(repo, "rev-parse", `${squashed}^{tree}`)).toBe(
+      git(repo, "rev-parse", `${reviewed}^{tree}`),
+    );
+
+    const { covered, delivery, proof } = await offer(squashed);
+
+    expect(covered).toBe(false);
+    expect(reviewCoversHead(delivery, squashed)).toBe(false);
+    expect(proof.ready).toBe(false);
   });
 
   it("keeps only the code review after an update from main, and the proof waits for a review", async () => {

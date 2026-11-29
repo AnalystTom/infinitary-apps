@@ -475,6 +475,8 @@ export class SettleFacts {
           !reviewCoversHead(review, offered);
         const newer = uncovered && reviewPassesUnpushed(review, offered);
         const earlier = uncovered && !newer;
+        // A pass that covers the version on offer because its files are the same.
+        const sameFiles = !uncovered && reviewSameFilesAt(review, offered);
         // A pass a takeover carries names the task that earned it.
         const carried = review.reviewVerdict === "pass" ? review.reviewFrom : undefined;
         state(
@@ -495,11 +497,9 @@ export class SettleFacts {
           // On rest: the version it read and its risk, then that it does
           // not cover the version on offer, then the reviewer's note on the risk.
           [
-            `${capital(REVIEW_WORDS[review.reviewVerdict])}${review.reviewSha ? ` ${review.reviewSha.slice(0, 7)}` : ""}${review.reviewRisk ? ` · risk ${review.reviewRisk}` : ""}${uncovered || review.reviewRiskNote ? "." : ""}`,
+            `${capital(REVIEW_WORDS[review.reviewVerdict])}${review.reviewSha ? ` ${review.reviewSha.slice(0, 7)}` : ""}${review.reviewRisk ? ` · risk ${review.reviewRisk}` : ""}${uncovered || sameFiles || review.reviewRiskNote ? "." : ""}`,
             ...(uncovered ? [`It does not cover ${offered.slice(0, 7)}, the version on offer.`] : []),
-            ...(!uncovered && reviewSameFilesAt(review, offered)
-              ? [reviewSameFilesWords(offered)]
-              : []),
+            ...(sameFiles ? [reviewSameFilesWords(offered)] : []),
             ...(review.reviewRiskNote ? [review.reviewRiskNote] : []),
           ].join(" "),
         );

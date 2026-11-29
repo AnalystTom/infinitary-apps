@@ -549,18 +549,29 @@ function reviewGap(
 export type ValidationSupplier = "crewmate" | "reviewer";
 /**
  * Whether two versions hold the same files: the same version, or git read
- * the same tree id for both. Only commit messages, order or squashing can
- * differ between them, so no scenario can tell them apart.
+ * the same tree id for both and the same change reading against the
+ * default branch. Only commit messages, order or squashing can differ
+ * between them, so no scenario can tell them apart.
  */
 export type SameFiles = (a: string, b: string) => boolean;
 
 /**
- * The same-files rule over the tree ids the home stored by version
- * (`TaskDelivery.versionTrees`). A version with no stored tree id, such as
- * one an older computer read, matches only itself.
+ * The same-files rule over the tree ids and change readings the home stored
+ * by version (`TaskDelivery.versionTrees`, the stored readings). The tree
+ * alone is not enough: a squash made with `git reset --soft` onto a moved
+ * default branch keeps the reviewed tree but would undo that branch's newer
+ * work on merge, and its change reading differs. A version missing either
+ * fact, such as one an older computer read, matches only itself.
  */
-export function sameFilesIn(trees: Readonly<Record<string, string>> | undefined): SameFiles {
-  return (a, b) => a === b || Boolean(trees?.[a] && trees[a] === trees[b]);
+export function sameFilesIn(
+  trees: Readonly<Record<string, string>> | undefined,
+  readingOf: (head: string) => string | undefined,
+): SameFiles {
+  return (a, b) => {
+    if (a === b) return true;
+    const reading = readingOf(a);
+    return Boolean(trees?.[a] && trees[a] === trees[b] && reading && reading === readingOf(b));
+  };
 }
 
 const exactVersion: SameFiles = (a, b) => a === b;

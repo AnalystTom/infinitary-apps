@@ -907,8 +907,10 @@ export type WriteAnswered = {
   /** `METHOD /path`, as it was kept. */
   call: string;
   place: string;
-  /** `ran`: an integration's action ran through its binding (docs/integrations.md). */
-  /** `allowed`: a row asked ahead, whose task yes the captain kept; nothing ran. */
+  /**
+   * `ran`: an integration's action ran through its binding (docs/integrations.md).
+   * `allowed`: a row asked ahead, whose task yes the captain kept; nothing ran.
+   */
   outcome: "answered" | "ran" | "unknown" | "refused" | "filed" | "allowed";
   status?: number;
   /** `filed`: a Build row's task, by key, and whether the captain asked for its start and what it answered. */

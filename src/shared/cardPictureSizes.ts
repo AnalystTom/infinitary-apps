@@ -50,6 +50,7 @@ export function withPictureSizes(
   walk(parseDocument(body, { withStartIndices: true }).children as unknown as Node[]);
   let sized = body;
   for (const { index, size } of at.reverse()) {
+    // i18n-exempt: HTML attributes, never words a person reads
     sized = `${sized.slice(0, index)} width="${size.width}" height="${size.height}"${sized.slice(index)}`;
   }
   return sized;

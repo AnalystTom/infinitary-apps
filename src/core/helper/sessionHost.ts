@@ -299,9 +299,10 @@ type Held = {
   /** The app's own reads the open conversation has open, which the home's quiet check may answer (INF-2603). */
   readonly openReads: OpenReads;
   /**
-   * Aborted by the home's interrupt order, then replaced: it ends every tool
-   * callback still waiting on the home, so an answer that never comes cannot
-   * hold the interrupt (INF-7527).
+   * Aborted by the home's stop order (`inf:session:abort`), then replaced: it
+   * ends every request of this task's tool callbacks and commands still
+   * waiting on the home, so an answer that never comes cannot hold an
+   * interrupt (INF-7527).
    */
   waits: AbortController;
   /** The account of this computer's own the open conversation is bound to, if it is one. */
@@ -1422,8 +1423,9 @@ export class SessionHost {
     return {
       task: held.task,
       call: (channel, fields, signal) => this.call(held, channel, fields, signal),
-      // The home's interrupt ends a tool's requests; a request outside any
-      // tool's callback, such as a refusal record, is asked through `call`.
+      // The home's stop order ends what waits here: every tool callback and
+      // the files, integrations and secrets-list commands. A request no stop
+      // may end, such as a refusal record, is asked through `call` alone.
       withDeadline: (channel, run, toolSignal) =>
         this.withDeadline(
           channel,

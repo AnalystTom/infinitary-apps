@@ -316,6 +316,8 @@ describe("a conversation held on a computer that runs work", () => {
       await at.ended(1);
       // The model was asked once in that turn: the interrupt's answer did not carry it on.
       expect(api.requests.length - from).toBe(1);
+      // A request still waiting would be asked again on the new connection.
+      await at.dropAndReturn();
       // The home answers only now; the next turn hears the interrupt's answer, never this one.
       report.open();
       await at.order("inf:session:prompt", [

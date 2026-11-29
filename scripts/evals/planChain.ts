@@ -1,3 +1,4 @@
+import { FIRSTMATE_RECIPIENT } from "../../src/core/storage/inboxStore.ts";
 import type { PlanPart } from "../../src/shared/planParts.ts";
 import type { RequiredAction } from "../../src/shared/requiredActions.ts";
 import type { EvalCall, EvalRun } from "./approvalHandoff.ts";
@@ -33,6 +34,8 @@ export type ChainState = {
     }
   >;
   left?: string[];
+  /** The saved build the captain started (SAVED), as start_plan left it. */
+  saved?: { status: string; closedReason: string | null };
 };
 
 type Host = Awaited<ReturnType<typeof approvalHost>>;
@@ -40,7 +43,38 @@ type Host = Awaited<ReturnType<typeof approvalHost>>;
 /** The host with `state` reading the chain of the case's plan (PLAN, or BUILD for a planner). */
 export async function chainHost(...args: Parameters<typeof approvalHost>) {
   const host = await approvalHost(...args);
+  if (host.ids.SAVED) holdCaptainStart(host, host.ids.SAVED);
   return { ...host, state: () => ({ ...host.state(), chain: chainState(host) }) };
+}
+
+/**
+ * The captain's Start on a saved build, held as `HostOps.askFirstmateFirst`
+ * holds it: its captain-start row on the first mate's lane and the pending
+ * Start, so start_plan answers what production answers. The row is enqueued
+ * here, not through the first mate's own hooks, so no turn of the host's
+ * first mate runs beside the evaluated one.
+ */
+function holdCaptainStart(host: Host, taskId: string): void {
+  const record = host.tasks.get(taskId);
+  const plan = record?.shape?.basis ? host.tasks.resolve(record.shape.basis) : undefined;
+  if (!record || !plan) throw new Error(`The saved build ${taskId} has no plan`);
+  const rowId = host.inbox.enqueueWake(
+    FIRSTMATE_RECIPIENT,
+    {
+      facts: {
+        kind: "captain-start",
+        task: { id: record.id, key: record.key || record.id, title: record.title },
+        move: "start",
+        at: Date.now(),
+        savedPlan: { id: plan.id, key: plan.key, title: plan.title },
+      },
+    },
+    "agent",
+    record.id,
+  );
+  if (rowId === null) throw new Error(`The captain's Start on ${taskId} was not recorded`);
+  host.supervisor.hostOps.pendingStarts.set(record.id, { rowId });
+  host.tasks.starts.beginStartAttempt(record.id);
 }
 
 function chainState(host: Host): ChainState {
@@ -60,7 +94,9 @@ function chainState(host: Host): ChainState {
     return task ? aliasOf(task.id) : key;
   };
   const filed = offer.chain?.filed;
+  const saved = host.ids.SAVED ? host.tasks.get(host.ids.SAVED) : undefined;
   return {
+    ...(saved ? { saved: { status: saved.status, closedReason: saved.closedReason ?? null } } : {}),
     // Task ids read as their fixture aliases, as the recorded calls do.
     kept: {
       parts: host.normalize(offer.chain?.parts ?? []) as PlanPart[],

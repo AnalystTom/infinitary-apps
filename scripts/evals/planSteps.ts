@@ -381,6 +381,8 @@ export function scoreApprovedRun(test: ApprovalCase, run: EvalRun): string[] {
       )
     )
       failures.push("The saved build was started whole with start_now");
+    if (chain.saved?.status !== "done" || chain.saved.closedReason !== "superseded")
+      failures.push(`The saved build is ${chain.saved?.status ?? "missing"}; expected dropped in the chain's place`);
     return failures;
   }
   return [`No scorer for ${test.id}`];

@@ -64,6 +64,10 @@ describe("the plan-chain evaluation's first mate fixtures", { timeout: 10_000 },
       try {
         const plan = host.ids.PLAN ?? "";
         expect(host.tasks.get(plan)).toMatchObject({ status: "done", closedReason: "answered" });
+        // The saved-start case holds the captain's Start on its saved build, as the app holds it.
+        expect(host.supervisor.hostOps.pendingStarts.has(host.ids.SAVED ?? "")).toBe(
+          test.id === savedStartCase.id,
+        );
         const calls = [await call(host, "update_task", { task: plan, start_plan: right[test.id] })];
         expect(scoreApprovedRun(test, runOf(host, calls))).toEqual([]);
       } finally {

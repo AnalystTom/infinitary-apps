@@ -555,6 +555,12 @@ describe("an approved plan's chain", () => {
         intent: intentOf("announce it"),
         blockedBy: [h.build.id],
       });
+      const release = h.supervisor.intake.plan({
+        title: "Release the sign-in",
+        intent: intentOf("release it once it merges"),
+        blockedBy: [h.build.id],
+        shape: { needs_merge: [h.build.key ?? h.build.id] },
+      });
       expect(h.supervisor.hostOps.runTaskOp(h.build.id, "start-task")).toBeUndefined();
       await tick();
       const [row] = h.inbox.allFor(FIRSTMATE_RECIPIENT);
@@ -573,6 +579,12 @@ describe("an approved plan's chain", () => {
       expect(h.tasks.graph.replacementOf(h.build.id)).toBe(h.tasks.get(privacy?.id ?? "")?.key);
       // Work that waited on the saved plan now waits on every part it filed.
       expect(blockersOf(h, waiter.title).toSorted()).toEqual([GUARD.title, PRIVACY.title]);
+      // Work that waited for the saved build's merge waits for every part's merge.
+      expect(h.tasks.get(release.id)?.shape?.needs_merge?.toSorted()).toEqual(
+        [GUARD.title, PRIVACY.title]
+          .map((title) => h.tasks.get(byTitle(h, title)?.id ?? "")?.key)
+          .toSorted(),
+      );
       // The first mate's turn ends with no start_now, and the dropped build does not start.
       expect(h.supervisor.hostOps.firstmateTurnEnded([row?.id ?? 0], "clean")).toEqual([]);
       await tick();
@@ -628,7 +640,7 @@ describe("an approved plan's chain", () => {
       expect(h.supervisor.hostOps.pendingStarts.has(h.build.id)).toBe(true);
     });
 
-    it("stays with its Start when the close rule holds it, and the answer lists it", async () => {
+    it("stays open and unstarted when the close rule holds it, and the answer lists it", async () => {
       const h = await saved(TWO_PARTS);
       h.supervisor.intake.plan({
         title: "Draft the sign-in copy",
@@ -649,7 +661,13 @@ describe("an approved plan's chain", () => {
       expect(h.tasks.get(h.build.id)?.status).toBe("open");
       // Its waits stay where they are, on the build.
       expect(blockersOf(h, waiter.title)).toEqual([h.build.title]);
-      expect(h.supervisor.hostOps.pendingStarts.has(h.build.id)).toBe(true);
+      // Its Start ends: starting it whole would build the plan beside its parts.
+      expect(h.supervisor.hostOps.pendingStarts.has(h.build.id)).toBe(false);
+      const [row] = h.inbox.allFor(FIRSTMATE_RECIPIENT);
+      expect(h.supervisor.hostOps.firstmateTurnEnded([row?.id ?? 0], "clean")).toEqual([]);
+      await tick();
+      expect(h.tasks.get(h.build.id)).toMatchObject({ status: "open", startedAt: null });
+      expect(h.tasks.starts.startAttemptOf(h.build.id)).toBeUndefined();
     });
 
     it("is named in the Start's wake only while its plan's parts are unfiled", async () => {

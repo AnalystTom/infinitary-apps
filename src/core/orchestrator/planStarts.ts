@@ -40,14 +40,16 @@ export type PlanStartHost = {
   now: () => number;
 };
 
-/**
- * Refuses a plan card whose declaration start_plan could not file, before the
- * card goes up: parts on a task that is no answer, or a chain with a cycle or
- * an unresolved reference. A step's part prerequisites wait in the chain;
- * the rest name existing tasks, checked as any required action's are.
- */
 /** Why Automation cannot watch for a plan part's outside event (`HoldRules.eventRefusal`). */
 export type PlanEventCheck = { eventRefusal?(event: PlanEvent): string | undefined };
+
+/**
+ * Refuses a plan card whose declaration start_plan could not file, before the
+ * card goes up: parts on a task that is no answer, a chain with a cycle or
+ * an unresolved reference, or a part waiting for an outside event Automation
+ * cannot watch. A step's part prerequisites wait in the chain; the rest name
+ * existing tasks, checked as any required action's are.
+ */
 
 export function checkPlanDeclaration(
   { tasks, repos }: PlanStartHost["options"],

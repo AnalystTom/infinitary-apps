@@ -1583,6 +1583,9 @@
 "knowledgePanelZoomIn" = "تكبير";
 "knowledgePanelZoomOut" = "تصغير";
 "knowledgePanelZoomSaid" = "التكبير %1$@%%.";
+"menuBrowserCopy" = "نسخ";
+"menuBrowserPaste" = "لصق";
+"menuBrowserSelectAll" = "تحديد الكل";
 "menuCheckUpdates" = "التحقق من وجود تحديثات…";
 "menuHelp" = "المساعدة";
 "menuKeyboardSettings" = "إعدادات لوحة المفاتيح…";

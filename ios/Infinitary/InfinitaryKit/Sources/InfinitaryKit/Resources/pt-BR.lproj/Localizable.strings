@@ -1583,6 +1583,9 @@
 "knowledgePanelZoomIn" = "Aumentar zoom";
 "knowledgePanelZoomOut" = "Diminuir zoom";
 "knowledgePanelZoomSaid" = "Zoom %1$@%%.";
+"menuBrowserCopy" = "Copiar";
+"menuBrowserPaste" = "Colar";
+"menuBrowserSelectAll" = "Selecionar Tudo";
 "menuCheckUpdates" = "Verificar atualizações…";
 "menuHelp" = "Ajuda";
 "menuKeyboardSettings" = "Ajustes do teclado…";

@@ -561,15 +561,8 @@ export class ChangePresentations {
       // the words around it, never carries it. The comment's first hidden
       // line is how the app finds its own comment among the others.
       const { start, end } = presentationRegionMarkers(taskId);
-      return [
-        start,
-        forge.storyDisclosure,
-        `# ${presentationMarkdownText(story.title)}`,
-        region,
-        end,
-      ]
-        .filter(Boolean)
-        .join("\n\n");
+      const title = `# ${presentationMarkdownText(story.title)}`;
+      return [start, forge.storyDisclosure, title, region, end].filter(Boolean).join("\n\n");
     };
     // A reviewed story alone is found as shown; a reviewed whole description keeps every word.
     const reviewed = recovery?.replaceRegion

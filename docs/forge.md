@@ -405,7 +405,7 @@ A project's clone address is the server's own HTTPS clone link with the account'
 
 A project on Data Center merges in batches as on Bitbucket Cloud ("Batches of your own"), and the crew reaches the server through the gateway ("On Bitbucket Data Center" under "The gateway").
 
-Evidence: `providers/bitbucket/dataCenterForge.test.ts` holds the sign-in, the projects, the pull request, its checks, merges and description, the Integrations row's actions and a pull request's page; `dataCenterReach.test.ts` holds the comments read from the activity, the app's own comments replaced and deleted at the version read, main's checks, the fork's facts, finding and making it, a contribution's pull request and refused merge, and the open pull requests panel; `dataCenterGateway.test.ts` holds the crewmate tools over a stand-in server; and `tests/e2e/bitbucket-data-center.spec.ts` and `tests/e2e/bitbucket-data-center-batches.spec.ts` run the journeys: a crewmate's pull request merged at its version, and a batch of one squashed, a batch of two held on a failed build, combined again by keys and merged as a rebase merge.
+Evidence: `providers/bitbucket/dataCenterForge.test.ts` holds the sign-in, the projects, the pull request, its checks, merges and description, the Integrations row's actions and a pull request's page; `dataCenterReach.test.ts` holds the comments read from the activity, the app's own comments replaced and deleted at the version read, main's checks, the fork's facts, finding and making it, a contribution's pull request and refused merge, and the open pull requests panel; `dataCenterGateway.test.ts` holds the crewmate tools over a stand-in server; and `tests/e2e/bitbucket-data-center.spec.ts` and `tests/e2e/bitbucket-data-center-batches.spec.ts` run the journeys: a crewmate's pull request merged at its version, and a batch of one rebased, a batch of two held on a failed build, combined again by keys and merged as a rebase merge.
 
 **Not yet on Data Center:** a computer that runs work signing in there before it has this version.
 
@@ -1235,7 +1235,7 @@ So another change's work, a commit someone already put on the default branch wit
 Each counted commit gives its author and the people its `Co-authored-by` lines name.
 Names and addresses go through the `.mailmap` the default branch holds, never one checked out in the project's folder, so a project that folds an old address into a current one credits the current one.
 An address nobody can own is passed over: the app's own (`infinitary@localhost`), one with no dot after the `@`, and one under a name reserved for examples, tests or a local network, such as `example.com`, `.test` or `.local` (`creditable`, `src/shared/batches.ts`).
-The oldest counted commit's author is the commit's author, and everyone else gets one `Co-authored-by` line, in the order met, each person once by address.
+The first person met, oldest commit first and each commit's author before its `Co-authored-by` people, is the commit's author, and everyone else gets one `Co-authored-by` line in the order met, each person once by address; so where the oldest commit's author is passed over, a person that commit names or a later commit's author comes first.
 The lines are the message's last paragraph, after any `BREAKING CHANGE:` footer, since git reads trailers only from there; the release check finds that footer anywhere in the body.
 A change with no one to credit keeps the name its own last commit carries.
 The credit is kept on the batch's member (`BatchMember.credit`), so a retry that writes the same work again carries the same names.
@@ -1246,6 +1246,7 @@ Where only a squash is allowed, a batch of one's squash words end with a `Co-aut
 A task's own merge card keeps squash first, so delivery outside batches is unchanged (`changeMergeWay`).
 
 After the merge the app reads each member's landed commit and compares its author and `Co-authored-by` lines with the credit it wrote, by address (`missingCredit`), fetching the default branch first when it does not hold the commit.
+Where no member's own commit is found and the commit the host says the merge wrote has a single parent, the host squashed the batch into that commit, so every member is compared with it.
 A person the landed commit no longer names, such as after a host's merge queue that squashes with words of its own, is kept on that change's receipt (`BatchReceipt.creditMissing`), and the Activity feed says it once, naming the change (`BATCH_WORDS.creditMissing`); no card asks anything, since a merged commit cannot be changed.
 A landed commit that cannot be read reports nothing missing, never guessed.
 

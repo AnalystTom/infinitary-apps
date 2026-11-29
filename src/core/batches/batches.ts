@@ -1188,6 +1188,7 @@ export class Batches {
       defaultBranch: await forge.defaultBranch(),
       members: open.members,
       landed,
+      ...(mergedSha ? { merged: mergedSha } : {}),
     });
     if (!this.atBatchAddress(repo, open)) return record;
     const label = this.label(repo, open);

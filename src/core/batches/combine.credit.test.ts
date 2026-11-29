@@ -1,7 +1,7 @@
 import type { BatchChange } from "@shared/batches";
 import { describe, expect, it, vi } from "vitest";
 import { AT, type Host, host, PARSER, run, write } from "../../../tests/helpers/combineHost";
-import { combine, missingCredit } from "./combine";
+import { combine, missingCredit, pushBatch } from "./combine";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -153,6 +153,29 @@ describe("the credit on a batch's commit", () => {
     expect(commit.message).toBe(`${PARSER.title}\n\n- Dates read.`);
   });
 
+  // The independent review's finding: a name that starts with a dash once read as an option to
+  // git and stopped every batch of the project from forming.
+  it("credits a person whose name starts with a dash", async () => {
+    const at = host();
+    run(at.work, "checkout", "--quiet", "-B", "fm/task-parser", "origin/main");
+    commitAs(at, BOB, "fix(parser): zone\n\nCo-authored-by: -x <x@meter.dev>", {
+      "src/parser.ts": "// zone\n",
+    });
+    const parser = approved(at, "task-parser");
+
+    const result = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [parser],
+      at: AT,
+    });
+
+    expect(result.members[0]?.credit).toEqual({
+      author: BOB,
+      coAuthors: [{ name: "-x", email: "x@meter.dev" }],
+    });
+  });
+
   it("credits only a change's own commits, never those of the change it builds on or ones already on the default branch", async () => {
     const at = host();
     run(at.work, "checkout", "--quiet", "-B", "fm/task-export", "origin/main");
@@ -205,6 +228,65 @@ describe("the credit on a batch's commit", () => {
     const [, second, third] = result.members.map((member) => member.commit) as string[];
     expect(written(at, second as string).author).toBe("Bob Okafor <bob@meter.dev>");
     expect(written(at, third as string).trailers).toBe("");
+  });
+
+  it("credits a change rebuilt on an open batch, or a held batch's fix, with only its own commits, never the batch's", async () => {
+    const at = host();
+    const BATCH = "infinitary-batch/7c3d";
+    run(at.work, "checkout", "--quiet", "-B", "fm/task-column", "origin/main");
+    commitAs(at, ALICE, "feat(report): a zone column", { "src/zone.ts": "// zone\n" });
+    const column = approved(at, "task-column", { title: "feat(report): add a zone column" });
+    run(at.work, "checkout", "--quiet", "-B", "fm/task-page", "origin/main");
+    commitAs(at, CAROL, "docs(report): the column page", { "docs/report.md": "| zone |\n" });
+    const page = approved(at, "task-page", {
+      title: "docs(report): add the column page",
+      at: 2_000,
+    });
+    const first = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [column, page],
+      at: AT,
+    });
+    await pushBatch({ repoDir: at.home, branch: BATCH, head: first.head, expected: null });
+    run(at.work, "fetch", "--quiet", "origin");
+    // The batch's own commits, written under Alice's and Carol's names, sit under both branches.
+    run(at.work, "checkout", "--quiet", "-B", "fm/task-count", `origin/${BATCH}`);
+    commitAs(at, BOB, "feat(report): a count row", { "src/count.ts": "// count\n" });
+    const rebuilt = approved(at, "task-count", {
+      title: "feat(report): add a count row",
+      at: 3_000,
+      onBatch: {
+        head: first.head,
+        members: [
+          { taskId: column.taskId, head: column.head },
+          { taskId: page.taskId, head: page.head },
+        ],
+      },
+    });
+    run(at.work, "checkout", "--quiet", "-B", "fm/task-fix", `origin/${BATCH}`);
+    commitAs(at, DAN, "fix(report): name the zone", { "src/zone-name.ts": "// name\n" });
+    const fix = approved(at, "task-fix", {
+      title: "fix(report): name the zone column",
+      at: 4_000,
+      fix: true,
+    });
+
+    const result = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [column, page, rebuilt, fix],
+      at: AT + 60_000,
+      held: [first.head],
+    });
+
+    expect(result.leftOut).toEqual([]);
+    expect(result.members.map((member) => [member.taskId, member.credit])).toEqual([
+      ["task-column", { author: ALICE, coAuthors: [] }],
+      ["task-page", { author: CAROL, coAuthors: [] }],
+      ["task-count", { author: BOB, coAuthors: [] }],
+      ["task-fix", { author: DAN, coAuthors: [] }],
+    ]);
   });
 
   it("names people as the default branch's .mailmap does, never the one checked out at home", async () => {
@@ -275,6 +357,68 @@ describe("the credit check after a batch merged", () => {
 
     // The squash was fetched to be read; the kept commit names both people.
     expect([...lost]).toEqual([["squashed", [ALICE, BOB]]]);
+  });
+
+  // The independent review's finding: a host's merge queue that squashes the batch under words
+  // of its own leaves no member's commit to find, so the check reads the commit the merge wrote.
+  it("reads a merge queue's squash against every member, and a merge commit against none", async () => {
+    const at = host();
+    run(at.work, "checkout", "--quiet", "-B", "fm/task-parser", "origin/main");
+    commitAs(at, ALICE, "fix(parser): zone", { "src/parser.ts": "// zone\n" });
+    commitAs(at, BOB, "fix(parser): offset", { "src/offset.ts": "// offset\n" });
+    const parser = approved(at, "task-parser");
+    const result = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [parser],
+      at: AT,
+    });
+    const member = result.members[0];
+    if (!member) throw new Error("the change did not combine");
+    run(at.work, "checkout", "--quiet", "-B", "queued", "origin/main");
+    commitAs(
+      at,
+      { name: "Bob Okafor", email: "41@users.noreply.github.com" },
+      `${PARSER.title} (#7)`,
+      {
+        "src/squash.ts": "// squash\n",
+      },
+    );
+    const squash = run(at.work, "rev-parse", "HEAD");
+    run(
+      at.work,
+      "-c",
+      "user.name=Bob Okafor",
+      "-c",
+      "user.email=41@users.noreply.github.com",
+      "merge",
+      "--quiet",
+      "--no-ff",
+      "-m",
+      "Merge the batch",
+      "fm/task-parser",
+    );
+    const mergeCommit = run(at.work, "rev-parse", "HEAD");
+    run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+    const nothingFound = new Map([[member.taskId, undefined]]);
+
+    const squashed = await missingCredit({
+      repoDir: at.home,
+      defaultBranch: "main",
+      members: [member],
+      landed: nothingFound,
+      merged: squash,
+    });
+    const merged = await missingCredit({
+      repoDir: at.home,
+      defaultBranch: "main",
+      members: [member],
+      landed: nothingFound,
+      merged: mergeCommit,
+    });
+
+    expect([...squashed]).toEqual([["task-parser", [ALICE, BOB]]]);
+    expect(merged.size).toBe(0);
   });
 
   it("guesses nothing for a landed commit it cannot read", async () => {

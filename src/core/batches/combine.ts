@@ -675,9 +675,10 @@ const RECORD = "\x1e";
  * builds on (`builtOn`), whose commits are another change's. Names and
  * addresses go through the `.mailmap` of `base`, never the one checked out in
  * the project folder. Each commit gives its author and its `Co-authored-by`
- * people; the oldest commit's author is the author, everyone else is credited
- * once, and an address nobody can own (`creditable`) is passed over.
- * Undefined when no commit gives anyone to credit.
+ * people, oldest commit first; an address nobody can own (`creditable`) is
+ * passed over, the first person left is the author, and everyone else is
+ * credited once. Undefined when no commit gives anyone to credit, or when
+ * the history cannot be read, so credit never holds a batch back.
  */
 export async function changeCredit(
   repoDir: string,
@@ -687,18 +688,30 @@ export async function changeCredit(
 ): Promise<BatchCredit | undefined> {
   // Run in the git directory, where no checked-out `.mailmap` sits: git reads one beside the
   // files it runs in ahead of `mailmap.blob`, and the project folder's own may be another branch's.
-  const gitDir = await git(repoDir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  try {
+    const gitDir = await git(repoDir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    return await creditIn(gitDir, base, head, builtOn);
+  } catch (caught) {
+    console.warn(`[batches] reading who wrote a change: ${gitFailure(caught)}`);
+    return undefined;
+  }
+}
+
+async function creditIn(
+  gitDir: string,
+  base: string,
+  head: string,
+  builtOn: readonly (string | undefined)[],
+): Promise<BatchCredit | undefined> {
   const mailmap = ["-c", `mailmap.blob=${base}:.mailmap`];
   const excluded = builtOn.filter((version): version is string => Boolean(version));
   const listed = await git(gitDir, [
-    ...mailmap,
     "log",
-    "--use-mailmap",
     "--reverse",
     "--no-merges",
     "--right-only",
     "--cherry-pick",
-    "--format=%aN%x00%aE%x00%(trailers:key=Co-authored-by,valueonly,separator=%x01)%x1e",
+    "--format=%an%x00%ae%x00%(trailers:key=Co-authored-by,valueonly,separator=%x01)%x1e",
     `${base}...${head}`,
     ...excluded.map((version) => `^${version}`),
     "--",
@@ -723,10 +736,11 @@ export async function changeCredit(
     for (const value of trailers.split(VALUE)) if (value.trim()) named.push(value.trim());
   }
   // A `Co-authored-by` value that names no address credits nobody, and would fail the mapping.
-  const valid = named.filter((value) => parsePerson(value));
+  const valid = [...new Set(named.filter((value) => parsePerson(value)))];
   if (valid.length === 0) return undefined;
-  // Each person as the default branch's `.mailmap` names them; the authors already are.
-  const mapped = (await git(gitDir, [...mailmap, "check-mailmap", ...valid])).split("\n");
+  // Each person as the default branch's `.mailmap` names them, in the order met; `--` keeps a
+  // name that starts with a dash from reading as an option.
+  const mapped = (await git(gitDir, [...mailmap, "check-mailmap", "--", ...valid])).split("\n");
   for (const value of mapped) add(parsePerson(value));
   const [author, ...coAuthors] = people;
   return author ? { author, coAuthors } : undefined;
@@ -742,7 +756,10 @@ function parsePerson(value: string): CreditPerson | undefined {
  * The credited people each landed commit no longer names (docs/forge.md,
  * "Credit on a batch's commit"), by member: a person counts as named when
  * the commit's author or one of its `Co-authored-by` lines has their address.
- * A member with no credit, or whose landed commit cannot be read even after
+ * Where no member's own commit was found and the commit the host says the
+ * merge wrote (`merged`) has one parent, the host squashed the batch into it
+ * under words of its own, so every member is read against that commit.
+ * A member with no credit, or whose commit cannot be read even after
  * fetching the default branch, is left out, never guessed.
  */
 export async function missingCredit(input: {
@@ -750,16 +767,22 @@ export async function missingCredit(input: {
   defaultBranch: string;
   members: readonly BatchMember[];
   landed: ReadonlyMap<string, string | undefined>;
+  /** The commit the host says the merge wrote. */
+  merged?: string;
   remote?: string;
   timeoutMs?: number;
 }): Promise<Map<string, CreditPerson[]>> {
   const missing = new Map<string, CreditPerson[]>();
-  const credited = input.members.filter(
-    (member) => member.credit && input.landed.get(member.taskId),
-  );
-  if (credited.length === 0) return missing;
+  const credited = input.members.filter((member) => member.credit);
+  const squash =
+    input.merged && input.members.every((member) => !input.landed.get(member.taskId))
+      ? input.merged
+      : undefined;
+  const shas = squash
+    ? [squash]
+    : credited.flatMap((member) => input.landed.get(member.taskId) ?? []);
+  if (credited.length === 0 || shas.length === 0) return missing;
   try {
-    const shas = credited.map((member) => input.landed.get(member.taskId) as string);
     const all = await Promise.all(shas.map((sha) => readable(input.repoDir, sha)));
     if (!all.every(Boolean))
       await git(
@@ -773,9 +796,15 @@ export async function missingCredit(input: {
         ],
         network(input.timeoutMs),
       );
+    // A merge commit or a rebase's last commit has another parent or answers a member above.
+    const squashed =
+      squash &&
+      (await readable(input.repoDir, squash)) &&
+      (await git(input.repoDir, ["rev-list", "--parents", "-n", "1", squash])).split(" ").length ===
+        2;
     for (const member of credited) {
-      const sha = input.landed.get(member.taskId) as string;
-      if (!(await readable(input.repoDir, sha))) continue;
+      const sha = squashed ? squash : input.landed.get(member.taskId);
+      if (!sha || !(await readable(input.repoDir, sha))) continue;
       const [email = "", trailers = ""] = (
         await git(input.repoDir, [
           "log",

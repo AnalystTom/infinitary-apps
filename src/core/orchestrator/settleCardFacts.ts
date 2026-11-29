@@ -498,7 +498,9 @@ export class SettleFacts {
           // not cover the version on offer, then the reviewer's note on the risk.
           [
             `${capital(REVIEW_WORDS[review.reviewVerdict])}${review.reviewSha ? ` ${review.reviewSha.slice(0, 7)}` : ""}${review.reviewRisk ? ` · risk ${review.reviewRisk}` : ""}${uncovered || sameFiles || review.reviewRiskNote ? "." : ""}`,
-            ...(uncovered ? [`It does not cover ${offered.slice(0, 7)}, the version on offer.`] : []),
+            ...(uncovered
+              ? [`It does not cover ${offered.slice(0, 7)}, the version on offer.`]
+              : []),
             ...(sameFiles ? [reviewSameFilesWords(offered)] : []),
             ...(review.reviewRiskNote ? [review.reviewRiskNote] : []),
           ].join(" "),

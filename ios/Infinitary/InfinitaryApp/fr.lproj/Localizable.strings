@@ -2,6 +2,10 @@
 "phoneShortcutCardType" = "Carte en attente";
 "phoneShortcutCheckDescription" = "Indique combien de tâches vous attendent et combien sont en cours, et nomme les cartes en attente.";
 "phoneShortcutCheckTitle" = "Voir ce qui attend";
+"phoneShortcutGlanceCards" = "Cartes en attente";
+"phoneShortcutGlanceType" = "Ce qui vous attend";
+"phoneShortcutGlanceWaiting" = "Tâches en attente";
+"phoneShortcutGlanceWorking" = "Tâches en cours";
 "phoneShortcutMessageAsk" = "Que doit entendre votre second ?";
 "phoneShortcutMessageDescription" = "Envoie des mots à votre second sur l’ordinateur affiché par Infinitary, sans ouvrir l’app.";
 "phoneShortcutMessageTitle" = "Écrire à votre second";

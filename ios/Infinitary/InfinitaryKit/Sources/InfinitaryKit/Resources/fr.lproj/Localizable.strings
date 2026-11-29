@@ -2448,6 +2448,10 @@
 "phoneShortcutCheckDescription" = "Indique combien de tâches vous attendent et combien sont en cours, et nomme les cartes en attente.";
 "phoneShortcutCheckTitle" = "Voir ce qui attend";
 "phoneShortcutFrom" = "%1$@ est hors de portée. État à %2$@ :";
+"phoneShortcutGlanceCards" = "Cartes en attente";
+"phoneShortcutGlanceType" = "Ce qui vous attend";
+"phoneShortcutGlanceWaiting" = "Tâches en attente";
+"phoneShortcutGlanceWorking" = "Tâches en cours";
 "phoneShortcutMessageAsk" = "Que doit entendre votre second ?";
 "phoneShortcutMessageDescription" = "Envoie des mots à votre second sur l’ordinateur affiché par Infinitary, sans ouvrir l’app.";
 "phoneShortcutMessageTitle" = "Écrire à votre second";
@@ -2460,7 +2464,9 @@
 "phoneShortcutOutOfReach" = "%1$@ est hors de portée. Rien n’a été envoyé.";
 "phoneShortcutPhraseCheck" = "Voir ce qui attend dans %1$@";
 "phoneShortcutPhraseMessage" = "Écrire à mon second dans %1$@";
+"phoneShortcutPhraseMyCard" = "Ouvrir ma carte %1$@";
 "phoneShortcutPhraseOpen" = "Ouvrir une carte en attente dans %1$@";
+"phoneShortcutPhraseWaiting" = "Ce qui attend dans %1$@";
 "phoneShortcutSent" = "Envoyé à %1$@.";
 "phoneShortcutUnconfirmed" = "%1$@ n’a pas répondu à temps : le message n’est peut-être pas arrivé. Vérifiez avant de le renvoyer.";
 "phoneSshJoinAddressInvalid" = "Saisissez l’adresse sous la forme de votre compte et de votre ordinateur, comme kun@studio.";

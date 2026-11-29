@@ -2448,6 +2448,10 @@
 "phoneShortcutCheckDescription" = "說出有幾項任務等你處理、幾項任務正在進行，並列出等待中的卡片。";
 "phoneShortcutCheckTitle" = "查看等你處理的項目";
 "phoneShortcutFrom" = "無法連上 %1$@。以下是 %2$@ 時的情況：";
+"phoneShortcutGlanceCards" = "等待中的卡片";
+"phoneShortcutGlanceType" = "等你處理的項目";
+"phoneShortcutGlanceWaiting" = "等你處理的任務";
+"phoneShortcutGlanceWorking" = "工作中的任務";
 "phoneShortcutMessageAsk" = "要讓大副聽到什麼？";
 "phoneShortcutMessageDescription" = "不必打開 App，就能把話傳給 Infinitary 所顯示電腦上的大副。";
 "phoneShortcutMessageTitle" = "傳訊息給大副";
@@ -2460,7 +2464,9 @@
 "phoneShortcutOutOfReach" = "無法連上 %1$@。沒有傳送任何內容。";
 "phoneShortcutPhraseCheck" = "在%1$@中查看等你處理的項目";
 "phoneShortcutPhraseMessage" = "在%1$@中傳訊息給大副";
+"phoneShortcutPhraseMyCard" = "打開我的%1$@卡片";
 "phoneShortcutPhraseOpen" = "在%1$@中打開等待中的卡片";
+"phoneShortcutPhraseWaiting" = "%1$@中有什麼在等我";
 "phoneShortcutSent" = "已傳送到 %1$@。";
 "phoneShortcutUnconfirmed" = "%1$@ 沒有及時回應，訊息可能沒有送達。再次傳送前請先查看。";
 "phoneSshJoinAddressInvalid" = "請以你的帳號和電腦輸入位址，例如 kun@studio。";

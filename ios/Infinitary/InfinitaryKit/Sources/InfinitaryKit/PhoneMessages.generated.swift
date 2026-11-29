@@ -2559,6 +2559,10 @@ public enum PhoneMessages {
     public static func `phoneShortcutCheckDescription`() -> String { PhoneWords.format("phoneShortcutCheckDescription", []) }
     public static func `phoneShortcutCheckTitle`() -> String { PhoneWords.format("phoneShortcutCheckTitle", []) }
     public static func `phoneShortcutFrom`(`computer`: String, `time`: String) -> String { PhoneWords.format("phoneShortcutFrom", [`computer`, `time`]) }
+    public static func `phoneShortcutGlanceCards`() -> String { PhoneWords.format("phoneShortcutGlanceCards", []) }
+    public static func `phoneShortcutGlanceType`() -> String { PhoneWords.format("phoneShortcutGlanceType", []) }
+    public static func `phoneShortcutGlanceWaiting`() -> String { PhoneWords.format("phoneShortcutGlanceWaiting", []) }
+    public static func `phoneShortcutGlanceWorking`() -> String { PhoneWords.format("phoneShortcutGlanceWorking", []) }
     public static func `phoneShortcutMessageAsk`() -> String { PhoneWords.format("phoneShortcutMessageAsk", []) }
     public static func `phoneShortcutMessageDescription`() -> String { PhoneWords.format("phoneShortcutMessageDescription", []) }
     public static func `phoneShortcutMessageTitle`() -> String { PhoneWords.format("phoneShortcutMessageTitle", []) }
@@ -2572,7 +2576,9 @@ public enum PhoneMessages {
     public static func `phoneShortcutOutOfReach`(`computer`: String) -> String { PhoneWords.format("phoneShortcutOutOfReach", [`computer`]) }
     public static func `phoneShortcutPhraseCheck`(`app`: String) -> String { PhoneWords.format("phoneShortcutPhraseCheck", [`app`]) }
     public static func `phoneShortcutPhraseMessage`(`app`: String) -> String { PhoneWords.format("phoneShortcutPhraseMessage", [`app`]) }
+    public static func `phoneShortcutPhraseMyCard`(`app`: String) -> String { PhoneWords.format("phoneShortcutPhraseMyCard", [`app`]) }
     public static func `phoneShortcutPhraseOpen`(`app`: String) -> String { PhoneWords.format("phoneShortcutPhraseOpen", [`app`]) }
+    public static func `phoneShortcutPhraseWaiting`(`app`: String) -> String { PhoneWords.format("phoneShortcutPhraseWaiting", [`app`]) }
     public static func `phoneShortcutSent`(`computer`: String) -> String { PhoneWords.format("phoneShortcutSent", [`computer`]) }
     public static func `phoneShortcutUnconfirmed`(`computer`: String) -> String { PhoneWords.format("phoneShortcutUnconfirmed", [`computer`]) }
     public static func `phoneShortcutWaiting`(`computer`: String, `count`: Int) -> String { PhoneWords.format("phoneShortcutWaiting", [`computer`, `count`]) }
@@ -7632,6 +7638,10 @@ extension PhoneWords {
         "phoneShortcutCheckDescription": [],
         "phoneShortcutCheckTitle": [],
         "phoneShortcutFrom": ["computer", "time"],
+        "phoneShortcutGlanceCards": [],
+        "phoneShortcutGlanceType": [],
+        "phoneShortcutGlanceWaiting": [],
+        "phoneShortcutGlanceWorking": [],
         "phoneShortcutMessageAsk": [],
         "phoneShortcutMessageDescription": [],
         "phoneShortcutMessageTitle": [],
@@ -7645,7 +7655,9 @@ extension PhoneWords {
         "phoneShortcutOutOfReach": ["computer"],
         "phoneShortcutPhraseCheck": ["app"],
         "phoneShortcutPhraseMessage": ["app"],
+        "phoneShortcutPhraseMyCard": ["app"],
         "phoneShortcutPhraseOpen": ["app"],
+        "phoneShortcutPhraseWaiting": ["app"],
         "phoneShortcutSent": ["computer"],
         "phoneShortcutUnconfirmed": ["computer"],
         "phoneShortcutWaiting": ["computer", "count"],

@@ -2448,6 +2448,10 @@
 "phoneShortcutCheckDescription" = "Sagt, wie viele Aufgaben auf dich warten und wie viele laufen, und nennt die wartenden Karten.";
 "phoneShortcutCheckTitle" = "Nachsehen, was wartet";
 "phoneShortcutFrom" = "%1$@ ist außer Reichweite. Stand %2$@:";
+"phoneShortcutGlanceCards" = "Wartende Karten";
+"phoneShortcutGlanceType" = "Was auf dich wartet";
+"phoneShortcutGlanceWaiting" = "Wartende Aufgaben";
+"phoneShortcutGlanceWorking" = "Laufende Aufgaben";
 "phoneShortcutMessageAsk" = "Was soll dein erster Offizier hören?";
 "phoneShortcutMessageDescription" = "Sendet Worte an deinen ersten Offizier auf dem Computer, den Infinitary zeigt, ohne die App zu öffnen.";
 "phoneShortcutMessageTitle" = "Deinem ersten Offizier schreiben";
@@ -2460,7 +2464,9 @@
 "phoneShortcutOutOfReach" = "%1$@ ist außer Reichweite. Es wurde nichts gesendet.";
 "phoneShortcutPhraseCheck" = "In %1$@ nachsehen, was wartet";
 "phoneShortcutPhraseMessage" = "Meinem ersten Offizier in %1$@ schreiben";
+"phoneShortcutPhraseMyCard" = "Meine Karte in %1$@ öffnen";
 "phoneShortcutPhraseOpen" = "Wartende Karte in %1$@ öffnen";
+"phoneShortcutPhraseWaiting" = "Was wartet in %1$@";
 "phoneShortcutSent" = "An %1$@ gesendet.";
 "phoneShortcutUnconfirmed" = "%1$@ hat nicht rechtzeitig geantwortet, die Nachricht ist vielleicht nicht angekommen. Sieh nach, bevor du sie noch einmal sendest.";
 "phoneSshJoinAddressInvalid" = "Gib die Adresse als dein Konto und deinen Computer ein, etwa kun@studio.";

@@ -582,6 +582,9 @@ export async function startPhoneHome(
   // "after": the computer takes the message, then the connection drops before its answer; "before": the
   // connection drops first, so the computer never takes it (INF-2553's unconfirmed take-back).
   let loseNextReply: "after" | "before" | undefined;
+  // INF-7418: the computer takes the next message and holds its answer this long on an open connection, a path that
+  // stalled after the request left, so Message your first mate gives up on the answer at its own limit.
+  let holdNextReplyMs: number | undefined;
   // INF-4012's direction 1: the home's own update as `home-update` sets it, standing in for an
   // updater with a newer version out; null answers from the core's own updater. Install moves it to
   // saving the crew's work and Update later back to offered; nothing is ever installed.
@@ -684,6 +687,11 @@ export async function startPhoneHome(
           return homeUpdate as Awaited<ReturnType<typeof core.dispatch<typeof channel>>>;
         }
         const result = await core.dispatch(channel, args, actor);
+        if (holdNextReplyMs !== undefined && channel === "inf:converse") {
+          const held = holdNextReplyMs;
+          holdNextReplyMs = undefined;
+          await new Promise((resolve) => setTimeout(resolve, held));
+        }
         if (loseNextReply === "after" && channel === "inf:converse") {
           loseNextReply = undefined;
           await connection.close();
@@ -3193,6 +3201,12 @@ export async function startPhoneHome(
         case "GET home-update-state":
           result = { asks: homeUpdateAsks, update: homeUpdate };
           break;
+        case "POST hold-reply": {
+          const { ms } = JSON.parse(await controlBody(request)) as { ms: number };
+          holdNextReplyMs = ms;
+          result = { ok: true };
+          break;
+        }
         case "POST lose-reply": {
           const said = await controlBody(request);
           const { before = false } = (said ? JSON.parse(said) : {}) as { before?: boolean };

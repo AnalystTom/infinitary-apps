@@ -94,13 +94,17 @@ const phoneInfoPlistStrings = (tag: string) => `ios/Infinitary/InfinitaryApp/${t
 
 /**
  * The Shortcuts actions' fixed words (INF-7418, docs/ios.md "Shortcuts"): iOS reads an action's title, description,
- * parameter titles and its card type from the app's own `Localizable.strings` at the key the Swift names, which is
+ * parameter titles, its card type and its returned facts' names from the app's own `Localizable.strings` at the key the Swift names, which is
  * the message's name, so the compiler writes these into `InfinitaryApp/<tag>.lproj/Localizable.strings`.
  */
 export const PHONE_APP_INTENT_MESSAGES: readonly string[] = [
   "phoneShortcutCardType",
   "phoneShortcutCheckDescription",
   "phoneShortcutCheckTitle",
+  "phoneShortcutGlanceCards",
+  "phoneShortcutGlanceType",
+  "phoneShortcutGlanceWaiting",
+  "phoneShortcutGlanceWorking",
   "phoneShortcutMessageAsk",
   "phoneShortcutMessageDescription",
   "phoneShortcutMessageTitle",
@@ -117,7 +121,9 @@ export const PHONE_APP_INTENT_MESSAGES: readonly string[] = [
 export const PHONE_SHORTCUT_PHRASES: readonly string[] = [
   "phoneShortcutPhraseCheck",
   "phoneShortcutPhraseMessage",
+  "phoneShortcutPhraseMyCard",
   "phoneShortcutPhraseOpen",
+  "phoneShortcutPhraseWaiting",
 ];
 export const PHONE_SHORTCUTS_SWIFT = "ios/Infinitary/InfinitaryApp/PhoneShortcuts.swift";
 const phoneAppStrings = (tag: string, table: string) => `ios/Infinitary/InfinitaryApp/${tag}.lproj/${table}.strings`;
@@ -988,11 +994,11 @@ async function main(): Promise<void> {
       for (const [path, text] of Object.entries(readGlossaries())) writeIfChanged(path, sortedGlossary(text));
       ({ files, strays } = readCatalogFiles());
     }
-    let shortcutsSwift: string | undefined;
-    try {
-      shortcutsSwift = readFileSync(PHONE_SHORTCUTS_SWIFT, "utf8");
-    } catch {}
-    const compiled = compileCatalogs(readCatalogs(), readFileSync(PHONE_INFO_PLIST, "utf8"), shortcutsSwift);
+    const compiled = compileCatalogs(
+      readCatalogs(),
+      readFileSync(PHONE_INFO_PLIST, "utf8"),
+      readFileSync(PHONE_SHORTCUTS_SWIFT, "utf8"),
+    );
     const problems = [...layoutProblems(files, strays), ...glossaryProblems(readGlossaries()), ...compiled.problems];
     // The desktop's modules are built, never committed: written in every mode, before the fixture words facts with them.
     writeCompiled(".", compiled);

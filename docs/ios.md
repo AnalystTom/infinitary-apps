@@ -956,14 +956,16 @@ The gallery draws a sample card until the phone joins a computer.
 ## Shortcuts
 
 Infinitary offers three actions to Shortcuts, Siri and Spotlight as App Shortcuts (INF-7404's approved plan, piece 2; `InfinitaryApp/PhoneShortcuts.swift`): Message your first mate, Check what's waiting and Open a waiting card.
+Their phrases are the plan's: "Message my first mate in Infinitary", "What's waiting in Infinitary" and "Open my Infinitary card", beside "Check what's waiting in Infinitary" and "Open a waiting card in Infinitary".
+The app target compiles the widget part's folder for the medium widget's view, its `@main` file excepted, so the snippet draws what the widget draws.
 None answers a card, merges or changes work; each declares `requiresLocalDeviceAuthentication`, so iOS asks for Face ID or the passcode before it runs on a locked phone (the captain's pick on INF-7404's plan, unlocked only).
-The actions reach the app's one `PhoneModel` as an App Intents dependency the app registers at launch, and `PhoneModel.shortcutSession()` starts the kept computer's connection when the app is not in front, keeping it through iOS's background time.
+The actions reach the app's one `PhoneModel` as an App Intents dependency the app registers at launch, and `PhoneModel.shortcutSession()` starts the shown computer's connection when the app is not in front, keeping it through iOS's background time.
 
 - Message your first mate takes one text and runs without opening the app.
   It sends over the phone's own pinned connection through the message box's send (`PhoneShortcut.send`, a `.converse` change), waiting up to 15 seconds (`PhoneShortcut.sendLimit`) for the computer to be in reach and to answer.
   It says Sent only after the computer accepted; when the computer stays out of reach, or the send fails before it leaves, it says nothing was sent; when the answer is lost after the message left, or comes after the limit, it says the message may not have arrived and to check before sending again.
   It never queues or retries.
-- Check what's waiting says how many tasks wait and work on the computer shown, names the waiting cards the record keeps and counts the rest, and shows the medium widget's view of those facts.
+- Check what's waiting says how many tasks wait and work on the computer shown, names the waiting cards the record keeps and counts the rest, shows the medium widget's view of those facts, and hands the waiting and working counts and the waiting cards to the shortcut's next action (`WaitingGlanceEntity`).
   It tries the computer for up to 8 seconds (`PhoneShortcut.checkLimit`) until every first read has answered and no catch-up is being read (`ReadOnlySession.readsCurrent`), then writes the widget's record from those fresh facts and answers from them; otherwise it answers from the record, saying the computer is out of reach and the time its facts were true.
 - Open a waiting card opens Infinitary on the first waiting card in the record, or one picked from the record's cards, through the widget's card link (`PhoneGlanceLink.card`); with no card waiting it opens Home and says so.
 

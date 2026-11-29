@@ -2,6 +2,10 @@
 "phoneShortcutCardType" = "بطاقة منتظرة";
 "phoneShortcutCheckDescription" = "يخبرك بعدد المهام التي تنتظرك وعدد المهام قيد العمل، ويسمّي البطاقات المنتظرة.";
 "phoneShortcutCheckTitle" = "تحقق مما ينتظرك";
+"phoneShortcutGlanceCards" = "البطاقات المنتظرة";
+"phoneShortcutGlanceType" = "ما ينتظرك";
+"phoneShortcutGlanceWaiting" = "المهام المنتظرة";
+"phoneShortcutGlanceWorking" = "المهام قيد العمل";
 "phoneShortcutMessageAsk" = "ماذا تريد أن يسمع نائب القبطان؟";
 "phoneShortcutMessageDescription" = "يرسل كلماتك إلى نائب القبطان على الحاسوب الذي يعرضه Infinitary، دون فتح التطبيق.";
 "phoneShortcutMessageTitle" = "راسل نائب القبطان";

@@ -2448,6 +2448,10 @@
 "phoneShortcutCheckDescription" = "يخبرك بعدد المهام التي تنتظرك وعدد المهام قيد العمل، ويسمّي البطاقات المنتظرة.";
 "phoneShortcutCheckTitle" = "تحقق مما ينتظرك";
 "phoneShortcutFrom" = "%1$@ خارج المتناول. هذا ما كان عليه في %2$@:";
+"phoneShortcutGlanceCards" = "البطاقات المنتظرة";
+"phoneShortcutGlanceType" = "ما ينتظرك";
+"phoneShortcutGlanceWaiting" = "المهام المنتظرة";
+"phoneShortcutGlanceWorking" = "المهام قيد العمل";
 "phoneShortcutMessageAsk" = "ماذا تريد أن يسمع نائب القبطان؟";
 "phoneShortcutMessageDescription" = "يرسل كلماتك إلى نائب القبطان على الحاسوب الذي يعرضه Infinitary، دون فتح التطبيق.";
 "phoneShortcutMessageTitle" = "راسل نائب القبطان";
@@ -2460,7 +2464,9 @@
 "phoneShortcutOutOfReach" = "%1$@ خارج المتناول. لم يُرسَل شيء.";
 "phoneShortcutPhraseCheck" = "تحقق مما ينتظرني في %1$@";
 "phoneShortcutPhraseMessage" = "راسل نائب القبطان في %1$@";
+"phoneShortcutPhraseMyCard" = "افتح بطاقتي في %1$@";
 "phoneShortcutPhraseOpen" = "افتح بطاقة منتظرة في %1$@";
+"phoneShortcutPhraseWaiting" = "ما الذي ينتظرني في %1$@";
 "phoneShortcutSent" = "أُرسلت إلى %1$@.";
 "phoneShortcutUnconfirmed" = "لم يُجب %1$@ في الوقت المحدد، لذا ربما لم تصل الرسالة. تحقق منه قبل الإرسال مرة أخرى.";
 "phoneSshJoinAddressInvalid" = "اكتب العنوان على هيئة حسابك وحاسوبك، مثل kun@studio.";

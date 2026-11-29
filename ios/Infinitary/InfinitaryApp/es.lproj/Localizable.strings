@@ -2,6 +2,10 @@
 "phoneShortcutCardType" = "Tarjeta que espera";
 "phoneShortcutCheckDescription" = "Dice cuántas tareas te esperan y cuántas están en curso, y nombra las tarjetas que esperan.";
 "phoneShortcutCheckTitle" = "Ver qué está esperando";
+"phoneShortcutGlanceCards" = "Tarjetas que esperan";
+"phoneShortcutGlanceType" = "Lo que te espera";
+"phoneShortcutGlanceWaiting" = "Tareas que esperan";
+"phoneShortcutGlanceWorking" = "Tareas en curso";
 "phoneShortcutMessageAsk" = "¿Qué debe oír tu primer oficial?";
 "phoneShortcutMessageDescription" = "Envía palabras a tu primer oficial en la computadora que muestra Infinitary, sin abrir la app.";
 "phoneShortcutMessageTitle" = "Escribir a tu primer oficial";

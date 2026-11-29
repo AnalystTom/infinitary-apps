@@ -2,6 +2,10 @@
 "phoneShortcutCardType" = "Waiting card";
 "phoneShortcutCheckDescription" = "Says how many tasks wait on you and how many are working, and names the cards waiting.";
 "phoneShortcutCheckTitle" = "Check what’s waiting";
+"phoneShortcutGlanceCards" = "Waiting cards";
+"phoneShortcutGlanceType" = "What waits on you";
+"phoneShortcutGlanceWaiting" = "Tasks waiting";
+"phoneShortcutGlanceWorking" = "Tasks working";
 "phoneShortcutMessageAsk" = "What should your first mate hear?";
 "phoneShortcutMessageDescription" = "Sends words to your first mate on the computer Infinitary shows, without opening the app.";
 "phoneShortcutMessageTitle" = "Message your first mate";

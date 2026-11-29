@@ -4,8 +4,9 @@ import SwiftUI
 
 /// INF-7418, piece 2 of INF-7404's approved plan (docs/ios.md, "Shortcuts"): three actions Shortcuts, Siri and Spotlight
 /// offer. Message your first mate sends over the phone's own pinned connection without opening the app; Check what's
-/// waiting and Open a waiting card answer from the Home Screen widget's record. None answers a card or merges. The
-/// captain's pick, unlocked only: every action asks for Face ID or the passcode first.
+/// waiting answers from the computer when it answers in time, otherwise from the Home Screen widget's record, and Open a
+/// waiting card opens one from that record. None answers a card or merges. The captain's pick, unlocked only: every
+/// action asks for Face ID or the passcode first.
 ///
 /// Their fixed words are keyed by message name in the app's own `Localizable.strings`, and their phrases by the English
 /// phrase in `AppShortcuts.strings`, both written by `scripts/generate-messages.ts` from the catalog.
@@ -17,11 +18,11 @@ struct PhoneShortcutsProvider: AppShortcutsProvider {
                     shortTitle: "phoneShortcutMessageTitle", systemImageName: "bubble.left")
         AppShortcut(intent: CheckWaitingIntent(),
                     // i18n-exempt: a phrase iOS keys its translations by, checked against the catalog's English
-                    phrases: ["Check what’s waiting in \(.applicationName)"],
+                    phrases: ["Check what’s waiting in \(.applicationName)", "What’s waiting in \(.applicationName)"],
                     shortTitle: "phoneShortcutCheckTitle", systemImageName: "tray")
         AppShortcut(intent: OpenWaitingCardIntent(),
                     // i18n-exempt: a phrase iOS keys its translations by, checked against the catalog's English
-                    phrases: ["Open a waiting card in \(.applicationName)"],
+                    phrases: ["Open a waiting card in \(.applicationName)", "Open my \(.applicationName) card"],
                     shortTitle: "phoneShortcutOpenTitle", systemImageName: "rectangle.portrait.on.rectangle.portrait")
     }
 }
@@ -45,8 +46,9 @@ struct MessageFirstMateIntent: AppIntent {
     }
 }
 
-/// Says what waits and what works on the computer the app shows, and shows the medium widget's view of it: fresh facts
-/// when that computer answers within `PhoneShortcut.checkLimit`, otherwise the record's, with the time they were true.
+/// Says what waits and what works on the computer the app shows, shows the medium widget's view of it and hands the
+/// counts and waiting cards to the shortcut's next action: fresh facts when that computer answers within
+/// `PhoneShortcut.checkLimit`, otherwise the record's, with the time they were true.
 struct CheckWaitingIntent: AppIntent {
     static let title: LocalizedStringResource = "phoneShortcutCheckTitle"
     static let description = IntentDescription("phoneShortcutCheckDescription")
@@ -55,11 +57,12 @@ struct CheckWaitingIntent: AppIntent {
 
     @Dependency private var model: PhoneModel
 
-    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<WaitingGlanceEntity> & ProvidesDialog & ShowsSnippetView {
         let fresh = await model.shortcutGlance()
         let glance = fresh ?? PhoneGlanceStore.shown()
         let now = Date()
-        return .result(dialog: "\(PhoneShortcut.said(glance, live: fresh != nil, now: now))",
+        return .result(value: WaitingGlanceEntity(glance),
+                       dialog: "\(PhoneShortcut.said(glance, live: fresh != nil, now: now))",
                        view: GlanceSnippet(glance: glance, now: now))
     }
 }
@@ -90,7 +93,7 @@ struct OpenWaitingCardIntent: AppIntent {
     }
 }
 
-/// A card waiting on the captain, as the widget's record lists it: ids and its title only.
+/// A card waiting on the captain, as the widget's record lists it: its ids, its title, and its key and project beneath.
 struct WaitingCardEntity: AppEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "phoneShortcutCardType")
     static let defaultQuery = WaitingCardQuery()
@@ -104,8 +107,10 @@ struct WaitingCardEntity: AppEntity {
         DisplayRepresentation(title: "\(title)", subtitle: subtitle.map { "\($0)" })
     }
 
-    static func all() -> [WaitingCardEntity] {
-        guard let glance = PhoneGlanceStore.shown(), let computer = glance.computer else { return [] }
+    static func all() -> [WaitingCardEntity] { of(PhoneGlanceStore.shown()) }
+
+    static func of(_ glance: PhoneGlance?) -> [WaitingCardEntity] {
+        guard let glance, let computer = glance.computer else { return [] }
         return glance.cards.map { card in
             WaitingCardEntity(id: card.id, computer: computer.pin, title: card.title,
                               subtitle: [card.key, card.project].compactMap { $0 }.joined(separator: " · ").nilIfEmpty)
@@ -119,6 +124,33 @@ struct WaitingCardQuery: EntityQuery {
     }
 
     func suggestedEntities() async throws -> [WaitingCardEntity] { WaitingCardEntity.all() }
+}
+
+/// What Check what's waiting hands the next action in a shortcut: the counts it says and the waiting cards it names.
+struct WaitingGlanceEntity: TransientAppEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "phoneShortcutGlanceType")
+
+    @Property(title: "phoneShortcutGlanceWaiting") var waiting: Int
+    @Property(title: "phoneShortcutGlanceWorking") var working: Int
+    @Property(title: "phoneShortcutGlanceCards") var cards: [WaitingCardEntity]
+    var computer: String?
+
+    init() { waiting = 0; working = 0; cards = [] }
+
+    init(_ glance: PhoneGlance?) {
+        self.init()
+        guard let glance, let computer = glance.computer else { return }
+        self.computer = computer.name
+        waiting = glance.waiting
+        working = glance.working
+        cards = WaitingCardEntity.of(glance)
+    }
+
+    var displayRepresentation: DisplayRepresentation {
+        guard let computer else { return DisplayRepresentation(title: "\(PhoneMessages.phoneWidgetJoin())") }
+        return DisplayRepresentation(title: "\(PhoneMessages.phoneShortcutWaiting(computer: computer, count: waiting))",
+                                     subtitle: "\(PhoneMessages.phoneShortcutWorking(count: working))")
+    }
 }
 
 private extension String {

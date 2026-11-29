@@ -20,7 +20,8 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryApp/Fonts/Font-licenses.txt",
     "ios/Infinitary/InfinitaryApp/Fonts/JetBrainsMono.ttf",
     "ios/Infinitary/InfinitaryApp/Fonts/SpaceGrotesk.ttf",
-    // Each language's InfoPlist.strings, the words of the permission prompts every part can raise.
+    // Each language's InfoPlist.strings, the words of the permission prompts every part can raise, and the Shortcuts
+    // actions' Localizable.strings and AppShortcuts.strings, which iOS reads beside them.
     "ios/Infinitary/InfinitaryApp/ar.lproj/",
     "ios/Infinitary/InfinitaryApp/de.lproj/",
     "ios/Infinitary/InfinitaryApp/en.lproj/",

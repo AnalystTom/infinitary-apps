@@ -10,10 +10,11 @@ import XCTest
     /// Whether this test took the home's connection away, so its end brings it back for the next test.
     private var away = false
 
-    private func home(_ command: String, method: String = "POST") async throws -> [String: Any] {
+    private func home(_ command: String, method: String = "POST", body: String? = nil) async throws -> [String: Any] {
         let control = try XCTUnwrap(ProcessInfo.processInfo.environment["PHONE_TEST_HOME"])
         var request = URLRequest(url: try XCTUnwrap(URL(string: control + "/" + command)))
         request.httpMethod = method
+        request.httpBody = body.map { Data($0.utf8) }
         let (data, response) = try await URLSession.shared.data(for: request)
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, String(decoding: data, as: UTF8.self))
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -89,6 +90,29 @@ import XCTest
         _ = try await home("online")
         away = false
         try await until("the computer in reach again") { session.canChange }
+        let copies = try await kept(words)
+        XCTAssertEqual(copies - before, 1, "The message arrived once and the phone never sent it again")
+    }
+
+    func testASendWhoseAnswerStallsGivesUpAtTheLimitAndIsNotSentAgain() async throws {
+        #if !targetEnvironment(simulator)
+        throw PhoneError.refused("This check requires a disposable simulator.")
+        #endif
+        let session = try await joined()
+        defer { session.stop() }
+        // The home takes the message and holds its answer past the limit on a connection that stays open, so only the
+        // action's own limit ends the wait, well inside the about 30 seconds Shortcuts gives an action.
+        let held = PhoneShortcut.sendLimit + .seconds(5)
+        _ = try await home("hold-reply", body: #"{"ms":\#(held.components.seconds * 1000)}"#)
+        let words = "Ring the fog bell at the harbour mouth."
+        let before = try await kept(words)
+        let started = ContinuousClock.now
+        let sent = await PhoneShortcut.send(words, on: session)
+        let waited = ContinuousClock.now - started
+        XCTAssertEqual(sent, .unconfirmed)
+        XCTAssertLessThan(waited, PhoneShortcut.sendLimit + .seconds(2), "It gives up on the answer at the limit")
+        // The held answer arrives after the action gave up; nothing sends the words again.
+        try await Task.sleep(for: held - waited + .seconds(1))
         let copies = try await kept(words)
         XCTAssertEqual(copies - before, 1, "The message arrived once and the phone never sent it again")
     }

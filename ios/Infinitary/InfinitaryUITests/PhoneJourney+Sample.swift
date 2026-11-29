@@ -19,8 +19,9 @@ extension PhoneJourney {
 
         let pad = UIDevice.current.userInterfaceIdiom == .pad
         if pad {
-            // As PhoneKeys owns, each unmodified key is one actual input with visible-result proof: Tab rings the
-            // get-Infinitary link, Down the sample row, and Return opens it. Xcode emits the physical Return for LF.
+            // As PhoneKeys owns, each unmodified key is one actual input. Only the last has a visible result: the sample
+            // opens once Return reaches the row, whichever of Tab and Down put the ring there. Xcode emits the physical
+            // Return for LF.
             app.typeKey("\t", modifierFlags: [])
             app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
             app.typeKey("\n", modifierFlags: [])

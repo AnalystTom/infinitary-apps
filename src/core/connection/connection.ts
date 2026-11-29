@@ -78,6 +78,7 @@ import {
   legacyCardSnapshot,
   lookFor,
   pastCardFor,
+  SENT_PICTURES,
   THREAD_CHANNELS,
   threadLinesFor,
 } from "./cardCompatibility";
@@ -772,6 +773,8 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         liveReads: hello.system === "ios" || listsChange(hello.changes, CARD_LIVE_READS),
         // An older view reads who answers as a closed set, or draws a plain field beside a masked one.
         answeredByCrewmate: listsChange(hello.changes, CARD_ANSWERED_BY_CREWMATE),
+        // An older desktop reads a thread line strictly; a phone gets the pictures once it lists them.
+        sent: listsChange(hello.changes, SENT_PICTURES),
       };
       client.sharedCards =
         hello.system === "ios" || readsSharedCards(hello.protocolVersion, hello.changes);
@@ -1006,13 +1009,15 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
                     !client.cardReads.annotations ||
                     !client.cardReads.through ||
                     !client.cardReads.skipped ||
-                    !client.cardReads.places)
+                    !client.cardReads.places ||
+                    !client.cardReads.sent)
                 ? threadLinesFor(value, {
                     sharing: client.sharedCards,
                     annotations: client.cardReads.annotations,
                     through: client.cardReads.through,
                     skipped: client.cardReads.skipped,
                     places: client.cardReads.places,
+                    sent: client.cardReads.sent,
                   })
                 : value,
         });
@@ -1060,6 +1065,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           places: false,
           liveReads: false,
           answeredByCrewmate: false,
+          sent: false,
         },
         sharedCards: false,
         actionReads: {

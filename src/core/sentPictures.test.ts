@@ -207,4 +207,25 @@ describe("a picture the captain sent reads back from the record that sent it", (
     });
     expect(JSON.stringify(detail)).not.toContain(ref.file);
   });
+
+  it("never hands a view the place a choice's carried copy is kept", () => {
+    const f = taskProtocolFixture();
+    seedTask(f.tasks, { id: "t1", title: "Fix the meter", status: "idle" });
+    const [ref] = keepImages("choice-picture-1", [picture(RED, "meter.png")]);
+    if (!ref) throw new Error("no copy was kept");
+    f.tasks.capture.recordCardResolved("t1", {
+      cardId: "card-t1-meter",
+      title: "Which meter reading is right",
+      action: "keep",
+      carried: { files: "meter.log", pictures: [ref] },
+    });
+    const detail = f.protocol.detail("t1");
+    const resolved = detail.events.find((event) => event.kind === "card_resolved");
+    expect(resolved?.data).toEqual({
+      cardId: "card-t1-meter",
+      action: "keep",
+      carried: { files: "meter.log" },
+    });
+    expect(JSON.stringify(detail)).not.toContain(ref.file);
+  });
 });

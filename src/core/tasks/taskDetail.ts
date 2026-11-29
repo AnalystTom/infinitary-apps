@@ -428,11 +428,14 @@ function problemOf(events: readonly TaskEventView[]): string | null {
 }
 
 /**
- * An event's data as a view reads it: a steer's kept picture copies stay in
- * the core, which serves each picture through `inf:pictures:sent`.
+ * An event's data as a view reads it: the kept picture copies a steer sent,
+ * and those a card choice carried, stay in the core, which serves each
+ * picture through `inf:pictures:sent`.
  */
 function viewData(data: Record<string, unknown> | null): Record<string, unknown> | null {
-  if (!data || !("pictures" in data)) return data;
-  const { pictures: _kept, ...rest } = data;
-  return rest;
+  if (!data) return data;
+  const { pictures: _kept, carried, ...rest } = data;
+  if (!carried || typeof carried !== "object") return "pictures" in data ? rest : data;
+  const { pictures: _carriedKept, ...kept } = carried as Record<string, unknown>;
+  return { ...rest, carried: kept };
 }

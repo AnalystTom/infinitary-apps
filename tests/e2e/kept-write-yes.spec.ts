@@ -352,9 +352,10 @@ test("a reply's Yes, and make it standing sends it once, keeps the card's words 
   await expect
     .poll(() => github?.commentsOn(STUB_OPEN_ISSUE), { timeout: 20_000 })
     .toEqual([KEPT_REPLY]);
-  expect(keptAsks(userDataDir, row.id)).toMatchObject([
-    { path: KEPT_REPLY_WRITE.path, outcome: { kind: "answered", status: 201 } },
-  ]);
+  // GitHub holds the comment before the app saves its answer to the ask.
+  await expect
+    .poll(() => keptAsks(userDataDir, row.id), { timeout: 20_000 })
+    .toMatchObject([{ path: KEPT_REPLY_WRITE.path, outcome: { kind: "answered", status: 201 } }]);
 
   // The first mate keeps the card's words as meterlab's direction, heard from that card.
   await expect
@@ -379,9 +380,11 @@ test("a reply's Yes, and make it standing sends it once, keeps the card's words 
   await expect
     .poll(() => github?.commentsOn(STUB_OPEN_ISSUE), { timeout: 60_000 })
     .toEqual([KEPT_REPLY, NEXT_REPLY]);
-  expect(keptAsks(userDataDir, next.id)).toMatchObject([
-    { yes: `d:${STANDING_DIRECTION.id}`, outcome: { kind: "answered", status: 201 } },
-  ]);
+  await expect
+    .poll(() => keptAsks(userDataDir, next.id), { timeout: 20_000 })
+    .toMatchObject([
+      { yes: `d:${STANDING_DIRECTION.id}`, outcome: { kind: "answered", status: 201 } },
+    ]);
   const cards = await page.evaluate(() => window.infinitary.cards.list());
   expect(cards.filter((one) => one.title === KEPT_REPLY_CARD_TITLE)).toEqual([]);
   expect(github?.requests().filter((entry) => entry === REPLY_CALL)).toEqual([

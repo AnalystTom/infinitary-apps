@@ -794,15 +794,16 @@ export class Batches {
     if (ended.length === 0) return;
     this.save(repoId, record);
     for (const entry of ended) {
-      // Its crewmate already holds this version's one instruction (`EndedClash.rebuilt`).
+      // Its crewmate was told to rebuild on the batch that merged, and that rebuild stands.
       if (entry.how === "merged" && entry.rebuilt) continue;
       this.options.taskNote(
         entry.taskId,
         entry.how === "merged" ? BATCH_WORDS.clashMerged : BATCH_WORDS.clashLeft,
       );
-      if (entry.how === "merged") this.options.clashMerged?.(entry);
+      // A version already told to bring it up to date with the default branch hears that once.
+      if (entry.how === "merged" && !entry.mainTold) this.options.clashMerged?.(entry);
     }
-    // One already instructed keeps waiting for its rebuilt version; `wakeStanding` settled a main tell.
+    // One whose rebuild stands since that batch merged keeps waiting for its rebuilt version.
     const read = ended.filter((entry) => !(entry.how === "merged" && entry.rebuilt));
     if (read.length) this.options.settle(read.map((entry) => entry.taskId));
   }

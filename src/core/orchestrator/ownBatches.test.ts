@@ -9,6 +9,7 @@ import { standingApproval } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { Batches, BatchesOptions } from "../batches/batches";
 import { type CombineInput, LEFT_OUT_WORDS, type MergedBase } from "../batches/combine";
+import { BATCH_WORDS } from "../batches/words";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import type { MergeAuthorization, QueueApprovalRemoval } from "../storage/taskRecordTypes";
 import { TaskService } from "../tasks/taskService";
@@ -1221,8 +1222,6 @@ describe("an approval that ends while its change waits, wired to the task record
     ]);
   });
 
-  // Review finding on pieces A and B together: a left-out change whose rebuild stands when its
-  // approval ends hears one accurate instruction when the batch carrying the change ahead merges.
   it("wakes a left-out change once, with no approval, when its standing rebuild's batch merges with the change ahead", async () => {
     const at = home(clashAhead);
     await rebuiltAfterClash(at);
@@ -1247,6 +1246,13 @@ describe("an approval that ends while its change waits, wired to the task record
       waiting: "main",
       unapproved: true,
     });
+    // The clash's end is still recorded on the task's timeline; only its second wake is dropped.
+    expect(
+      at.tasks
+        .timeline(EXPORT.id)
+        .filter((event) => event.kind === "note")
+        .map((event) => event.text),
+    ).toContain(BATCH_WORDS.clashMerged);
   });
 
   it("leaves a clash that ends at a merge to the kept merge while the approval stands", async () => {

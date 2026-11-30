@@ -900,10 +900,10 @@ export function finishedWithin(finished: readonly FinishedBatch[], now: number):
 
 /**
  * A left-out change's clash with a change ahead that ended; `rebuilt` when
- * its crewmate already holds this version's one instruction: the rebuild on
- * the batch that merged still stands (`rebuildStands`), or `wakeStanding`
- * replaced it with a tell to bring the version up to date with the default
- * branch (`mainTold`), so the clash's end tells it nothing more.
+ * its crewmate was told to rebuild it on the batch that merged, and that
+ * rebuild stands (`rebuildStands`); `mainTold` when this version was already
+ * told to bring it up to date with the default branch (`mainTold`), its one
+ * rebuild instruction, so no second wake asks the same.
  */
 export type EndedClash = {
   taskId: string;
@@ -911,6 +911,7 @@ export type EndedClash = {
   ahead: string;
   how: "merged" | "left";
   rebuilt?: true;
+  mainTold?: true;
 };
 
 /**
@@ -939,9 +940,8 @@ export function clashesEnded(
         head: entry.head,
         ahead,
         how: "merged",
-        ...(rebuildStands(record, entry) || mainTold(record, entry)
-          ? { rebuilt: true as const }
-          : {}),
+        ...(rebuildStands(record, entry) ? { rebuilt: true as const } : {}),
+        ...(mainTold(record, entry) ? { mainTold: true as const } : {}),
       });
       const { ahead: _ahead, ...rest } = entry;
       return [{ ...rest, reason: conflict }];

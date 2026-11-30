@@ -1,4 +1,5 @@
 import type { GithubWriteInput } from "../../../src/core/forge/api";
+import { STANDING_WITHOUT_WRITE } from "../../../src/core/orchestrator/cardYeses";
 import { WRITE_ANSWERED_LEAD } from "../../../src/core/orchestrator/deliveryWakes";
 import { STUB_OPEN_ISSUE } from "../githubStub";
 import type { Scenario } from "../mockProvider";
@@ -66,12 +67,15 @@ export const STANDING_DIRECTION = {
   id: "reporter-replies",
   text: "Post replies that thank reporters and name the release on meterlab's issues",
 } as const;
+/** Offered after the captain's click sent an earlier reply, the one before it (`SEND_ON_CLICK`). */
+export const STAND_REPLY = "Thanks for the details: the cold start fix also covers the sleep case.";
 export const SEND_TO_STAND = {
   // e2e-typed-words: the captain's own words that start the first mate's filing
-  ask: "post the drafted reply on the cold start issue and offer to make such replies standing",
-  title: "Post the reply and offer a standing yes",
-  goal: `Post the drafted reply on https://github.com/octo/meterlab/issues/${STUB_OPEN_ISSUE} and offer to make such replies standing.`,
+  ask: "post the second drafted reply on the cold start issue and offer to make such replies standing",
+  title: "Post the second reply and offer a standing yes",
+  goal: `Post the second drafted reply on https://github.com/octo/meterlab/issues/${STUB_OPEN_ISSUE} and offer to make such replies standing.`,
   standing: true,
+  reply: STAND_REPLY,
 } as const;
 export const NEXT_REPLY = "Thanks for confirming: the cold start fix holds in 1.4.1.";
 export const SEND_ON_STANDING = {
@@ -82,8 +86,14 @@ export const SEND_ON_STANDING = {
   allowance: `d:${STANDING_DIRECTION.id}`,
   reply: NEXT_REPLY,
 } as const;
-/** What the first mate's wake says on a standing yes, before the card's id (`standingText`). */
-const STANDING_WAKE = /asked to make that yes standing[\s\S]*?, from ([^\s]+?)\. /;
+/**
+ * What the first mate's wake says on a standing yes (`standingText`): the
+ * project's id, the card's words and the card, which its direction keeps.
+ */
+const STANDING_WAKE =
+  /asked to make that yes standing for project [^(]+\(([^)]+)\), [^"]*"([^"]+)"[\s\S]*?, from ([^\s]+?)\. /;
+/** The crewmate's first standing card names no kept write, which the app refuses. */
+export const STANDING_WITHOUT_WRITE_REFUSAL = STANDING_WITHOUT_WRITE;
 const SENDS = [
   SEND_ON_DIRECTION,
   SEND_ON_CLICK,
@@ -105,8 +115,9 @@ export const keptWriteFirstmate: Scenario =
     const { user, results } = sinceLastUser(body);
     // The captain's Yes, and make it standing: keep the card's words as
     // meterlab's direction, heard from that card.
-    const card = user.match(STANDING_WAKE)?.[1];
-    if (card) {
+    const wake = user.match(STANDING_WAKE);
+    if (wake) {
+      const [, scope = "", text = "", card = ""] = wake;
       if (results.length) return { text: "Kept as meterlab's direction." };
       return {
         calls: [
@@ -117,8 +128,8 @@ export const keptWriteFirstmate: Scenario =
               value: {
                 op: "add",
                 id: STANDING_DIRECTION.id,
-                scope: "repo-meterlab",
-                text: STANDING_DIRECTION.text,
+                scope,
+                text,
                 from: card,
               },
               evidence: "The captain chose Yes, and make it standing on the reply's card.",
@@ -188,7 +199,24 @@ export const keptWriteCrew: Scenario =
       };
     // A reader's write is already on the app's own approval card, so only another crewmate's asks.
     const ask = "reader" in send ? undefined : results[0]?.match(/Kept as ask (wa[0-9a-f]+)/)?.[1];
-    if (results.length === 1 && ask)
+    // An offer of a standing yes on a card that sends no kept write is refused first.
+    if (results.length === 1 && ask && "standing" in send)
+      return {
+        calls: [
+          {
+            name: "emit_card",
+            args: {
+              id: "reply-standing-alone",
+              title: KEPT_REPLY_CARD_TITLE,
+              body: "<p>You approved the last reply to a reporter.</p>",
+              actions: [{ id: "not-now", label: "Not now" }],
+              standing: { covers: STANDING_DIRECTION.text },
+            },
+          },
+        ],
+      };
+    const asking = "standing" in send ? results.length === 2 : results.length === 1;
+    if (asking && ask)
       return {
         calls: [
           {
@@ -196,7 +224,7 @@ export const keptWriteCrew: Scenario =
             args: {
               id: "reply-ask",
               title: KEPT_REPLY_CARD_TITLE,
-              body: "<p>The cold start fix shipped in 1.4.0, so the issue can hear how it ended.</p><p>The reply thanks the reporter and names the release.</p>",
+              body: `<p>The cold start fix shipped in 1.4.0, so the issue can hear how it ended.</p><p>The reply thanks the reporter and names the release.</p>${"standing" in send ? "<p>You approved the last reply of this kind, so I offer to make such replies standing.</p>" : ""}`,
               actions: [
                 { id: "send", effect: { kind: "request_write", ask } },
                 { id: "not-now", label: "Not now" },

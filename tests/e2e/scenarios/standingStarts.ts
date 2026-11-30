@@ -79,3 +79,81 @@ export const standingRoundReader: Scenario =
       ],
     };
   };
+
+/**
+ * A round of two readers whose plans the rule files for later: each proposes
+ * five plans, so the round's ten offers pass the card's worth by two.
+ */
+export const PAIR_ROUND = {
+  prompt: "Read meterlab's waiting ideas in two halves and propose a plan for each",
+  readers: [
+    {
+      title: "Read meterlab's first half of waiting ideas",
+      goal: `Read the first half of the ideas on https://github.com/octo/meterlab/issues/${STUB_OPEN_ISSUE} and propose a plan for each.`,
+    },
+    {
+      title: "Read meterlab's second half of waiting ideas",
+      goal: `Read the second half of the ideas on https://github.com/octo/meterlab/issues/${STUB_OPEN_ISSUE} and propose a plan for each.`,
+    },
+  ],
+  plansEach: 5,
+} as const;
+
+/** The plan a pair reader proposes `n`-th, from 1. */
+export function pairPlan(reader: number, n: number) {
+  return {
+    title: `Plan idea ${n} of half ${reader + 1} for the meter`,
+    goal: `The meter offers idea ${n} of half ${reader + 1} once it is planned.`,
+    why: `The issue's reporter lists idea ${n} in half ${reader + 1} of their ideas.`,
+    issue: STUB_OPEN_ISSUE,
+    start_as: "plan",
+  } as const;
+}
+
+/** The first mate's scheduled turn files the round's two readers on meterlab. */
+export const pairRoundFirstmate: Scenario =
+  () =>
+  ({ body, isFirstmate, wantsStream }) => {
+    if (!isFirstmate || !wantsStream) return undefined;
+    const { user, results } = sinceLastUser(body);
+    if (!user.includes(PAIR_ROUND.prompt)) return undefined;
+    if (results.length) return { text: "Filed the round's readers." };
+    return {
+      calls: PAIR_ROUND.readers.map((reader) => ({
+        name: "create_task",
+        args: {
+          title: reader.title,
+          goal: reader.goal,
+          user_words: PAIR_ROUND.prompt,
+          repo_id: "repo-meterlab",
+          blocked_by: [],
+          start_policy: "when-ready",
+          side_effect: true,
+          unsafe_data_reader: true,
+          constraints: [{ kind: "read-only" }],
+        },
+      })),
+    };
+  };
+
+/** Each pair reader proposes its five plans, one call at a time, then reports. */
+export const pairRoundReader: Scenario =
+  () =>
+  ({ body, isFirstmate, wantsStream }) => {
+    if (isFirstmate || !wantsStream) return undefined;
+    const reader = PAIR_ROUND.readers.findIndex((one) => body.includes(one.goal));
+    if (reader < 0) return undefined;
+    const { user, results, tail } = sinceLastUser(body);
+    if (calledTool(tail, "report")) return { text: "Done." };
+    if (!user.includes(PAIR_ROUND.readers[reader]?.goal ?? "")) return undefined;
+    if (results.length < PAIR_ROUND.plansEach)
+      return { calls: [{ name: "file_followup", args: pairPlan(reader, results.length + 1) }] };
+    return {
+      calls: [
+        {
+          name: "report",
+          args: { text: results.join("\n---\n"), summary: "Proposed five plans." },
+        },
+      ],
+    };
+  };

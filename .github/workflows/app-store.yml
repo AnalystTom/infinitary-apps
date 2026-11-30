@@ -110,7 +110,11 @@ jobs:
       - name: Check out the commit that approved this version's listing record
         env:
           APP_STORE_VERSION: ${{ inputs.version }}
-        run: git checkout --detach "$(git log -1 --format=%H -- "packaging/app-store/manifests/${APP_STORE_VERSION}.json")"
+        run: |
+          set -euo pipefail
+          record="packaging/app-store/manifests/${APP_STORE_VERSION}.json"
+          test -f "$record" || { echo "::error::No approved listing record at $record on main"; exit 1; }
+          git checkout --detach "$(git log -1 --format=%H -- "$record")"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24

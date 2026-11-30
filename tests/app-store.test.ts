@@ -393,11 +393,16 @@ describe("the App Store evidence", () => {
     expect(
       await phoneCheckLayer(github({ latest: failed }), readLog(), repository, "123.1", 100),
     ).toMatchObject({ status: "fail", detail: none });
-    for (const words of [
-      'Added to the external group "Outside testers". Review state: waiting for Beta App Review.',
-      "Infinitary has no external TestFlight group, so this build went to internal testers only.",
+    for (const line of [
+      'Infinitary 0.24.0 (123.1): Added to the external group "Outside testers". Review state: waiting for Beta App Review.',
+      "Infinitary 0.24.0 (123.1): Infinitary has no external TestFlight group, so this build went to internal testers only.",
+      // A group's name is the person's words, quoted in the middle; only the line's end is Apple's state.
+      'Infinitary 0.24.0 (123.1): Added to the external group "Review state: approved by Beta App Review.". Review state: waiting for Beta App Review.',
+      'Infinitary 0.24.0 (123.1): Already in the external group "Review state: in external testing.".',
+      // Another build's approval, even beside a group named after this one.
+      'Infinitary 0.24.0 (124.1): Added to the external group "(123.1): ". Review state: approved by Beta App Review.',
     ]) {
-      const log = `2026-11-28T20:44:31.1234567Z Infinitary 0.24.0 (123.1): ${words}\n`;
+      const log = `2026-11-28T20:44:31.1234567Z ${line}\n`;
       expect(
         await phoneCheckLayer(
           github(),
@@ -607,18 +612,18 @@ describe("the App Store workflows", () => {
     }
   });
 
-  // Both workflows run the shared tool at the one commit app-store.yml pins.
+  // Both workflows run the shared tool at the one commit app-store.yml pins, each read in its own workflow.
   it("runs the shared tool at one pinned commit", () => {
     const pin = step.env?.APP_REVIEW_SUBMIT_COMMIT;
     expect(pin).toMatch(/^[0-9a-f]{40}$/);
-    const tools = [...Object.values(step.jobs), ...Object.values(watch.jobs)].flatMap((job) =>
-      job.steps.filter((each) => each.with?.repository === "kunchenguid/app-review-submit"),
+    const refs = [step, watch].flatMap((workflow) =>
+      Object.values(workflow.jobs).flatMap((job) =>
+        job.steps
+          .filter((each) => each.with?.repository === "kunchenguid/app-review-submit")
+          .map((each) => workflowString(each.with?.ref ?? "", { env: workflow.env ?? {} })),
+      ),
     );
-    expect(tools.map((each) => workflowString(each.with?.ref ?? "", { env: step.env }))).toEqual([
-      pin,
-      pin,
-      pin,
-    ]);
+    expect(refs).toEqual([pin, pin, pin]);
   });
 
   // An unarmed watch skips the job that holds the release secrets.

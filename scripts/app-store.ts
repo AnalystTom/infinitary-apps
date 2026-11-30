@@ -101,6 +101,15 @@ type Job = { id: number; name: string; status: string; conclusion: string | null
  * read. Outside testers having it is that run's or a later status check's external testing job. The phone check is that run's first attempt: every dealt job
  * passed, and their logs show each sample pass ended with 0, so a deal that left the sample out never passes.
  */
+/** Whether a line of the external testing job's log says outside testers have `build`: the job writes
+ * `Infinitary <version> (<build>): <what it did> Review state: <words>.`, and a group's name sits quoted in the middle, so
+ * only the line's start names the build and only its end is Apple's state. */
+export function externalState(line: string, build: string): boolean {
+  const text = line.replace(/^\S+Z /, "").trimEnd();
+  return text.startsWith("Infinitary ") && text.slice(text.indexOf(" ", 11)).startsWith(` (${build}): `)
+    && EXTERNAL_TESTERS_HAVE_IT.some((words) => text.endsWith(`. Review state: ${words}.`));
+}
+
 export async function phoneCheckLayer(read: GitHubRead, readLog: ReadLog, repository: string, build: string, offset: number): Promise<Layer> {
   const id = "phone-check";
   const fail = (detail: string): Layer => ({ id, status: "fail", detail });
@@ -135,7 +144,7 @@ export async function phoneCheckLayer(read: GitHubRead, readLog: ReadLog, reposi
     for (const run of [release, ...checks]) {
       const job = (await latestJobs(run)).find((each) => legacyJobName(each.name) === "Add the build to external testing" && each.conclusion === "success");
       const log = job && (await readLog(job.id));
-      if (log?.split("\n").some((line) => line.includes(`(${build}): `) && EXTERNAL_TESTERS_HAVE_IT.some((words) => line.includes(`Review state: ${words}.`)))) external = true;
+      if (log?.split("\n").some((line) => externalState(line, build))) external = true;
     }
   } catch (error) { return fail((error as Error).message); }
   if (!external) return fail(`No TestFlight run shows outside testers had build ${build}: Beta App Review never approved it`);

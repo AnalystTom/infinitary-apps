@@ -22,8 +22,8 @@ Six kinds, each with an example and a change that has none:
 | Amounts that add up | The parts of a split bill always sum to the total, to the cent. | Showing the total in bold. |
 | One consistent order or merge | Sorting is the same whatever order the items arrive in, and merging two edits in either order gives one result. | A new column in a sorted table. |
 
-Screens, wording, layout, glue between services, timing of real windows and devices, and speed have no such rule.
-A change to one of them reports no rule in one line.
+Screens, wording, layout, glue between services, timing of real windows and devices, and speed usually have no such rule, but judge the sentence, not where the code sits: a retry in glue between services that must never charge twice is a rule.
+A change with no such rule reports no rule in one line.
 
 ## Write it plainly first
 
@@ -40,13 +40,20 @@ Use the strongest method that reaches the project's real code in its own languag
 2. **A small model** is for orders of events across several actors, retries or a restart, where the hard cases are orders rather than values. Read `models.md`. A model never stands alone: each failing order it finds becomes a test of the real code.
 3. **A proof** only where a maintained prover reads the project's own language and code. Read `proofs.md`. Never prove a copy of the code written in another language: it proves nothing about what ships.
 
-A fixed number, such as a limit or a threshold, is pinned by an example test, never by a property.
+A fixed number, such as a limit or a threshold, is pinned by an example test; a property can still check the rule on both sides of it.
 
 ## The break check
 
 Before you report, break the rule in the real code on purpose - flip a comparison, drop a check, reorder two steps - run your check, see it fail, and restore the code.
+A read-only task breaks it only in a throwaway copy, as "Checking existing code without a change" says.
 A check that does not fail is too weak: widen its inputs or bound until it fails, or cut its claim to what it shows.
 Record each break and the failure it caused in your report.
+
+## Checking existing code without a change
+
+A read-only task, such as a question about whether something can ever happen in existing code, changes nothing in the project.
+Write and run its checks from your task's temporary folder against the project's code as it is, and break the rule only in a throwaway copy there, or say the break check is untested.
+Answer with the rule, the method, what it covered, what it found and what it leaves unchecked, in the same words as a merge card.
 
 ## Tools
 
@@ -61,6 +68,6 @@ Say what it covered in the words that match the method, and no stronger:
 
 - a property test: tried N generated cases, with the seed;
 - a model: checked every state up to a named bound, such as three actors and two restarts;
-- a proof: proved for all inputs, only for a machine-checked proof of the real code.
+- a proof: proved for all inputs, only for a complete machine-checked proof of the real code; a proof run with a bound says checked up to that bound.
 
 Never write proved, verified or guaranteed for a sampled or bounded check.

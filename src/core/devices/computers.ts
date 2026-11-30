@@ -393,6 +393,12 @@ export class Computers {
           ? m.devicesSourceFailedHere({ device: deviceLabel(device) })
           : remoteLoginWords.failedHere(device, this.options.home?.app ?? "").join(" "),
       );
+    // A joined computer that reached this Mac's release while its package route's
+    // question was open is done, even while a restart runs there from another window.
+    const oneTime = !device.remoteLogin && options?.address !== undefined;
+    const caughtUp = () =>
+      oneTime && onHomeRelease(device, this.options.work.version(deviceId), this.options);
+    if (caughtUp()) return this.ranThisVersion(device);
     const doing = this.restarts.has(deviceId) ? "restarted" : "updated";
     if (this.updating.has(deviceId) || this.restarts.has(deviceId))
       throw new Error(`${deviceLabel(device)} is being ${doing} already.`);
@@ -410,10 +416,6 @@ export class Computers {
       // Its crew pauses once the update goes ahead, past every refusal and the password
       // question. A joined computer on this Mac's release, as its return is read, is left
       // alone: its save ends, nothing is installed there.
-      const oneTime = !device.remoteLogin && options?.address !== undefined;
-      const caughtUp = () =>
-        oneTime && onHomeRelease(device, this.options.work.version(deviceId), this.options);
-      if (caughtUp()) return this.ranThisVersion(device);
       const stillNeeded = () => {
         if (caughtUp()) throw new UpdateLetGo(true);
       };

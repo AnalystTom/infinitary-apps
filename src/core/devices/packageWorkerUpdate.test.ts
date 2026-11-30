@@ -352,6 +352,37 @@ describe("a joined Linux computer answering its package route's question", () =>
     expect(at.crew).toEqual([]);
   });
 
+  it("finishes as updated, opening no address form, while a restart runs there from another window", async () => {
+    const installs: string[] = [];
+    const at = await world({
+      fromAnotherMac: true,
+      // The restart's save holds until Restart later lets it go.
+      pauseTasks: (_deviceId, pause) =>
+        new Promise((resolve) => {
+          pause.waiting(["Fix the login"]);
+          pause.signal.addEventListener("abort", () => resolve("withdrawn"));
+        }),
+      updateByAddress: async (deviceId) => {
+        installs.push(deviceId);
+        return at.view() as never;
+      },
+    });
+    const current = at.start({ appVersion: HOME_APP, system: LINUX });
+    await expect.poll(() => current.state().contact).toBe("in-reach");
+    const restarting = at.computers.restart(at.deviceId);
+    await expect.poll(() => at.view()?.restarting).toBe(true);
+
+    expect(await at.computers.update(at.deviceId, { address: ADDRESS })).toMatchObject({
+      id: at.deviceId,
+    });
+    expect(installs).toEqual([]);
+    expect(at.feed().at(-1)).toBe(
+      remoteLoginWords.updated(at.view() ?? { name: "Mac mini" }, "running"),
+    );
+    expect(at.computers.updateLater(at.deviceId)).toBe(true);
+    expect(await restarting).toEqual({ letGo: true });
+  });
+
   it("finishes as updated, opening no address form, when its install fails after it already runs this Mac's version", async () => {
     const lines = ["The install there failed.", "Try again later."] as const;
     const reached = deferred<void>();

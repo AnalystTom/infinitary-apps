@@ -9,9 +9,15 @@ import { seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
 import { launchApp, SHORT_TICK } from "./launch";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
-import { isTaskRequest, providerMessages } from "./providerRequest";
+import { providerMessages } from "./providerRequest";
 import { readSavedData } from "./savedData";
-import { ownBatch, ownBatchPrompt, ownBatchTask, ownBatchTitle } from "./scenarios/ownBatch";
+import {
+  ownBatch,
+  ownBatchGoal,
+  ownBatchPrompt,
+  ownBatchTask,
+  ownBatchTitle,
+} from "./scenarios/ownBatch";
 import { ownBatchStop, ownBatchStopPrompt } from "./scenarios/ownBatchStop";
 import { completionAction, showCard } from "./stack";
 import { pressKey } from "./windowKeys";
@@ -141,7 +147,10 @@ test("a stop that ends a batched change's approval tells its crewmate and the fi
         .filter(of)
         .flatMap((body) => providerMessages(body))
         .some((message) => message.text.includes(words));
-    const crewmate = (body: string) => isTaskRequest(body, ownBatchTask("meterlab", "dates"));
+    // The crewmate's requests open with its brief, which names the task's goal on its own line.
+    const goal = `Goal: ${ownBatchGoal("dates")}`;
+    const crewmate = (body: string) =>
+      providerMessages(body)[0]?.text.split("\n").includes(goal) ?? false;
     const firstmate = (body: string) => !crewmate(body);
     await expect.poll(() => heard(crewmateWords, crewmate), { timeout: 60_000 }).toBe(true);
     await expect.poll(() => heard(firstmateWords, firstmate), { timeout: 60_000 }).toBe(true);

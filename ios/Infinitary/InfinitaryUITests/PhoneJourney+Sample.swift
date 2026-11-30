@@ -77,6 +77,15 @@ extension PhoneJourney {
         tapOnPhone(general)
         XCTAssertTrue(app.links["privacy-policy"].waitForPresence(timeout: 10), app.debugDescription)
         picture("sample-settings-general")
+        // The approved plan: every control works from the keyboard. With no update offered, Return on General opens the
+        // privacy policy in the browser, with nothing focused first.
+        if pad {
+            app.typeKey("\n", modifierFlags: [])
+            let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Return on General opens the privacy policy")
+            app.activate()
+            XCTAssertTrue(app.links["privacy-policy"].waitForPresence(timeout: 10), app.debugDescription)
+        }
         tapOnPhone(app.buttons["phone-settings-back"])
         let devices = app.buttons["phone-settings-devices"]
         XCTAssertTrue(devices.waitForPresence(timeout: 10), app.debugDescription); tapOnPhone(devices)

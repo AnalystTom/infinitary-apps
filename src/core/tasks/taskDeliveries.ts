@@ -36,7 +36,6 @@ import { type FirstReleaseReport, firstReleaseReportSchema } from "@shared/taskR
 import { shortTaskTitle } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
 import {
-  declinesAfter,
   type IntegrationAllowance,
   NEVER_SENT_AGAIN,
   refuseWaiting,
@@ -44,6 +43,7 @@ import {
   type WriteAsk,
   type WriteAskOutcome,
   withWriteAsk,
+  withWriteAskOutcome,
 } from "@shared/writeAsk";
 import { renderFollowupBrief } from "../orchestrator/intentBrief";
 import {
@@ -833,21 +833,15 @@ export class TaskDeliveries {
     return refused;
   }
 
-  /** What came of a taken write: the host's answer, unknown or nothing sent, and a turn-down (`declinesAfter`). */
+  /** What came of a taken write: the host's answer, unknown or nothing sent, and a turn-down (`withWriteAskOutcome`). */
   recordWriteAskOutcome(id: string, askId: string, outcome: WriteAskOutcome): void {
     const at = this.writer.now();
     const run = this.writer.write(() => {
       const record = this.writer.store.get(id);
       const asks = record?.delivery?.writeAsks;
       if (!record || !asks?.some((kept) => kept.id === askId)) return;
-      const declines = declinesAfter(record.delivery, asks, askId, outcome, at);
-      this.writer.patch(id, {
-        delivery: this.writer.mergeDelivery(record, {
-          writeAsks: asks.map((kept) => (kept.id === askId ? { ...kept, outcome } : kept)),
-          ...(declines ? { integrationDeclines: declines } : {}),
-        }),
-        updatedAt: at,
-      });
+      const kept = withWriteAskOutcome(record.delivery, asks, askId, outcome, at);
+      this.writer.patch(id, { delivery: this.writer.mergeDelivery(record, kept), updatedAt: at });
     });
     run();
   }

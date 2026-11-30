@@ -1,4 +1,4 @@
-import type { ForgeWriteAsk, WriteAsk } from "@shared/writeAsk";
+import { type ForgeWriteAsk, WRITE_ASK_CAP, type WriteAsk } from "@shared/writeAsk";
 import { describe, expect, it } from "vitest";
 import { rowWrites } from "../../../tests/helpers/rowWrites";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
@@ -273,7 +273,7 @@ describe("a task's kept turn-downs of integration asks (INF-7339 piece 6)", () =
 
   it("keeps a turned-down crewmate ask past the cap, ignores other refusals, and drops it at close", () => {
     const { tasks } = setup();
-    tasks.delivery.keepWriteAsk("t1", ask("not-now", 1));
+    tasks.delivery.keepWriteAsk("t1", ask("not-now", 1, { sentAt: 1 }));
     tasks.delivery.keepWriteAsk("t1", ask("off", 2, { action: "read" }));
     tasks.delivery.keepWriteAsk("t1", ask("firstmate", 3, { action: "comment", by: "firstmate" }));
     tasks.delivery.recordWriteAskOutcome("t1", "not-now", {
@@ -291,7 +291,7 @@ describe("a task's kept turn-downs of integration asks (INF-7339 piece 6)", () =
       declined: true,
     });
     for (let at = 10; at < 10 + WRITE_ASK_CAP; at += 1) {
-      tasks.delivery.keepWriteAsk("t1", ask(`later-${at}`, at));
+      tasks.delivery.keepWriteAsk("t1", ask(`later-${at}`, at, { sentAt: at }));
       tasks.delivery.recordWriteAskOutcome("t1", `later-${at}`, { kind: "ran" });
     }
     expect((tasks.get("t1")?.delivery?.writeAsks ?? []).map((one) => one.id)).not.toContain(

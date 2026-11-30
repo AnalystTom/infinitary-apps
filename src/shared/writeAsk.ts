@@ -320,28 +320,30 @@ export type IntegrationAllowance = {
 export type IntegrationDecline = { connection: string; action: string; at: number };
 
 /**
- * A task's turn-downs once this outcome is kept, or undefined when it is not
- * one: only a crewmate's integration ask the captain declined counts, so the
- * turn-down outlasts the ask leaving the capped list (`WRITE_ASK_CAP`).
+ * A task's write asks and turn-downs once this outcome is kept on its ask:
+ * only a crewmate's integration ask the captain declined adds a turn-down,
+ * so the turn-down outlasts the ask leaving the capped list (`WRITE_ASK_CAP`).
  */
-export function declinesAfter(
+export function withWriteAskOutcome(
   delivery: { integrationDeclines?: readonly IntegrationDecline[] } | null | undefined,
   asks: readonly WriteAsk[],
   askId: string,
   outcome: WriteAskOutcome,
   at: number,
-): IntegrationDecline[] | undefined {
+): { writeAsks: WriteAsk[]; integrationDeclines?: IntegrationDecline[] } {
+  const writeAsks = asks.map((kept) => (kept.id === askId ? { ...kept, outcome } : kept));
   const ask = asks.find((one) => one.id === askId);
-  if (outcome.kind !== "refused" || outcome.declined !== true) return undefined;
+  if (outcome.kind !== "refused" || outcome.declined !== true) return { writeAsks };
   if (ask?.kind !== "integration" || ask.by !== undefined || ask.connection === undefined)
-    return undefined;
+    return { writeAsks };
   const { connection, action } = ask;
-  return [
+  const integrationDeclines = [
     ...(delivery?.integrationDeclines ?? []).filter(
       (one) => one.connection !== connection || one.action !== action,
     ),
     { connection, action, at },
   ];
+  return { writeAsks, integrationDeclines };
 }
 
 /**

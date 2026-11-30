@@ -235,6 +235,7 @@ describe("rows asked ahead on the task's cards (INF-7339 piece 3)", () => {
     expect(saved.find((ask) => ask.id === onCard[7]?.id)?.outcome).toEqual({
       kind: "refused",
       why: NOT_ALLOWED_WHY,
+      declined: true,
     });
     const next = h.supervisor.cards.get(`integration-ask-${waiting[0]?.id}`);
     expect(rowsOn(next?.body ?? "")).toHaveLength(2);

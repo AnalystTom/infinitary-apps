@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { runInNewContext } from "node:vm";
+import { Worker } from "node:worker_threads";
 import { TAG_LOOK_MINUTES } from "@shared/tagExpression";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskGraph } from "../tasks/taskGraph";
@@ -20,21 +20,40 @@ export type TagHolding = { repoId: string; project: string; tag: string };
 
 /**
  * How long one expression may take over a project's tag names. An expression
- * is the person's or an agent's, and a slow one would otherwise hold the
- * host's event loop; past this the look fails and is tried at the next one.
+ * is the person's or an agent's and runs on a thread of its own, so a slow
+ * one never holds the host; past this the thread is stopped and the look
+ * fails, to be tried at the next one.
  */
 const MATCH_MS = 1000;
 
-/** The names of `tags` that `expression` matches, run with a time limit. */
-function matching(tags: readonly ProjectTag[], expression: string): Set<string> {
+// i18n-exempt: code the matching thread runs
+const MATCHER = `const { parentPort, workerData } = require("node:worker_threads");
+const pattern = new RegExp(workerData.expression);
+parentPort.postMessage(workerData.names.filter((name) => pattern.test(name)));`;
+
+/** The names of `tags` that `expression` matches, on a thread of its own with a time limit. */
+function matching(tags: readonly ProjectTag[], expression: string): Promise<Set<string>> {
   const names = tags.map((tag) => tag.name);
-  const matched: unknown = runInNewContext(
-    // i18n-exempt: code run in the time-limited context
-    "names.filter((name) => new RegExp(expression).test(name))",
-    { names, expression },
-    { timeout: MATCH_MS },
-  );
-  return new Set(Array.isArray(matched) ? matched.map(String) : []);
+  if (!expression || names.length === 0) return Promise.resolve(new Set(names));
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(MATCHER, { eval: true, workerData: { names, expression } });
+    const done = () => {
+      clearTimeout(timer);
+      void worker.terminate();
+    };
+    const timer = setTimeout(() => {
+      done();
+      reject(new Error(`The tag expression "${expression}" timed out after ${MATCH_MS} ms.`));
+    }, MATCH_MS);
+    worker.once("message", (matched: unknown) => {
+      done();
+      resolve(new Set(Array.isArray(matched) ? matched.map(String) : []));
+    });
+    worker.once("error", (caught) => {
+      done();
+      reject(caught);
+    });
+  });
 }
 
 /** What the tag waits reach of the supervisor beyond its options. */
@@ -122,16 +141,22 @@ export class TagWaits {
     expression: string,
   ): Promise<string | undefined> {
     const listed = await this.listing(folder);
-    const names = matching(listed, expression);
+    const names = await matching(listed, expression);
     const tags = listed.filter((tag) => names.has(tag.name));
     if (tags.length === 0) return undefined;
     const all = [...commits, ...tags.map((tag) => tag.commit)];
     let times = await heldCommitTimes(folder, all);
-    const unfetched = tags.filter((tag) => !times.has(tag.commit)).map((tag) => tag.name);
+    const unfetched = tags.filter((tag) => !times.has(tag.commit));
     if (unfetched.length) {
-      await this.options.workspace.oneFetchAtATime(folder, () =>
-        fetchTagCommits(folder, unfetched),
-      );
+      // Read again inside the folder's fetch turn: a wait read at the same time may have fetched them.
+      await this.options.workspace.oneFetchAtATime(folder, async () => {
+        const held = await heldCommitTimes(
+          folder,
+          unfetched.map((tag) => tag.commit),
+        );
+        const missing = unfetched.filter((tag) => !held.has(tag.commit)).map((tag) => tag.name);
+        if (missing.length) await fetchTagCommits(folder, missing);
+      });
       times = await heldCommitTimes(folder, all);
     }
     // A merge commit the folder still lacks is in no tag it holds.

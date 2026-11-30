@@ -862,11 +862,11 @@ The folder's own fetches skip tags, so the host fetches the commits of matching 
 Its reads ask no partial clone's remote for a missing object.
 It keeps no memory of tags it has seen: every look works the answer out again, so a tag that came while the app was closed is found at the first look.
 The waits read at the same time, those of one look and the rules one tick looks at, share one listing of each project's tags, dropped once read so the next look lists them again.
-An expression runs over the tag names with a one-second limit, so a slow one fails that look rather than holding the app.
+An expression runs over the tag names on a thread of its own with a one-second limit, so a slow one fails that look and never holds the app; a fetch first reads again, inside the folder's fetch turn, which commits a wait read at the same time already fetched.
 A rule looks every five minutes (`TAG_LOOK_MINUTES`), and the host looks at the open tag-moment tasks whose waits all finished on the same cadence; only those rules' and tasks' projects are read.
 Each look of the tag-moment tasks replaces the graph's last answer (`TaskGraph.holdTagged`), which lives only in memory, so after a restart such a task waits for the first look.
 Each answer is bound to the expression and the exact merges the look read (`TaskGraph.tagInputs`), so a task whose expression or waits changed meanwhile keeps waiting for the next look.
-A tag-moment task with nothing merged never qualifies, and the captain's Start and the first mate's `start_now` are refused on the same condition the automatic start reads (`TaskGraph.tagStartable`).
+A tag-moment task with nothing merged never qualifies, the captain's Start and the first mate's `start_now` are refused on the same condition the automatic start reads (`TaskGraph.tagStartable`), and every start checks it again as the record stands just before it is dispatched (`Starts.dispatchOnce`), whichever path brought it there.
 
 ## A task waiting to start
 

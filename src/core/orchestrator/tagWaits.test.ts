@@ -17,10 +17,11 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { ScheduleStore } from "../storage/scheduleStore";
 import { queueWaitOf } from "../tasks/queueWait";
 import { seedTask } from "../tasks/seedTask";
+import { fetchTagCommits } from "../workspace/projectTags";
 import { seedProject } from "../workspace/seedProject";
 import { WorkspaceService } from "../workspace/workspaceService";
 import { Scheduler } from "./scheduler";
-import { TAG_LOOK_MS, TagWaits } from "./tagWaits";
+import { TagWaits } from "./tagWaits";
 import { TASK_EVENTS_ID, TASK_TAGGED_EVENT, withTaskEvents } from "./taskEvents";
 import { Ticker } from "./ticker";
 
@@ -29,6 +30,12 @@ import { Ticker } from "./ticker";
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+// Each fetch of tag commits is counted, and still made.
+vi.mock("../workspace/projectTags", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../workspace/projectTags")>();
+  return { ...real, fetchTagCommits: vi.fn(real.fetchTagCommits) };
+});
 
 const IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@localhost"];
 const git = (dir: string, ...args: string[]) =>
@@ -283,9 +290,17 @@ describe("a tag wait (INF-7716 Part 1)", () => {
     h.tag(`${"a".repeat(40)}!`);
     const fix = h.tasks.get("fix");
     if (!fix) throw new Error("the task is gone");
+    // A timer due well inside the limit runs while the expression is still matching.
+    const started = performance.now();
+    let ticked: number | undefined;
+    setTimeout(() => {
+      ticked = performance.now() - started;
+    }, 100);
     await expect(h.supervisor.inPlaceWork.tagWaits.holding([fix], "^(a+)+$")).rejects.toThrow(
       /timed out/,
     );
+    expect(ticked).toBeDefined();
+    expect(ticked).toBeLessThan(900);
   });
 
   // Plan: "A part closed with nothing merged adds nothing"; a wait with nothing merged never fires.
@@ -356,10 +371,11 @@ describe("a tag-moment side-effect task (INF-7716 Part 1)", () => {
     expect(status()).toBe("open");
 
     h.tag("v0.8.15-alpha.1");
-    // The watcher looks on the host's tick, every five minutes; its look runs the ready sweep.
+    // The supervisor's own watchdog registrations on a manual clock: the tag
+    // watcher looks every five minutes, and its look runs the ready sweep.
     let clock = Date.now();
     const ticker = new Ticker({ now: () => clock, timers: { repeat: () => 0, cancel: () => {} } });
-    ticker.register("tag-waits", TAG_LOOK_MS, () => h.supervisor.inPlaceWork.tagWaits.look());
+    h.supervisor.watch.startWatchdog(ticker);
     for (let minute = 0; minute < 4; minute++) {
       clock += 60_000;
       ticker.tick();
@@ -412,9 +428,40 @@ describe("a tag-moment task's match (INF-7716 Part 1)", () => {
       "its moment is a tag",
     );
 
+    // A start that reaches dispatch by another path, such as a timed start or a sign-in retry,
+    // still checks the tag as the record stands then.
+    await h.supervisor.starts.dispatchQueuedTask("tell-nothing");
+    expect(h.tasks.get("tell-nothing")?.status).toBe("open");
+
     h.tasks.updateFields("tell-item", { momentTag: "^phone-v" }, "firstmate");
     expect(startable("tell-item")).toBe(false);
+    await h.supervisor.starts.dispatchQueuedTask("tell-item");
+    expect(h.tasks.get("tell-item")?.status).toBe("open");
     await h.supervisor.inPlaceWork.tagWaits.look();
     expect(startable("tell-item")).toBe(false);
+  });
+});
+
+describe("tag waits read together (INF-7716 Part 1)", () => {
+  // Review of the plan's Part 1: waits read in one look share the listing and fetch a tag once.
+  it("fetches a new tag's commit once for every wait one look reads", async () => {
+    const h = shop();
+    h.merge("fix", "Fix the negative reading");
+    for (const id of ["tell-item", "tell-chat"])
+      seedTask(h.tasks, {
+        id,
+        title: "Tell how the fix ended",
+        status: "queued",
+        startPolicy: "on-request",
+        repoId: "shop",
+        blockedBy: ["fix"],
+        shape: { kind: "unclear", side_effect: true, side_effect_moment: "tag" },
+      });
+    h.tag("v0.8.15-alpha.1");
+    vi.mocked(fetchTagCommits).mockClear();
+    await h.supervisor.inPlaceWork.tagWaits.look();
+    expect(vi.mocked(fetchTagCommits)).toHaveBeenCalledTimes(1);
+    const record = h.tasks.get("tell-chat");
+    expect(record && h.tasks.graph.tagStartable(record)).toBe(true);
   });
 });

@@ -1342,6 +1342,11 @@ export class CrewStarts {
       if (this.core.updates.updatingHere()) return;
       // It runs on a computer that is out of reach: it waits, and never starts here instead.
       if (this.core.placement.placeForStart(taskId)) return;
+      // Tag-moment work starts only once a matching tag holds its merged work,
+      // whichever path brought it here and whatever changed while it routed;
+      // the tag watcher's look starts it again once one does.
+      const standing = this.core.options.tasks.get(taskId);
+      if (!standing || !this.core.options.tasks.graph.tagStartable(standing)) return;
       if (
         !this.core.options.tasks.starts.claimForDispatch(
           taskId,

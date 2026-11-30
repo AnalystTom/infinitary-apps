@@ -367,6 +367,7 @@ export class CrewTurns {
     task.lastTurnContextOverflow = undefined;
     task.lastTurnRefused = undefined;
     task.lastEventAt = this.core.now();
+    task.clientLetGo = undefined;
     task.turnStartedAt = this.core.now();
     task.quietLevel = 0;
     task.wallClockEscalated = false;

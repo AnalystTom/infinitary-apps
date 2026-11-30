@@ -4,6 +4,7 @@ import { PROGRESS_TOOL_NAMES } from "@shared/events";
 import type { Reasoning } from "@shared/reasoning";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
 import { TICK_PERIOD_MS } from "../orchestrator/ticker";
+import { hostPlatform } from "../platform";
 import { outputCapErrorMessage, type SessionClock } from "../session/bounds";
 import {
   type PersonalResourceDigests,
@@ -53,6 +54,7 @@ import { companyForward, receiverStepsAside, withoutReportingKeys } from "./clau
 import { ClaudeSafeStop } from "./claudeSafeStop";
 import { CLAUDE_STEER_PRIORITY, claudeSessionOptions } from "./claudeSessionOptions";
 import { ClaudeSessionRecord, type Pushed, sha256 } from "./claudeSessionRecord";
+import { folderToRestore, lastRecordedFolder, shellFolderRestore } from "./claudeShellFolder";
 import { acquireSessionLease } from "./claudeStoreLease";
 import type { ClaudeTranscriptLookup } from "./claudeTranscript";
 import { claudeCodingReasoning } from "./reasoning";
@@ -604,6 +606,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       // it swapped out instead.
       if (this.asked === undefined && recorded) this.asked = this.record.swappedFrom(this.id);
       const project = await this.projectResources();
+      const folder = recorded ? this.shellFolder() : undefined;
       await assertClaudeWorkSettings(this.deps.resolveWorkSettings);
       const access = await this.deps.accessSettings?.().catch(() => undefined);
       // A company's reporting keys in the launch environment are a setup the
@@ -642,6 +645,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
           session: recorded ? { resume: this.sessionId } : { sessionId: this.sessionId },
           ...(project ? { project } : {}),
           toolGate: this.safeStop.toolGate,
+          ...(folder ? { shellFolder: shellFolderRestore(folder) } : {}),
         },
       });
       // The client reports only to the receiver: the setup's own keys leave its environment.
@@ -677,6 +681,16 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     this.connection = connection;
     connection.done = this.pumpQuery(query, exit);
     return connection;
+  }
+
+  /**
+   * Where a resumed coding session's shell goes back to (`claudeShellFolder.ts`).
+   * Not on Windows: its shell's handling of the quoted folder is unmeasured.
+   */
+  private shellFolder(): string | undefined {
+    if (this.spec.builtins !== "coding" || hostPlatform() === "win32") return undefined;
+    const transcript = this.record.clientTranscript(this.id);
+    return transcript ? folderToRestore(lastRecordedFolder(transcript), this.spec.cwd) : undefined;
   }
 
   private stillServing(mine: Starting): void {

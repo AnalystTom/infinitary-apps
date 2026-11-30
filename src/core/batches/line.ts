@@ -804,9 +804,10 @@ export function merged(
         (member) => member.taskId === carried.taskId && member.head === carried.head,
       ),
     );
-  // A practice tell stands once its changes merged, with this batch or an earlier one.
+  // A practice tell stands once its changes merged, with this batch or an earlier one. One to
+  // bring the change up to date with the default branch carries no change, so no merge ends it.
   const practiceMerged = (told: BatchRebuild) =>
-    told.practice === true && practiceStands(record, told.members, []);
+    told.practice === true && told.members.length > 0 && practiceStands(record, told.members, []);
   const rebuilds = record.rebuilds?.map((told) =>
     (told.branch === open.branch && carriedAll(told)) || practiceMerged(told)
       ? { ...told, merged: true as const }
@@ -1038,7 +1039,8 @@ export function practiceCovers(
 ): boolean {
   const told = record.rebuilds?.find((entry) => entry.taskId === change.taskId);
   if (!told?.practice || told.head !== change.head || !record.open) return false;
-  return practiceStands(record, told.members, []);
+  // A tell to bring it up to date with the default branch carries no change the batch could.
+  return told.members.length > 0 && practiceStands(record, told.members, []);
 }
 
 /**
@@ -1168,6 +1170,30 @@ export function builtOnBatch(
     (record.open?.head === on ? carriedBy(record.open) : undefined);
   const others = members?.filter((entry) => entry.taskId !== taskId);
   return others?.length ? { head: on, members: others } : undefined;
+}
+
+/**
+ * Whether `taskId`'s crewmate was told to rebuild on a batch version that
+ * carries `carried` at its version, or its version waiting in line or in
+ * the open batch is marked as rebuilt on one (`onBatch`): the part under it
+ * then reaches it through that batch, never by replaying onto that part's
+ * own version (docs/task-graph.md, "Following the part under it").
+ */
+export function rebuiltOnCarrier(
+  record: BatchRecord,
+  taskId: string,
+  carried: { taskId: string; head: string },
+): boolean {
+  const told = record.rebuilds?.find((entry) => entry.taskId === taskId);
+  const marked = [...record.line, ...(record.open?.members ?? [])]
+    .filter((entry) => entry.taskId === taskId && entry.onBatch)
+    .map((entry) => entry.onBatch?.members ?? []);
+  return [
+    ...(told ? [told.members, ...(told.earlier ?? []).map((entry) => entry.members)] : []),
+    ...marked,
+  ].some((members) =>
+    members.some((member) => member.taskId === carried.taskId && member.head === carried.head),
+  );
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   deleteRef,
   fetchDefault,
   LEFT_OUT_WORDS,
+  mergedBaseIn,
   PRACTICE_REF_PREFIX,
   pushRef,
   readable,
@@ -128,10 +129,14 @@ export class BatchPractice {
       clashing.push(change);
       const current = this.host.record(repo.id);
       if (rebuildTold(current, change) || rebuildStands(current, change)) continue;
+      // Tried as the combine carries it: a part whose base merged, as its own difference from it.
+      const from = change.after
+        ? await mergedBaseIn(repo.path, change.head, merged?.(change.after))
+        : undefined;
       // A change that no longer combines with the default branch alone, with no batch to build
       // on, is brought up to date with it: no version carrying the changes ahead is needed.
       const mainClash =
-        !open && !change.onBatch && (await versionsClash(repo.path, main, change.head));
+        !open && !change.onBatch && (await versionsClash(repo.path, main, change.head, from));
       const ahead = mainClash
         ? []
         : result.members.filter((member) =>
@@ -147,7 +152,7 @@ export class BatchPractice {
       // rebuild, so its crewmate rebuilds once, on a version that carries both.
       let waits = false;
       for (const before of mainClash ? [] : earlier)
-        if (await versionsClash(repo.path, before.head, change.head)) {
+        if (await versionsClash(repo.path, before.head, change.head, from)) {
           waits = true;
           break;
         }
@@ -171,7 +176,7 @@ export class BatchPractice {
           const inVersion = change.onBatch?.members.some(
             (built) => built.taskId === member.taskId && built.head === member.head,
           );
-          if (!inVersion && (await versionsClash(repo.path, member.head, change.head))) {
+          if (!inVersion && (await versionsClash(repo.path, member.head, change.head, from))) {
             reason = LEFT_OUT_WORDS.aheadInLine(member.title);
             break;
           }

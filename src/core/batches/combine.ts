@@ -89,14 +89,15 @@ export type CombineInput = {
    */
   unmergedBase?: (change: BatchChange) => readonly string[] | undefined;
   /**
-   * The versions of the task a change was built on, once that task merged,
-   * other than the one that merged: the one the change was built on and the
-   * versions that task pushed. A branch that holds none of them nor the
-   * merged one was brought up to date with the default branch, which already
-   * holds that work, and goes as a change of its own. Absent, such a branch
-   * is left out as built on an earlier version.
+   * For a change built on a task that merged: `versions`, that task's
+   * versions other than the one that merged (the one the change was built on
+   * and each it pushed), and `landed`, the default branch's commit that
+   * landed its work, where the merge's receipt names it. A branch that holds
+   * none of `versions` nor the merged one, and holds `landed`, was brought up
+   * to date with the default branch and goes as a change of its own. Absent,
+   * such a branch is left out as built on an earlier version.
    */
-  mergedBase?: (change: BatchChange) => readonly string[] | undefined;
+  mergedBase?: (change: BatchChange) => MergedBase | undefined;
   /**
    * The project's batch versions that held, newest first (`BatchRecord.held`). A
    * declared fix built on one of them combines as its own difference from
@@ -355,7 +356,7 @@ export async function combine(input: CombineInput): Promise<Combined> {
       continue;
     }
     if (tree === null) {
-      const clash = await clashAhead(input.repoDir, base, members, change.head);
+      const clash = await clashAhead(input.repoDir, base, members, change.head, from);
       leftOut.push(
         clash
           ? {
@@ -415,6 +416,8 @@ export async function clashesWithBatch(input: {
   branch: string;
   head: string;
   batch: string;
+  /** The merged version of the task a change was built on: its own difference from it is tried. */
+  merged?: string;
   remote?: string;
   timeoutMs?: number;
 }): Promise<boolean | undefined> {
@@ -434,15 +437,17 @@ export async function clashesWithBatch(input: {
     .catch(unread);
   if (fetched !== input.head || !(await sharesHistory(input.repoDir, input.batch, input.head)))
     return undefined;
-  return (await mergedTree(input.repoDir, input.batch, input.head)) === null;
+  const from = await mergedBaseIn(input.repoDir, input.head, input.merged);
+  return ownClash(input.repoDir, input.batch, input.head, from);
 }
 
 /**
  * Whether two versions this clone holds no longer combine with each other,
- * read with `merge-tree` from their own merge base.
+ * read with `merge-tree` from their own merge base, or `theirs` as its own
+ * difference from `from` (`ownClash`).
  */
-export async function versionsClash(repoDir: string, ours: string, theirs: string) {
-  return (await mergedTree(repoDir, ours, theirs)) === null;
+export async function versionsClash(repoDir: string, ours: string, theirs: string, from?: string) {
+  return ownClash(repoDir, ours, theirs, from);
 }
 
 /** The default branch's version where the project lives, fetched into `ref`. */
@@ -524,13 +529,16 @@ async function sharesHistory(repoDir: string, first: string, second: string): Pr
   }
 }
 
+/** What `CombineInput.mergedBase` knows of the task a change was built on, once it merged. */
+export type MergedBase = { versions: readonly string[]; landed?: string };
+
 /**
  * How a change built on another task's approved version stands against
  * `builtOn`, the version of that task carried ahead of it or merged: `own`,
  * its branch holds it, so its own difference from it goes; `whole`, that task
- * merged (`merged`) and the branch holds none of its other versions
- * (`CombineInput.mergedBase`), so it was brought up to date with the default
- * branch and goes whole; `behind`, built on an earlier version.
+ * merged (`merged`), the branch holds none of its other versions and holds
+ * the commit that landed it (`CombineInput.mergedBase`), so it was brought up
+ * to date with the default branch and goes whole; `behind`, built on an earlier version.
  */
 async function baseOf(
   input: CombineInput,
@@ -539,10 +547,13 @@ async function baseOf(
   merged: boolean,
 ): Promise<"own" | "whole" | "behind"> {
   if (await contains(input.repoDir, change.head, builtOn)) return "own";
-  const others = merged ? input.mergedBase?.(change) : undefined;
-  if (!others) return "behind";
-  for (const version of others)
+  const known = merged ? input.mergedBase?.(change) : undefined;
+  if (!known) return "behind";
+  for (const version of known.versions)
     if (await contains(input.repoDir, change.head, version)) return "behind";
+  // Holding no version of that task proves nothing alone: a branch brought up to date holds the
+  // commit that landed its work. A merge whose receipt names none is judged by its versions.
+  if (known.landed && !(await contains(input.repoDir, change.head, known.landed))) return "behind";
   return "whole";
 }
 
@@ -640,11 +651,36 @@ async function clashAhead(
   base: string,
   members: readonly BatchMember[],
   theirs: string,
+  /** The version its own difference is carried from, as the combine carried it. */
+  from?: string,
 ): Promise<BatchMember | undefined> {
-  if (members.length === 0 || (await mergedTree(repoDir, base, theirs)) === null) return undefined;
+  if (members.length === 0 || (await ownClash(repoDir, base, theirs, from))) return undefined;
   for (const member of members)
-    if ((await mergedTree(repoDir, member.commit, theirs)) === null) return member;
+    if (await ownClash(repoDir, member.commit, theirs, from)) return member;
   return undefined;
+}
+
+/**
+ * Whether `theirs` no longer combines with `ours`: as its own difference from
+ * `from` when given, as the combine carries a change built on another task's
+ * merged version, so that task's rewritten commits are not read as a clash.
+ */
+async function ownClash(repoDir: string, ours: string, theirs: string, from?: string) {
+  const onto = from ? await rebased(repoDir, ours, from) : ours;
+  return (await mergedTree(repoDir, onto, theirs)) === null;
+}
+
+/**
+ * The version a change built on another task's merged version `merged` is
+ * carried from when its branch holds it (`baseOf`'s `own`); undefined when
+ * the branch holds it not, and the change is judged whole.
+ */
+export async function mergedBaseIn(
+  repoDir: string,
+  head: string,
+  merged: string | undefined,
+): Promise<string | undefined> {
+  return merged && (await contains(repoDir, head, merged)) ? merged : undefined;
 }
 
 async function mergedTree(repoDir: string, ours: string, theirs: string): Promise<string | null> {

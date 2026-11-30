@@ -24,7 +24,7 @@ import { BATCH_WORDS } from "./words";
 export type RebuildOwner = {
   options: Pick<
     BatchesOptions,
-    "builtOnVersion" | "clashes" | "now" | "rebuild" | "settle" | "taskNote"
+    "builtOnVersion" | "clashes" | "merged" | "now" | "rebuild" | "settle" | "taskNote"
   >;
   record: (repoId: string) => BatchRecord;
   save: (repoId: string, record: BatchRecord) => BatchRecord;
@@ -131,9 +131,11 @@ export class BatchRebuilds {
           this.tellRebuild(repo.id, change, LEFT_OUT_WORDS.batchChanged(change.onBatch.head));
         continue;
       }
-      // A fix, a part built on another's version and a stacked change each have their own
-      // place; the combine judges them.
-      if (change.fix || change.after || change.base) continue;
+      // A fix, a stacked change and a part built on another's version that has not merged each
+      // have their own place; the combine judges them. Once that part merged, the part's own
+      // difference from it is tried, as the combine carries it (INF-6854).
+      const merged = change.after ? this.mergedBase(record, change.after) : undefined;
+      if (change.fix || stacked(change) || (change.after && !merged)) continue;
       const key = `${change.taskId}:${change.head}:${open.head}`;
       if (tried.has(key) || rebuildTold(record, change) || rebuildStands(record, change)) continue;
       const clashes = await (this.host.options.clashes ?? clashesWithBatch)({
@@ -142,6 +144,7 @@ export class BatchRebuilds {
         branch: change.branch,
         head: change.head,
         batch: open.head,
+        ...(merged ? { merged } : {}),
       });
       // One that cannot be read at this version, as a moved branch, is tried again only once
       // the batch's version or the change's version moves.
@@ -149,6 +152,12 @@ export class BatchRebuilds {
       if (!clashes || !this.host.stillAt(repo)) continue;
       this.tellRebuild(repo.id, change, LEFT_OUT_WORDS.clashesBatch);
     }
+  }
+
+  /** The version of `taskId` that merged, while no open batch carries it. */
+  private mergedBase(record: BatchRecord, taskId: string): string | undefined {
+    if (record.open?.members.some((member) => member.taskId === taskId)) return undefined;
+    return this.host.options.merged?.(taskId);
   }
 
   /**

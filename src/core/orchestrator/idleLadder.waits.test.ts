@@ -737,6 +737,98 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       expect(heard()).toHaveLength(told);
     });
 
+    // INF-6854's review: a part told to rebuild on a batch version that carries its base's newer
+    // approved version reaches that version there, so it is never also told to follow the base.
+    it("tells a part told to rebuild on a batch carrying its base's newer version nothing about that version", async () => {
+      const crewmate = fakeCrewmate();
+      const harness = clockedSetup(crewmate);
+      const { supervisor, tasks } = harness;
+      const { repo } = await harness.repos.setup({ kind: "init", name: "meter" });
+      const head = "4c2e8a1f6b3d9e7a5c1f8b2d4e6a9c3f7b1d5e8a";
+      const newer = "7d1b3f5a9c2e4d6f8a1b3c5e7f9a2b4d6c8e1f3a";
+      const base = seedTask(tasks, {
+        id: "base",
+        title: "Add the CSV export",
+        status: "completed",
+        repoId: repo.id,
+        worktreeDir: "/work/base",
+        sessionFile: "/tmp/base.jsonl",
+      });
+      const later = seedTask(tasks, {
+        id: "later",
+        title: "Show the export in the panel",
+        status: "completed",
+        repoId: repo.id,
+        worktreeDir: "/work/later",
+        sessionFile: "/tmp/later.jsonl",
+        shape: {
+          kind: "implement",
+          built_on: { task: base.key, branch: "inf/csv-export-a1b2", head },
+        },
+      });
+      tasks.graph.link(base.id, later.id, "blocks", "firstmate");
+      seedDelivery(tasks, base.id, {
+        mergeAuthorization: {
+          version: 1,
+          id: "approval-newer",
+          generation: 1,
+          issuer: "captain",
+          at: 1,
+          card: { id: "merge-card", offerId: "offer-1", actionId: "merge" },
+          target: {
+            repoId: repo.id,
+            host: "github.com",
+            owner: "example",
+            name: "meter",
+            branch: "inf/csv-export-a1b2",
+            delivery: "direct-pr",
+            method: "squash",
+          },
+          approvedHead: newer,
+          proceedWithOpen: false,
+          status: "standing",
+          lineage: [],
+        },
+      });
+      const moved = renderWake(
+        baseMovedWake({
+          id: base.id,
+          key: base.key,
+          title: base.title,
+          branch: "inf/csv-export-a1b2",
+          from: head,
+          to: newer,
+        }),
+      );
+      const heard = () => [
+        ...crewmate.promptCalls,
+        ...vi.mocked(crewmate.steer).mock.calls.map(([text]) => String(text)),
+      ];
+      const sweep = async () => {
+        clock.now += minutes(30);
+        await supervisor.watch.sweepGates(clock.now);
+        await settle();
+      };
+      const told = {
+        taskId: later.id,
+        head,
+        on: "9b3d5f7a1c2e4f6a8b1d3e5f7a9c2b4d6e8f1a3c",
+        branch: "infinitary-batch/c71d5e90",
+        members: [{ taskId: base.id, head: newer }],
+        at: 2,
+      };
+      harness.repos.recordBatch(repo.id, { line: [], receipts: [], leftOut: [], rebuilds: [told] });
+
+      await sweep();
+      await sweep();
+      expect(heard().filter((text) => text.includes(moved))).toEqual([]);
+
+      harness.repos.recordBatch(repo.id, { line: [], receipts: [], leftOut: [] });
+      await sweep();
+      await sweep();
+      expect(heard().filter((text) => text.includes(moved))).toHaveLength(1);
+    });
+
     // INF-5297's review: the steer about a closed base names the newest version its ended
     // approval covered, which the part may have been brought onto.
     it("names the repaired version too when a base closes after its kept repair, before the part followed it", async () => {

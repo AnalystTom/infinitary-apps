@@ -55,6 +55,7 @@ import {
   generatedOnTop,
   LEFT_OUT_WORDS,
   landedCommits,
+  type MergedBase,
   missingCredit,
   pushBatch,
 } from "./combine";
@@ -170,7 +171,7 @@ export type BatchesOptions = {
    * that task's other versions the change's branch may still carry
    * (`CombineInput.mergedBase`). Absent, none is known.
    */
-  mergedBase?: (change: BatchChange) => readonly string[] | undefined;
+  mergedBase?: (change: BatchChange) => MergedBase | undefined;
   /** A member's story as the batch's pull request shows it, with the words around it. */
   story: (
     member: BatchChange,

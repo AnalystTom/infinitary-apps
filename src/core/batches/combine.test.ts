@@ -528,14 +528,19 @@ describe("a change built on another change's version once that change merged", (
     } satisfies BatchChange;
   }
 
-  /** The parser change merged as one rewritten commit, then a later commit changed the same line. */
-  function squashedThenChanged(at: Host, parser: BatchChange) {
+  /**
+   * The parser change merged as one rewritten commit, then a later commit changed the same line;
+   * returns the rewritten commit, which the merge's receipt names.
+   */
+  function squashedThenChanged(at: Host, parser: BatchChange): string {
     run(at.work, "checkout", "--quiet", "-B", "main", "origin/main");
     run(at.work, "checkout", parser.head, "--", "src/parser.ts");
     run(at.work, "commit", "-qm", "fix(parser): read dates with a time zone (#31)");
+    const landed = run(at.work, "rev-parse", "HEAD");
     write(at.work, "src/parser.ts", "export const parse = (text: string) => zoned(text);\n");
     run(at.work, "commit", "-qam", "refactor(parser): read zones through one helper");
     run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+    return landed;
   }
 
   const mergedAt = (head: string) => (taskId: string) =>
@@ -572,13 +577,14 @@ describe("a change built on another change's version once that change merged", (
       files: { "src/parser.ts": "export const parse = (text: string) => new Date(text + 'Z');\n" },
       from: first.head,
     });
-    squashedThenChanged(at, second);
+    const before = run(at.home, "rev-parse", "origin/main");
+    const landed = squashedThenChanged(at, second);
     const input = {
       repoDir: at.home,
       defaultBranch: "main",
       at: AT,
       merged: mergedAt(second.head),
-      mergedBase: () => [first.head],
+      mergedBase: () => ({ versions: [first.head], landed }),
     };
 
     const behind = await combine({ ...input, changes: [panel] });
@@ -586,12 +592,50 @@ describe("a change built on another change's version once that change merged", (
     expect(behind.leftOut).toEqual([
       { change: panel, reason: LEFT_OUT_WORDS.behindBase(second.head) },
     ]);
+    // Holding no version of the parser change is not enough: a branch that never held the commit
+    // that landed it was not brought up to date, and may carry a copy of that work of its own.
+    const neverBased = panelOn(at, before);
+    const stale = await combine({ ...input, changes: [neverBased] });
+    expect(stale.leftOut).toEqual([
+      { change: neverBased, reason: LEFT_OUT_WORDS.behindBase(second.head) },
+    ]);
 
     // Its crewmate replays only its own commit onto the default branch, as a rebuild asks.
     const onMain = panelOn(at, "origin/main");
     const own = await combine({ ...input, changes: [onMain] });
     expect(own.leftOut).toEqual([]);
     expect(run(at.home, "diff", "--name-only", own.base, own.head)).toBe("src/panel.ts");
+  });
+
+  it("names the change ahead its own difference clashes with, not the default branch, once later commits changed the merged work", async () => {
+    const at = host();
+    const parser = change(at, PARSER);
+    const panel = panelOn(at, parser.head);
+    squashedThenChanged(at, parser);
+    const ahead = change(at, {
+      taskId: "task-labels",
+      title: "feat(panel): label the panel",
+      files: { "src/panel.ts": "export const panel = 'labels';\n" },
+      approvedAt: 2_000,
+    });
+
+    const result = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [ahead, panel],
+      at: AT,
+      merged: mergedAt(parser.head),
+    });
+
+    expect(result.members.map((member) => member.taskId)).toEqual([ahead.taskId]);
+    expect(result.leftOut).toEqual([
+      {
+        change: panel,
+        reason: LEFT_OUT_WORDS.ahead(ahead.title),
+        ahead: ahead.taskId,
+        clash: true,
+      },
+    ]);
   });
 
   it("holds a version rebuilt on a batch that did not carry its base to that base", async () => {

@@ -832,8 +832,9 @@ export class ChangeMerge {
           : undefined;
       // A part built on an earlier part's approved version waits in line
       // behind it until that work is in (docs/task-graph.md, "A part that
-      // starts at approval").
-      const builtOn = stacked ? undefined : this.options.tasks.graph.unmergedBuiltOn(fresh);
+      // starts at approval"), and keeps naming it once it merged, so the
+      // combine carries only the part's own difference from it (INF-6854).
+      const builtOn = stacked ? undefined : this.options.tasks.graph.startedOn(fresh);
       const held = guard.held?.();
       if (held) return { ok: false, text: `Cannot merge yet: ${held}.`, stop: "guidance" };
       // The settle's own last look follows the approval's, as before a merge
@@ -865,6 +866,14 @@ export class ChangeMerge {
       // The reading now carries the change's place in the batch, so the
       // check watch follows it and wakes its crewmate if the batch fails it.
       await this.checks.run(taskId).catch(() => {});
+      // A version left out, as one a merged batch's rebuild still holds out, or already merged
+      // says so rather than that it waits for the next batch.
+      const place = batches.standing(repo.id, taskId, change.headSha);
+      const elsewhere =
+        !place || place.state === "waiting"
+          ? undefined
+          : batchPlaceAttempt(forge, place, { head: change.headSha });
+      if (elsewhere) return elsewhere;
       return {
         ok: false,
         text: `Approved and in line: ${BATCH_WAITING_WORDS.toLowerCase()}. The change merges with this project's next batch, as one commit of its own.`,

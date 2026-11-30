@@ -299,8 +299,11 @@ describe("a change that clashes with the open batch", () => {
     expect(home.record().line).toEqual([]);
   });
 
-  it("tells a told left-out change to bring it up to date with the default branch once that batch merged first", async () => {
-    const home = setup(EVERY_WAY, { rebuilding: true });
+  it("tells a told left-out change to bring it up to date with the default branch once that batch merged first, and only once", async () => {
+    const home = setup(EVERY_WAY, {
+      rebuilding: true,
+      moreBranchNames: ["infinitary-batch/c71d5e90"],
+    });
     home.clashing.set("t-export", "t-parser");
     home.approve(PARSER);
     home.approve(EXPORT);
@@ -324,6 +327,20 @@ describe("a change that clashes with the open batch", () => {
     expect(home.place(EXPORT)).not.toHaveProperty("rebuild");
     await home.pass();
     expect(home.heard.rebuilds).toHaveLength(2);
+
+    // The review's finding: a later batch that merges without it, its version unchanged, is no
+    // batch it was told to rebuild on, so its crewmate hears nothing more.
+    home.approve(LEGEND);
+    await home.pass();
+    expect(home.members()).toEqual(["t-legend"]);
+    expect(home.place(EXPORT)).not.toHaveProperty("rebuild");
+    home.host.report([passed("build")]);
+    home.host.ready("clean");
+    await home.pass();
+    expect(home.host.merges.map((merge) => merge.number)).toEqual([31, 32]);
+    await home.pass();
+    expect(home.heard.rebuilds).toHaveLength(2);
+    expect(home.place(EXPORT)).not.toHaveProperty("rebuild");
   });
   // The independent review's finding: a held batch's fix approved before it is declared, built
   // on the held version, is carried as the fix from that version, never as a change rebuilt

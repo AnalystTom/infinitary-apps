@@ -166,7 +166,9 @@ export function createOwnBatches(owners: {
       const pushed = (tasks.changeFor(builtOn.task.id)?.versions ?? []).map(
         (version) => version.head,
       );
-      return [...new Set([builtOn.head, ...pushed])].filter((head) => head !== merged);
+      const versions = [...new Set([builtOn.head, ...pushed])].filter((head) => head !== merged);
+      const landed = builtOn.task.delivery?.mergeAuthorization?.receipt?.sha;
+      return { versions, ...(landed ? { landed } : {}) };
     },
     story: async (member, forge) => {
       const { story, region } = await owners.presentations.batchRegion(
@@ -241,6 +243,7 @@ export function createOwnBatches(owners: {
             task: tasks.get(member.taskId)?.key || member.taskId,
             title: carries.find((entry) => entry.taskId === member.taskId)?.title ?? "",
           })),
+          ...(front ? {} : { unapproved: true as const }),
           approval: front
             ? // i18n-exempt: served to a crewmate, never shown to a person (docs/i18n.md, "What stays English")
               `The captain's merge approval is kept and covers ${candidateHead(front)}: impact none keeps it, with no new card.`

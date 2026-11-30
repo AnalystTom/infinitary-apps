@@ -8,7 +8,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { standingApproval } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { Batches, BatchesOptions } from "../batches/batches";
-import { type CombineInput, LEFT_OUT_WORDS } from "../batches/combine";
+import { type CombineInput, LEFT_OUT_WORDS, type MergedBase } from "../batches/combine";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import type { MergeAuthorization, QueueApprovalRemoval } from "../storage/taskRecordTypes";
 import { TaskService } from "../tasks/taskService";
@@ -851,6 +851,7 @@ describe("a change whose batch merged before its rebuild, wired to the task reco
         branch: "main",
         on: commitId("main"),
         members: [],
+        unapproved: true,
         approval:
           "No merge approval of the captain's covers this version any more: once the new version's own checks pass, show a new merge card.",
       },
@@ -866,7 +867,7 @@ describe("a later part built on an earlier part's approved version, wired to the
     const seen: {
       merged?: string;
       unmergedBase?: readonly string[];
-      mergedBase?: readonly string[];
+      mergedBase?: MergedBase;
     }[] = [];
     const forge = new BatchHostForge();
     const git = standInGit(forge);
@@ -943,7 +944,7 @@ describe("a later part built on an earlier part's approved version, wired to the
       new Set([
         JSON.stringify({ unmergedBase: [EXPORT.head, repaired] }),
         // The version it was built on merged: no other version of it may be carried.
-        JSON.stringify({ merged: PARSER.head, mergedBase: [] }),
+        JSON.stringify({ merged: PARSER.head, mergedBase: { versions: [] } }),
       ]),
     );
   });

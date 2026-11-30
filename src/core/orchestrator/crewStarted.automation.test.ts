@@ -10,6 +10,7 @@ import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
+  reportTurn,
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
@@ -73,6 +74,45 @@ describe("work an automation leads to", () => {
     };
     expect(await receiptFor(RUN)).toContain(handed);
     expect(await receiptFor(undefined)).not.toContain(handed);
+  });
+
+  it("replays an intake round: its sends close with no card, and the next starts with no Done", async () => {
+    // Nov 29: send and thank-you tasks filed from a round's report each ended
+    // on a note the captain had to press Done on; here the second send waits
+    // on the first.
+    const sender = fakeCrewmate();
+    const thanker = fakeCrewmate();
+    const { supervisor, tasks, cards } = setup(sender, { crewmates: [thanker] });
+    seedTask(tasks, { id: "round", title: "Outside intake round", status: "completed" });
+    tasks.capture.saveOrigin("round", RUN);
+    const fromReport: SavedOrigin = { kind: "report", taskId: "round" };
+    const send = await supervisor.intake.commission({
+      title: "Send the drafted replies",
+      intent: answer("send the drafted replies"),
+      origin: fromReport,
+    });
+    const thanks = await supervisor.intake.commission({
+      title: "Thank the round's reporters",
+      intent: answer("thank the round's reporters"),
+      origin: fromReport,
+      blockedBy: [send.taskId],
+    });
+    await tick();
+    for (const { taskId } of [send, thanks]) {
+      expect(tasks.get(taskId)?.shape?.internal_step).toBe(true);
+      expect(tasks.capture.automationRun(taskId)).toEqual(RUN);
+    }
+    expect(tasks.get(thanks.taskId)?.status).toBe("open");
+    await reportTurn(sender, send.taskId, "Posted the three picked replies.");
+    expect(cards().filter((card) => card.taskId === send.taskId)).toEqual([]);
+    const sendKey = tasks.get(send.taskId)?.key ?? send.taskId;
+    expect((await supervisor.settling.done.close(sendKey, { why: "answered" })).ok).toBe(true);
+    await tick();
+    expect(tasks.get(send.taskId)).toMatchObject({ status: "done", closedReason: "answered" });
+    expect(cards().filter((card) => card.taskId === send.taskId)).toEqual([]);
+    // The thank-you starts on its own once the send it waits on closes.
+    expect(tasks.get(thanks.taskId)?.status).toBe("active");
+    expect(thanker.promptCalls[0] ?? "").toContain(FLEET_STARTED_ANSWER_WORDS);
   });
 
   it("is marked when filed from a word-less report of a task an automation leads to", async () => {

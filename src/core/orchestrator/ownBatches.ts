@@ -73,7 +73,7 @@ export function createOwnBatches(owners: {
   ticker: Pick<Ticker, "now" | "register">;
   tasks: TaskService;
   presentations: Pick<ChangePresentations, "batchRegion">;
-  inbox: Pick<InboxStore, "enqueue">;
+  inbox: Pick<InboxStore, "enqueue" | "enqueueWake">;
   /** Owners built after this one, read when a callback runs. */
   late: () => {
     checks: Pick<ChangeChecks, "declaredAbsent">;
@@ -252,6 +252,51 @@ export function createOwnBatches(owners: {
       }
       owners.inbox.enqueue(change.taskId, {
         facts: { kind: "batch-sent-back", head: change.head, reason },
+      });
+    },
+    leftLine: ({ taskId, head, place }) => {
+      const record = tasks.get(taskId);
+      // A newer approval, or one held for the captain's guidance, still stands: nothing ended.
+      if (!record || TaskService.isClosed(record) || standingAuthorization(record.delivery)) return;
+      // A new merge card or click supersedes an approval, and a merge spends one: neither ended it.
+      const ended = record.delivery?.mergeAuthorization;
+      if (ended?.status !== "revoked" && ended?.status !== "invalidated") return;
+      const facts = {
+        kind: "approval-left-line" as const,
+        task: { id: taskId, key: record.key, title: record.title },
+        head,
+        place,
+        // i18n-exempt: served to the crew inside a wake, never shown to a person
+        why: ended.reason ?? "it no longer stands",
+        ...(ended.issuer === "autonomy" ? { app: true as const } : {}),
+      };
+      // Once per ended approval and lane: a later pass that withdraws it again tells no one.
+      const once = `approval-left-line:${ended.id}:${ended.generation}`;
+      owners.inbox.enqueueWake(
+        taskId,
+        { facts: { ...facts, lane: "crewmate" }, once: `${once}:crewmate` },
+        "agent",
+        taskId,
+      );
+      owners
+        .firstmate()
+        ?.notifyOp(
+          { facts: { ...facts, lane: "firstmate" }, once: `${once}:firstmate` },
+          "agent",
+          taskId,
+        );
+    },
+    clashMerged: ({ taskId, head, ahead }) => {
+      const record = tasks.get(taskId);
+      // A standing approval runs the change's kept merge, which reads its place and says what follows.
+      if (!record || TaskService.isClosed(record) || standingAuthorization(record.delivery)) return;
+      const before = tasks.get(ahead);
+      owners.inbox.enqueue(taskId, {
+        facts: {
+          kind: "batch-clash-merged",
+          head,
+          ahead: { task: before?.key || ahead, title: before?.title ?? "" },
+        },
       });
     },
     trialFailed: ({ repo, open, trial }) => {

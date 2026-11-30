@@ -9,6 +9,7 @@ import { standingApproval } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { Batches, BatchesOptions } from "../batches/batches";
 import { type CombineInput, LEFT_OUT_WORDS } from "../batches/combine";
+import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import type { MergeAuthorization } from "../storage/taskRecordTypes";
 import { TaskService } from "../tasks/taskService";
 import { RepoRegistry } from "../workspace/repoRegistry";
@@ -68,7 +69,12 @@ function approvalOf(change: Change, patch: Partial<MergeAuthorization> = {}): Me
   });
 }
 
-function home(git: ReturnType<typeof standInGit> | undefined = undefined) {
+function home(
+  git:
+    | ReturnType<typeof standInGit>
+    | ((forge: BatchHostForge) => ReturnType<typeof standInGit>)
+    | undefined = undefined,
+) {
   const db = freshDatabase();
   const tasks = new TaskService({ db, strict: true });
   const repos = new RepoRegistry(db, join(scratchDir("infinitary-own-batches-"), "fleet"));
@@ -90,6 +96,8 @@ function home(git: ReturnType<typeof standInGit> | undefined = undefined) {
     { tasks, now: () => clock } as unknown as SettleServiceHost,
     new SettleLocks({} as never),
   );
+  // The real store's once rule: a wake naming a fact already told goes nowhere.
+  const store = new InboxStore(db, { now: () => clock });
   const heard = {
     ran: [] as string[],
     steered: [] as { taskId: string; wake: TypedWake }[],
@@ -124,6 +132,11 @@ function home(git: ReturnType<typeof standInGit> | undefined = undefined) {
           heard.steered.push({ taskId, wake: wake as TypedWake });
           return heard.steered.length;
         },
+        enqueueWake: (taskId, wake, origin, ref) => {
+          const id = store.enqueueWake(taskId, wake, origin, ref);
+          if (id !== null) heard.steered.push({ taskId, wake: wake as TypedWake });
+          return id;
+        },
       },
       late: () => ({
         checks: { declaredAbsent: () => false },
@@ -138,13 +151,15 @@ function home(git: ReturnType<typeof standInGit> | undefined = undefined) {
         },
       }),
       firstmate: () => ({
-        notifyOp: (wake, origin) => {
+        notifyOp: (wake, origin, ref) => {
+          if (wake.once && store.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref) === null)
+            return null;
           heard.told.push({ wake, origin });
           return heard.told.length;
         },
       }),
       note: () => {},
-      git: git ?? standInGit(forge),
+      git: typeof git === "function" ? git(forge) : (git ?? standInGit(forge)),
     });
   let batches = start();
   /** A change whose merge card the captain approved, put in line as the merge does. */
@@ -165,6 +180,7 @@ function home(git: ReturnType<typeof standInGit> | undefined = undefined) {
     repos,
     forge,
     heard,
+    approvals,
     approve,
     enqueue: (change: Parameters<Batches["enqueue"]>[1]) => batches.enqueue(REPO, change),
     pass: () => batches.pass(REPO),
@@ -880,5 +896,163 @@ describe("a later part built on an earlier part's approved version, wired to the
         JSON.stringify({ merged: PARSER.head }),
       ]),
     );
+  });
+});
+
+// Intent: INF-7706's approved plan, piece B: "When an approval ends while its change is in line,
+// left out or in a batch, the crewmate and the first mate get one typed notice: the change left
+// the line, and a new merge card puts it back", and "A clash that ends at a merge wakes the
+// crewmate to rebuild even with no approval". Done when INF-7453's stop and merge replay with the
+// crewmate hearing both.
+describe("an approval that ends while its change waits, wired to the task record", () => {
+  const STOP = "the first mate interrupted the crewmate";
+
+  /** The app's kept approval whose end takes the change out of the line, as the merge wiring does. */
+  function removing(at: ReturnType<typeof home>) {
+    return new KeptApproval(
+      {
+        tasks: at.tasks,
+        now: () => 30_000,
+        broadcastEvent: () => {},
+        removeQueuedApproval: async (taskId: string) => at.batches().withdraw(REPO, taskId),
+      } as unknown as SettleServiceHost,
+      new SettleLocks({} as never),
+    );
+  }
+
+  /** The kinds a task's own lane heard, and the first mate's, of the notices this piece adds. */
+  function notices(at: ReturnType<typeof home>, taskId: string) {
+    const ours = new Set(["approval-left-line", "batch-clash-merged"]);
+    return {
+      crewmate: at.heard.steered
+        .filter((entry) => entry.taskId === taskId && ours.has(entry.wake.facts.kind))
+        .map((entry) => entry.wake.facts),
+      firstmate: at.heard.told
+        .filter((entry) => ours.has(entry.wake.facts.kind))
+        .map((entry) => entry.wake.facts),
+    };
+  }
+
+  it("tells the crewmate and the first mate once when a stop ends the approval of a change in its batch", async () => {
+    const at = home();
+    at.approve(PARSER);
+    await at.pass();
+    expect(at.members()).toEqual([PARSER.id]);
+    const approvals = removing(at);
+    approvals.revokeMergeAuthorization(PARSER.id, STOP);
+    await approvals.queueMarksSettled(PARSER.id);
+    await at.pass();
+    await at.pass();
+    // Its batch had no other change, so it ended.
+    expect(at.record().open).toBeUndefined();
+    const task = {
+      id: PARSER.id,
+      key: at.tasks.get(PARSER.id)?.key,
+      title: at.tasks.get(PARSER.id)?.title,
+    };
+    const facts = {
+      kind: "approval-left-line",
+      task,
+      head: PARSER.head,
+      place: "batch",
+      why: STOP,
+    };
+    expect(notices(at, PARSER.id)).toEqual({
+      crewmate: [{ ...facts, lane: "crewmate" }],
+      firstmate: [{ ...facts, lane: "firstmate" }],
+    });
+  });
+
+  it("tells them when a change waiting in line loses its approval to a pass, and says nothing for a superseded one", async () => {
+    const at = home();
+    at.approve(PARSER);
+    await at.pass();
+    at.approve(
+      EXPORT,
+      approvalOf(EXPORT, { status: "revoked", reason: "the captain withdrew it" }),
+    );
+    at.approve(LEGEND, approvalOf(LEGEND, { status: "superseded", reason: "a new card" }));
+    await at.pass();
+    expect(at.record().line).toEqual([]);
+    expect(notices(at, EXPORT.id).crewmate).toMatchObject([
+      { kind: "approval-left-line", lane: "crewmate", place: "line", head: EXPORT.head },
+    ]);
+    expect(notices(at, LEGEND.id).crewmate).toEqual([]);
+    expect(at.heard.told.map((entry) => entry.wake.facts)).toMatchObject([
+      { kind: "approval-left-line", lane: "firstmate", task: { id: EXPORT.id } },
+    ]);
+  });
+
+  it("tells no one when the change had no place, or when the captain's guidance only holds the approval", async () => {
+    const at = home();
+    insertTask(at.tasks, { id: EXPORT.id, repoId: REPO, branch: branchOf(EXPORT) });
+    seedDelivery(at.tasks, EXPORT.id, { mergeAuthorization: approvalOf(EXPORT) });
+    at.approve(PARSER);
+    await at.pass();
+    const approvals = removing(at);
+    approvals.revokeMergeAuthorization(EXPORT.id, STOP);
+    await approvals.queueMarksSettled(EXPORT.id);
+    approvals.holdForGuidance(PARSER.id);
+    await approvals.queueMarksSettled(PARSER.id);
+    await at.pass();
+    expect(notices(at, EXPORT.id)).toEqual({ crewmate: [], firstmate: [] });
+    expect(notices(at, PARSER.id)).toEqual({ crewmate: [], firstmate: [] });
+  });
+
+  /** EXPORT clashes only with PARSER ahead of it in the batch, as INF-7453 did with INF-7307. */
+  const clashAhead = (forge: BatchHostForge) => {
+    const git = standInGit(forge);
+    return {
+      ...git,
+      combine: async (input: CombineInput) => {
+        const left = input.changes.find((change) => change.taskId === EXPORT.id);
+        const rest = input.changes.filter((change) => change !== left);
+        const done = await git.combine({ ...input, changes: rest });
+        if (!left || !rest.some((change) => change.taskId === PARSER.id)) return done;
+        const reason = LEFT_OUT_WORDS.ahead(PARSER.title);
+        return { ...done, leftOut: [...done.leftOut, { change: left, reason, ahead: PARSER.id }] };
+      },
+    };
+  };
+
+  it("replays INF-7453: the stop tells the left-out change's crewmate, and the merge of the change ahead wakes it to rebuild with no approval", async () => {
+    const at = home(clashAhead);
+    at.approve(PARSER);
+    at.approve(EXPORT);
+    await at.pass();
+    expect(at.members()).toEqual([PARSER.id]);
+    expect(at.record().leftOut).toMatchObject([{ taskId: EXPORT.id, ahead: PARSER.id }]);
+    const approvals = removing(at);
+    approvals.revokeMergeAuthorization(EXPORT.id, STOP);
+    await approvals.queueMarksSettled(EXPORT.id);
+    // The batch carrying the change ahead merges.
+    at.forge.report([{ name: "unit-tests", state: "success" }], "clean");
+    await at.pass();
+    expect(at.record().receipts.map((receipt) => receipt.taskId)).toEqual([PARSER.id]);
+    await at.pass();
+    expect(notices(at, EXPORT.id).crewmate).toEqual([
+      expect.objectContaining({ kind: "approval-left-line", place: "left-out", head: EXPORT.head }),
+      {
+        kind: "batch-clash-merged",
+        head: EXPORT.head,
+        ahead: { task: at.tasks.get(PARSER.id)?.key, title: at.tasks.get(PARSER.id)?.title },
+      },
+    ]);
+    expect(notices(at, EXPORT.id).firstmate).toMatchObject([
+      { kind: "approval-left-line", lane: "firstmate", place: "left-out" },
+    ]);
+  });
+
+  it("leaves a clash that ends at a merge to the kept merge while the approval stands", async () => {
+    const at = home(clashAhead);
+    at.approve(PARSER);
+    at.approve(EXPORT);
+    await at.pass();
+    at.forge.report([{ name: "unit-tests", state: "success" }], "clean");
+    await at.pass();
+    await at.pass();
+    expect(at.record().receipts.map((receipt) => receipt.taskId)).toEqual([PARSER.id]);
+    expect(notices(at, EXPORT.id)).toEqual({ crewmate: [], firstmate: [] });
+    await vi.waitFor(() => expect(at.heard.ran).toContain(EXPORT.id));
   });
 });

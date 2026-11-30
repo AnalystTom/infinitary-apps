@@ -287,6 +287,20 @@ export function withdraw(record: BatchRecord, taskId: string): BatchRecord {
   };
 }
 
+/** Where a task's change stands before it leaves the line: in the open batch, in line, or left out. */
+export type LinePlace = { taskId: string; head: string; place: "batch" | "line" | "left-out" };
+
+/** The task's place in the line or open batch at any version; undefined when it holds none. */
+export function placeOf(record: BatchRecord, taskId: string): LinePlace | undefined {
+  const mine = (entry: { taskId: string }) => entry.taskId === taskId;
+  const member = record.open?.members.find(mine);
+  if (member) return { taskId, head: member.head, place: "batch" };
+  const waiting = record.line.find(mine);
+  if (waiting) return { taskId, head: waiting.head, place: "line" };
+  const left = record.leftOut.findLast(mine);
+  return left ? { taskId, head: left.head, place: "left-out" } : undefined;
+}
+
 /**
  * A change's story was confirmed on its pushed branch at `head`. The version
  * already in line or in the open batch keeps its place and takes the story's

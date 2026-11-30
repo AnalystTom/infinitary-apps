@@ -1342,6 +1342,15 @@ Once those changes merged, the rebuild stands, as one told on an open batch does
 
 Evidence: `src/core/batches/practice.test.ts` (real git: two waiting changes that clash, two changes rebuilt on one open batch that clash, a clash with the default branch after a merge and one with changes ahead, the merge setting, a chain of three told one at a time, a version rebuilt on a practice version after a retell on the open batch, and a host that refuses the practice ref), `line.test.ts` and `batches.rebuild.test.ts` (a batch forming over a practice tell, its rebuild standing, earlier versions kept), `ownBatches.test.ts` (the wake with no pull request) and `wakes.words.batches.test.ts` (the `batch-rebuild` wake's `waiting` words).
 
+### An approval that ends while its change waits
+
+A stop, the captain's withdrawal, a closed pull request or another revoked or invalidated end of a kept merge approval takes its change out of the line, the open batch and its left-out place, and no batch carries it until a new merge card is clicked ("A kept merge approval" in [delivery rigor](delivery-rigor.md)).
+Where the change had such a place, read just before it leaves (`placeOf`, `src/core/batches/line.ts`), its crewmate and the first mate each hear it once per ended approval with the `approval-left-line` wake: the version, where it was, why the approval ended, that the ended approval does not carry on, and that a new merge card puts the change back (`BatchesOptions.leftLine`, `src/core/orchestrator/ownBatches.ts`).
+It goes out whether the approval's end withdraws the change itself (`Batches.withdraw`) or a later pass finds no approval covering it (`withCurrentApprovals`); a newer approval of the task, a hold for the captain's guidance, a superseding card or click and a merge tell nothing, and a closed task's change leaves silently.
+A change left out for a clash with a change ahead keeps its left-out place after its approval ends, so when that change merges with its batch and no approval stands to run the left-out change's kept merge, its crewmate is woken with the `batch-clash-merged` wake to bring it up to date with the default branch and put up a new merge card (`BatchesOptions.clashMerged`); while an approval stands, its kept merge reads the clash as before.
+
+Evidence: `src/core/orchestrator/ownBatches.test.ts` ("an approval that ends while its change waits": a stop in a batch, a pass finding a revoked approval in line, no notice for a change with no place or a guidance hold, and INF-7453's stop and merge replayed), `firstmateAgent.actions.test.ts` (the first mate's stop answer) and `wakes.words.batches.test.ts` (both wakes' words).
+
 ### A held batch
 
 A batch holds when one of its checks fails, when the project allows no merge that keeps its commits, or when the host refuses the merge (`BatchHold`, reasons `checks` and `merge-way`).

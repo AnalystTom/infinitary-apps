@@ -65,8 +65,6 @@ describe("the record's condensed activity", () => {
     ]);
   });
 
-  // INF-7741, the captain's choice to translate the premium-model wait now:
-  // a part that goes back in line for it keeps the wait's fact on its status line.
   it("keeps a returned start's saved fact on its folded status line", () => {
     const fact = { m: "placePremiumModelWait", a: { model: "openrouter/meter-1" } };
     const rows = condenseActivity(

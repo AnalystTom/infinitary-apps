@@ -150,7 +150,9 @@ describe("the program runner", () => {
     expect(await h.end).toEqual({ value: "read" });
     // The replay took the recorded part for each model instead of filing it again.
     expect(h.filed).toHaveLength(3);
-    expect(h.filed[2]?.hash).toBe(callDigest("task", ["Read the meter's result.", {}]));
+    // Typed from the digest this call had before model joined it, so a change
+    // to the digest's hashing that strands saved journals fails here.
+    expect(h.filed[2]?.hash).toBe("0f6e5ae9990d9c9a5b4161c8aa7142f2");
     expect(new Set(h.filed.map((part) => part.hash)).size).toBe(3);
   });
 

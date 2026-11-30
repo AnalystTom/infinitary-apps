@@ -1,5 +1,5 @@
 ---
-source: 751eb379b9be8535
+source: d44990cd9b472074
 title: Intégrations
 description: Connectez GitHub, GitLab, Bitbucket, Google et des serveurs MCP pour que votre second et votre équipage puissent les joindre, et choisissez ce que chacun peut faire sans vous demander.
 ---
@@ -223,6 +223,7 @@ Tout ce qu’il veut modifier ou appeler attend votre décision, sous forme de l
 Cette carte ne propose que **Seulement cette fois** et **Pas maintenant**.
 Une lecture qui passe par une intégration ne s’exécute sans demander que si vous avez réglé cette action sur **Toujours autorisée**, et jamais sur un serveur MCP.
 Une tâche qu’il propose à partir d’un ticket attend aussi sur la carte, avec **Démarrer maintenant**, **Garder pour plus tard** et **Ne pas classer**.
+Une carte qui ne propose que des tâches affiche **Classer comme choisi** au lieu de **Seulement cette fois**.
 
 Tant qu’il ne détient rien à vous, il ouvre aussitôt n’importe quelle page web publique.
 Il détient quelque chose dès qu’il a lu un projet qui n’est pas public, ou la réponse d’une intégration.

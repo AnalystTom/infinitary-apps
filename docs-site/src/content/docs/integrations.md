@@ -222,6 +222,7 @@ Whatever it wants to change or call waits for you, as a ticked row on one approv
 That card offers only **Only this time** and **Not now**.
 A read through an integration runs without asking only when you set that action to **Always allowed**, and never on an MCP server.
 A task it proposes from an issue waits on the card too, with **Start now**, **Keep for later** and **Don't file**.
+A card that only proposes tasks says **File as picked** in place of **Only this time**.
 
 While it holds nothing of yours, it opens any public web page at once.
 It holds something once it has read a project that is not public, or an integration's answer.

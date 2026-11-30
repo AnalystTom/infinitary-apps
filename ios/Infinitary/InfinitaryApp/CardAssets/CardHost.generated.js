@@ -17903,6 +17903,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Why`;
   }
+  function cardBuildRowsFile() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أدرِج كما اخترت`;
+      case "de":
+        return `Wie gewählt ablegen`;
+      case "es":
+        return `Anotar como elegiste`;
+      case "fr":
+        return `Classer comme choisi`;
+      case "ja":
+        return `選んだとおり登録`;
+      case "ko":
+        return `고른 대로 등록`;
+      case "pt-BR":
+        return `Registrar como escolhido`;
+      case "zh-Hans":
+        return `按所选放入`;
+      case "zh-Hant":
+        return `依所選排入`;
+      case "en-XA":
+        return `[Ƒîļé áš þîçķéð ~~~~~]`;
+      case "ar-XB":
+        return `‮File as picked‬`;
+    }
+    return `File as picked`;
+  }
   function cardBuildRowsHow() {
     switch (currentLanguage()) {
       case "ar":
@@ -127086,6 +127113,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     cardBuildRowSkip,
     cardBuildRowStart,
     cardBuildRowWhy,
+    cardBuildRowsFile,
     cardBuildRowsHow,
     cardBuildRowsLead,
     cardBuildRowsTitle,
@@ -131167,6 +131195,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "cardBuildRowSkip": [],
     "cardBuildRowStart": [],
     "cardBuildRowWhy": [],
+    "cardBuildRowsFile": [],
     "cardBuildRowsHow": [],
     "cardBuildRowsLead": ["task"],
     "cardBuildRowsTitle": ["place"],

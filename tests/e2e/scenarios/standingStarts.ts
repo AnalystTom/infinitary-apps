@@ -32,6 +32,18 @@ export const STANDING_PLAN = {
   start_as: "plan",
 } as const;
 
+/**
+ * The plan the reader proposes once it hears the captain kept the first one
+ * for later: a later offer of the same kind, which the rule's kept answer files.
+ */
+export const STANDING_PLAN_AFTER = {
+  title: "Plan a stale-reading warning for the meter",
+  goal: "The meter warns that its reading is stale until it reads again.",
+  why: "The issue's reporter could not tell the reading was an hour old.",
+  issue: STUB_OPEN_ISSUE,
+  start_as: "plan",
+} as const;
+
 /** The first mate's scheduled turn files the round's reader on meterlab. */
 export const standingRoundFirstmate: Scenario =
   () =>
@@ -60,13 +72,20 @@ export const standingRoundFirstmate: Scenario =
     };
   };
 
-/** The round's reader proposes the reproduce step, then the plan, then reports. */
+/**
+ * The round's reader proposes the reproduce step, then the plan, then reports;
+ * told the captain filed the plan, it proposes one more plan, then ends.
+ */
 export const standingRoundReader: Scenario =
   () =>
   ({ body, isFirstmate, wantsStream }) => {
     if (isFirstmate || !wantsStream || !body.includes(STANDING_ROUND.goal)) return undefined;
     const { user, results, tail } = sinceLastUser(body);
     if (calledTool(tail, "report")) return { text: "Done." };
+    if (user.includes(`the captain filed your Build row "${STANDING_PLAN.title}"`))
+      return results.length
+        ? { text: "Proposed one more plan." }
+        : { calls: [{ name: "file_followup", args: STANDING_PLAN_AFTER }] };
     if (!user.includes(STANDING_ROUND.goal)) return undefined;
     const row = [STANDING_REPRODUCE, STANDING_PLAN][results.length];
     if (row) return { calls: [{ name: "file_followup", args: row }] };

@@ -7,8 +7,8 @@ import { openDatabase } from "../../src/core/storage/db";
 import { ScheduleStore } from "../../src/core/storage/scheduleStore";
 import { TaskStore } from "../../src/core/storage/taskRecords";
 import type { AutomationStandingStarts } from "../../src/shared/automation";
+import { feedLineFrom } from "../../src/shared/feed";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { INTEGRATION_APPROVAL_WORDS } from "../../src/shared/integrations";
 import { WRITE_ASK_CAP } from "../../src/shared/writeAsk";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
@@ -24,6 +24,7 @@ import {
   pairRoundFirstmate,
   pairRoundReader,
   STANDING_PLAN,
+  STANDING_PLAN_AFTER,
   STANDING_REPRODUCE,
   STANDING_ROUND,
   standingRoundFirstmate,
@@ -262,7 +263,8 @@ test("a rule's run files its reader's reproduce step with no card on Start it, i
       );
     }
     // The plan's row offers From now on for this automation, unticked; the
-    // captain ticks it with Keep for later and approves once.
+    // captain ticks it with Keep for later and approves with File as picked,
+    // the yes of a card that only proposes steps.
     const always = rows.getByRole("checkbox", {
       name: m.cardBuildRowAlwaysPlan({ rule: INTAKE }),
     });
@@ -273,7 +275,7 @@ test("a rule's run files its reader's reproduce step with no card on Start it, i
     if (evidence) await page.screenshot({ path: join(evidence, "standing-row-ticked.png") });
     await pressKey(
       shownCard(page, title).getByRole("button", {
-        name: INTEGRATION_APPROVAL_WORDS.once,
+        name: m.cardBuildRowsFile(),
         exact: true,
       }),
       "Enter",
@@ -303,6 +305,57 @@ test("a rule's run files its reader's reproduce step with no card on Start it, i
         { timeout: 45_000 },
       )
       .toBe(true);
+    // Activity names the captain and the answer kept, as a Settings save does.
+    const keptLine = feedLineFrom({
+      type: "personalized",
+      actor: "captain",
+      text: `Automation now files for later every idea's plan step, with no card - ${INTAKE}`,
+    })?.text;
+    await expect
+      .poll(async () =>
+        (await page.evaluate(() => window.infinitary.feed.recent())).map((line) => line.text),
+      )
+      .toContain(keptLine);
+    // Told its plan was filed, the reader offers one more plan: the kept answer
+    // files it for later with no card, and the first mate hears so.
+    await expect
+      .poll(async () => (await taskTitled(page, STANDING_PLAN_AFTER.title))?.status, {
+        timeout: 60_000,
+      })
+      .toBe("open");
+    const after = await taskTitled(page, STANDING_PLAN_AFTER.title);
+    await expect
+      .poll(
+        () =>
+          filedOnStanding(app, reader?.key ?? "").some((raw) =>
+            raw.includes(`as ${after?.key}, kept for later`),
+          ),
+        { timeout: 45_000 },
+      )
+      .toBe(true);
+    expect(
+      (await page.evaluate(() => window.infinitary.cards.list())).some(
+        (one) => one.title === title,
+      ),
+    ).toBe(false);
+    if (evidence) {
+      writeFileSync(
+        join(evidence, "standing-kept-after.txt"),
+        [
+          `rule answers: ${JSON.stringify(
+            await page.evaluate(
+              async (id) =>
+                (await window.infinitary.automation.list()).rules.find((one) => one.id === id)
+                  ?.standingStarts,
+              rule.id,
+            ),
+          )}`,
+          `activity: ${keptLine}`,
+          `later plan: ${after?.title}: ${after?.status}`,
+          `reader card open: false`,
+        ].join("\n"),
+      );
+    }
   } finally {
     await app.close();
     await github.close();

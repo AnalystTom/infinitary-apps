@@ -163,6 +163,34 @@ describe("a Build row's From now on", () => {
   });
 });
 
+// Intent: the captain's pick on the review of INF-7733: "On cards that only
+// propose steps, the button says File as picked". A card holding a write keeps
+// Only this time, since that click still sends its ticked writes once.
+describe("the reader's approval card's yes", () => {
+  const labels = (card: ReturnType<typeof readerApprovalCard>) =>
+    card.actions?.map((action) => [action.id, action.label]);
+
+  it("says File as picked on a card of Build rows alone", () => {
+    const card = readerApprovalCard(
+      [BUILD],
+      { id: "reader", title: "Triage the issues" },
+      { rule: "Outside intake" },
+    );
+    expect(labels(card)).toEqual([
+      ["deny", "Not now"],
+      ["once", "File as picked"],
+    ]);
+  });
+
+  it("keeps Only this time on a card that also holds a write", () => {
+    const card = readerApprovalCard([WRITE, BUILD], { id: "reader", title: "Triage the issues" });
+    expect(labels(card)).toEqual([
+      ["deny", "Not now"],
+      ["once", "Only this time"],
+    ]);
+  });
+});
+
 // Intent: INF-6994's approved plan, piece 1: the reader's approval card takes a
 // reply that the reader that asked answers, as every asker answers its own
 // card ("Allow writes on GitHub?" drew no reply field).

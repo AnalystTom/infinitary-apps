@@ -189,7 +189,12 @@ export function readerApprovalCard(
     ].join(""),
     actions: choices.map((choice) => ({
       id: choice,
-      label: INTEGRATION_APPROVAL_WORDS[choice],
+      // A card that only proposes steps names its yes by what it does, so a
+      // ticked From now on never sits above a button saying Only this time.
+      label:
+        choice === "once" && writes.length === 0 && builds.length > 0
+          ? m.cardBuildRowsFile()
+          : INTEGRATION_APPROVAL_WORDS[choice],
       variant: choice === "once" ? "primary" : "secondary",
       default: choice === "once",
       effect: { kind: "request_write", ask: first.id, integration: choice },

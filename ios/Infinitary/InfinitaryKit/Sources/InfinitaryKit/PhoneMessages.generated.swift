@@ -492,6 +492,7 @@ public enum PhoneMessages {
     public static func `cardBuildRowSkip`() -> String { PhoneWords.format("cardBuildRowSkip", []) }
     public static func `cardBuildRowStart`() -> String { PhoneWords.format("cardBuildRowStart", []) }
     public static func `cardBuildRowWhy`() -> String { PhoneWords.format("cardBuildRowWhy", []) }
+    public static func `cardBuildRowsFile`() -> String { PhoneWords.format("cardBuildRowsFile", []) }
     public static func `cardBuildRowsHow`() -> String { PhoneWords.format("cardBuildRowsHow", []) }
     public static func `cardBuildRowsLead`(`task`: String) -> String { PhoneWords.format("cardBuildRowsLead", [`task`]) }
     public static func `cardBuildRowsTitle`(`place`: String) -> String { PhoneWords.format("cardBuildRowsTitle", [`place`]) }
@@ -5770,6 +5771,7 @@ extension PhoneWords {
         "cardBuildRowSkip": [],
         "cardBuildRowStart": [],
         "cardBuildRowWhy": [],
+        "cardBuildRowsFile": [],
         "cardBuildRowsHow": [],
         "cardBuildRowsLead": ["task"],
         "cardBuildRowsTitle": ["place"],

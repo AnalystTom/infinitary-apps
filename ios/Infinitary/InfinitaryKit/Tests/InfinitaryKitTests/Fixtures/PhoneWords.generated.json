@@ -421,6 +421,7 @@
   {"said":{"m":"cardBuildRowSkip"},"words":"Don't file"},
   {"said":{"m":"cardBuildRowStart"},"words":"Start now"},
   {"said":{"m":"cardBuildRowWhy"},"words":"Why"},
+  {"said":{"m":"cardBuildRowsFile"},"words":"File as picked"},
   {"said":{"m":"cardBuildRowsHow"},"words":"A Build row files its task only when you approve this card. Start now files and starts it, Keep for later files it without starting, and Don't file drops it."},
   {"said":{"m":"cardBuildRowsLead","a":{"task":"‹task›"}},"words":"The crewmate on “‹task›” reads words anyone can write, so each task it proposes waits for you, unless its automation already answers that kind of offer. Each Build row shows the brief its crewmate would get."},
   {"said":{"m":"cardBuildRowsTitle","a":{"place":"‹place›"}},"words":"File tasks from ‹place› issues?"},

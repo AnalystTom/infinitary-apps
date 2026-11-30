@@ -1656,8 +1656,10 @@ export const MIGRATIONS: readonly Migration[] = [
   // "Release waits moved to tags"); its own comment says what and how to undo it.
   moveReleaseWaitsToTags,
   // Files you sent: a card line's text files, and older first mate replies
-  // linked from their message (`addCardMessageFiles`). `CardStore` is the
-  // only writer; no published view reads it. Dropping the column reverses it.
+  // linked from their message, and a receipt for each older message that
+  // sent files (`addCardMessageFiles`). `CardStore` and `AskStore` are the
+  // writers; no published view reads either. Dropping the column and the
+  // added `receipt` keys reverses it.
   addCardMessageFiles,
 ];
 

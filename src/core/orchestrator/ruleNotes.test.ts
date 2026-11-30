@@ -390,53 +390,43 @@ describe("a rule's standing answers to offers to start work", () => {
 // INF-7712's approved plan, part 3: a run files at most a card's worth of
 // steps on its standing answers, counted across the readers its turn started.
 describe("a rule's run's round", () => {
-  it("is the reader and the tasks of the newest run fired by the time it started, never an earlier or later run's", () => {
+  it("is every task the turn answering that run filed, by the run its origin saved, even after a newer run", () => {
     const f = setup();
-    const reader = f.run("reader-1");
-    const at = f.tasks.capture.automationStart(reader)?.at ?? 0;
-    const runs = [
-      { firedAt: at + 60_000, tasks: ["next-run-reader"] },
-      { firedAt: at - 1_000, tasks: ["reader-1", "reader-2"] },
-      { firedAt: at - 86_400_000, tasks: ["yesterday-reader"] },
-    ];
+    /** A task the turn answering run `run` of the rule filed. */
+    const filed = (id: string, run?: number) => {
+      seedTask(f.tasks, { id, title: "Read the waiting issues", status: "running" });
+      f.tasks.capture.saveOrigin(id, {
+        kind: "automation",
+        ruleId: f.rule.id,
+        ...(run !== undefined ? { run } : {}),
+      });
+      return id;
+    };
+    // Run 1's delivery waited, so run 2's reader was filed before run 1's.
+    const newer = filed("run-2-reader", 2);
+    const late = filed("run-1-late-reader", 1);
+    const other = filed("run-1-other-reader", 1);
+    const unnamed = filed("unnamed-reader");
     const notes = new RuleNotes(
       f.tasks,
       {
         rule: (id) => f.scheduler.rule(id),
         notes: (id) => f.scheduler.notes(id),
         saveNotes: () => undefined,
-        history: (id) => (id === f.rule.id ? runs : []),
+        history: (id) =>
+          id === f.rule.id
+            ? [
+                { id: 2, firedAt: 0 },
+                { id: 1, firedAt: 0 },
+              ]
+            : [],
       },
       async () => ({ file: "", path: "" }),
     );
-    expect(notes.roundOf(reader)).toEqual(["reader-1", "reader-2"]);
+    expect(notes.roundOf(late)).toEqual([late, other]);
+    expect(notes.roundOf(newer)).toEqual([newer]);
+    expect(notes.roundOf(unnamed)).toEqual([unnamed]);
     seedTask(f.tasks, { id: "asked", title: "Fix the meter", status: "running" });
     expect(notes.roundOf("asked")).toEqual(["asked"]);
-  });
-
-  it("holds the rule's other readers started since that run before its turn is handled, and no other rule's", () => {
-    const f = setup();
-    const reader = f.run("reader-1");
-    const sibling = f.run("reader-2");
-    const other = f.scheduler.create(
-      { kind: "daily", hour: 10, minute: 0, timeZone: "America/New_York" },
-      "Read the meter's waiting pull requests.",
-      true,
-      "Pull request intake",
-    );
-    seedTask(f.tasks, { id: "other-reader", title: "Read the pull requests", status: "running" });
-    f.tasks.capture.saveOrigin("other-reader", { kind: "automation", ruleId: other.id });
-    const at = f.tasks.capture.automationStart(reader)?.at ?? 0;
-    const notes = new RuleNotes(
-      f.tasks,
-      {
-        rule: (id) => f.scheduler.rule(id),
-        notes: (id) => f.scheduler.notes(id),
-        saveNotes: () => undefined,
-        history: (id) => (id === f.rule.id ? [{ firedAt: at, tasks: [] }] : []),
-      },
-      async () => ({ file: "", path: "" }),
-    );
-    expect(notes.roundOf(reader)).toEqual([reader, sibling]);
   });
 });

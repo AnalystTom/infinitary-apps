@@ -93,11 +93,31 @@ export function buildRowBrief(
   ].join("\n");
 }
 
+/**
+ * A Build row's task's `kind_source`: filed on the captain's click, or on
+ * its rule's standing answer, which the round's cap counts.
+ */
+export const BUILD_ROW_SOURCE = {
+  clicked: "firstmate:build-row",
+  standing: "firstmate:build-row-standing",
+} as const;
+
+/** Whether a task's shape is a Build row's, however it was filed. */
+export function isBuildRowShape(shape: WorkShape | null | undefined): shape is WorkShape {
+  return (
+    shape?.kind_source === BUILD_ROW_SOURCE.clicked ||
+    shape?.kind_source === BUILD_ROW_SOURCE.standing
+  );
+}
+
 /** The shape a Build row's task is filed with: read-only, its kind fixed, its issue kept as a typed link. */
-export function buildRowShape(row: Pick<BuildRowAsk, "start" | "issue" | "issueUrl">): WorkShape {
+export function buildRowShape(
+  row: Pick<BuildRowAsk, "start" | "issue" | "issueUrl">,
+  standing = false,
+): WorkShape {
   return {
     kind: row.start,
-    kind_source: "firstmate:build-row",
+    kind_source: standing ? BUILD_ROW_SOURCE.standing : BUILD_ROW_SOURCE.clicked,
     deliverable: "answer",
     ...(row.start === "reproduce"
       ? { internal_step: true, result_schema: { ...REPRODUCE_RESULT_SCHEMA } }
@@ -328,19 +348,15 @@ export class BuildRows {
 
   /**
    * How many steps the rule's standing answers filed in this reader's round:
-   * the tasks its readers filed whose brief is the standing row's, never one
-   * the captain's click filed.
+   * the tasks its readers filed marked as a standing filing, never one the
+   * captain's click filed.
    */
   private standingFiled(taskId: string): number {
     const round = this.host.roundOf?.(taskId) ?? [taskId];
     return round.flatMap((member) =>
       this.options.tasks.graph
         .discoveredFrom(member)
-        .filter(
-          (task) =>
-            task.shape?.kind_source === "firstmate:build-row" &&
-            task.prompt.includes(STANDING_ROW_PROVENANCE),
-        ),
+        .filter((task) => task.shape?.kind_source === BUILD_ROW_SOURCE.standing),
     ).length;
   }
 
@@ -374,7 +390,7 @@ export class BuildRows {
       goal: readerDataLine(ask.goal, at),
       why: readerDataAnswer(ask.why, at),
       prompt: buildRowBrief(ask, standing),
-      shape: buildRowShape(ask),
+      shape: buildRowShape(ask, standing),
       actor: "captain",
     });
     const key = record.key || record.id;

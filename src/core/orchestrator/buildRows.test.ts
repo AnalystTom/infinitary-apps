@@ -8,6 +8,7 @@ import { resultRefusal } from "../tasks/taskResult";
 import { TaskService } from "../tasks/taskService";
 import { seedProject } from "../workspace/seedProject";
 import {
+  BUILD_ROW_SOURCE,
   BuildRows,
   type BuildRowsHost,
   linkedIssuesSection,
@@ -263,6 +264,10 @@ describe("a reader's Build rows on its automation's standing answer", () => {
     expect(step?.shape).toMatchObject({ kind: "reproduce", issue: { number: 7, url: ISSUE_URL } });
     expect(plan?.shape).toMatchObject({ kind: "plan", issue: { number: 7, url: ISSUE_URL } });
     expect(step?.prompt).toContain(STANDING_ROW_PROVENANCE);
+    expect([step?.shape?.kind_source, plan?.shape?.kind_source]).toEqual([
+      BUILD_ROW_SOURCE.standing,
+      BUILD_ROW_SOURCE.standing,
+    ]);
     expect(step?.prompt).not.toContain(ISSUE_URL);
     expect(f.notifyOp.mock.calls.map(([wake]) => wake.facts)).toMatchObject([
       { kind: "build-row-filed", task: { key: step?.key }, start: true, standing: true },
@@ -308,7 +313,9 @@ describe("a reader's Build rows on its automation's standing answer", () => {
   it("does not count the captain's own filings toward the round's card's worth", async () => {
     let standing: "later" | undefined;
     const f = fixture(() => standing);
-    for (let row = 1; row <= WRITE_ASK_CAP; row += 1) await f.keep({ title: `Asked case ${row}` });
+    // A reader's words may repeat the standing brief's line; the click still files them.
+    for (let row = 1; row <= WRITE_ASK_CAP; row += 1)
+      await f.keep({ title: `Asked case ${row}`, why: `${ROW.why} ${STANDING_ROW_PROVENANCE}` });
     for (const ask of f.kept()) await f.rows.answer("reader", ask, "once", "later");
     expect(f.filed()).toHaveLength(WRITE_ASK_CAP);
     standing = "later";

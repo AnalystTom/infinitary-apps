@@ -350,8 +350,8 @@ They are the rule's one typed setting beside its schedule, kept in the `standing
 The captain sets them on the rule's Setup, under Offers to start work, and the first mate through the same catalog line, `automation-edit`'s `standingStarts`.
 While the rule is turned on, a Build row a reader its run started proposes is filed on its kind's answer with no row on the card, through the same filing a click makes (`RuleNotes.standingStart`, `BuildRows.keep`; `docs/agents-reach.md`, "A reader's Build rows").
 Only the rule's state gates them: a paused, completed or draft rule's answers wait, and its runs' offers ask again, while a turned-on rule whose runs fail keeps them.
-A round files at most 8 rows this way (`WRITE_ASK_CAP`), a full card's worth, counted across the readers of the run that started them, never the rows the captain's clicks filed (`RuleNotes.roundOf`, `BuildRows.standingFiled`); later ones ask on the card.
-A run's readers are the tasks its turn touched and every task the rule started from that run until its next, so a reader that files before the turn is handled still shares the cap.
+A round files at most 8 rows this way (`WRITE_ASK_CAP`), a full card's worth, counted across the readers of the run that started them, never the rows the captain's clicks filed, by the filed task's typed mark (`BUILD_ROW_SOURCE.standing`; `RuleNotes.roundOf`, `BuildRows.standingFiled`); later ones ask on the card.
+A run's readers are the tasks the turn answering its wake filed or started, by the run their saved origin names (`SavedOrigin.run`), so a delivery handled after a newer run still counts as its own round.
 Only offers to start work have standing answers: the reader's writes and integration calls still wait for the captain's tick on its card.
 
 ## History and retention

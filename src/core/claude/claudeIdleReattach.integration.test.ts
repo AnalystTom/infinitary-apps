@@ -288,7 +288,7 @@ describe("a crewmate's Claude client let go while it waits", () => {
     }
   });
 
-  it("keeps the recorded personal instructions after a reattach, and lists a skill changed meanwhile after the history", async () => {
+  it("keeps the recorded personal instructions after a reattach, and lists a skill changed meanwhile only after the history", async () => {
     const b = box();
     // The box's HOME is the personal root a crewmate reads.
     const home = join(b.cwd, "..");
@@ -325,7 +325,11 @@ describe("a crewmate's Claude client let go while it waits", () => {
       const history = withoutCacheMarks(keptRequest?.body.messages) as unknown[];
       const messages = withoutCacheMarks(reattached?.body.messages) as unknown[];
       expect(messages.slice(0, history.length)).toEqual(history);
-      expect(JSON.stringify(messages.slice(history.length))).toContain("second way");
+      // The installed client lists a skill that changed since its last listing;
+      // the SDK's bundled copy lists skills once, as a kept client would.
+      if (resolveClaudeExecutable())
+        expect(JSON.stringify(messages.slice(history.length))).toContain("second way");
+      else expect(JSON.stringify(reattached?.body)).not.toContain("second way");
       expect(session.takeRenewal?.()).toBeUndefined();
     } finally {
       session.dispose();

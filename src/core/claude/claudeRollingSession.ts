@@ -543,6 +543,10 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
   }
 
   private personalDigests: PersonalResourceDigests | undefined;
+  /** The instructions this session id opened with; a renewal's new id takes fresh ones. */
+  private opening:
+    | { id: string; kept: Pick<ClaudeProjectResources, "instructions" | "personalInstructions"> }
+    | undefined;
   /** This session's own folder for the skills its attaches stage, held until it retires. */
   private staging: StagingFolder | undefined;
 
@@ -557,6 +561,23 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       this.staging.dir,
       (line) => this.note(line),
     );
+    const opening = this.opening;
+    if (opening?.id === this.id) {
+      // A reattach under the same id serves the instructions the conversation
+      // opened with, as the installed client restores its recorded opening
+      // prompt; the SDK's client takes what this attach sends, and a changed
+      // file would otherwise rewrite a prompt the cache and history depend on.
+      const { instructions: _instructions, personalInstructions: _personal, ...staged } = project;
+      return { ...staged, ...opening.kept };
+    }
+    const { instructions, personalInstructions } = project;
+    this.opening = {
+      id: this.id,
+      kept: {
+        ...(instructions ? { instructions } : {}),
+        ...(personalInstructions !== undefined ? { personalInstructions } : {}),
+      },
+    };
     this.personalDigests = personalDigests;
     return project;
   }

@@ -327,6 +327,69 @@ describe("work an automation leads to is the crew's own", () => {
     expect(thanks?.shape?.internal_step).toBe(true);
   });
 
+  it("asks which source work answers when a scheduled run arrives beside a report of the captain's work", async () => {
+    // The agents-reach journey's step 4 (INF-7734): the weekly audit's run
+    // reached the first mate in the same turn as a captain-asked task's report.
+    const { agent, session, specs, tasks, db } = setup({
+      seedTasks: [{ id: "rerun", title: "Rerun the failed checks", status: "idle" }],
+    });
+    const inbox = new InboxStore(db);
+    inbox.enqueueWake(
+      FIRSTMATE_RECIPIENT,
+      {
+        facts: {
+          kind: "report",
+          task: { id: "rerun", title: "Rerun the failed checks" },
+          crewmate: "crewmate",
+          excerpt: "Reran the failed job once more.",
+          filed: [],
+          cards: [],
+        },
+      } as unknown as TypedWake,
+      "crewmate-report",
+      "rerun",
+    );
+    inbox.enqueueWake(
+      FIRSTMATE_RECIPIENT,
+      {
+        facts: { kind: "scheduled", prompt: "run the audit", catchUp: false, rule: RULE, run: 41 },
+      },
+      "scheduled",
+    );
+    agent.pokeInbox();
+    await tick();
+    const spawn = (origin?: string) =>
+      toolsOf(specs)
+        .get("spawn_crewmate")
+        ?.execute("audit", {
+          title: "Run the weekly audit",
+          goal: "The audit answers on a card.",
+          user_words: "run the audit",
+          at_time: LATER(),
+          ...(origin ? { origin } : {}),
+        })
+        .then(
+          () => "filed",
+          (refused: Error) => refused.message,
+        );
+    const refused = await spawn();
+    expect(refused).toContain("an automation's run among them");
+    expect(refused).toContain(`${RULE.id}#41`);
+    expect(refused).toContain(tasks.get("rerun")?.key ?? "");
+    expect(tasks.list().some((task) => task.title === "Run the weekly audit")).toBe(false);
+    // The journey's scripted first mate names the rule's id, read from the wake.
+    expect(await spawn(RULE.id)).toBe("filed");
+    const audit = tasks.list().find((task) => task.title === "Run the weekly audit");
+    expect(tasks.capture.automationStart(audit?.id ?? "")).toMatchObject({
+      ruleId: RULE.id,
+      run: 41,
+    });
+    expect(audit?.shape?.internal_step).toBe(true);
+    session.emitTurnEnd("Started the audit.");
+    session.resolveNextPrompt();
+    await tick();
+  });
+
   it("asks which source work answers when a run's report arrives beside another report", async () => {
     // Another report of the same run, then a report of work no automation led to.
     for (const sameRun of [true, false]) {

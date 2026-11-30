@@ -1055,8 +1055,7 @@ export class CrewSupervisor {
     // every refusal, so a returned close withdrew this card.
     const author = actor.kind === "crewmate" ? actor.taskId : undefined;
     const card = author ? this.cards.get(cardId.trim()) : undefined;
-    // A write waiting for the pick on one of its Build rows is withdrawn in
-    // the same write, since a withdrawal is no pick for the row.
+    // Writes waiting on its Build rows' pick are withdrawn in the same write.
     let dependents: { ask: { id: string }; why: string }[] = [];
     const result = this.cards.close(cardId, actor, reason, () => {
       if (author) dependents = this.integrationAsks.withdrawDependents(author, cardId.trim());

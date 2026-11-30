@@ -124,9 +124,15 @@ struct PhoneComputerPage: View {
     @ViewBuilder private var computers: some View {
         // The sample is not kept, so its page lists only itself: no other computer to show and none to add.
         if session.isSample {
-            // Its one control, Leave the sample, holds focus from the start, so Return leaves from a keyboard.
+            // Its one control is Leave the sample, so Return or Space leaves from a keyboard. The scene's native keyboard
+            // owner takes those keys from the start: SwiftUI focus set as this page appears inside the Settings sheet
+            // can fail to land, which left Return with nothing to press.
             PhoneList { shownComputer }.frame(maxWidth: .infinity, alignment: .leading)
-                .onAppear { focusedRow = Self.leaveSampleRow }
+                .background {
+                    PhoneBrowsingKeys(active: true, returnOpens: true, keys: [.open]) { key in
+                        if key == .open { dismiss(); model.leaveSample() }
+                    }.frame(width: 0, height: 0).accessibilityHidden(true)
+                }
         } else {
             keptComputers
         }
@@ -219,7 +225,6 @@ struct PhoneComputerPage: View {
     }
 
     private static let addRow = "add-computer" // i18n-exempt: a focus name, not shown
-    private static let leaveSampleRow = "leave-sample" // i18n-exempt: a focus name, not shown
 
     private func step(_ rows: [String], from row: String, by offset: Int) -> String {
         guard let index = rows.firstIndex(of: row) else { return row }
@@ -243,8 +248,6 @@ struct PhoneComputerPage: View {
             Button(PhoneMessages.phoneSampleLeave()) { dismiss(); model.leaveSample() }
                 .buttonStyle(PhoneChoiceStyle(.secondary)).fixedSize()
                 .accessibilityIdentifier("leave-sample")
-                .pressedByKeys { dismiss(); model.leaveSample() }
-                .focused($focusedRow, equals: Self.leaveSampleRow)
         } else if session.contact == "in-reach" {
             Button(PhoneMessages.phoneComputerLeaveShort()) { named = session; leaving = true }
                 .buttonStyle(PhoneChoiceStyle(.secondary)).fixedSize()

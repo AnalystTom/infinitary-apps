@@ -89,7 +89,7 @@ extension PhoneJourney {
         XCTAssertEqual(app.staticTexts["home-name"].label, "Sample computer")
         XCTAssertFalse(app.buttons["add-computer"].exists, "The sample's page adds no computer")
         let leave = app.buttons.matching(identifier: "leave-sample").firstMatch
-        // The page opens with Leave the sample focused, so on an iPad Return leaves.
+        // On an iPad keyboard Return leaves from the page as it opens, with nothing focused first.
         if pad { app.typeKey("\n", modifierFlags: []) } else { tapOnPhone(leave) }
         XCTAssertTrue(app.buttons["paste-link"].waitForPresence(timeout: 10), "Leaving returns to the first screen")
 

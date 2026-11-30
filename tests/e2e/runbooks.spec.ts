@@ -15,7 +15,7 @@ import { pressKey, runFromSearch } from "./windowKeys";
 
 // Intent: INF-1177's accepted six runbooks, individually switchable through Settings or the first mate.
 // A runbook that ships as an experiment starts off until its switch turns it on (the approved Advanced
-// architecture plan).
+// architecture and Formal verification plans).
 // Real bundle manifests, isolated HOME/userData, local scripted model, persisted IPC values and attributed feed lines.
 const root = join(process.cwd(), "resources/runbooks");
 const books = readdirSync(root).map((id) =>
@@ -59,7 +59,13 @@ test("runbook switches persist and the first mate uses the same named switch", a
       .filter((book) => book.startsOff)
       .map((book) => book.id)
       .sort();
-    expect(startsOff).toEqual(["architecture", "batches", "heartbeat", "pull-comments"]);
+    expect(startsOff).toEqual([
+      "architecture",
+      "batches",
+      "formal-verification",
+      "heartbeat",
+      "pull-comments",
+    ]);
     expect(
       off
         .filter((book) => !book.enabled)

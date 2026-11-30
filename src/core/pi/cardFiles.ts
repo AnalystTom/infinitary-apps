@@ -161,10 +161,10 @@ async function keepCopy(
   return { id, name, bytes: size, sha256, path: to };
 }
 
-/** A Git LFS pointer is a small text file in this shape; the file itself lives elsewhere. */
 /** A project path is a file's own name to git, never a pattern: `[`, `*` and `:` match only themselves. */
 const LITERAL_PATHS = { GIT_LITERAL_PATHSPECS: "1" };
 
+/** A Git LFS pointer is a small text file in this shape; the file itself lives elsewhere. */
 const LFS_POINTER = /^version https:\/\/git-lfs\.github\.com\/spec\/v1\n/;
 
 /**
@@ -206,14 +206,29 @@ export async function keepStoryFiles(
 }
 
 /**
+ * What `head` holds at the project path `path`: none when it holds nothing
+ * there, one entry for a file. Each is "<mode> <type> <object> <size>\t<path>",
+ * unquoted under -z.
+ */
+async function treeEntries(worktree: string, head: string, path: string): Promise<string[]> {
+  const listed = await git(worktree, ["ls-tree", "-z", "-l", "--full-tree", head, "--", path], {
+    trim: false,
+    env: LITERAL_PATHS,
+  });
+  return listed.split("\0").filter(Boolean);
+}
+
+/**
  * A file in the change, read from `story.head` in the git folder `root.worktree`
- * names. The home calls it again at a pushed version (`retakeStoryFiles`).
+ * names, or from `listed`, that version's entries for it already read. The
+ * home calls it again at a pushed version (`retakeStoryFiles`).
  */
 export async function keepChangeFile(
   named: string,
   story: { base?: string; head: string },
   root: CardFileRoot,
   kept: readonly CardFile[] = [],
+  listed?: readonly string[],
 ): Promise<PresentationFile> {
   const path = named.trim().replaceAll("\\", "/").replace(/^\.\//, "");
   const { prefix } = STORY_REFUSED;
@@ -221,13 +236,7 @@ export async function keepChangeFile(
     throw new Error(
       `${prefix} ${named} is not a project path; name a file in the change by its path in the project, or a made file with madeFrom.`,
     );
-  const listed = await git(
-    root.worktree,
-    ["ls-tree", "-z", "-l", "--full-tree", story.head, "--", path],
-    { trim: false, env: LITERAL_PATHS },
-  );
-  // "<mode> <type> <object> <size>\t<path>", unquoted under -z, one entry for a path naming one.
-  const [entry, ...more] = listed.split("\0").filter(Boolean);
+  const [entry, ...more] = listed ?? (await treeEntries(root.worktree, story.head, path));
   const match = entry && /^(\d+) (\w+) ([0-9a-f]+)\s+(-|\d+)\t(.*)$/.exec(entry);
   if (!match || more.length > 0 || match[5] !== path)
     throw new Error(`${prefix} ${path} is not a file in the version ${story.head}.`);
@@ -291,37 +300,38 @@ export async function retakeStoryFiles(
 ): Promise<PresentationFile[]> {
   if (!files.some((file) => file.project !== undefined)) return [...files];
   const worktree = await gitDir().catch(() => undefined);
-  const root = worktree
-    ? await mkdir(home.dir, { recursive: true, mode: 0o700 }).then(
-        () => ({ worktree, ...home, protectedPlaces: [] }),
-        () => undefined,
-      )
-    : undefined;
+  // Each file in the change is read at the pushed version once, before anything is kept:
+  // no entries means the version holds no such path and the row goes; a failed read
+  // (undefined) proves nothing, so the file stays as it was.
+  const rows: { file: PresentationFile; listed?: string[] }[] = [];
+  for (const file of files) {
+    const listed =
+      worktree && file.project !== undefined
+        ? await treeEntries(worktree, toHead, file.project).catch(() => undefined)
+        : undefined;
+    if (listed?.length !== 0) rows.push({ file, ...(listed ? { listed } : {}) });
+  }
+  const root =
+    worktree && rows.some(({ listed }) => listed)
+      ? await mkdir(home.dir, { recursive: true, mode: 0o700 }).then(
+          () => ({ worktree, ...home, protectedPlaces: [] }),
+          () => undefined,
+        )
+      : undefined;
   const kept: PresentationFile[] = [];
-  for (const [index, file] of files.entries()) {
-    if (file.project === undefined || !root) {
+  for (const [index, { file, listed }] of rows.entries()) {
+    if (!root || !listed || file.project === undefined) {
       kept.push(file);
       continue;
     }
-    // Empty means the version holds no such path; a failed read proves nothing, so the file stays.
-    const listed = await git(
-      root.worktree,
-      ["ls-tree", "--full-tree", toHead, "--", file.project],
-      {
-        env: LITERAL_PATHS,
-      },
-    ).catch(() => undefined);
-    if (listed === "") continue;
-    // Every other row, kept or still to come, keeps its own id and name: Save finds a file by its id.
-    const others = [...kept, ...files.slice(index + 1)];
-    const retaken =
-      listed === undefined
-        ? file
-        : await keepChangeFile(file.project, { head: toHead }, root, others).catch((caught) => {
-            console.warn("Could not take a story's file again at the pushed version", caught);
-            return file;
-          });
-    kept.push(retaken);
+    // Every other row on the card, kept or still to come, keeps its own id and name: Save finds a file by its id.
+    const others = [...kept, ...rows.slice(index + 1).map((row) => row.file)];
+    kept.push(
+      await keepChangeFile(file.project, { head: toHead }, root, others, listed).catch((caught) => {
+        console.warn("Could not take a story's file again at the pushed version", caught);
+        return file;
+      }),
+    );
   }
   return kept;
 }

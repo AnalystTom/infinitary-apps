@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { CardFile } from "@shared/cardFiles";
 import type { Card } from "@shared/cards";
 import type { ChangePresentationDraft } from "@shared/changePresentation";
@@ -10,12 +10,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CardFileReads } from "../files/cardFileReads";
 import type { Forge, ForgeChange } from "../forge";
-import { retakeStoryFiles } from "../pi/cardFiles";
 import { stageChangePresentation } from "../pi/changePresentation";
 import { openDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { ChangePresentations } from "./changePresentations";
+import { homeStoryFileRetake } from "./homeChangeDelivery";
 
 /**
  * INF-7850's merge-card-files part, as the captain approved it with "Also
@@ -49,14 +49,14 @@ const rows = (card: ShownFiles) =>
   card.files?.map(({ name, origin, sha256, computer }) => ({ name, origin, sha256, computer }));
 
 /** The captain's Save of one row, through the home's reader, as the window asks for it. */
-async function saved(card: ShownFiles, name: string): Promise<string> {
+async function saved(card: ShownFiles, name: string, home: string): Promise<string> {
   const files = card.files ?? [];
   const file = files.find((one) => one.name === name);
   if (!file) throw new Error(`The card has no ${name}.`);
   const aside = new Map<string, string>();
   const reads = new CardFileReads({
     card: () => ({ files }) as Card,
-    localDir: () => dirname(file.path),
+    localDir: () => home,
     // The work computer's file orders, which read only its own kept copies.
     router: {
       setAsideThere: async (machine, path) => {
@@ -190,18 +190,22 @@ async function arrange(how: { gitDir?: (worktree: string) => string; homeDir?: s
     requiredActions: [],
     unfinished: [],
   };
-  const retakes: string[] = [];
+  const broughtHome: { taskId: string; strict?: boolean; branch?: string }[] = [];
   const service = new ChangePresentations({
     tasks,
     mediaDir: () => cards,
     head: async () => current,
-    retakeFiles: (taskId, files, toHead, branch) => {
-      retakes.push(branch);
-      return retakeStoryFiles(files, toHead, async () => how.gitDir?.(worktree) ?? worktree, {
-        dir: home,
-        taskId,
-      });
-    },
+    // The home's own wiring: the task runs on the work computer, whose branch is brought home.
+    retakeFiles: homeStoryFileRetake(
+      tasks,
+      {
+        bringBranchHome: async (taskId, strict, branch) => {
+          broughtHome.push({ taskId, strict, branch });
+          return branch === BRANCH ? (how.gitDir?.(worktree) ?? worktree) : undefined;
+        },
+      },
+      () => home,
+    ),
   });
   const pictureRoot = { taskId: TASK, worktree, dir: cards, evidenceDir: evidence };
   const fileRoot = { taskId: TASK, worktree, dir: cards, protectedPlaces: [] };
@@ -222,7 +226,7 @@ async function arrange(how: { gitDir?: (worktree: string) => string; homeDir?: s
     commit,
     root,
     home,
-    retakes,
+    broughtHome,
     moveTo: (next: string) => {
       current = next;
     },
@@ -322,7 +326,7 @@ describe("a merge card's files from its saved story", () => {
     const pushed = at.commit("docs: say when readings were late");
 
     const card = await at.pushed(pushed);
-    expect(at.retakes).toEqual([BRANCH]);
+    expect(at.broughtHome).toEqual([{ taskId: TASK, strict: true, branch: BRANCH }]);
     expect(rows(card)).toEqual([
       { name: "meter-guide.md", origin: "change", sha256: sha256(edited), computer: undefined },
       {
@@ -333,8 +337,8 @@ describe("a merge card's files from its saved story", () => {
       },
     ]);
     // Save reads the home's own retaken copy, and the made file where the task's computer keeps it.
-    expect(await saved(card, "meter-guide.md")).toBe(edited);
-    expect(await saved(card, "meter-chart.csv")).toBe(CHART);
+    expect(await saved(card, "meter-guide.md", at.home)).toBe(edited);
+    expect(await saved(card, "meter-chart.csv", at.home)).toBe(CHART);
     expect(at.upload).not.toHaveBeenCalled();
   });
 
@@ -349,21 +353,44 @@ describe("a merge card's files from its saved story", () => {
     expect(rows(card)).toEqual([
       { name: "meter-guide.md", origin: "earlier", sha256: sha256(GUIDE), computer: WORK_COMPUTER },
     ]);
-    expect(await saved(card, "meter-guide.md")).toBe(GUIDE);
+    expect(await saved(card, "meter-guide.md", at.home)).toBe(GUIDE);
   });
 
-  it("keeps the files when the home cannot keep a copy, and republishes", async () => {
+  it("keeps a file the home cannot copy again, drops a removed one, and republishes", async () => {
     const blocked = join(scratchDir("infinitary-story-files-"), "a-file");
     writeFileSync(blocked, "not a folder");
     const at = await arrange({ homeDir: join(blocked, "cards") });
-    const staged = await at.stage([{ path: "docs/meter-guide.md" }]);
+    const staged = await at.stage([
+      { path: "docs/meter-guide.md" },
+      { path: "docs/calibration.md" },
+    ]);
     await at.service.prepare(TASK, staged, at.forge);
     await at.service.publish(TASK, 1, at.forge, BRANCH, at.draft.title, "pending");
+    // The edited guide has nowhere to be kept; the removed notes need no copy and go.
     writeFileSync(join(at.worktree, "docs", "meter-guide.md"), "edited\n");
+    execFileSync("git", ["-C", at.worktree, "rm", "-q", "docs/calibration.md"]);
     const card = await at.pushed(at.commit("docs: edit the guide"));
     expect(rows(card)).toEqual([
       { name: "meter-guide.md", origin: "earlier", sha256: sha256(GUIDE), computer: WORK_COMPUTER },
     ]);
+  });
+
+  it("takes a pushed file again when the row whose bytes it now holds was removed in the same push", async () => {
+    const at = await arrange();
+    const staged = await at.stage([
+      { path: "docs/meter-guide.md" },
+      { path: "docs/calibration.md" },
+    ]);
+    await at.service.prepare(TASK, staged, at.forge);
+    await at.service.publish(TASK, 1, at.forge, BRANCH, at.draft.title, "pending");
+    const notes = readFileSync(join(at.worktree, "docs", "calibration.md"), "utf8");
+    writeFileSync(join(at.worktree, "docs", "meter-guide.md"), notes);
+    execFileSync("git", ["-C", at.worktree, "rm", "-q", "docs/calibration.md"]);
+    const card = await at.pushed(at.commit("docs: fold the calibration notes into the guide"));
+    expect(rows(card)).toEqual([
+      { name: "meter-guide.md", origin: "change", sha256: sha256(notes), computer: undefined },
+    ]);
+    expect(await saved(card, "meter-guide.md", at.home)).toBe(notes);
   });
 
   it("keeps each row its own file when a pushed file comes to hold a made file's bytes", async () => {
@@ -385,7 +412,7 @@ describe("a merge card's files from its saved story", () => {
         computer: WORK_COMPUTER,
       },
     ]);
-    expect(await saved(card, "meter-guide.md")).toBe(GUIDE);
-    expect(await saved(card, "meter-chart.csv")).toBe(CHART);
+    expect(await saved(card, "meter-guide.md", at.home)).toBe(GUIDE);
+    expect(await saved(card, "meter-chart.csv", at.home)).toBe(CHART);
   });
 });

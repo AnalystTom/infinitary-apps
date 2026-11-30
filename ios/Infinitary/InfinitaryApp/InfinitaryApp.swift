@@ -299,6 +299,7 @@ struct PhoneView: View {
             .environment(\.phoneOpenSettings) { place in settings = PhoneSettingsOpening(place: place) }
             .environment(\.phoneOpenComputer) { settings = PhoneSettingsOpening(place: nil, computer: true) }
             .environment(\.phoneOpenFilter) { filtering = true }
+            .environment(\.phoneSentSession, session)
             .environment(\.phoneGlanceOpening, model.glanceOpening)
             .environment(\.phonePushAsking, model.pushes?.asking == true)
             .background { PhoneGlanceWatch(session: session, writer: model.glance) }

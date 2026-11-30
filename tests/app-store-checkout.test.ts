@@ -1,17 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { loadYamlFile } from "./helpers/releaseWorkflows";
+import { scratchDir } from "./helpers/scratchDirs.ts";
 
 // INF-7401's approved plan, piece 3: the App Store step sends only a version whose listing record merged to main, from
 // the commit that approved it (docs/ios.md, "App Store releases"). This runs each job's own checkout script with real git.
@@ -21,10 +13,6 @@ const workflow = loadYamlFile(".github/workflows/app-store.yml") as Workflow;
 // Fixture commits and the workflow's own checkout read no global or system git settings, so this computer's signing or
 // hooks never run.
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
-const scratch: string[] = [];
-afterAll(() => {
-  for (const folder of scratch) rmSync(folder, { recursive: true, force: true });
-});
 
 describe("the App Store step's checkout", () => {
   it.each(["prepare", "apple"])("checks out the approved record's commit in %s", (job) => {
@@ -32,8 +20,7 @@ describe("the App Store step's checkout", () => {
       (each) => each.name === "Check out the commit that approved this version's listing record",
     );
     expect(checkout?.run).toBeDefined();
-    const repo = mkdtempSync(join(tmpdir(), "app-store-checkout-"));
-    scratch.push(repo);
+    const repo = scratchDir("app-store-checkout-");
     const git = (...args: string[]) =>
       execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
         cwd: repo,
@@ -74,8 +61,7 @@ describe("the App Store step's run with Apple", () => {
     (each) => each.name === "Run the shared tool's step with Apple",
   );
   const run = (mode: string, failing = "") => {
-    const folder = mkdtempSync(join(tmpdir(), "app-store-apple-step-"));
-    scratch.push(folder);
+    const folder = scratchDir("app-store-apple-step-");
     mkdirSync(join(folder, "bin"));
     writeFileSync(
       join(folder, "bin/node"),

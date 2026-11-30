@@ -1,8 +1,8 @@
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { opaqueRgbPng, storePictures, swiftScript } from "../scripts/app-store-pictures.ts";
+import { scratchDir } from "./helpers/scratchDirs.ts";
 
 // INF-7401's approved plan, piece 3: the App Store's pictures come from the phone check as PNGs Apple accepts, which
 // have no alpha channel (docs/ios.md, "The pictures"). The conversion is ImageIO's, so it runs on a Mac.
@@ -13,11 +13,10 @@ const read = (path: string, ...points: string[]) =>
   JSON.parse(swiftScript("tests/fixtures/app-store/png-pixels.swift", [path, ...points]).stdout);
 
 describe.runIf(process.platform === "darwin")("an App Store picture", () => {
-  // Made inside the suite: off a Mac the suite is skipped, and a skipped suite runs no hook to remove it.
+  // Made inside the suite, so the skipped suite off a Mac makes none.
   beforeAll(() => {
-    folder = mkdtempSync(join(tmpdir(), "app-store-pictures-"));
+    folder = scratchDir("app-store-pictures-");
   });
-  afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
   it("keeps a simulator picture's size and every colour, with no alpha channel", () => {
     // A picture the phone check took on a simulator, kept with an alpha channel.

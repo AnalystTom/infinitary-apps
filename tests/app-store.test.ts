@@ -1,7 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   approvedRelease,
   evidenceDocument,
@@ -19,16 +18,13 @@ import {
 } from "../scripts/app-store.ts";
 import { exportedPictures, storePictureSource } from "../scripts/app-store-pictures.ts";
 import { loadYamlFile, workflowString, workflowValue } from "./helpers/releaseWorkflows";
+import { scratchDir } from "./helpers/scratchDirs.ts";
 
 // INF-7401's approved plan, piece 3: the App Store listing in all ten languages, pictures from the phone check, review
 // notes, a main-only App Store step running the shared tool, and evidence that the build's phone check passed with the
 // sample and the listing pages answer (docs/ios.md, "App Store releases").
 
 const config = JSON.parse(readFileSync("packaging/app-store/app-review.config.json", "utf8"));
-const scratch: string[] = [];
-afterAll(() => {
-  for (const folder of scratch) rmSync(folder, { recursive: true, force: true });
-});
 const section = (text: string, heading: string) => {
   const start = text.indexOf(`\n## ${heading}\n`);
   if (start < 0) return undefined;
@@ -125,8 +121,7 @@ describe("the App Store settings", () => {
 
   // The captain's pick on INF-7401: every version goes live on approval, the first one too. The tool also takes MANUAL.
   it("refuse a listing record that does not go live on approval", () => {
-    const root = mkdtempSync(join(tmpdir(), "app-store-record-"));
-    scratch.push(root);
+    const root = scratchDir("app-store-record-");
     mkdirSync(join(root, ...config.manifest.directory), { recursive: true });
     const record = (releaseType: string) =>
       writeFileSync(

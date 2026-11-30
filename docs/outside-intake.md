@@ -40,7 +40,7 @@ The three times are three rules with the same prompt, though one rule may hold s
 > Instead file with create_task a task on Infinitary titled "Send outside intake drafts", marked side_effect, never as an unsafe data reader, with a read-only constraint, whose goal names that follow-up's key and says it sends that follow-up's drafts by docs/outside-intake.md, "The send task"; start it at once, or once an earlier task with that title on Infinitary closes, and drop the follow-up with replaced_by naming it; a task titled "Send outside intake thank-yous" counts as such an earlier task.
 > Every other follow-up waits in the backlog for the captain.
 > When the captain files a Build row from a round, file that issue's waiting task as the Outside work items runbook says, its goal naming the address the app's notice gives and saying it replies and closes as docs/outside-intake.md, "When the work ends", says; never start it for a thank-you.
-> Search the open tasks on Infinitary for those waiting tasks that wait for your go and whose waits, read by key with the desktop app's tag expression as `tag`, include a merged task whose read gives a first tag.
+> Search the open tasks on Infinitary for those waiting tasks that wait for your go and whose waits, read by key, include a merged task and none still open; a first tag in a read is only a hint that the work shipped, and the thank-you send task leaves work no published release holds yet.
 > If any exist and no task titled "Send outside intake thank-yous" on Infinitary is open, file with create_task a task on Infinitary titled "Send outside intake thank-yous", marked side_effect, never as an unsafe data reader, with a read-only constraint, whose goal names each such waiting task's key and says it thanks their issues by docs/outside-intake.md, "The thank-you send task"; start it at once, or once an earlier task titled "Send outside intake drafts" on Infinitary closes.
 
 The first mate's wake carries only these words, so a stranger's text never reaches it.
@@ -165,7 +165,7 @@ The mark does the labeling and closing, so a round sends no label or close reque
 | `declined` | an idea or a pull request that goes against `STRATEGY.md`, a bug that is not one, a bug its reproduce step did not reproduce and the maintainer chose to close, an issue whose Build row the maintainer marked Don't file, or an issue whose promised work stopped | the reason, naming the line of `STRATEGY.md` it rests on, the version and steps the reproduce step tried, or that the maintainer stopped the work without shipping it |
 | `answered` | a question answered, a bug already fixed in a release, or an idea a release already meets | the answer, or the release that fixed it |
 | `changes-requested` | a pull request that needs changes first | each change, plainly |
-| `released` | an `accepted` issue whose work shipped in a release | thanks to its reporter by name, and the first tag that holds all of the work, saying when it is an alpha and, then, that an alpha is usually promoted to stable within a day; it closes the issue if it is still open |
+| `released` | an `accepted` issue whose work shipped in a release | thanks to its reporter by name, and the first published release that holds all of the work, saying when it is an alpha and, then, that an alpha is usually promoted to stable within a day; it closes the issue if it is still open |
 
 An idea is read as a symptom of a problem: the reply names the problem it found, what a release already does about it, and whether the project already plans for it.
 What the project already does rests on its own files and releases, which the send task reads itself, so an idea's first reply, drafted before any plan step exists, needs no task to go out within its round ("The send task").
@@ -384,7 +384,7 @@ Its wait on that step moves to the fix, or the plan's build pieces, once their b
 When the step ends with nothing built on it, the first mate hears once that nothing merged; it drops the waiting task only when the step did not reproduce, since the maintainer's ask, close or keep then has its own reply or silence ("After the reproduce step"); a reproduced bug whose fix never starts, and a plan never built, are stopped work (below).
 
 - **The work shipped.**
-  Once every wait that ships a change merged and one of the desktop app's tags holds it, and at least one did, the waiting task waits for the first mate's go, and the next rule's wake files the thank-you send task for it and every other waiting task in that state ("The rules").
+  Once every wait that ships a change merged, and at least one did, the waiting task waits for the first mate's go, and the next rule's wake files the thank-you send task for it and every other waiting task in that state ("The rules"); that task thanks the issue once a published release holds all of the work.
   A release usually readies every issue it ships at once, so there is one thank-you send task for each release, never a reader, a follow-up and a send task for each issue.
 - **The work stopped.**
   Work stopped when a wait was dropped, its change closed without merging, or its step ended with nothing built on it, such as an idea whose plan is never built or a reproduced bug whose fix never starts.
@@ -399,7 +399,7 @@ It is not an unsafe data reader, and it never reads an issue's body, title or co
 Its goal names waiting tasks by key, and it reads the record with `tasks`, by key:
 
 1. The waiting task, for the issue's address in its goal, which the first mate wrote from the app's notice, and its waits.
-2. Each wait, and each merged part under a done wait: its state, closing reason, `merge_commit` and `first_tag` (`docs/task-record.md`, "First tag of merged work").
+2. Each wait, and each merged part under a done wait: its state, closing reason, `merge_commit`, and `first_tag` only as a hint of which release to check first, since the project folder's tags can lag or name a tag never published (`docs/task-record.md`, "First tag of merged work").
 3. A reproduce step's typed result, for whether it reproduced and its version, and nothing else from it.
 
 Through `github_read` it reads only the issue's state, labels and author, and the project's published releases.
@@ -415,7 +415,7 @@ For every other issue it drafts the reply word for word, each part in brackets o
 > `<!-- infinitary-triage v1 disposition=released -->`
 
 - **author** is the issue's author's login, the only account the reply mentions.
-- **release** is the published release whose tag is the first of the desktop app's tags to hold all of the work, the newest of the merged work's first tags, with its release page from GitHub.
+- **release** is the earliest published release that holds all of the work, found from the project's published releases on GitHub, with its release page from there.
   It passes only when the release is published, not a draft, holds every merged wait's and part's `merge_commit`, and the release published before it lacks at least one of them (`/repos/{owner}/{repo}/compare/{tag}...{merge_commit}` answers `behind` or `identical` when the release holds the commit).
 - The alpha sentence is there when GitHub marks the release a pre-release.
 - The reproduced sentence is there only when the issue does not carry `accepted`, because the fix shipped before a round replied after the reproduce step ("After the reproduce step"), its step's typed result says it reproduced, and its version names a published release of this project; when the version names none, the sentence is left out rather than carrying the step's words.

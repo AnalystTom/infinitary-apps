@@ -164,6 +164,32 @@ describe("rows asked ahead on the task's cards (INF-7339 piece 3)", () => {
     expect(tagged).toEqual(later.map((ask) => ask.id));
   });
 
+  // INF-7712's plan, part 5: a card holds eight rows, and a ninth waits in a fold that counts it.
+  it("folds a later request's row that finds eight rows on the card, and shows nothing of it until then", async () => {
+    const h = setup(fakeCrewmate(), { sendTakenIntegrationAsk: keepsYes() });
+    const { taskId } = await h.supervisor.intake.commission({
+      title: TASK.title,
+      intent: intentOf("run the live merge check"),
+    });
+    await tick();
+    const f = askingAhead();
+    const projects = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    await f.ahead(projects.map((name) => f.row("POST", `/repos/octo/meter-${name}/issues`)));
+    const eight = [...f.kept.values()];
+    await vi.advanceTimersByTimeAsync(60_000);
+    await f.ahead([f.row("POST", "/repos/octo/meter-i/issues")]);
+    const ninth = [...f.kept.values()].find((ask) => !eight.includes(ask)) as IntegrationAsk;
+    for (const ask of [...eight, ninth]) {
+      h.tasks.delivery.keepWriteAsk(taskId, ask);
+      h.supervisor.integrationAsks.askIntegration(taskId, ask);
+    }
+    const body = h.supervisor.cards.get(`integration-ask-${eight[0]?.id}`)?.body ?? "";
+    expect(rowsOn(body)).toHaveLength(8);
+    expect(body).not.toContain("meter-i");
+    expect(body).toContain('data-inf-asks-more="1"');
+    expect(h.supervisor.cards.get(`integration-ask-${ninth.id}`)).toBeUndefined();
+  });
+
   it("shares one card per connection with later rows but never with a call, and one click keeps the ticked rows' yeses", async () => {
     const send = keepsYes();
     const crewmate = fakeCrewmate();

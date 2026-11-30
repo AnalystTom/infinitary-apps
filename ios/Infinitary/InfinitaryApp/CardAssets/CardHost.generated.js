@@ -17878,29 +17878,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const task = input2.task;
     switch (currentLanguage()) {
       case "ar":
-        return `يقرأ فرد الطاقم في «${task}» كلامًا يمكن لأي أحد كتابته، لذا تنتظر كل مهمة يقترحها قرارك. يعرض كل صف Build التكليف الذي سيتلقاه فرد طاقمه.`;
+        return `يقرأ فرد الطاقم في «${task}» كلامًا يمكن لأي أحد كتابته، لذا تنتظر كل مهمة يقترحها قرارك، ما لم تكن أتمتته قد أجابت مسبقًا عن هذا النوع من العروض. يعرض كل صف Build التكليف الذي سيتلقاه فرد طاقمه.`;
       case "de":
-        return `Das Crewmitglied von „${task}“ liest Texte, die jeder schreiben kann, darum wartet jede Aufgabe, die es vorschlägt, auf dich. Jede Build-Zeile zeigt den Auftrag, den sein Crewmitglied bekäme.`;
+        return `Das Crewmitglied von „${task}“ liest Texte, die jeder schreiben kann, darum wartet jede Aufgabe, die es vorschlägt, auf dich, außer seine Automatisierung beantwortet diese Art Angebot schon. Jede Build-Zeile zeigt den Auftrag, den sein Crewmitglied bekäme.`;
       case "es":
-        return `El tripulante de «${task}» lee palabras que cualquiera puede escribir, así que cada tarea que propone espera tu decisión. Cada fila de Build muestra el encargo que recibiría su tripulante.`;
+        return `El tripulante de «${task}» lee palabras que cualquiera puede escribir, así que cada tarea que propone espera tu decisión, salvo que su automatización ya responda a ese tipo de oferta. Cada fila de Build muestra el encargo que recibiría su tripulante.`;
       case "fr":
-        return `L’équipier de « ${task} » lit des mots que tout le monde peut écrire : chaque tâche qu’il propose attend donc votre décision. Chaque ligne Build montre la consigne que recevrait son équipier.`;
+        return `L’équipier de « ${task} » lit des mots que tout le monde peut écrire : chaque tâche qu’il propose attend donc votre décision, sauf si son automatisation répond déjà à ce type d’offre. Chaque ligne Build montre la consigne que recevrait son équipier.`;
       case "ja":
-        return `「${task}」の担当の乗組員は誰でも書ける文章を読むため、提案するタスクはすべてあなたの判断を待ちます。各 Build 行には、担当の乗組員が受け取る指示が表示されます。`;
+        return `「${task}」の担当の乗組員は誰でも書ける文章を読むため、提案するタスクはすべてあなたの判断を待ちます。ただし、その種類の提案に自動化がすでに答えている場合を除きます。各 Build 行には、担当の乗組員が受け取る指示が表示されます。`;
       case "ko":
-        return `"${task}"의 선원은 누구나 쓸 수 있는 글을 읽으므로, 제안하는 모든 작업은 결정을 기다립니다. 각 Build 행에는 담당 선원이 받을 지시가 보입니다.`;
+        return `"${task}"의 선원은 누구나 쓸 수 있는 글을 읽으므로, 제안하는 모든 작업은 결정을 기다립니다. 단, 그 종류의 제안에 자동화가 이미 답해 둔 경우는 예외예요. 각 Build 행에는 담당 선원이 받을 지시가 보입니다.`;
       case "pt-BR":
-        return `O tripulante de “${task}” lê textos que qualquer pessoa pode escrever, então cada tarefa que ele propõe espera a sua decisão. Cada linha de Build mostra as instruções que o tripulante receberia.`;
+        return `O tripulante de “${task}” lê textos que qualquer pessoa pode escrever, então cada tarefa que ele propõe espera a sua decisão, a menos que a automação dele já responda a esse tipo de oferta. Cada linha de Build mostra as instruções que o tripulante receberia.`;
       case "zh-Hans":
-        return `“${task}”上的船员会读取任何人都能写的内容，所以它提议的每个任务都要等你决定。每个 Build 行显示其船员将收到的说明。`;
+        return `“${task}”上的船员会读取任何人都能写的内容，所以它提议的每个任务都要等你决定，除非它的自动化已经答复了这类提议。每个 Build 行显示其船员将收到的说明。`;
       case "zh-Hant":
-        return `「${task}」上的船員會讀取任何人都能寫的內容，所以它提議的每個任務都要等你決定。每個 Build 列顯示其船員將收到的說明。`;
+        return `「${task}」上的船員會讀取任何人都能寫的內容，所以它提議的每個任務都要等你決定，除非它的自動化已經答覆了這類提議。每個 Build 列顯示其船員將收到的說明。`;
       case "en-XA":
-        return `[Ţĥé çŕéŵɱáţé öñ “${task}” ŕéáðš ŵöŕðš áñýöñé çáñ ŵŕîţé, šö éáçĥ ţášķ îţ þŕöþöšéš ŵáîţš ƒöŕ ýöû. Éáçĥ Ɓûîļð ŕöŵ šĥöŵš ţĥé ƀŕîéƒ îţš çŕéŵɱáţé ŵöûļð ĝéţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥé çŕéŵɱáţé öñ “${task}” ŕéáðš ŵöŕðš áñýöñé çáñ ŵŕîţé, šö éáçĥ ţášķ îţ þŕöþöšéš ŵáîţš ƒöŕ ýöû, ûñļéšš îţš áûţöɱáţîöñ áļŕéáðý áñšŵéŕš ţĥáţ ķîñð öƒ öƒƒéŕ. Éáçĥ Ɓûîļð ŕöŵ šĥöŵš ţĥé ƀŕîéƒ îţš çŕéŵɱáţé ŵöûļð ĝéţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮The crewmate on “‬${task}‮” reads words anyone can write, so each task it proposes waits for you. Each Build row shows the brief its crewmate would get.‬`;
+        return `‮The crewmate on “‬${task}‮” reads words anyone can write, so each task it proposes waits for you, unless its automation already answers that kind of offer. Each Build row shows the brief its crewmate would get.‬`;
     }
-    return `The crewmate on “${task}” reads words anyone can write, so each task it proposes waits for you. Each Build row shows the brief its crewmate would get.`;
+    return `The crewmate on “${task}” reads words anyone can write, so each task it proposes waits for you, unless its automation already answers that kind of offer. Each Build row shows the brief its crewmate would get.`;
   }
   function cardBuildRowsTitle(input2) {
     const place = input2.place;

@@ -101,7 +101,7 @@
   "cardBuildRowStart": "Start now",
   "cardBuildRowWhy": "Why",
   "cardBuildRowsHow": "A Build row files its task only when you approve this card. Start now files and starts it, Keep for later files it without starting, and Don't file drops it.",
-  "cardBuildRowsLead": "The crewmate on “{task}” reads words anyone can write, so each task it proposes waits for you. Each Build row shows the brief its crewmate would get.",
+  "cardBuildRowsLead": "The crewmate on “{task}” reads words anyone can write, so each task it proposes waits for you, unless its automation already answers that kind of offer. Each Build row shows the brief its crewmate would get.",
   "cardBuildRowsTitle": "File tasks from {place} issues?",
   "cardCaptainStepsLead": "Steps only you can do",
   "cardCarriedNotes": {

@@ -663,6 +663,7 @@ export class CrewSupervisor {
       notifyOp: (wake, origin, ref) => this.hooks.notifyOp(wake, origin, ref),
       now: this.now,
       standingStart: (taskId, kind) => this.ruleNotes?.standingStart(taskId, kind),
+      roundOf: (taskId) => this.ruleNotes?.roundOf(taskId) ?? [taskId],
     });
     this.reportIntake = new ReportIntake(options, {
       cards: this.cards,

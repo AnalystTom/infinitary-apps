@@ -465,7 +465,7 @@
 "cardBuildRowStart" = "Jetzt starten";
 "cardBuildRowWhy" = "Warum";
 "cardBuildRowsHow" = "Eine Build-Zeile legt ihre Aufgabe nur ab, wenn du diese Karte bestätigst. Jetzt starten legt sie ab und startet sie, Für später behalten legt sie im Backlog ab, und Nicht ablegen verwirft sie.";
-"cardBuildRowsLead" = "Das Crewmitglied von „%1$@“ liest Texte, die jeder schreiben kann, darum wartet jede Aufgabe, die es vorschlägt, auf dich. Jede Build-Zeile zeigt den Auftrag, den sein Crewmitglied bekäme.";
+"cardBuildRowsLead" = "Das Crewmitglied von „%1$@“ liest Texte, die jeder schreiben kann, darum wartet jede Aufgabe, die es vorschlägt, auf dich, außer seine Automatisierung beantwortet diese Art Angebot schon. Jede Build-Zeile zeigt den Auftrag, den sein Crewmitglied bekäme.";
 "cardBuildRowsTitle" = "Aufgaben aus Issues auf %1$@ im Backlog ablegen?";
 "cardCaptainStepsLead" = "Schritte, die nur du erledigen kannst";
 "cardConsentChanges" = "Ändert";

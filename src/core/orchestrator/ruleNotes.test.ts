@@ -386,3 +386,57 @@ describe("a rule's standing answers to offers to start work", () => {
     expect(f.notes.standingStart(run, "reproduce")).toBeUndefined();
   });
 });
+
+// INF-7712's approved plan, part 3: a run files at most a card's worth of
+// steps on its standing answers, counted across the readers its turn started.
+describe("a rule's run's round", () => {
+  it("is the reader and the tasks of the newest run fired by the time it started, never an earlier or later run's", () => {
+    const f = setup();
+    const reader = f.run("reader-1");
+    const at = f.tasks.capture.automationStart(reader)?.at ?? 0;
+    const runs = [
+      { firedAt: at + 60_000, tasks: ["next-run-reader"] },
+      { firedAt: at - 1_000, tasks: ["reader-1", "reader-2"] },
+      { firedAt: at - 86_400_000, tasks: ["yesterday-reader"] },
+    ];
+    const notes = new RuleNotes(
+      f.tasks,
+      {
+        rule: (id) => f.scheduler.rule(id),
+        notes: (id) => f.scheduler.notes(id),
+        saveNotes: () => undefined,
+        history: (id) => (id === f.rule.id ? runs : []),
+      },
+      async () => ({ file: "", path: "" }),
+    );
+    expect(notes.roundOf(reader)).toEqual(["reader-1", "reader-2"]);
+    seedTask(f.tasks, { id: "asked", title: "Fix the meter", status: "running" });
+    expect(notes.roundOf("asked")).toEqual(["asked"]);
+  });
+
+  it("holds the rule's other readers started since that run before its turn is handled, and no other rule's", () => {
+    const f = setup();
+    const reader = f.run("reader-1");
+    const sibling = f.run("reader-2");
+    const other = f.scheduler.create(
+      { kind: "daily", hour: 10, minute: 0, timeZone: "America/New_York" },
+      "Read the meter's waiting pull requests.",
+      true,
+      "Pull request intake",
+    );
+    seedTask(f.tasks, { id: "other-reader", title: "Read the pull requests", status: "running" });
+    f.tasks.capture.saveOrigin("other-reader", { kind: "automation", ruleId: other.id });
+    const at = f.tasks.capture.automationStart(reader)?.at ?? 0;
+    const notes = new RuleNotes(
+      f.tasks,
+      {
+        rule: (id) => f.scheduler.rule(id),
+        notes: (id) => f.scheduler.notes(id),
+        saveNotes: () => undefined,
+        history: (id) => (id === f.rule.id ? [{ firedAt: at, tasks: [] }] : []),
+      },
+      async () => ({ file: "", path: "" }),
+    );
+    expect(notes.roundOf(reader)).toEqual([reader, sibling]);
+  });
+});

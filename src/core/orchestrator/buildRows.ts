@@ -32,6 +32,12 @@ export type BuildRowsHost = {
    * offers to start work"), or undefined when the offer asks on a row.
    */
   standingStart?: (taskId: string, kind: BuildRowStart) => StandingStartAnswer | undefined;
+  /**
+   * The tasks of the rule's run that started the reader, the reader among
+   * them: the round whose standing filings share one cap. Absent, the round
+   * is the reader alone.
+   */
+  roundOf?: (taskId: string) => readonly string[];
 };
 
 /**
@@ -211,9 +217,10 @@ const REFUSED = {
 /**
  * An unsafe data reader's Build rows (docs/agents-reach.md, "A reader's Build
  * rows"): its `file_followup` naming an open issue of its project is kept on
- * its task's approval card, never filed at once, and the captain's click
- * files the brief the row showed - started on Start now, kept for later,
- * or not filed at all.
+ * its task's approval card, and the captain's click files the brief the row
+ * showed - started on Start now, kept for later, or not filed at all. The
+ * standing answer of the rule whose run started the reader files an offer
+ * of its kind at once instead, up to a card's worth a round.
  */
 export class BuildRows {
   constructor(
@@ -221,7 +228,7 @@ export class BuildRows {
     private readonly host: BuildRowsHost,
   ) {}
 
-  /** Keep a reader's row, or say why it was refused; nothing is filed here. */
+  /** Keep a reader's row, file it on its rule's standing answer, or say why it was refused. */
   async keep(taskId: string, input: FollowupInput): Promise<string> {
     const issue = input.issue;
     if (this.options.tasks.get(taskId)?.shape?.unsafe_data_reader !== true) return REFUSED.reader;
@@ -261,14 +268,22 @@ export class BuildRows {
       at: this.host.now(),
     };
     // The rule's standing answer files the step with no row, up to a full
-    // card's worth of steps per reader, so one run never files without end.
+    // card's worth of steps per round of the rule, so one run never files
+    // without end; past that, its offers ask on the card again.
     const standing = this.host.standingStart?.(taskId, ask.start);
-    if (standing && this.filedRows(taskId) < WRITE_ASK_CAP) {
+    if (standing && this.standingFiled(taskId) < WRITE_ASK_CAP) {
       const filed = await this.file(taskId, ask, standing === "start" ? "start" : "later", true);
+      if (!filed.ok || filed.outcome.kind !== "filed")
+        // i18n-exempt: a tool answer served to the crewmate's model
+        return `Not filed: ${filed.outcome.kind === "refused" ? filed.outcome.why : "the step could not be filed."}`;
+      const { task, start } = filed.outcome;
       // i18n-exempt: a tool answer served to the crewmate's model
-      return filed.ok && filed.outcome.kind === "filed"
-        ? `Filed as ${filed.outcome.task} for issue #${issue}, ${standing === "start" ? "and started" : "kept for later"}, on the captain's standing answer for this automation: no card asks about it. Do not file it again.`
-        : `Not filed: ${filed.outcome.kind === "refused" ? filed.outcome.why : "the step could not be filed."}`;
+      const how =
+        standing === "later"
+          ? "kept for later"
+          : `and its start was asked for${start ? `, which answered: ${start}` : ""}`;
+      // i18n-exempt: a tool answer served to the crewmate's model
+      return `Filed as ${task} for issue #${issue}, ${how}, on the captain's standing answer for this automation: no card asks about it. Do not file it again.`;
     }
     this.options.tasks.delivery.keepWriteAsk(taskId, ask);
     this.host.present(taskId, ask);
@@ -311,11 +326,22 @@ export class BuildRows {
     return sent;
   }
 
-  /** How many Build rows were filed from this reader, by click or standing answer. */
-  private filedRows(taskId: string): number {
-    return this.options.tasks.graph
-      .discoveredFrom(taskId)
-      .filter((task) => task.shape?.kind_source === "firstmate:build-row").length;
+  /**
+   * How many steps the rule's standing answers filed in this reader's round:
+   * the tasks its readers filed whose brief is the standing row's, never one
+   * the captain's click filed.
+   */
+  private standingFiled(taskId: string): number {
+    const round = this.host.roundOf?.(taskId) ?? [taskId];
+    return round.flatMap((member) =>
+      this.options.tasks.graph
+        .discoveredFrom(member)
+        .filter(
+          (task) =>
+            task.shape?.kind_source === "firstmate:build-row" &&
+            task.prompt.includes(STANDING_ROW_PROVENANCE),
+        ),
+    ).length;
   }
 
   /**

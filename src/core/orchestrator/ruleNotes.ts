@@ -49,6 +49,8 @@ export type RuleNotesRules = {
     source: { by: "crewmate"; taskId: string },
     options: { expected?: number },
   ): RuleNotesVersion | undefined;
+  /** Its runs, newest first, each with the tasks the turn that handled it touched. */
+  history(id: string): readonly { firedAt: number; tasks: readonly string[] }[];
 };
 
 /** Delivers one file into a task's hand-over folder where it runs, answering its path there. */
@@ -69,7 +71,7 @@ function ruleName(rule: ScheduleRecord): string {
 
 export class RuleNotes {
   constructor(
-    private readonly tasks: Pick<TaskService, "capture" | "get" | "note">,
+    private readonly tasks: Pick<TaskService, "capture" | "get" | "list" | "note">,
     private readonly rules: RuleNotesRules,
     private readonly deliver: DeliverHandover,
   ) {}
@@ -95,6 +97,32 @@ export class RuleNotes {
   standingStart(taskId: string, kind: BuildRowStart): StandingStartAnswer | undefined {
     const rule = this.ruleOf(taskId);
     return rule?.state === "enabled" ? rule.standingStarts?.[kind] : undefined;
+  }
+
+  /**
+   * The tasks of the run that started this one, itself among them: the
+   * newest run of its rule fired by the time its origin was saved, with the
+   * tasks that run's turn touched once it was handled, and every task the
+   * rule started from then until its next run, since a reader can file
+   * before the turn that started it is handled.
+   */
+  roundOf(taskId: string): string[] {
+    const started = this.tasks.capture.automationStart(taskId);
+    if (!started) return [taskId];
+    const runs = this.rules.history(started.ruleId);
+    const at = runs.findIndex((one) => one.firedAt <= started.at);
+    const run = runs[at];
+    if (!run) return [taskId];
+    const until = runs[at - 1]?.firedAt ?? Number.POSITIVE_INFINITY;
+    const startedThen = this.tasks
+      .list()
+      .filter((task) => task.createdAt >= run.firedAt && task.id !== taskId)
+      .filter((task) => {
+        const by = this.tasks.capture.automationStart(task.id);
+        return by?.ruleId === started.ruleId && by.at >= run.firedAt && by.at < until;
+      })
+      .map((task) => task.id);
+    return [...new Set([taskId, ...run.tasks, ...startedThen])];
   }
 
   /** As `ruleOf`, with `gone` for a task an automation started whose rule was deleted since. */

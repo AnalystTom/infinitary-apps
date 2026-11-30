@@ -46,7 +46,10 @@ const ROW = {
   why: "The issue's reporter sees -3 kWh on the first reading after midnight in the daily view.",
 };
 
-function fixture(standingStart?: BuildRowsHost["standingStart"]) {
+function fixture(
+  standingStart?: BuildRowsHost["standingStart"],
+  roundOf?: BuildRowsHost["roundOf"],
+) {
   const db = freshDatabase();
   cleanup.push(() => db.close());
   const dir = scratchDir("fm-build-rows-");
@@ -66,6 +69,13 @@ function fixture(standingStart?: BuildRowsHost["standingStart"]) {
     repoId: "repo-1",
     shape: { kind: "research", deliverable: "answer", unsafe_data_reader: true },
   });
+  seedTask(tasks, {
+    id: "reader-2",
+    title: "Triage the waiting pull requests",
+    status: "idle",
+    repoId: "repo-1",
+    shape: { kind: "research", deliverable: "answer", unsafe_data_reader: true },
+  });
   seedTask(tasks, { id: "builder", title: "Fix the meter", status: "idle", repoId: "repo-1" });
   const readerOpenIssue = vi.fn(async (_taskId: string, issue: number) =>
     issue === 7 ? { url: ISSUE_URL, place: "GitHub" } : { refused: `Issue #${issue} is not open.` },
@@ -75,15 +85,23 @@ function fixture(standingStart?: BuildRowsHost["standingStart"]) {
   const notifyOp = vi.fn();
   const rows = new BuildRows(
     { tasks, readerOpenIssue },
-    { present, startNow, notifyOp, now: () => 5000, ...(standingStart ? { standingStart } : {}) },
+    {
+      present,
+      startNow,
+      notifyOp,
+      now: () => 5000,
+      ...(standingStart ? { standingStart } : {}),
+      ...(roundOf ? { roundOf } : {}),
+    },
   );
-  const keep = (input: Partial<Parameters<BuildRows["keep"]>[1]> = {}) =>
-    rows.keep("reader", { ...ROW, issue: 7, startAs: "reproduce", ...input });
-  const kept = () =>
-    (tasks.get("reader")?.delivery?.writeAsks ?? []).filter(
+  const keep = (input: Partial<Parameters<BuildRows["keep"]>[1]> = {}, reader = "reader") =>
+    rows.keep(reader, { ...ROW, issue: 7, startAs: "reproduce", ...input });
+  const kept = (reader = "reader") =>
+    (tasks.get(reader)?.delivery?.writeAsks ?? []).filter(
       (ask): ask is BuildRowAsk => ask.kind === "build",
     );
-  const filed = () => tasks.list().filter((task) => task.id !== "reader" && task.id !== "builder");
+  const filed = () =>
+    tasks.list().filter((task) => !["reader", "reader-2", "builder"].includes(task.id));
   return { tasks, rows, keep, kept, filed, present, startNow, notifyOp, readerOpenIssue };
 }
 
@@ -236,7 +254,7 @@ describe("a reader's Build rows on its automation's standing answer", () => {
     const idea = await f.keep({ title: "Show the reading in watts", startAs: "plan" });
     const [step, plan] = f.filed();
     expect(bug).toBe(
-      `Filed as ${step?.key} for issue #7, and started, on the captain's standing answer for this automation: no card asks about it. Do not file it again.`,
+      `Filed as ${step?.key} for issue #7, and its start was asked for, which answered: Started ${step?.key}., on the captain's standing answer for this automation: no card asks about it. Do not file it again.`,
     );
     expect(idea).toContain(`Filed as ${plan?.key} for issue #7, kept for later`);
     expect(f.kept()).toEqual([]);
@@ -268,6 +286,45 @@ describe("a reader's Build rows on its automation's standing answer", () => {
     expect(past).toContain("Not filed: kept as Build row");
     expect(f.filed()).toHaveLength(WRITE_ASK_CAP);
     expect(f.kept()).toHaveLength(1);
+  });
+
+  it("shares a card's worth across the readers of one round", async () => {
+    const round = () => ["reader", "reader-2"];
+    const f = fixture(() => "later", round);
+    const half = WRITE_ASK_CAP / 2;
+    for (let row = 1; row <= half; row += 1)
+      expect(await f.keep({ title: `First reader case ${row}` })).toContain("Filed as");
+    for (let row = 1; row <= half; row += 1)
+      expect(await f.keep({ title: `Second reader case ${row}` }, "reader-2")).toContain(
+        "Filed as",
+      );
+    expect(await f.keep({ title: "Second reader past the cap" }, "reader-2")).toContain(
+      "Not filed: kept as Build row",
+    );
+    expect(f.filed()).toHaveLength(WRITE_ASK_CAP);
+    expect(f.kept("reader-2")).toHaveLength(1);
+  });
+
+  it("does not count the captain's own filings toward the round's card's worth", async () => {
+    let standing: "later" | undefined;
+    const f = fixture(() => standing);
+    for (let row = 1; row <= WRITE_ASK_CAP; row += 1) await f.keep({ title: `Asked case ${row}` });
+    for (const ask of f.kept()) await f.rows.answer("reader", ask, "once", "later");
+    expect(f.filed()).toHaveLength(WRITE_ASK_CAP);
+    standing = "later";
+    expect(await f.keep({ title: "Standing case after the captain's filings" })).toContain(
+      "Filed as",
+    );
+  });
+
+  it("says the start was asked for and what it answered, never that the step started", async () => {
+    const f = fixture(() => "start");
+    f.startNow.mockResolvedValueOnce("Not started: the project's plan allowance is used up.");
+    const answer = await f.keep();
+    expect(answer).toContain(
+      "and its start was asked for, which answered: Not started: the project's plan allowance is used up.,",
+    );
+    expect(answer).not.toContain("and started");
   });
 });
 

@@ -95,9 +95,11 @@ export type BuildRowStart = "reproduce" | "plan";
 /**
  * An unsafe data reader's `file_followup` naming the open issue it answers
  * (docs/agents-reach.md, "A reader's Build rows"): kept on its task's
- * approval card as a Build row, never filed at once. The captain's click
- * files the brief exactly as the row showed it, starts it on Start now,
- * or files nothing.
+ * approval card as a Build row, unless the standing answer of the rule
+ * whose run started the reader files it at once (docs/automation.md,
+ * "Standing answers to offers to start work"). The captain's click files
+ * the brief exactly as the row showed it, starts it on Start now, or files
+ * nothing.
  */
 export type BuildRowAsk = {
   id: string;

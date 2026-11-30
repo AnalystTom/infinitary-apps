@@ -734,7 +734,8 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       const done = await asked("device-restart", { deviceId: "mini" }, "Restart the Mac mini.");
       expect(restart).toHaveBeenCalledWith("mini");
       expect(done.reply.answer).toEqual({ restarted: true, back: true });
-      expect(done.lines).toEqual(["Infinitary on Mac mini started again."]);
+      // The restart notes its own started-again line in Activity; the act's trail never repeats it.
+      expect(done.lines).toEqual(["restarted Infinitary on Mac mini"]);
       expect(done.reply.current).toEqual({
         devices: [
           { id: "mini", name: "Mac mini", restartBy: "ssh" },

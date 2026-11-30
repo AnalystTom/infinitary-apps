@@ -1110,6 +1110,7 @@
 "devicesRestart" = "Infinitary を再起動";
 "devicesRestartBusy" = "%1$@ は今、アップデート、移動、または削除の途中です。";
 "devicesRestartBusyNext" = "それが終わってから再起動してください。";
+"devicesRestartDone" = "%1$@ の Infinitary を起動し直した";
 "devicesRestartFailed" = "%1$@ の Infinitary を再起動できませんでした。";
 "devicesRestartFailedNext" = "向こうでは何も変わっていません。もう一度試すか、向こうで Infinitary を終了して開き直してください。";
 "devicesRestartLater" = "後で再起動";

@@ -1110,6 +1110,7 @@
 "devicesRestart" = "Redémarrer Infinitary";
 "devicesRestartBusy" = "%1$@ est en cours de mise à jour, de déplacement ou de retrait.";
 "devicesRestartBusyNext" = "Redémarrez-le une fois cela terminé.";
+"devicesRestartDone" = "a redémarré Infinitary sur %1$@";
 "devicesRestartFailed" = "Impossible de redémarrer Infinitary sur %1$@.";
 "devicesRestartFailedNext" = "Rien n’a changé là-bas. Réessayez, ou quittez et rouvrez Infinitary là-bas.";
 "devicesRestartLater" = "Redémarrer plus tard";

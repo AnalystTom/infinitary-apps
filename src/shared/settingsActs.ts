@@ -366,10 +366,8 @@ export const settingsActs = {
       const answer = result as DeviceRestartResult;
       return "refused" in answer ? { refused: answer.refused } : answer;
     },
-    done: (v) => {
-      const device = deviceWords.label(v.device as DeviceView);
-      return v.back ? m.devicesRestarted({ device }) : m.devicesRestartNotBack({ device });
-    },
+    // Not the restart's own started-again line, which it notes in Activity itself.
+    done: (v) => m.devicesRestartDone({ device: deviceWords.label(v.device as DeviceView) }),
   },
   "kept-job-check": {
     area: "automation",

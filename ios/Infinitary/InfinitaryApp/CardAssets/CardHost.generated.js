@@ -38112,6 +38112,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Restart it once that is done.`;
   }
+  function devicesRestartDone(input2) {
+    const device = input2.device;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أعاد تشغيل Infinitary على ${device}`;
+      case "de":
+        return `Infinitary auf ${device} neu gestartet`;
+      case "es":
+        return `reinició Infinitary en ${device}`;
+      case "fr":
+        return `a redémarré Infinitary sur ${device}`;
+      case "ja":
+        return `${device} の Infinitary を起動し直した`;
+      case "ko":
+        return `${device}의 Infinitary를 다시 시작함`;
+      case "pt-BR":
+        return `reiniciou o Infinitary em ${device}`;
+      case "zh-Hans":
+        return `重新启动了 ${device} 上的 Infinitary`;
+      case "zh-Hant":
+        return `重新啟動了 ${device} 上的 Infinitary`;
+      case "en-XA":
+        return `[ŕéšţáŕţéð Îñƒîñîţáŕý öñ ${device} ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮restarted Infinitary on ‬${device}`;
+    }
+    return `restarted Infinitary on ${device}`;
+  }
   function devicesRestartFailed(input2) {
     const device = input2.device;
     switch (currentLanguage()) {
@@ -125662,6 +125690,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     devicesRestart,
     devicesRestartBusy,
     devicesRestartBusyNext,
+    devicesRestartDone,
     devicesRestartFailed,
     devicesRestartFailedNext,
     devicesRestartLater,
@@ -129676,6 +129705,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "devicesRestart": [],
     "devicesRestartBusy": ["device"],
     "devicesRestartBusyNext": [],
+    "devicesRestartDone": ["device"],
     "devicesRestartFailed": ["device"],
     "devicesRestartFailedNext": [],
     "devicesRestartLater": [],

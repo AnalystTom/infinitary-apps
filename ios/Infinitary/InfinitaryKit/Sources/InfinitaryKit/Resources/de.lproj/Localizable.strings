@@ -1110,6 +1110,7 @@
 "devicesRestart" = "Infinitary neu starten";
 "devicesRestartBusy" = "%1$@ wird gerade aktualisiert, verschoben oder entfernt.";
 "devicesRestartBusyNext" = "Starte es neu, sobald das erledigt ist.";
+"devicesRestartDone" = "Infinitary auf %1$@ neu gestartet";
 "devicesRestartFailed" = "Infinitary auf %1$@ konnte nicht neu gestartet werden.";
 "devicesRestartFailedNext" = "Dort hat sich nichts geändert. Versuche es noch einmal, oder beende Infinitary dort und öffne es wieder.";
 "devicesRestartLater" = "Später neu starten";

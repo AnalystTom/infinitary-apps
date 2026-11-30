@@ -1177,6 +1177,7 @@
   {"said":{"m":"devicesRestart"},"words":"Restart Infinitary"},
   {"said":{"m":"devicesRestartBusy","a":{"device":"‹device›"}},"words":"‹device› is being updated, moved or removed now."},
   {"said":{"m":"devicesRestartBusyNext"},"words":"Restart it once that is done."},
+  {"said":{"m":"devicesRestartDone","a":{"device":"‹device›"}},"words":"restarted Infinitary on ‹device›"},
   {"said":{"m":"devicesRestartFailed","a":{"device":"‹device›"}},"words":"Could not restart Infinitary on ‹device›."},
   {"said":{"m":"devicesRestartFailedNext"},"words":"Nothing changed there. Try again, or quit and open Infinitary there."},
   {"said":{"m":"devicesRestartLater"},"words":"Restart later"},

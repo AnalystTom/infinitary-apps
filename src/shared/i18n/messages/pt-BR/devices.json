@@ -170,6 +170,7 @@
   "devicesRestart": "Reiniciar o Infinitary",
   "devicesRestartBusy": "{device} está sendo atualizado, movido ou removido agora.",
   "devicesRestartBusyNext": "Reinicie-o quando isso terminar.",
+  "devicesRestartDone": "reiniciou o Infinitary em {device}",
   "devicesRestartFailed": "Não foi possível reiniciar o Infinitary em {device}.",
   "devicesRestartFailedNext": "Nada mudou lá. Tente de novo, ou feche e abra o Infinitary lá.",
   "devicesRestartLater": "Reiniciar mais tarde",

@@ -1110,6 +1110,7 @@
 "devicesRestart" = "Restart Infinitary";
 "devicesRestartBusy" = "%1$@ is being updated, moved or removed now.";
 "devicesRestartBusyNext" = "Restart it once that is done.";
+"devicesRestartDone" = "restarted Infinitary on %1$@";
 "devicesRestartFailed" = "Could not restart Infinitary on %1$@.";
 "devicesRestartFailedNext" = "Nothing changed there. Try again, or quit and open Infinitary there.";
 "devicesRestartLater" = "Restart later";

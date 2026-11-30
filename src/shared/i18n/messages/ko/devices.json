@@ -164,6 +164,7 @@
   "devicesRestart": "Infinitary 다시 시작",
   "devicesRestartBusy": "{device}은(는) 지금 업데이트, 이동 또는 제거 중이에요.",
   "devicesRestartBusyNext": "그게 끝나면 다시 시작하세요.",
+  "devicesRestartDone": "{device}의 Infinitary를 다시 시작함",
   "devicesRestartFailed": "{device}에서 Infinitary를 다시 시작하지 못했어요.",
   "devicesRestartFailedNext": "그곳에서는 아무것도 바뀌지 않았어요. 다시 시도하거나, 그곳에서 Infinitary를 종료하고 다시 여세요.",
   "devicesRestartLater": "나중에 다시 시작",

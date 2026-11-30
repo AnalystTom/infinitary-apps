@@ -164,6 +164,7 @@
   "devicesRestart": "重新啟動 Infinitary",
   "devicesRestartBusy": "{device} 正在更新、搬移或移除。",
   "devicesRestartBusyNext": "等它完成後再重新啟動。",
+  "devicesRestartDone": "重新啟動了 {device} 上的 Infinitary",
   "devicesRestartFailed": "無法重新啟動 {device} 上的 Infinitary。",
   "devicesRestartFailedNext": "那裡沒有任何改變。請再試一次，或在那裡結束並重新開啟 Infinitary。",
   "devicesRestartLater": "稍後重新啟動",

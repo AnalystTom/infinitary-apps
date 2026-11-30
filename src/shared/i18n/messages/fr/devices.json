@@ -170,6 +170,7 @@
   "devicesRestart": "Redémarrer Infinitary",
   "devicesRestartBusy": "{device} est en cours de mise à jour, de déplacement ou de retrait.",
   "devicesRestartBusyNext": "Redémarrez-le une fois cela terminé.",
+  "devicesRestartDone": "a redémarré Infinitary sur {device}",
   "devicesRestartFailed": "Impossible de redémarrer Infinitary sur {device}.",
   "devicesRestartFailedNext": "Rien n’a changé là-bas. Réessayez, ou quittez et rouvrez Infinitary là-bas.",
   "devicesRestartLater": "Redémarrer plus tard",

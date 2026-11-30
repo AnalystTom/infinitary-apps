@@ -1164,6 +1164,7 @@ public enum PhoneMessages {
     public static func `devicesRestart`() -> String { PhoneWords.format("devicesRestart", []) }
     public static func `devicesRestartBusy`(`device`: String) -> String { PhoneWords.format("devicesRestartBusy", [`device`]) }
     public static func `devicesRestartBusyNext`() -> String { PhoneWords.format("devicesRestartBusyNext", []) }
+    public static func `devicesRestartDone`(`device`: String) -> String { PhoneWords.format("devicesRestartDone", [`device`]) }
     public static func `devicesRestartFailed`(`device`: String) -> String { PhoneWords.format("devicesRestartFailed", [`device`]) }
     public static func `devicesRestartFailedNext`() -> String { PhoneWords.format("devicesRestartFailedNext", []) }
     public static func `devicesRestartLater`() -> String { PhoneWords.format("devicesRestartLater", []) }
@@ -6342,6 +6343,7 @@ extension PhoneWords {
         "devicesRestart": [],
         "devicesRestartBusy": ["device"],
         "devicesRestartBusyNext": [],
+        "devicesRestartDone": ["device"],
         "devicesRestartFailed": ["device"],
         "devicesRestartFailedNext": [],
         "devicesRestartLater": [],

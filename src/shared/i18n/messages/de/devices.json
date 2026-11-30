@@ -167,6 +167,7 @@
   "devicesRestart": "Infinitary neu starten",
   "devicesRestartBusy": "{device} wird gerade aktualisiert, verschoben oder entfernt.",
   "devicesRestartBusyNext": "Starte es neu, sobald das erledigt ist.",
+  "devicesRestartDone": "Infinitary auf {device} neu gestartet",
   "devicesRestartFailed": "Infinitary auf {device} konnte nicht neu gestartet werden.",
   "devicesRestartFailedNext": "Dort hat sich nichts geändert. Versuche es noch einmal, oder beende Infinitary dort und öffne es wieder.",
   "devicesRestartLater": "Später neu starten",

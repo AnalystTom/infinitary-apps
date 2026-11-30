@@ -179,6 +179,7 @@
   "devicesRestart": "إعادة تشغيل Infinitary",
   "devicesRestartBusy": "يجري الآن تحديث {device} أو نقله أو إزالته.",
   "devicesRestartBusyNext": "أعد تشغيله بعد انتهاء ذلك.",
+  "devicesRestartDone": "أعاد تشغيل Infinitary على {device}",
   "devicesRestartFailed": "تعذّرت إعادة تشغيل Infinitary على {device}.",
   "devicesRestartFailedNext": "لم يتغيّر شيء هناك. حاول مرة أخرى، أو أغلق Infinitary وافتحه هناك.",
   "devicesRestartLater": "إعادة التشغيل لاحقًا",

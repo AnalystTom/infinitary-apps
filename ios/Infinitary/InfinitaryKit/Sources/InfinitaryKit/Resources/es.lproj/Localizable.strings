@@ -1110,6 +1110,7 @@
 "devicesRestart" = "Reiniciar Infinitary";
 "devicesRestartBusy" = "%1$@ se está actualizando, moviendo o quitando ahora.";
 "devicesRestartBusyNext" = "Reinícialo cuando eso termine.";
+"devicesRestartDone" = "reinició Infinitary en %1$@";
 "devicesRestartFailed" = "No se pudo reiniciar Infinitary en %1$@.";
 "devicesRestartFailedNext" = "Allí no cambió nada. Inténtalo de nuevo, o cierra y abre Infinitary allí.";
 "devicesRestartLater" = "Reiniciar más tarde";

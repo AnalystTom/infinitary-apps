@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -86,15 +94,14 @@ describe("the App Store step's run with Apple", () => {
           MODE: mode,
           RUNNER_TEMP: folder,
           COMPANY_KEY_ID: "id",
-        COMPANY_ISSUER_ID: "issuer",
-        COMPANY_API_KEY: "key",
+          COMPANY_ISSUER_ID: "issuer",
+          COMPANY_API_KEY: "key",
         },
       },
     );
-    let calls: string[] = [];
-    try {
-      calls = readFileSync(join(folder, "calls"), "utf8").trim().split("\n");
-    } catch {}
+    const calls = existsSync(join(folder, "calls"))
+      ? readFileSync(join(folder, "calls"), "utf8").trim().split("\n")
+      : [];
     return { status: result.status, calls };
   };
 

@@ -327,61 +327,67 @@ describe("work an automation leads to is the crew's own", () => {
     expect(thanks?.shape?.internal_step).toBe(true);
   });
 
-  it("asks which report work answers when two reports of one run arrive together", async () => {
-    const { agent, session, specs, tasks, db } = setup({
-      seedTasks: [
-        { id: "drafts", title: "Draft the round's replies", status: "idle" },
-        { id: "triage", title: "Triage the round's reports", status: "idle" },
-      ],
-    });
-    tasks.capture.saveOrigin("drafts", RUN);
-    tasks.capture.saveOrigin("triage", RUN);
-    const inbox = new InboxStore(db);
-    for (const id of ["drafts", "triage"])
-      inbox.enqueueWake(
-        FIRSTMATE_RECIPIENT,
-        {
-          facts: {
-            kind: "report",
-            task: { id, title: tasks.get(id)?.title },
-            crewmate: "crewmate",
-            excerpt: `Report from ${id}.`,
-            filed: [],
-            cards: [],
-          },
-        } as unknown as TypedWake,
-        "crewmate-report",
-        id,
-      );
-    agent.pokeInbox();
-    await tick();
-    const file = (origin?: string) =>
-      toolsOf(specs)
-        .get("create_task")
-        ?.execute("send", {
-          title: "Send the drafted replies",
-          goal: "Every picked reply is posted.",
-          user_words: "Send the drafted replies",
-          ...(origin ? { origin } : {}),
-        })
-        .then(
-          () => "filed",
-          (refused: Error) => refused.message,
+  it("asks which source work answers when a run's report arrives beside another report", async () => {
+    // Another report of the same run, then a report of work no automation led to.
+    for (const sameRun of [true, false]) {
+      const { agent, session, specs, tasks, db } = setup({
+        seedTasks: [
+          { id: "drafts", title: "Draft the round's replies", status: "idle" },
+          { id: "other", title: "Tidy the release notes", status: "idle" },
+        ],
+      });
+      tasks.capture.saveOrigin("drafts", RUN);
+      if (sameRun) tasks.capture.saveOrigin("other", RUN);
+      const inbox = new InboxStore(db);
+      for (const id of ["drafts", "other"])
+        inbox.enqueueWake(
+          FIRSTMATE_RECIPIENT,
+          {
+            facts: {
+              kind: "report",
+              task: { id, title: tasks.get(id)?.title },
+              crewmate: "crewmate",
+              excerpt: `Report from ${id}.`,
+              filed: [],
+              cards: [],
+            },
+          } as unknown as TypedWake,
+          "crewmate-report",
+          id,
         );
-    const drafts = tasks.get("drafts")?.key ?? "";
-    const refused = await file();
-    expect(refused).toContain("an automation's run among them");
-    expect(refused).toContain(drafts);
-    expect(refused).toContain(tasks.get("triage")?.key ?? "");
-    expect(tasks.list().some((task) => task.title === "Send the drafted replies")).toBe(false);
-    expect(await file(drafts)).toBe("filed");
-    const send = tasks.list().find((task) => task.title === "Send the drafted replies");
-    expect(tasks.capture.savedOrigin(send?.id ?? "")).toEqual({ kind: "report", taskId: "drafts" });
-    expect(tasks.capture.automationRun(send?.id ?? "")).toEqual(RUN);
-    expect(send?.shape?.internal_step).toBe(true);
-    session.emitTurnEnd("Filed.");
-    session.resolveNextPrompt();
-    await tick();
+      agent.pokeInbox();
+      await tick();
+      const file = (origin?: string) =>
+        toolsOf(specs)
+          .get("create_task")
+          ?.execute("send", {
+            title: "Send the drafted replies",
+            goal: "Every picked reply is posted.",
+            user_words: "Send the drafted replies",
+            ...(origin ? { origin } : {}),
+          })
+          .then(
+            () => "filed",
+            (refused: Error) => refused.message,
+          );
+      const drafts = tasks.get("drafts")?.key ?? "";
+      const refused = await file();
+      expect(refused).toContain("an automation's run among them");
+      expect(refused).toContain(drafts);
+      expect(refused).toContain(tasks.get("other")?.key ?? "");
+      expect(tasks.list().some((task) => task.title === "Send the drafted replies")).toBe(false);
+      expect(await file(drafts)).toBe("filed");
+      const send = tasks.list().find((task) => task.title === "Send the drafted replies");
+      expect(tasks.capture.savedOrigin(send?.id ?? "")).toEqual({
+        kind: "report",
+        taskId: "drafts",
+      });
+      expect(tasks.capture.automationRun(send?.id ?? "")).toEqual(RUN);
+      expect(send?.shape?.internal_step).toBe(true);
+      session.emitTurnEnd("Filed.");
+      session.resolveNextPrompt();
+      await tick();
+    }
   });
 
   it("leads work from a captain-chosen row's report or notice back to the run it keeps", async () => {

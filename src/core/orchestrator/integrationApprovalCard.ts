@@ -83,7 +83,7 @@ export function integrationApprovalCard(
     answeredBy: task ? "crewmate" : "firstmate",
     body:
       (scope
-        ? scopedAskBody(ask, scope, options.screening === true)
+        ? scopedAskBody(ask, scope)
         : [
             `<p>${asker} wants to use this action. ${effect}</p>`,
             `<p>${text(ask.description ?? "")}</p>`,
@@ -144,7 +144,7 @@ export function moreWaitingFold(more: number | undefined, builds = false): strin
  * task's yes leaves asking. No method or path text shows until the fold
  * opens, except the path inside the plain words.
  */
-function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope, screening: boolean): string {
+function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope): string {
   const text = escapeCardText;
   const words = INTEGRATION_ASK_WORDS;
   const forge = scope.forge;
@@ -167,7 +167,7 @@ function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope, screening: 
               ? words.taskProject
               : words.taskExact,
       );
-  const still = stillAsks([scope], screening);
+  const still = stillAsks([scope]);
   return [
     '<dl class="inf-grants" data-inf-ask-facts>',
     forge?.project
@@ -196,11 +196,11 @@ function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope, screening: 
 /**
  * What the task's yes on these scopes leaves asking: removals when every one
  * is an add or change in a project, adds and changes when every one is a
- * removal there, and anything else otherwise. With Screen approval requests
- * on, a forge's card also says a decision model may run an add or change
- * elsewhere that belongs to the job (`screenedWords`).
+ * removal there, and anything else otherwise. A forge's card also says a
+ * decision model may run an add or change elsewhere that belongs to the job
+ * while Screen approval requests is on (`screenedWords`).
  */
-function stillAsks(scopes: readonly (IntegrationScope | undefined)[], screening: boolean): string {
+function stillAsks(scopes: readonly (IntegrationScope | undefined)[]): string {
   const words = INTEGRATION_ASK_WORDS;
   const sizes = new Set(scopes.map((scope) => scope?.forge?.size));
   const still =
@@ -209,31 +209,31 @@ function stillAsks(scopes: readonly (IntegrationScope | undefined)[], screening:
       : sizes.size === 1 && sizes.has("removals")
         ? words.stillChanges
         : words.stillElse;
-  return screenedWords(still, scopes, screening);
+  return screenedWords(still, scopes);
 }
 
 /**
- * A promise that what the yes leaves still asks, qualified while Screen
- * approval requests is on for a forge's asks, the only ones a decision model
- * screens (docs/integrations.md, "Inside a job you allowed").
+ * A promise that what the yes leaves still asks, qualified on a forge's asks,
+ * the only ones a decision model screens (docs/integrations.md, "Inside a job
+ * you allowed"). The qualification names the switch it depends on, so a card
+ * that waits while the captain turns Screen approval requests on or off stays
+ * true either way.
  */
 export function screenedWords(
   still: string,
   scopes: readonly (IntegrationScope | undefined)[],
-  screening: boolean,
 ): string {
-  return screening && scopes.some((scope) => scope?.forge)
+  return scopes.some((scope) => scope?.forge)
     ? `${still} ${INTEGRATION_ASK_WORDS.stillScreened}`
     : still;
 }
 
-/** What an approval card is drawn with: its id, the asks that joined, and whether Screen approval requests is on. */
+/** What an approval card is drawn with: its id, the asks that joined, and how many wait behind it. */
 export type ApprovalCardOptions = {
   id?: string;
   joined?: ReadonlySet<string>;
   /** How many asks wait on cards behind this one (`moreWaitingFold`). */
   more?: number;
-  screening?: boolean;
 };
 
 /**
@@ -333,10 +333,7 @@ function integrationApprovalsCard(
       ...(scoped
         ? [
             `<p class="inf-grants-note" data-inf-ask-still>${text(
-              stillAsks(
-                listed.map((ask) => ask.scope),
-                options.screening === true,
-              ),
+              stillAsks(listed.map((ask) => ask.scope)),
             )}</p>`,
           ]
         : []),

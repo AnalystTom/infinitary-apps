@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -55,5 +55,70 @@ describe("the App Store step's checkout", () => {
     expect(git("rev-parse", "HEAD")).toBe(later);
     expect(run("1.0.0").status).toBe(0);
     expect(git("rev-parse", "HEAD")).toBe(approved);
+  });
+});
+
+// The proof run on INF-7413 found the shared tool finishes a first submission only when the watch's variable exists, so
+// the Apple step creates it before the tool submits, and only then. This runs that step's own script with a stand-in
+// for node that records what it was asked to run.
+describe("the App Store step's run with Apple", () => {
+  const apple = workflow.jobs.apple?.steps.find(
+    (each) => each.name === "Run the shared tool's step with Apple",
+  );
+  const run = (mode: string, failing = "") => {
+    const folder = mkdtempSync(join(tmpdir(), "app-store-apple-step-"));
+    scratch.push(folder);
+    mkdirSync(join(folder, "bin"));
+    writeFileSync(
+      join(folder, "bin/node"),
+      `#!/bin/bash\necho "$*" >> "${folder}/calls"\n[ "$1" != "${failing}" ]\n`,
+    );
+    chmodSync(join(folder, "bin/node"), 0o755);
+    writeFileSync(join(folder, "app-store-evidence"), "evidence");
+    const result = spawnSync(
+      "bash",
+      ["--noprofile", "--norc", "-eo", "pipefail", "-c", apple?.run ?? ""],
+      {
+        cwd: folder,
+        encoding: "utf8",
+        env: {
+          PATH: `${join(folder, "bin")}:${process.env.PATH}`,
+          MODE: mode,
+          RUNNER_TEMP: folder,
+          COMPANY_KEY_ID: "id",
+        COMPANY_ISSUER_ID: "issuer",
+        COMPANY_API_KEY: "key",
+        },
+      },
+    );
+    let calls: string[] = [];
+    try {
+      calls = readFileSync(join(folder, "calls"), "utf8").trim().split("\n");
+    } catch {}
+    return { status: result.status, calls };
+  };
+
+  it("creates the watch's variable before the tool submits", () => {
+    expect(run("submit")).toEqual({
+      status: 0,
+      calls: [
+        "scripts/app-store.ts watch-variable",
+        ".app-review-submit/app_review_pipeline.js submit",
+      ],
+    });
+  });
+
+  it.each(["create-version", "assemble"])("leaves the variable alone in %s", (mode) => {
+    expect(run(mode)).toEqual({
+      status: 0,
+      calls: [`.app-review-submit/app_review_pipeline.js ${mode}`],
+    });
+  });
+
+  it("submits nothing when the variable cannot be created", () => {
+    expect(run("submit", "scripts/app-store.ts")).toEqual({
+      status: 1,
+      calls: ["scripts/app-store.ts watch-variable"],
+    });
   });
 });

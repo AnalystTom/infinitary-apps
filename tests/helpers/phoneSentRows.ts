@@ -233,12 +233,21 @@ export function phoneSentRowControls(core: Core) {
       await gate.released;
     },
 
-    /** Holds or fails a picture's reads from now on, or lets them through again, answering any it held. */
+    /**
+     * Holds or fails a picture's reads from now on, or lets them through again, answering any it held. A release
+     * with `afterMs` answers the journey first and the held read that long after, so the journey is already watching
+     * the phone when the picture reaches it.
+     */
     gate(body: string) {
-      const asked = JSON.parse(body) as Named & { mode: "hold" | "fail" | "release" };
+      const asked = JSON.parse(body) as Named & {
+        mode: "hold" | "fail" | "release";
+        afterMs?: number;
+      };
       const at = named(asked);
-      gates.get(at)?.release();
+      const held = gates.get(at);
       gates.delete(at);
+      if (held && asked.afterMs) setTimeout(held.release, asked.afterMs);
+      else held?.release();
       if (asked.mode !== "release") {
         let release = () => {};
         const released = new Promise<void>((resolve) => {

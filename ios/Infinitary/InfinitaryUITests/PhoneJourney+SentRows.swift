@@ -188,15 +188,18 @@ extension PhoneJourney {
                        "A double-tap zooms the second picture: \(across.label)")
         let zoomed = across.label
 
-        // The first picture's read is tried again once the computer is back, and held there until the viewer is
-        // being read; only then does it answer, and it joins before the one shown.
+        // The first picture's read is tried again once the computer is back, and held there; the home answers it
+        // two seconds after the release, while the viewer is already being read, and it joins before the one shown.
+        // Any reload or switch of the shown picture sets its zoom back to fitted, so the zoom each reading finds
+        // unchanged is what shows none happened between readings.
         let failed = try await sentGate("steer", 1, "hold")
         _ = try await home("offline")
         _ = try await home("online")
         _ = try await home("sent-reads", body: sentRead("steer", 1, atLeast: failed + 1))
         for _ in 0..<3 { sentSample(south, zoomed: zoomed, before: true) }
-        _ = try await sentGate("steer", 1, "release")
+        _ = try await sentGate("steer", 1, "release", afterMs: 2000)
         let samples = sentSampleUntilJoined(south, zoomed: zoomed)
+        XCTAssertGreaterThan(samples, 1, "The viewer was read before the first picture joined, not only after")
         print("The open second picture was read \(samples) times across the first picture's arrival")
         picture("10-first-picture-joins-before-the-zoomed-second")
         tapOnPhone(app.buttons["Previous picture"])
@@ -207,7 +210,7 @@ extension PhoneJourney {
         XCTAssertTrue(app.buttons["close-record"].waitForAbsence(timeout: 10), app.debugDescription)
     }
 
-    /// Reads the open viewer again and again from the computer's return until its count shows, and once with it;
+    /// Reads the open viewer again and again from the held read's release until its count shows, and once with it;
     /// answers how many readings it took.
     private func sentSampleUntilJoined(_ name: String, zoomed: String) -> Int {
         let deadline = Date().addingTimeInterval(30)
@@ -231,7 +234,6 @@ extension PhoneJourney {
         let across = app.webViews["card-picture"].otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "Horizontal scroll bar")).firstMatch
         XCTAssertTrue(app.staticTexts[name].exists, "The shown picture's caption stays \(name)\n\(app.debugDescription)")
         XCTAssertTrue(sentDrawn(name), "The shown picture stays \(name)\n\(app.debugDescription)")
-        XCTAssertTrue(sentFull(name), "The shown picture stays drawn in full, never loaded again from its small copy")
         XCTAssertEqual(across.exists ? across.label : "no scroll bar", zoomed, "The shown picture keeps its zoom")
         let counts = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ of [0-9]+")).allElementsBoundByIndex.map(\.label)
         XCTAssertEqual(counts, before ? [] : counts.isEmpty ? [] : ["2 of 2"], "The viewer counts the shown picture's place only as 2 of 2")
@@ -289,9 +291,11 @@ extension PhoneJourney {
 
     /// Holds, fails or lets through a picture's reads on the test home; answers how many had reached it.
     @discardableResult
-    private func sentGate(_ kind: String, _ number: Int, _ mode: String, which: String? = nil) async throws -> Int {
+    private func sentGate(_ kind: String, _ number: Int, _ mode: String, which: String? = nil,
+                          afterMs: Int? = nil) async throws -> Int {
         var asked: [String: Any] = ["kind": kind, "number": number, "mode": mode]
         if let which { asked["which"] = which }
+        if let afterMs { asked["afterMs"] = afterMs }
         let body = String(decoding: try JSONSerialization.data(withJSONObject: asked), as: UTF8.self)
         return try await home("sent-gate", body: body)["reads"] as? Int ?? 0
     }

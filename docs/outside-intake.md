@@ -41,7 +41,7 @@ The three times are three rules with the same prompt, though one rule may hold s
 > Every other follow-up waits in the backlog for the captain.
 > When the captain files a Build row from a round, file that issue's waiting task as the Outside work items runbook says, its goal naming the address the app's notice gives and saying it replies and closes as docs/outside-intake.md, "When the work ends", says; never start it for a thank-you.
 > Search the open tasks on Infinitary for those waiting tasks that wait for your go and that no open task titled "Send outside intake thank-yous" names.
-> Read each one's waits by key: it is ready when no wait is still open or dropped, at least one merged, and one published release, not a draft, holds the merge commit of every merged wait and of every merged part under a done wait; a merged task's first tag is only a hint, so check each merge commit against the project's published releases with github_read, /repos/{owner}/{repo}/compare/{tag}...{merge_commit} answering behind or identical when that release holds it.
+> Read each one's waits by key: its merged work is each merged wait and each merged part under a done wait, and it is ready when no wait is still open or dropped, its merged work holds at least one merge, and one published release, not a draft, holds the merge commit of all of that merged work; a merged task's first tag is only a hint, so check each merge commit against the project's published releases with github_read, /repos/{owner}/{repo}/compare/{tag}...{merge_commit} answering behind or identical when that release holds it.
 > Group the ready ones by the earliest published release that holds all of their work.
 > For each such release, file with create_task a task on Infinitary titled "Send outside intake thank-yous", marked side_effect, never as an unsafe data reader, with a read-only constraint, whose goal names that release's tag and each of its waiting tasks' keys and says it thanks their issues by docs/outside-intake.md, "The thank-you send task"; start it at once, or once an earlier task titled "Send outside intake drafts" or "Send outside intake thank-yous" on Infinitary closes.
 
@@ -386,7 +386,7 @@ Its wait on that step moves to the fix, or the plan's build pieces, once their b
 When the step ends with nothing built on it, the first mate hears once that nothing merged; it drops the waiting task only when the step did not reproduce, since the maintainer's ask, close or keep then has its own reply or silence ("After the reproduce step"); a reproduced bug whose fix never starts, and a plan never built, are stopped work (below).
 
 - **The work shipped.**
-  Once every wait that ships a change merged, and at least one did, the waiting task waits for the first mate's go, and once a published release holds all of its work, the next rule's wake files one thank-you send task for that release, the earliest one holding the work, naming it and every other ready waiting task whose work it first holds ("The rules"); a tag alone readies nothing.
+  Once every wait that ships a change merged, and at least one merge shipped, a merged wait or a merged part under a done wait, the waiting task waits for the first mate's go, and once a published release holds all of its work, the next rule's wake files one thank-you send task for that release, the earliest one holding the work, naming it and every other ready waiting task whose work it first holds ("The rules"); a tag alone readies nothing.
   A release usually readies every issue it ships at once, so there is one thank-you send task for each release, never a reader, a follow-up and a send task for each issue.
 - **The work stopped.**
   Work stopped when a wait was dropped, its change closed without merging, or its step ended with nothing built on it, such as an idea whose plan is never built or a reproduced bug whose fix never starts.
@@ -405,7 +405,7 @@ Its goal names one published release's tag and waiting tasks by key, and it read
 3. A reproduce step's typed result, for whether it reproduced and its version, and nothing else from it.
 
 Through `github_read` it reads only the issue's state, labels and author, and the project's published releases.
-It leaves a waiting task for a later task, naming it in its report, when a wait is still open, was dropped, or closed with no merge while no other wait merged, or when no published release holds all of the merged work yet.
+It leaves a waiting task for a later task, naming it in its report, when a wait is still open, was dropped, or closed with no merge while no other wait or part under a done wait merged, or when no published release holds all of the merged work yet.
 It drafts nothing for an issue that is closed as not planned or already carries `released` or `declined`, and asks the first mate to drop that waiting task.
 
 For every other issue it drafts the reply word for word, each part in brackets only where its rule says:

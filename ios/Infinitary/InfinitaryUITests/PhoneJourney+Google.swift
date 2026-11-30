@@ -161,6 +161,9 @@ extension PhoneJourney {
         // client there and comes back, the phone asks its computer to check again, and the row says Google takes the
         // client, with no Check now on the computer.
         tapOnPhone(next, repeatDiscarded: false)
+        // Bringing the app back before the browser takes the front leaves it behind the browser once that opens.
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Open Google Cloud opens the browser")
         let marked = try await home("google-agent-marked")
         XCTAssertTrue(marked["refused"] is NSNull, "Google's next answer clears the line")
         app.activate()

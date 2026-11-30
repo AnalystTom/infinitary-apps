@@ -1111,7 +1111,7 @@ describe("an approval that ends while its change waits, wired to the task record
   });
 
   // Review finding on this piece: a pull request left out by an older build kept no number, so
-  // the task's one saved review at that version names it, and its review crewmate is told.
+  // the ended approval names it when it already stood as that batch formed.
   it("tells an outside pull request's review crewmate when its left-out record was saved without its number", async () => {
     const at = home();
     const review = {
@@ -1132,8 +1132,13 @@ describe("an approval that ends while its change waits, wired to the task record
       target: { ...approvalOf(EXPORT).target, branch: "contributor-branch", prNumber: 23 },
     });
     insertTask(at.tasks, { id: EXPORT.id, repoId: REPO, branch: branchOf(EXPORT) });
-    seedDelivery(at.tasks, EXPORT.id, { mergeAuthorization: outside, mergeReviews: [review] });
-    const left = { taskId: EXPORT.id, head: EXPORT.head, reason: LEFT_OUT_WORDS.conflict, at: 1 };
+    seedDelivery(at.tasks, EXPORT.id, { mergeAuthorization: outside });
+    const left = {
+      taskId: EXPORT.id,
+      head: EXPORT.head,
+      reason: LEFT_OUT_WORDS.conflict,
+      at: outside.at,
+    };
     at.repos.recordBatch(REPO, { ...EMPTY_BATCH_RECORD, leftOut: [left] });
     await stop(removing(at), EXPORT.id);
     expect(notices(at, EXPORT.id).crewmate).toMatchObject([

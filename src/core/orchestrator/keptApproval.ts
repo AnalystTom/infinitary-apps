@@ -139,6 +139,7 @@ export class KeptApproval {
       head: candidateHead(authorization),
       target: authorization.target,
       ...(authorization.review ? { review: authorization.review } : {}),
+      approvedAt: authorization.at,
     };
     if (!top.queueRemovals?.some((item) => sameRemoval(item, removal))) {
       this.host.tasks.delivery.recordPermissionRecords(taskId, {

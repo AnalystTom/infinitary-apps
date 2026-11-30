@@ -362,7 +362,11 @@ export type MergeAuthorization = {
   queueRemovals?: QueueApprovalRemoval[];
 };
 
-export type QueueApprovalRemoval = Pick<MergeAuthorization, "target" | "review"> & { head: string };
+export type QueueApprovalRemoval = Pick<MergeAuthorization, "target" | "review"> & {
+  head: string;
+  /** The ended approval's click (`MergeAuthorization.at`); absent on removals an older app saved. */
+  approvedAt?: number;
+};
 
 /** Delivery facts, as they become known (check_pr_ci, land, merge-pr, review). */
 export type TaskDelivery = {

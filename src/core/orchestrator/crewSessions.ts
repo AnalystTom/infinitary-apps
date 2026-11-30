@@ -90,16 +90,6 @@ export class CrewSessions {
     return this.releasing.values();
   }
 
-  /**
-   * Open a crewmate's session: its account's binding, the crewmate preset on
-   * it, and the factory of that binding's backend. A recorded conversation
-   * its backend cannot reopen (a token of another backend's shape) starts
-   * fresh, and the task's timeline says so. `servedModel` is the model a
-   * resumed conversation's record names ("provider/id"), so a task on
-   * another computer binds the account there that served it at its start.
-   * `movedTo` names the provider a moved task now runs on (INF-849): a
-   * conversation that provider's client cannot reopen restarts as moved.
-   */
   /** The model a part's script named that now sits at premium without its program's ask (`namedPremiumUnasked`). */
   premiumUnasked(taskId: string): string | undefined {
     const record = this.core.options.tasks.get(taskId);
@@ -126,6 +116,16 @@ export class CrewSessions {
     return at?.includes("premium") ? placementPremiumModelWait(premium) : undefined;
   }
 
+  /**
+   * Open a crewmate's session: its account's binding, the crewmate preset on
+   * it, and the factory of that binding's backend. A recorded conversation
+   * its backend cannot reopen (a token of another backend's shape) starts
+   * fresh, and the task's timeline says so. `servedModel` is the model a
+   * resumed conversation's record names ("provider/id"), so a task on
+   * another computer binds the account there that served it at its start.
+   * `movedTo` names the provider a moved task now runs on (INF-849): a
+   * conversation that provider's client cannot reopen restarts as moved.
+   */
   async openCrewmate(
     task: TaskRuntime,
     crewmate: CrewmateSpec,

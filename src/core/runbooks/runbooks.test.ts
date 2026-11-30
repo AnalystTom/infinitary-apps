@@ -9,7 +9,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fakeBinding } from "../../../tests/helpers/fakeSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -271,12 +271,15 @@ describe("runbooks over existing prompt and skill doors", () => {
       expect(served(on, facts)).not.toContain(review);
     }
     expect(on.firstmate().text.endsWith(guide)).toBe(true);
-    const staged = await stageRunbookSkills(
-      on.crew(code).skills,
-      join(scratchDir("inf-formal-verification-"), "skills"),
+    const cwd = scratchDir("inf-formal-verification-");
+    const runbookSkills = await stageRunbookSkills(on.crew(code).skills, join(cwd, "skills"));
+    const loader = createCrewmateResourceLoader("base", undefined, { cwd, runbookSkills });
+    await loader.reload();
+    const opened = loader.getSkills().skills.find((each) => each.name === "formal-verification");
+    expect(readFileSync(opened?.filePath ?? "", "utf8")).toBe(
+      readFileSync(join(root, "formal-verification/skills/formal-verification/SKILL.md"), "utf8"),
     );
-    const skill = staged.find((each) => each.name === "formal-verification");
-    expect(readdirSync(skill?.dir ?? "").sort()).toEqual([
+    expect(readdirSync(dirname(opened?.filePath ?? "")).sort()).toEqual([
       "SKILL.md",
       "models.md",
       "proofs.md",

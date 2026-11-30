@@ -1,5 +1,5 @@
 ---
-source: 40d42ede112c64a0
+source: 58914135720b7fbc
 title: Leitfäden
 description: Die geschriebene Anleitung, der dein erster Offizier und deine Crew bei bestimmten Arten von Arbeit folgen – und wie du sie ein- oder ausschaltest, liest und eigene erstellst oder hinzufügst.
 ---
@@ -70,7 +70,7 @@ Fünf sind anfangs aus, bis du sie einschaltest: **Gebündelte Pull Requests**, 
   Es enthält Fakten über die App und dein System, nie deine Namen, Pfade oder Projekte.
 - **Erweiterte Architektur**: zeichnet die Teile eines Projekts und ihre Verbindungen und zeigt, was eine Änderung auf dieser Karte verschiebt.
   Sie ist ein Experiment.
-- **Formale Verifikation**: Wenn eine Änderung eine Regel schafft oder ändert, die in jedem Fall gelten muss, etwa wer was darf oder in welcher Reihenfolge Dinge geschehen dürfen, prüft ein Crewmitglied diese Regel am echten Code deines Projekts über viele erzeugte Fälle, und seine Merge-Karte nennt die Regel, wie sie geprüft wurde und was ungeprüft blieb.
+- **Formale Verifikation**: Wenn eine Änderung eine Regel schafft oder ändert, die in jedem Fall gelten muss, etwa wer was darf oder in welcher Reihenfolge Dinge geschehen dürfen, prüft ein Crewmitglied diese Regel am echten Code deines Projekts, standardmäßig über viele erzeugte Fälle, oder mit einem kleinen Modell oder einem Beweis, wo diese passen, und seine Merge-Karte nennt die Regel, wie sie geprüft wurde und was ungeprüft blieb.
   Eine Änderung ohne solche Regel kostet nur eine Zeile in ihrem Bericht.
   Sie ist ein Experiment.
 

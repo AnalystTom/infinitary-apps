@@ -69,7 +69,7 @@ Five start off until you turn them on: **Batched pull requests**, **Pull request
   It carries facts about the app and your system, never your names, paths or projects.
 - **Advanced architecture**: maps a project's parts and how they connect, and shows what a change moves on that map.
   It is an experiment.
-- **Formal verification**: when a change makes or changes a rule that must hold in every case, such as who may do what or which order things may happen in, a crewmate checks that rule against your project's real code across many generated cases, and its merge card names the rule, how it was checked and what was left unchecked.
+- **Formal verification**: when a change makes or changes a rule that must hold in every case, such as who may do what or which order things may happen in, a crewmate checks that rule against your project's real code, by default across many generated cases, or with a small model or a proof where those fit, and its merge card names the rule, how it was checked and what was left unchecked.
   A change with no such rule costs one line in its report.
   It is an experiment.
 

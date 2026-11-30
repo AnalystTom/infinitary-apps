@@ -1,5 +1,5 @@
 ---
-source: 40d42ede112c64a0
+source: 58914135720b7fbc
 title: Manuales
 description: La guía escrita que siguen tu primer oficial y tu tripulación para tipos de trabajo, y cómo activarla o desactivarla, leerla y crear o agregar la tuya.
 ---
@@ -70,7 +70,7 @@ Cinco empiezan desactivados hasta que los activas: **Batched pull requests**, **
   Lleva datos sobre la app y tu sistema, nunca tus nombres, rutas ni proyectos.
 - **Advanced architecture**: traza un mapa de las partes de un proyecto y de cómo se conectan, y muestra lo que un cambio mueve en ese mapa.
   Es un experimento.
-- **Formal verification**: cuando un cambio crea o modifica una regla que debe cumplirse en todos los casos, como quién puede hacer qué o en qué orden pueden ocurrir las cosas, un tripulante comprueba esa regla contra el código real de tu proyecto en muchos casos generados, y su tarjeta de fusión nombra la regla, cómo se comprobó y qué quedó sin comprobar.
+- **Formal verification**: cuando un cambio crea o modifica una regla que debe cumplirse en todos los casos, como quién puede hacer qué o en qué orden pueden ocurrir las cosas, un tripulante comprueba esa regla contra el código real de tu proyecto, por defecto en muchos casos generados, o con un modelo pequeño o una demostración cuando encajan, y su tarjeta de fusión nombra la regla, cómo se comprobó y qué quedó sin comprobar.
   Un cambio sin una regla así solo añade una línea a su informe.
   Es un experimento.
 

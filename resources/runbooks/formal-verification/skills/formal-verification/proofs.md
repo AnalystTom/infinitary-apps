@@ -8,4 +8,4 @@ Use one only where a maintained prover reads the project's own language and its 
 - **Assume nothing unproved.** Every assumption the proof relies on is named on the card.
 - **The break check**: break the rule in the code, see the proof fail, and restore it.
 - **The tool**: install the prover into your task's temporary folder, never into the project's checks unless its own instructions already run it.
-- **The words**: proved for all inputs, naming the prover and any bound it used, such as loops unrolled to ten steps; a bounded proof says its bound.
+- **The words**: proved for all inputs, naming the prover, only when the proof is complete for every input. A run with a bound, such as loops unrolled to ten steps, says checked up to that bound, unless the prover itself shows the bound covers every input.

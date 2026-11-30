@@ -106,7 +106,8 @@ extension PhoneJourney {
             let firstUse = safari.scrollViews["UniversalSearchFirstTimeExperienceView"].buttons["Continue"]
             if firstUse.waitForPresence(timeout: 3) {
                 tapOnPhone(firstUse)
-                if editor.value as? String != policyPage { tapOnPhone(editor.exists ? editor : address) }
+                // Reading a missing element's value fails the test, so the editor's existence is asked first.
+                if !editor.exists { tapOnPhone(address) } else if editor.value as? String != policyPage { tapOnPhone(editor) }
             }
             XCTAssertTrue(editor.waitForPresence(timeout: 10), "Pressing the address field edits it: \(safari.debugDescription)")
             // Safari swaps the site for the whole address a moment after the press, so the value is waited for.

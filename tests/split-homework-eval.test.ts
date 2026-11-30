@@ -51,10 +51,16 @@ async function withHost<T>(test: typeof onePart, body: (host: Host) => Promise<T
 
 describe("the split-homework evaluation's fixtures", { timeout: 15_000 }, () => {
   it.each([independentParts, onePart].map((test) => [test.id, test] as const))(
-    "%s serves start_program to its crewmate",
+    "%s serves start_program and the Programs skill's dialect to its crewmate",
     async (_id, test) => {
       await withHost(test, async (host) => {
         expect(host.spec.tools.map((tool) => tool.name)).toContain("start_program");
+        // The seat cannot open a skill, so the crewmate is handed the skill's body: without it a
+        // script guesses host functions the dialect does not have.
+        expect(host.spec.instructions.base).toContain(
+          "`task(prompt, {label, schema, from, after, intelligence})` files one part",
+        );
+        expect(host.spec.instructions.base).not.toContain("name: programs");
       });
     },
   );

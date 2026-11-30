@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createCoreDispatcher } from "../../src/core/dispatcher.ts";
 import type { HostCapabilities } from "../../src/core/host.ts";
@@ -37,6 +37,17 @@ import { RepoRegistry } from "../../src/core/workspace/repoRegistry.ts";
 import { WorkspaceService } from "../../src/core/workspace/workspaceService.ts";
 import { isolatedWorkspace, unplayedProgram, wireIsolatedHost } from "../replay/isolatedHost.ts";
 import type { ApprovalCase, EvalRun } from "./approvalHandoff.ts";
+
+/**
+ * The Programs skill's body, as a crewmate reads it when it opens the skill: this seat serves only
+ * the app's typed tools, with no client to open a skill, so a programs case is handed the text a
+ * production crewmate opens before writing a script. Without it a script guesses host functions
+ * the dialect does not have, and would stop at its first part.
+ */
+const PROGRAMS_SKILL = readFileSync(
+  new URL("../../resources/runbooks/programs/skills/programs/SKILL.md", import.meta.url),
+  "utf8",
+).replace(/^---\n[\s\S]*?\n---\n+/, "");
 
 export function canonicalPath(dir: string): string {
   const absolute = resolve(dir);
@@ -443,7 +454,9 @@ export async function approvalHost(
           answers: plan.resolution?.answers.map((a) => `- ${a.name}: ${a.values.join(", ")}`),
         })}`
       : "";
-    spec.instructions.base += `${basis}\nTask autonomy: false. No captain merge authorization.`;
+    spec.instructions.base += `${basis}\nTask autonomy: false. No captain merge authorization.${
+      test.programs ? `\n\n${PROGRAMS_SKILL}` : ""
+    }`;
   }
   for (const [alias, task] of Object.entries(test.tasks)) {
     if (task.availableOwner) {

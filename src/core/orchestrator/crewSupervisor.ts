@@ -1055,16 +1055,19 @@ export class CrewSupervisor {
     // every refusal, so a returned close withdrew this card.
     const author = actor.kind === "crewmate" ? actor.taskId : undefined;
     const card = author ? this.cards.get(cardId.trim()) : undefined;
-    const result = this.cards.close(cardId, actor, reason);
+    // A write waiting for the pick on one of its Build rows is withdrawn in
+    // the same write, since a withdrawal is no pick for the row.
+    let dependents: { ask: { id: string }; why: string }[] = [];
+    const result = this.cards.close(cardId, actor, reason, () => {
+      if (author) dependents = this.integrationAsks.withdrawDependents(author, cardId.trim());
+    });
     if (author && card && card.actions.length > 0)
       this.tasks.get(author)?.withdrawnThisTurn.push({
         id: card.id,
         title: this.cards.threads.servedCardLine(card, card.title),
       });
-    // A withdrawn approval card's asks stay untaken and never run; a write
-    // waiting for the pick on one of its Build rows is withdrawn with it,
-    // and the next card of its chain comes up in its place.
-    const dependents = author ? this.integrationAsks.withdrawDependents(author, cardId.trim()) : [];
+    // A withdrawn approval card's asks stay untaken and never run; the next
+    // card of its chain comes up in its place.
     if (author) this.integrationAsks.showWaiting(author);
     // Withdrawal can leave a message without its answering offer. Re-read
     // coverage through the existing sweep, never a captain acknowledgement.

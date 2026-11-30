@@ -21,22 +21,6 @@ import { HOST_CARD_PRIORITY } from "./hostCards";
 import { APPROVAL_CARD_META, inputLines, moreWaitingFold } from "./integrationApprovalCard";
 
 /**
- * The host's one approval card for an unsafe data reader's held calls
- * (docs/agents-reach.md, "An unsafe data reader"), drawn as the integration
- * approval card draws several asks: one ticked row per call, its exact call
- * and what it sends, and the same tally and legend. A row is a write where
- * its project lives, an integration call the reader's rules keep, or a web
- * page it waits to open, shown by its whole address. It
- * offers only Only this time and Not now: a reader's call is never allowed
- * beyond the one click. The click answers every row it showed
- * (`CardActions.answerIntegrationCard`).
- *
- * A Build row (docs/agents-reach.md, "A reader's Build rows") shows the task
- * the reader proposes from an open issue: its title, the issue as a link,
- * how it starts, its goal and why whole, and one choice that arrives on Start
- * now. It has no tick, so it is drawn outside the tally's rows.
- */
-/**
  * The asks an approval card drew, by the row marks it carries, each with
  * the revision of its words (`askKey`); undefined on a card of one ask,
  * whose action names it.
@@ -59,6 +43,22 @@ export function askKey(ask: WriteAsk): string {
     : ask.id;
 }
 
+/**
+ * The host's one approval card for an unsafe data reader's held calls
+ * (docs/agents-reach.md, "An unsafe data reader"), drawn as the integration
+ * approval card draws several asks: one ticked row per call, its exact call
+ * and what it sends, and the same tally and legend. A row is a write where
+ * its project lives, an integration call the reader's rules keep, or a web
+ * page it waits to open, shown by its whole address. It
+ * offers only Only this time and Not now: a reader's call is never allowed
+ * beyond the one click. The click answers every row it showed
+ * (`CardActions.answerIntegrationCard`).
+ *
+ * A Build row (docs/agents-reach.md, "A reader's Build rows") shows the task
+ * the reader proposes from an open issue: its title, the issue as a link,
+ * how it starts, its goal and why whole, and one choice that arrives on Start
+ * now. It has no tick, so it is drawn outside the tally's rows.
+ */
 export function readerApprovalCard(
   listed: readonly WriteAsk[],
   task: { id: string; title: string },

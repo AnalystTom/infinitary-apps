@@ -621,10 +621,10 @@ async function cardChange(
       connection,
       "card",
       "inf:cards:act",
-      // The version card show printed binds the press to the card as it was
-      // read; the host refuses it once the card is redrawn. A press naming
-      // no version sends none, which an approval of held calls is refused for
-      // (docs/integrations.md, "The rules").
+      // The version card show printed is the press's offer and lifecycle, so
+      // the host's offer checks (docs/card-evidence.md) judge the card as it
+      // was read. A press naming no version sends none, which a yes on held
+      // calls is refused for (docs/integrations.md, "The rules").
       [
         id,
         action,

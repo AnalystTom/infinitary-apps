@@ -456,12 +456,13 @@ describe("a reword on a reader's full approval card", () => {
     await restarted.disposeAll();
   });
 
-  it("draws the card up again at start, so a reply named to a later card before a stop shows in its fold and Build line", async () => {
+  it("draws the card up again at start, still aside, so a reply named to a later card before a stop shows in its fold and Build line", async () => {
     const { h, taskId } = await fullCard();
     // Named to a later card, then the app stopped before the card up was redrawn.
     h.tasks.delivery.keepWriteAsk(taskId, reply("later-152", 152, "We looked into it.", 60));
     h.tasks.delivery.listWriteAsk(taskId, "later-152", "write-ask-later-152");
     expect(h.supervisor.cards.get(cardId)?.body).not.toContain("data-inf-asks-more");
+    h.supervisor.cards.setMinimized(cardId, true);
 
     const restarted = reboot({ paths: h.paths, db: h.db, workspace: h.workspace }, async () =>
       fakeCrewmate(),
@@ -474,6 +475,51 @@ describe("a reword on a reader's full approval card", () => {
     expect(body).toContain(
       "Don't file also holds back this issue's writes waiting on other cards.",
     );
+    expect(restarted.cards.get(cardId)?.minimized).toBe(true);
+    await restarted.disposeAll();
+  });
+
+  it("leaves a card set aside as it was at start when nothing on it changed", async () => {
+    const { h } = await fullCard();
+    h.supervisor.cards.setMinimized(cardId, true);
+    const offer = h.supervisor.cards.get(cardId)?.offerId;
+
+    const restarted = reboot({ paths: h.paths, db: h.db, workspace: h.workspace }, async () =>
+      fakeCrewmate(),
+    );
+    restarted.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+    await tick();
+
+    expect(restarted.cards.get(cardId)?.minimized).toBe(true);
+    expect(restarted.cards.get(cardId)?.offerId).toBe(offer);
+    await restarted.disposeAll();
+  });
+
+  it("withdraws the card and its Build row's waiting reply in one write, so a stop between them leaves neither", async () => {
+    const { h, taskId, arrive, cardOf } = await fullCard();
+    arrive(reply("later-152", 152, "We looked into the stuck sync.", 60));
+    await tick();
+    const withdraw = vi
+      .spyOn(h.supervisor.integrationAsks, "withdrawDependents")
+      .mockImplementation(() => {
+        throw new Error("The app stopped.");
+      });
+
+    expect(() => h.supervisor.closeCard(cardId, { kind: "crewmate", taskId })).toThrow(
+      "The app stopped.",
+    );
+    withdraw.mockRestore();
+
+    const restarted = reboot({ paths: h.paths, db: h.db, workspace: h.workspace }, async () =>
+      fakeCrewmate(),
+    );
+    restarted.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+    await tick();
+    expect(restarted.cards.get(cardId)?.body).toContain("data-inf-build-row");
+    expect(cardOf("later-152")).toBe("write-ask-later-152");
+    expect(
+      h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "later-152")?.sentAt,
+    ).toBeUndefined();
     await restarted.disposeAll();
   });
 

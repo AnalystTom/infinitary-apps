@@ -925,6 +925,7 @@ export class CardService {
     cardId: string,
     actor: { kind: "firstmate" } | { kind: "crewmate"; taskId: string },
     reason?: string,
+    within?: () => void,
   ): string {
     const id = cardId.trim();
     if (!id) throw new Error("card_id is required.");
@@ -959,6 +960,9 @@ export class CardService {
         reason: "author-withdrawal",
         ...(reason?.trim() ? { note: why } : {}),
       });
+      // What the withdrawal decides beside the card, such as the writes
+      // waiting on its Build rows, commits with it.
+      within?.();
     });
     this.drop(id);
     this.ended.hold(id, kept);

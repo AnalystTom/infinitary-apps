@@ -88,7 +88,7 @@ export class IntegrationAsks {
     if (!task || TaskService.isClosed(task)) return false;
     const chain = this.live(readerChain(task.delivery?.writeAsks));
     if (chain.some((kept) => kept.id === ask.id)) {
-      const shown = shownPage(chain, this.up);
+      const shown = shownPage(pagesOf(chain), this.up);
       if (shown !== undefined) this.showAsks(taskId, shown);
       return true;
     }
@@ -119,9 +119,10 @@ export class IntegrationAsks {
    * joined cards already waiting.
    */
   private joinPage(taskId: string, ask: WriteAsk, chain: WriteAsk[], fresh: string): boolean {
-    const newest = [...pagesOf(chain)].at(-1);
+    const pages = pagesOf(chain);
+    const newest = [...pages].at(-1);
     const card = newest && newest[1].length < WRITE_ASK_CAP ? newest[0] : fresh;
-    const shown = shownPage(chain, this.up);
+    const shown = shownPage(pages, this.up);
     this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
     if (shown !== undefined) {
       this.showAsks(taskId, shown, card === shown ? new Set([ask.id]) : undefined);
@@ -155,9 +156,12 @@ export class IntegrationAsks {
    * on it, with a fold counting the asks on the cards waiting their turn
    * after it: revised in place while one is left, taken down once none is,
    * when the next card comes up (`showWaiting`). `joined` names the asks
-   * that joined in this revision.
+   * that joined in this revision. At start (`restart`) a card up whose body
+   * comes out the same but for its Joined marks is left as it is, its offer
+   * and Aside with it, and one that changed keeps Aside, as a restart left
+   * it before.
    */
-  showAsks(taskId: string, cardId: string, joined?: ReadonlySet<string>): void {
+  showAsks(taskId: string, cardId: string, joined?: ReadonlySet<string>, restart = false): void {
     const task = this.options.tasks.get(taskId);
     const listed = task ? waitingOn(task.delivery?.writeAsks, cardId) : [];
     if (!task || TaskService.isClosed(task) || listed.length === 0) {
@@ -204,12 +208,16 @@ export class IntegrationAsks {
     const integration = listed.filter((ask): ask is IntegrationAsk => ask.kind === "integration");
     const confirm = integration.length === 1 && integration[0]?.confirm !== undefined;
     const ahead = integration.length > 0 && integration.every((ask) => ask.ahead !== undefined);
-    this.host.cards.put(
+    const next =
       !confirm && (reader || integration.length === 0)
         ? readerApprovalCard(listed, owner, options)
         : ahead
           ? integrationAheadCard(integration, owner, options)
-          : integrationApprovalCard(integration, owner, options),
+          : integrationApprovalCard(integration, owner, options);
+    const open = restart ? this.host.cards.get(cardId) : undefined;
+    if (open && withoutJoined(open.body) === next.body) return;
+    this.host.cards.put(
+      open?.minimized ? { ...next, minimized: true } : next,
       revise ? { revise: true } : {},
     );
   }
@@ -250,12 +258,13 @@ export class IntegrationAsks {
           ),
         ].map((connection) => connectionChain(asks, connection));
     for (const chain of chains.map((one) => this.live(one))) {
-      const shown = shownPage(chain, this.up);
+      const pages = pagesOf(chain);
+      const shown = shownPage(pages, this.up);
       if (shown !== undefined) {
-        if (redraw) this.showAsks(taskId, shown);
+        if (redraw) this.showAsks(taskId, shown, undefined, true);
         continue;
       }
-      const next = [...pagesOf(chain).keys()][0];
+      const next = [...pages.keys()][0];
       if (next !== undefined) this.showAsks(taskId, next);
     }
   }
@@ -488,6 +497,11 @@ export function waitingIntegrationAsks(asks: readonly WriteAsk[] | undefined): I
     .sort((a, b) => a.at - b.at);
 }
 
+/** A card's body without the marks on rows that joined its last revision. */
+function withoutJoined(body: string): string {
+  return body.replace(/<span class="inf-ask-joined">[^<]*<\/span>/g, "");
+}
+
 /** The waiting asks a crewmate's approval card lists as rows, and its click answers, in arrival order. */
 export function listedOn(asks: readonly WriteAsk[] | undefined, cardId: string): WriteAsk[] {
   return waitingOn(asks, cardId);
@@ -552,21 +566,21 @@ function connectionChain(
  * never follows a card's oldest row.
  */
 function pagesOf(chain: readonly WriteAsk[]): Map<string, WriteAsk[]> {
-  const pages = new Map<string, WriteAsk[]>();
-  for (const ask of chain) pages.set(cardOf(ask), [...(pages.get(cardOf(ask)) ?? []), ask]);
-  const began = (card: string, rows: readonly WriteAsk[]): [number, number] => {
+  const pages = new Map<string, { rows: WriteAsk[]; first: number }>();
+  const position = new Map<string, number>();
+  chain.forEach((ask, n) => {
+    position.set(ask.id, n);
+    const page = pages.get(cardOf(ask));
+    if (page) page.rows.push(ask);
+    else pages.set(cardOf(ask), { rows: [ask], first: n });
+  });
+  const began = [...pages].map(([card, { rows, first }]) => {
     const [base = card, behind] = card.split("~");
-    const founder = base.replace(/^(?:write|integration)-ask-/, "");
-    const at = chain.findIndex((ask) => ask.id === founder);
-    return [at >= 0 ? at : chain.indexOf(rows[0] as WriteAsk), Number(behind ?? 1)];
-  };
-  return new Map(
-    [...pages].sort(([a, rowsA], [b, rowsB]) => {
-      const [atA, nA] = began(a, rowsA);
-      const [atB, nB] = began(b, rowsB);
-      return atA - atB || nA - nB;
-    }),
-  );
+    const at = position.get(base.replace(/^(?:write|integration)-ask-/, "")) ?? first;
+    return { card, rows, at, n: Number(behind ?? 1) };
+  });
+  began.sort((a, b) => a.at - b.at || a.n - b.n);
+  return new Map(began.map(({ card, rows }) => [card, rows]));
 }
 
 /** The waiting Build row of `ask`'s issue on another card than `cardId`, for a write. */
@@ -586,8 +600,11 @@ function isConfirm(ask: WriteAsk): boolean {
 }
 
 /** The card of a chain that is up, if any: the one its newer cards wait behind. */
-function shownPage(chain: readonly WriteAsk[], up: (card: string) => boolean): string | undefined {
-  return [...pagesOf(chain).keys()].find(up);
+function shownPage(
+  pages: ReadonlyMap<string, readonly WriteAsk[]>,
+  up: (card: string) => boolean,
+): string | undefined {
+  return [...pages.keys()].find(up);
 }
 
 /** How a kept ask's call is named on the task's timeline and to its crewmate. */

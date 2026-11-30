@@ -41,9 +41,9 @@ export const cardChannels = {
   },
   // The last argument of act, close and reply is the shell's submission
   // metadata (`CardSubmission`): the gesture's id and the offer it had
-  // mounted. The core reads it leniently and records it
-  // (docs/card-evidence.md); only an approval of a host card's held
-  // integration calls needs a readable offer that matches, and the wire
+  // mounted. The core reads it leniently and records it, refusing only a
+  // stale or unreadable one where docs/card-evidence.md names, and a yes on
+  // a host card's held integration calls that names no offer; the wire
   // takes it as it comes.
   "inf:cards:act": {
     effect: "change",

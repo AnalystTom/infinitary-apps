@@ -526,8 +526,8 @@ describe("infinitary-axi", () => {
   });
 
   it("sends back the version card show printed, never the card's version at the press", async () => {
-    // Review of INF-7732: an approval answers the card as the captain read
-    // it, so a card redrawn between show and act is refused by the host.
+    // Review of INF-7732: the press carries the version the captain read, for
+    // the host's offer checks; a stall card has none, so its press goes through.
     const cardId = "card-stall-axi-version";
     const live = core.services.supervisor.cards.snapshot().find((one) => one.id === cardId);
     const button = live?.actions[0];

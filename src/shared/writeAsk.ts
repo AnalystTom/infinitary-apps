@@ -416,15 +416,6 @@ function callPath(path: string): string {
 }
 
 /**
- * A task's kept asks with one more, newest first. Past `WRITE_ASK_CAP` kept
- * asks the oldest answered ones drop; a waiting ask never drops, since the
- * captain has not answered it. With `replaces`, the captain asked to reword
- * that waiting write: the new words take its place under its id - its spot
- * in the list, its time and its card - with the next `revision`, and the old
- * words are never sent. Undefined when `replaces` names no write it may
- * replace.
- */
-/**
  * Each waiting ask a refusal names, marked taken with that refusal as its
  * outcome, so neither a stop nor a later click sends it; an ask already
  * taken or no longer kept is left as it is.
@@ -446,6 +437,15 @@ export function refuseWaiting(
   return { asks: next, refused };
 }
 
+/**
+ * A task's kept asks with one more, newest first. Past `WRITE_ASK_CAP` kept
+ * asks the oldest answered ones drop; a waiting ask never drops, since the
+ * captain has not answered it. With `replaces`, the captain asked to reword
+ * that waiting write: the new words take its place under its id - its spot
+ * in the list, its time and its card - with the next `revision`, and the old
+ * words are never sent. Undefined when `replaces` names no write it may
+ * replace.
+ */
 export function withWriteAsk(
   asks: readonly WriteAsk[],
   ask: WriteAsk,

@@ -76,6 +76,9 @@ const CHOICE_ATTACHMENTS_CHANGE = contractChange(CHOICE_ATTACHMENTS);
 /** The pictures a captain's line or choice sent, each read with `inf:pictures:sent` (`sent-pictures.md`). */
 export const SENT_PICTURES = contractChange("sent-pictures");
 
+/** A captain's line's text files and his words apart from them (`sent-files.md`). */
+export const SENT_FILES = contractChange("sent-files");
+
 /** The replies that may hold a past card. */
 const PAST_CARD_CHANNELS = new Set(["inf:cards:show", "inf:cards:past", "inf:cards:show-past"]);
 
@@ -132,6 +135,7 @@ export function threadLinesFor(
     skipped?: boolean;
     places?: boolean;
     sent?: boolean;
+    sentFiles?: boolean;
   },
 ): unknown {
   if (Array.isArray(value)) return value.map((entry) => threadLinesFor(entry, reads));
@@ -148,13 +152,24 @@ export function threadLinesFor(
     ...("answers" in record ? { answers: answers(record.answers) } : {}),
     messages: record.messages.map((message) => {
       if (!message || typeof message !== "object") return message;
-      const { contributor, answersMessage, clarification, notes, through, sent, ...line } =
-        message as Record<string, unknown>;
+      const {
+        contributor,
+        answersMessage,
+        clarification,
+        notes,
+        through,
+        sent,
+        files,
+        words,
+        ...line
+      } = message as Record<string, unknown>;
       return {
         ...line,
         ...("answers" in line ? { answers: answers(line.answers) } : {}),
         ...(reads.through && through ? { through } : {}),
         ...(reads.sent && sent ? { sent } : {}),
+        ...(reads.sentFiles && files ? { files } : {}),
+        ...(reads.sentFiles && words !== undefined ? { words } : {}),
         ...(reads.sharing ? { contributor, answersMessage, clarification } : {}),
         ...(reads.annotations
           ? notes
@@ -241,6 +256,8 @@ export type CardReads = {
   answeredByCrewmate: boolean;
   /** A captain's line's pictures (`SENT_PICTURES`). */
   sent: boolean;
+  /** A captain's line's text files and his own words (`SENT_FILES`). */
+  sentFiles?: boolean;
 };
 
 /**
@@ -295,7 +312,13 @@ export const THREAD_CHANNELS = new Set([
 
 function readsEveryLineField(reads: CardReads, sharedCards: boolean): boolean {
   return (
-    sharedCards && reads.annotations && reads.through && reads.skipped && reads.places && reads.sent
+    sharedCards &&
+    reads.annotations &&
+    reads.through &&
+    reads.skipped &&
+    reads.places &&
+    reads.sent &&
+    reads.sentFiles === true
   );
 }
 
@@ -314,6 +337,7 @@ export function threadAnswerFor(
     skipped: reads.skipped,
     places: reads.places,
     sent: reads.sent,
+    sentFiles: reads.sentFiles === true,
   });
 }
 

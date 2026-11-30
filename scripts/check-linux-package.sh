@@ -103,22 +103,27 @@ deb_recommends_store() {
 # A list of words as one sorted line.
 words() { tr ' ' '\n' | awk NF | sort | xargs; }
 
-# Judges one store case's output, kept as store-<case>.txt: before the
-# install the stores must be exactly the one put there first, and after it
-# that one plus the expected additions, so a store already there or one the
-# install took away fails too. A case this system does not package passes
-# only where it may be missing.
+# Judges one store case's output, kept as store-<case>.txt: the store put
+# there first must be this system's own package for the case, and before the
+# install the stores must be exactly that one and after it that one plus the
+# expected additions, so a store already there, one the install took away, a
+# missing line or another case's output fails. A case this system does not
+# package passes only where it may be missing.
 judge_store_case() {
-  local case="$1" adds="$2" may_be_missing="$3" out="$EVIDENCE/store-$1.txt" store before after
+  local case="$1" fixture="$2" adds="$3" may_be_missing="$4" out="$EVIDENCE/store-$1.txt" field store before after
   if grep -qx unavailable "$out"; then
     [[ "$may_be_missing" == yes ]] || fail "this system packages no store for the $case case"
     return
   fi
+  for field in store before after; do
+    [[ "$(grep -c "^$field: " "$out")" == 1 ]] || fail "the $case case's output has no single $field line"
+  done
   store="$(sed -n 's/^store: //p' "$out" | words)"
   before="$(sed -n 's/^before: //p' "$out" | words)"
   after="$(sed -n 's/^after: //p' "$out" | words)"
-  [[ "$before" == "$store" ]] || fail "with $case, the stores before the install were '$before', not '$store'"
-  [[ "$after" == "$(echo "$store $adds" | words)" ]] || fail "with $case, the stores after the install were '$after', not '$(echo "$store $adds" | words)'"
+  [[ "$store" == "$fixture" ]] || fail "the $case case put '$store' there first, not '$fixture'"
+  [[ "$before" == "$fixture" ]] || fail "with $case, the stores before the install were '$before', not '$fixture'"
+  [[ "$after" == "$(echo "$fixture $adds" | words)" ]] || fail "with $case, the stores after the install were '$after', not '$(echo "$fixture $adds" | words)'"
 }
 
 store_case() {
@@ -162,14 +167,22 @@ case "$SYSTEM" in
     start_box
     deb_recommends_store
     in_box "'$WORKSPACE/scripts/linux-store-case.sh' '$DEB' none" | tee "$EVIDENCE/store-none.txt"
-    judge_store_case none gnome-keyring no
+    judge_store_case none "" gnome-keyring no
     in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
-    for case in kwallet keepassxc-full; do store_case "$DEB" "$case"; judge_store_case "$case" "" no; done
-    # Only Ubuntu 24.04 keeps KeePassXC whole; every later release splits it,
-    # so there the minimal build must be installed and judged.
+    # Only Ubuntu 24.04 keeps KeePassXC whole and KWallet at version 5; every
+    # later release splits KeePassXC and ships kwallet6, so there the minimal
+    # build must be installed and judged.
+    if grep -qx 'VERSION_ID="24.04"' "$EVIDENCE/os-release.txt"; then
+      kwallet=libkf5wallet-bin keepassxc_full=keepassxc minimal_may_be_missing=yes
+    else
+      kwallet=kwallet6 keepassxc_full=keepassxc-full minimal_may_be_missing=no
+    fi
+    store_case "$DEB" kwallet
+    judge_store_case kwallet "$kwallet" "" no
+    store_case "$DEB" keepassxc-full
+    judge_store_case keepassxc-full "$keepassxc_full" "" no
     store_case "$DEB" keepassxc-minimal
-    if grep -qx 'VERSION_ID="24.04"' "$EVIDENCE/os-release.txt"; then minimal_may_be_missing=yes; else minimal_may_be_missing=no; fi
-    judge_store_case keepassxc-minimal gnome-keyring "$minimal_may_be_missing"
+    judge_store_case keepassxc-minimal keepassxc-minimal gnome-keyring "$minimal_may_be_missing"
     in_box "command -v git"
     journey_in_box /usr/bin/infinitary
     ;;
@@ -181,8 +194,11 @@ case "$SYSTEM" in
     in_box "rpm -qp --suggests '$RPM'" | tee "$EVIDENCE/rpm-suggests.txt"
     grep -qx gnome-keyring "$EVIDENCE/rpm-suggests.txt" || fail "the Fedora package does not suggest gnome-keyring"
     in_box "'$WORKSPACE/scripts/linux-store-case.sh' '$RPM' none" | tee "$EVIDENCE/store-none.txt"
-    judge_store_case none gnome-keyring no
-    for case in kwallet keepassxc-full; do store_case "$RPM" "$case"; judge_store_case "$case" "" no; done
+    judge_store_case none "" gnome-keyring no
+    store_case "$RPM" kwallet
+    judge_store_case kwallet kf6-kwallet "" no
+    store_case "$RPM" keepassxc-full
+    judge_store_case keepassxc-full keepassxc "" no
     in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
     in_box "command -v git"
     journey_in_box /usr/bin/infinitary

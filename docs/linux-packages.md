@@ -109,7 +109,7 @@ The Nix package recommends nothing, since Nix has no such relation.
 A store that is installed but turned off, such as KeePassXC's with its Secret Service integration turned off, is still the person's to turn on.
 The installed-package check reads the Ubuntu package's `Recommends`, the Fedora package's weak dependency and suggestion and each of the Arch package's optional dependencies.
 On Ubuntu and Fedora it then installs the package with `scripts/linux-store-case.sh`, which prints the stores installed before and after, with recommended packages and weak dependencies on as a person's system has them.
-The check compares both lists with the expected ones, so a store already there or one the install took away fails it.
+The check names each case's own store package for its release, and compares the package the helper put there first and both lists with the expected ones, so a store already there, one the install took away, or a missing or mislabeled record fails it.
 With no store the install must add GNOME Keyring alone, with KWallet's store or KeePassXC's full build it must add none, and with only KeePassXC's minimal build it must add GNOME Keyring; that case must run on every Ubuntu release but 24.04, which keeps KeePassXC whole.
 The no-store case is the check's own container, which the journey then runs on, and each other case runs in a throwaway container of the same image.
 

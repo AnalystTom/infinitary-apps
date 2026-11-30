@@ -20,12 +20,14 @@ What a crewmate is now told:
 - A side-effect task's brief names each merged wait's merge commit rather than its first release, a tag-moment task's brief names the tag that started it, and its merge-moment line says to report when the words name a release or a tag and no tag holds the work yet, so the first mate holds it until the work reaches a tag.
 - An unsafe data reader's linked-issue section names each linked task's merge commit and the first tag in the project's folder holding it, or that no tag there holds it, and says the folder's tags can lag where the project lives, rather than its first release.
 - The Outside work items runbook's guide picks moment `tag` where the project tags what it ships, and its crew section replies with the tag that started the task.
+- The Outside work items runbook's guide says how stopped work's item hears its ending on the captain's word: first add to the waiting task's goal that the captain stopped the work and what the item hears, so nothing that answers shipped work takes it, then set its moment to merge, remove each dropped wait and start it, since a tag never comes for work that did not merge.
 
 Each rule this revision adds names its one home:
 
 - Filing a side-effect task with moment `tag` and holding it on `tasks/task_tagged`: the core.
 - Answering from `first_tag` and the no-tags answer: the core.
 - What the tag moment does: `create_task`'s `moment`.
+- How stopped work's item hears its ending: the Outside work items runbook's guide.
 
 The marked list from `node scripts/served-sentences.ts`:
 

@@ -1088,6 +1088,7 @@ describe('a crewmate\'s standing yes beside a kept write (docs/forge.md, "A yes 
     const ask: ForgeWriteAsk = {
       ...keptWrite("wa000000000141"),
       via: "project",
+      own: true,
       path: "/repos/meter-co/meter/issues/141/comments",
       body: JSON.stringify({ body: "Thanks for the report. The fix is in the next alpha." }),
     };
@@ -1099,10 +1100,11 @@ describe('a crewmate\'s standing yes beside a kept write (docs/forge.md, "A yes 
 
   it("refuses it on a task with no project, where no project direction could cover the write", async () => {
     const h = await crewmateOn();
-    const ask = keptWrite("wa000000000140");
+    // Marked as its own repository's write, so only the missing project refuses it.
+    const ask: ForgeWriteAsk = { ...keptWrite("wa000000000140"), via: "project", own: true };
     h.tasks.delivery.keepWriteAsk(h.taskId, ask);
     await expect(h.emitCard.run({ ...sendCard(ask.id), standing: STANDING })).rejects.toThrow(
-      "Card refused: standing rides only a write on your task's own project; a project direction cannot cover another place.",
+      "Card refused: standing rides only a write on your task's own repository; a project direction cannot cover another place.",
     );
     expect(h.own()).toEqual([]);
   });

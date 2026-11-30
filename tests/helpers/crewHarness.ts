@@ -582,9 +582,10 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
           // Automatic compares no computers of its own here; a crewmate's brief reads the list.
           machines: { computers: () => [] } as unknown as CrewMachines,
           // This Mac's routing, for a task that starts here once it no longer runs on Automatic.
-          router: {
-            ...router,
-          } as unknown as import("@core/routing/router").Router,
+          // A real router stays itself: a spread copy would lose its class's methods.
+          router: (extras.realRouter
+            ? router
+            : { ...router }) as unknown as import("@core/routing/router").Router,
         }
       : {}),
     ...(extras.accounts ? { accounts: extras.accounts } : {}),

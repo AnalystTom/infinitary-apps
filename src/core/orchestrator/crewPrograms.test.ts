@@ -63,6 +63,8 @@ describe("programs (INF-799 piece 2)", () => {
       spawns?: { count: number };
       premium?: boolean;
       extras?: SetupExtras;
+      /** Where the project lives, so its parts run on Automatic. */
+      remote?: string;
       /** The model each part's stand-in session reports it runs on. */
       model?: { provider: string; id: string };
     } = {},
@@ -84,6 +86,7 @@ describe("programs (INF-799 piece 2)", () => {
     });
     const dir = scratchDir("infinitary-program-");
     execFileSync("git", ["-C", dir, "init", "--initial-branch=main"]);
+    if (options.remote) execFileSync("git", ["-C", dir, "remote", "add", "origin", options.remote]);
     const { repo } = await harness.repos.setup({ kind: "adopt", path: dir, name: "meterlab" });
     const program = harness.supervisor.intake.plan({
       title: "Cap the meter's rendered results",
@@ -261,6 +264,26 @@ describe("programs (INF-799 piece 2)", () => {
       await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
     });
 
+    it("records no account-less choice when the session opened on another model than the one named", async () => {
+      const standalone = { provider: "fm-mock", id: "mock-1" };
+      const h = await programHarness(
+        `await task("Read the meter.", { model: "fm-mock/mock-1" }); return "read";`,
+        1,
+        {
+          extras: { ...router([]), accountlessModels: () => [standalone] },
+          model: { provider: "fm-mock", id: "mock-2" },
+        },
+      );
+      const part = await h.part(0);
+      expect(
+        new DecisionStore(h.db)
+          .routing({ taskIds: [part.id], chosen: true })
+          .filter((row) => row.rule === "R0"),
+      ).toEqual([]);
+      await h.report(0, "Read it.");
+      await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
+    });
+
     it("never starts a waiting part whose model was moved to premium without the program's premium ask", async () => {
       // Filed while no computer serves its model, so it waits; then the
       // captain signs in to it and places it at premium.
@@ -300,6 +323,99 @@ describe("programs (INF-799 piece 2)", () => {
         },
       });
       expect(h.sessionSpecs.filter((spec) => spec.owner === part.id)).toEqual([]);
+      // Back below premium, the same part starts on its model.
+      levels.set(named.id, ["low"]);
+      await h.supervisor.starts.startQueuedNow(part.key);
+      await tick();
+      expect(h.tasks.get(part.id)?.status).toBe("active");
+      expect(h.sessionSpecs.find((spec) => spec.owner === part.id)?.model).toEqual(named);
+    });
+
+    it("holds a part on Automatic whose model reaches premium, before a computer is chosen and while its working copy is prepared", async () => {
+      const served: { provider: string; id: string }[] = [usual];
+      const levels = new Map<string, readonly ("premium" | "high" | "medium" | "low")[]>([
+        [named.id, ["low"]],
+      ]);
+      // Automatic compares no computers here: it places the part on this
+      // computer once asked to, on the model its script named.
+      let places = false;
+      const choose = vi.fn(async () =>
+        places
+          ? {
+              computerId: null,
+              routed: { choice: named, bucket: "low" as const, rule: "R0" as const },
+            }
+          : undefined,
+      );
+      const h = await programHarness(
+        `await task("Read the meter.", { model: "openrouter/meter-1" }); return "read";`,
+        1,
+        {
+          extras: {
+            realRouter: (db) =>
+              catalogLessRouter(db, served, {
+                slotsFor: (model) => levels.get(model.id) ?? slotsFor(model),
+              }),
+            automatic: { choose },
+          },
+          remote: "https://github.com/o/meterlab.git",
+          model: named,
+        },
+      );
+      const part = await vi.waitFor(() => {
+        const found = h.tasks.graph.children(h.program.id)[0];
+        if (!found?.shape?.placement_wait) throw new Error("the part is not waiting yet");
+        return found;
+      }, PROGRAM_WAIT);
+      const waiting = {
+        status: "open",
+        placement: null,
+        shape: {
+          placement_wait: {
+            kind: "model",
+            words: englishOf(said("placePremiumModelWait", { model: "openrouter/meter-1" })),
+          },
+        },
+      };
+      // At premium before the start: Automatic is never asked for a computer to reserve.
+      served.push(named);
+      levels.set(named.id, ["premium"]);
+      places = true;
+      const asked = choose.mock.calls.length;
+      await h.supervisor.starts.startQueuedNow(part.key);
+      await tick();
+      expect(choose.mock.calls.length).toBe(asked);
+      expect(h.tasks.get(part.id)).toMatchObject(waiting);
+      expect(h.sessionSpecs.filter((spec) => spec.owner === part.id)).toEqual([]);
+      // Placed at premium while the part's working copy is made: no session opens.
+      levels.set(named.id, ["low"]);
+      let preparing!: () => void;
+      const reached = new Promise<void>((resolve) => {
+        preparing = resolve;
+      });
+      let prepared!: () => void;
+      const held = new Promise<void>((resolve) => {
+        prepared = resolve;
+      });
+      const make = vi.mocked(h.workspace.createTaskWorktree);
+      const made = make.getMockImplementation();
+      make.mockImplementationOnce(async (...args) => {
+        preparing();
+        await held;
+        return (made as NonNullable<typeof made>)(...args);
+      });
+      const starting = h.supervisor.starts.startQueuedNow(part.key);
+      await reached;
+      levels.set(named.id, ["premium"]);
+      prepared();
+      await starting;
+      await tick();
+      expect(choose.mock.calls.length).toBe(asked + 1);
+      expect(h.tasks.get(part.id)).toMatchObject(waiting);
+      expect(h.sessionSpecs.filter((spec) => spec.owner === part.id)).toEqual([]);
+      expect(h.workspace.removeTaskWorktree).toHaveBeenCalledWith(
+        expect.objectContaining({ taskId: part.id }),
+      );
       // Back below premium, the same part starts on its model.
       levels.set(named.id, ["low"]);
       await h.supervisor.starts.startQueuedNow(part.key);

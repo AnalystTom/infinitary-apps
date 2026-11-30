@@ -163,6 +163,13 @@ type DispatchOptions = {
  * the waits a start holds on - a reasoning level, a gate - and the jobs a
  * started crewmate runs. Shares the crew's state through `CrewCore`.
  */
+/** A start stopped just before its session opened, for a premium ask its program lacks. */
+class PremiumUnasked extends Error {}
+
+function premiumWaitWords(model: string): string {
+  return englishOf(said("placePremiumModelWait", { model }));
+}
+
 export class CrewStarts {
   /** Dispatches running now, by task, so a sweep never starts the same row twice at once. */
   private readonly dispatching = new Map<string, Promise<boolean | undefined>>();
@@ -615,6 +622,10 @@ export class CrewStarts {
         (elsewhere ? await this.core.options.workspace.ensureDefaultRepo() : "");
       // A close during the workspace lookup must not send an open to another computer.
       this.core.sessions.endIfLetGo(task);
+      // The captain may have placed the part's model at premium while its
+      // working copy and account were prepared: the last read before the open.
+      const premium = this.premiumUnasked(taskId);
+      if (premium) throw new PremiumUnasked(premiumWaitWords(premium));
       step = "conversation";
       const session = await this.core.sessions.openCrewmate(
         task,
@@ -651,8 +662,17 @@ export class CrewStarts {
         model: session.modelRef() ?? routedModel,
         reasoning: session.reasoning(),
       });
-      if (accountless && routed)
-        this.core.options.router?.recordNamedAccountless(taskId, accountless, routed);
+      // Only a part's script names a model this record has no routing row
+      // for, and only the model the session says it opened on is recorded.
+      const opened = session.modelRef();
+      if (
+        accountless &&
+        routed &&
+        record?.shape?.program_part?.model &&
+        opened?.provider === accountless.provider &&
+        opened.id === accountless.id
+      )
+        this.core.options.router?.recordNamedAccountless(taskId, opened, routed);
       this.core.sessions.recordCrewSession(task, session, task.conversationBegan ?? "start");
       // Right after `dispatched`, so the timeline reads in a fixed order:
       // where the working copy came from and the commit it starts at.
@@ -763,8 +783,9 @@ export class CrewStarts {
       const forge = caught instanceof ForgeAuthRequiredError;
       // Its answer named the task, or the captain started it from the
       // backlog: the working copy stays for the start that tries again.
-      const keep = !forge && (spec.asked || spec.backlog);
-      if (spec.fresh && !forge && !keep && !backInLine) {
+      const held = caught instanceof PremiumUnasked;
+      const keep = !forge && !held && (spec.asked || spec.backlog);
+      if (spec.fresh && !forge && !keep && !backInLine && !held) {
         await this.core.sessions.cleanupFailedSpawn(task);
         throw new StartFailure(message);
       }
@@ -774,6 +795,13 @@ export class CrewStarts {
       this.core.cards.deleteRowsForTask(taskId);
       if (task.workspace && !keep)
         await this.core.options.workspace.removeTaskWorktree(task.workspace).catch(() => {});
+      if (held) {
+        // Nothing began: it goes back in line, its reservation let go above, and waits.
+        this.core.options.tasks.starts.returnStart(taskId, { kind: "retry", text: message });
+        const now = this.core.options.tasks.get(taskId);
+        if (now) this.heldForPremium(taskId, now, false);
+        return { taskId, crewmate: "queued" };
+      }
       if (backInLine) {
         // A working copy there stays for the start that tries again, which
         // the computer answers where it is; nothing began a crewmate turn.
@@ -1126,6 +1154,36 @@ export class CrewStarts {
     );
   }
 
+  /** The model a part's script named that now sits at premium without its program's ask (`namedPremiumUnasked`). */
+  private premiumUnasked(taskId: string): string | undefined {
+    const record = this.core.options.tasks.get(taskId);
+    const shape = record?.shape;
+    return namedPremiumUnasked(
+      this.core.options.router,
+      { model: shape?.program_part?.model, override_model_id: shape?.override_model_id?.trim() },
+      record?.parentId ? this.core.options.tasks.get(record.parentId) : undefined,
+    );
+  }
+
+  /**
+   * A part whose script named a model the captain has since placed at
+   * premium waits for its program's premium ask, never starting without it
+   * (INF-7694); filing refused it already when it sat there. `before` is the
+   * record as it stood before this attempt cleared its wait, which says
+   * whether this wait was already said.
+   */
+  private heldForPremium(taskId: string, before: TaskRecord, ignoreAsk: boolean): boolean {
+    const premium = this.premiumUnasked(taskId);
+    if (!premium) return false;
+    const wait = { kind: "model", words: premiumWaitWords(premium) } as const;
+    this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words);
+    if (before.shape?.placement_wait?.words === wait.words)
+      this.core.options.tasks.placement.setPlacementWait(taskId, before.shape.placement_wait);
+    else this.core.placement.sayAutomaticWait(before, wait);
+    this.core.facts.broadcastCrewCounts();
+    return true;
+  }
+
   private async dispatchOnce(
     taskId: string,
     options: DispatchOptions,
@@ -1194,6 +1252,8 @@ export class CrewStarts {
         options.ignoreAsk ||
         lost?.ignoreAsk === true ||
         record.shape?.placement_fallback_accepted === true;
+      // Before Automatic reserves a computer for a part that cannot start.
+      if (this.heldForPremium(taskId, record, ignoreAsk)) return;
       const repo = record.repoId ? this.core.options.repos.get(record.repoId) : undefined;
       // The captain's pictures its brief will carry: a model that takes text only is skipped.
       const images = briefCarriesPictures(
@@ -1329,29 +1389,6 @@ export class CrewStarts {
             "agent",
             taskId,
           );
-        this.core.facts.broadcastCrewCounts();
-        return;
-      }
-      // A model its program's script named that the captain has since moved
-      // to premium waits for the program's premium ask, never starting
-      // without it (INF-7694); filing refused it already when it sat there.
-      const premium = namedPremiumUnasked(
-        this.core.options.router,
-        {
-          model: shape.program_part?.model,
-          override_model_id: shape.override_model_id?.trim(),
-        },
-        record.parentId ? this.core.options.tasks.get(record.parentId) : undefined,
-      );
-      if (premium) {
-        const wait = {
-          kind: "model",
-          words: englishOf(said("placePremiumModelWait", { model: premium })),
-        } as const;
-        this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words);
-        if (record.shape?.placement_wait?.words === wait.words)
-          this.core.options.tasks.placement.setPlacementWait(taskId, record.shape.placement_wait);
-        else this.core.placement.sayAutomaticWait(record, wait);
         this.core.facts.broadcastCrewCounts();
         return;
       }

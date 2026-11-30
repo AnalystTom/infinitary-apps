@@ -31,7 +31,7 @@ The dialect, in Infinitary's own names (a Claude workflow script is not promised
 
 - `task(prompt, {label, schema, from, after, intelligence, model})` files one part and resolves to its checked result, its report text, or `null` when the part was dropped.
 - `intelligence` chooses a slot per part; with neither it nor `model`, ordinary routing chooses, and premium needs the captain's `premium_ask` on the program.
-- `model` names the captain's model for a part instead, routed as `override_model_id` (R0); never beside `intelligence`, and a model placed at premium needs the program's `premium_ask`, checked when the part is filed and again when it starts.
+- `model` names the captain's model for a part instead, routed as `override_model_id` (R0); never beside `intelligence`, and a model placed at premium needs the program's `premium_ask`, checked when the part is filed, before Automatic chooses a computer and just before its session opens.
 - `from` names the earlier part whose last commit the part starts at (its `branch_from`); `after` names parts it builds on, each a `blocks` link.
 - `ask(prompt, schema)` is one tool-less typed read; `log(text)` and `phase(name)` write the program's timeline; `args` is the JSON it was filed with.
 

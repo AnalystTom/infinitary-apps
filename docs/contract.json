@@ -83623,6 +83623,18 @@
                               "type": "string",
                               "const": "turn"
                             },
+                            "measured": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "input",
+                                  "output",
+                                  "cacheRead",
+                                  "cacheWrite"
+                                ]
+                              }
+                            },
                             "pauseMs": {
                               "type": "number"
                             },
@@ -83651,6 +83663,18 @@
                                 "summary",
                                 "warm"
                               ]
+                            },
+                            "measured": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "input",
+                                  "output",
+                                  "cacheRead",
+                                  "cacheWrite"
+                                ]
+                              }
                             }
                           },
                           "required": [
@@ -83764,6 +83788,18 @@
                               "claude",
                               "reported"
                             ]
+                          },
+                          "measured": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "input",
+                                "output",
+                                "cacheRead",
+                                "cacheWrite"
+                              ]
+                            }
                           }
                         }
                       }
@@ -102523,6 +102559,18 @@
                                               "type": "string",
                                               "const": "turn"
                                             },
+                                            "measured": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "input",
+                                                  "output",
+                                                  "cacheRead",
+                                                  "cacheWrite"
+                                                ]
+                                              }
+                                            },
                                             "pauseMs": {
                                               "type": "number"
                                             },
@@ -102551,6 +102599,18 @@
                                                 "summary",
                                                 "warm"
                                               ]
+                                            },
+                                            "measured": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "input",
+                                                  "output",
+                                                  "cacheRead",
+                                                  "cacheWrite"
+                                                ]
+                                              }
                                             }
                                           },
                                           "required": [
@@ -102664,6 +102724,18 @@
                                               "claude",
                                               "reported"
                                             ]
+                                          },
+                                          "measured": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "enum": [
+                                                "input",
+                                                "output",
+                                                "cacheRead",
+                                                "cacheWrite"
+                                              ]
+                                            }
                                           }
                                         }
                                       }
@@ -102744,6 +102816,18 @@
                                               "type": "string",
                                               "const": "turn"
                                             },
+                                            "measured": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "input",
+                                                  "output",
+                                                  "cacheRead",
+                                                  "cacheWrite"
+                                                ]
+                                              }
+                                            },
                                             "pauseMs": {
                                               "type": "number"
                                             },
@@ -102772,6 +102856,18 @@
                                                 "summary",
                                                 "warm"
                                               ]
+                                            },
+                                            "measured": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "input",
+                                                  "output",
+                                                  "cacheRead",
+                                                  "cacheWrite"
+                                                ]
+                                              }
                                             }
                                           },
                                           "required": [
@@ -102885,6 +102981,18 @@
                                               "claude",
                                               "reported"
                                             ]
+                                          },
+                                          "measured": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "enum": [
+                                                "input",
+                                                "output",
+                                                "cacheRead",
+                                                "cacheWrite"
+                                              ]
+                                            }
                                           }
                                         }
                                       }
@@ -107437,6 +107545,18 @@
                             "type": "string",
                             "const": "turn"
                           },
+                          "measured": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "input",
+                                "output",
+                                "cacheRead",
+                                "cacheWrite"
+                              ]
+                            }
+                          },
                           "pauseMs": {
                             "type": "number"
                           },
@@ -107465,6 +107585,18 @@
                               "summary",
                               "warm"
                             ]
+                          },
+                          "measured": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "input",
+                                "output",
+                                "cacheRead",
+                                "cacheWrite"
+                              ]
+                            }
                           }
                         },
                         "required": [
@@ -107578,6 +107710,18 @@
                             "claude",
                             "reported"
                           ]
+                        },
+                        "measured": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "input",
+                              "output",
+                              "cacheRead",
+                              "cacheWrite"
+                            ]
+                          }
                         }
                       }
                     }
@@ -107658,6 +107802,18 @@
                             "type": "string",
                             "const": "turn"
                           },
+                          "measured": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "input",
+                                "output",
+                                "cacheRead",
+                                "cacheWrite"
+                              ]
+                            }
+                          },
                           "pauseMs": {
                             "type": "number"
                           },
@@ -107686,6 +107842,18 @@
                               "summary",
                               "warm"
                             ]
+                          },
+                          "measured": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "input",
+                                "output",
+                                "cacheRead",
+                                "cacheWrite"
+                              ]
+                            }
                           }
                         },
                         "required": [
@@ -107799,6 +107967,18 @@
                             "claude",
                             "reported"
                           ]
+                        },
+                        "measured": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "input",
+                              "output",
+                              "cacheRead",
+                              "cacheWrite"
+                            ]
+                          }
                         }
                       }
                     }

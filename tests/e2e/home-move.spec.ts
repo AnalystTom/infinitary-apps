@@ -656,7 +656,7 @@ test("Secrets go along: one confirmation on the old home at Move now, and the ne
   if (!signIn) throw new Error("Secrets kept no sign-in.");
   /**
    * A calendar broker that adds a meeting: not a read, so its card offers
-   * Always allow this. Both homes register the same one, so a decision saved
+   * Always allow. Both homes register the same one, so a decision saved
    * here would match its uses there.
    */
   const addingBroker = (app: LaunchedApp["app"]) =>
@@ -709,7 +709,7 @@ test("Secrets go along: one confirmation on the old home at Move now, and the ne
       ).secretsJourney.core.services.secrets.view();
       return view.uses.find((one) => one.request === request)?.state;
     }, request);
-  // A decision saved here, Always allow this on adding a meeting, which never crosses.
+  // A decision saved here, Always allow on adding a meeting, which never crosses.
   await addingBroker(pro.app);
   const savedHere = await brokered(pro.app, "add-before-move", "calendar-add");
   expect(savedHere.state).toBe("waiting");

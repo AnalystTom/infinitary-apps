@@ -1,5 +1,5 @@
 import { fencedSpans } from "@shared/outsideData";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fixture, RUNS } from "../../../../../tests/helpers/githubGatewayHarness";
 import { readerFenceLabel } from "../../../orchestrator/githubGateway";
 import { GITHUB_READ_TOOL } from "../../../pi/forgeTools";
@@ -115,6 +115,14 @@ describe("the GitHub gateway for an unsafe data reader", () => {
     for (const [call, refusal] of [
       [{ ...reply("Closing."), method: "PATCH" as const, replaces: old }, notThat],
       [{ ...reply("Wrong issue.", 148), replaces: old }, notThat],
+      [
+        {
+          ...reply(""),
+          body: JSON.stringify({ body: "Closing.", state: "closed" }),
+          replaces: old,
+        },
+        notThat,
+      ],
       [{ ...reply("With a yes."), replaces: old, allowance: "standing" }, keptOnly],
       [
         {
@@ -132,15 +140,44 @@ describe("the GitHub gateway for an unsafe data reader", () => {
 
     const kept = (await reader.run({ ...reply("We will not add this."), replaces: old })).text;
 
-    expect(kept).toContain(`It replaces ask ${old}, which is never sent.`);
+    expect(kept).toContain(`Kept as ask ${old}:`);
+    expect(kept).toContain(
+      "These words replace its earlier ones in its row, which are never sent.",
+    );
     const asks = tasks.get("task-reader")?.delivery?.writeAsks ?? [];
     expect(bodies()).toEqual([JSON.stringify({ body: "We will not add this." })]);
-    expect(asks[0]?.id).not.toBe(old);
-    expect(asks[0]?.card).toBe("write-ask-card");
+    expect(asks).toHaveLength(1);
+    expect(asks[0]).toMatchObject({ id: old, card: "write-ask-card", revision: 1 });
+    expect(presentReaderAsk.mock.calls.at(-1)?.[1].id).toBe(old);
+    expect(seen).toEqual([]);
+  });
 
-    const refused = (await reader.run({ ...reply("Maybe later."), replaces: old })).text;
-    expect(refused).toContain(notThat);
-    expect(tasks.get("task-reader")?.delivery?.writeAsks).toHaveLength(1);
+  // A withdrawn card's asks never run, so a reword of one is refused and
+  // the withdrawn write stays as it was.
+  it("refuses a reword of a write whose card its crewmate withdrew", async () => {
+    const { service, writeAs, seen, presentReaderAsk, tasks } = await fixture();
+    const waits = vi.fn((_taskId: string, _askId: string) => false);
+    service.presentReaderAsksWith(presentReaderAsk, waits);
+    presentReaderAsk.mockImplementation((taskId, ask) =>
+      tasks.delivery.listWriteAsk(taskId, ask.id, "write-ask-card"),
+    );
+    const reader = writeAs("task-reader");
+    const call = (words: string) => ({
+      method: "POST" as const,
+      path: "/repos/octo/meter/issues/147/comments",
+      body: JSON.stringify({ body: words }),
+    });
+    await reader.run(call("We will add this."));
+    const old = presentReaderAsk.mock.calls[0]?.[1].id ?? "";
+
+    const refused = (await reader.run({ ...call("We will not."), replaces: old })).text;
+
+    expect(refused).toContain(`Refused: replaces names ask ${old}`);
+    expect(waits).toHaveBeenCalledWith("task-reader", old);
+    expect(tasks.get("task-reader")?.delivery?.writeAsks).toMatchObject([
+      { id: old, body: JSON.stringify({ body: "We will add this." }) },
+    ]);
+    expect(presentReaderAsk).toHaveBeenCalledTimes(1);
     expect(seen).toEqual([]);
   });
 

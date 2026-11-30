@@ -28,6 +28,7 @@ import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
+  reboot,
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
@@ -594,6 +595,91 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     await tick();
     expect(sent).toEqual(firstPage);
     expect(rows(`integration-ask-${ninth}`)).toEqual([ninth, `pr-${WRITE_ASK_CAP + 2}`]);
+  });
+
+  async function nineWaiting() {
+    const crewmate = fakeCrewmate();
+    const sent: string[] = [];
+    const h = setup(crewmate, {
+      sendTakenIntegrationAsk: async (_taskId, taken) => {
+        if ("ask" in taken) sent.push(taken.ask.id);
+        return "ask" in taken
+          ? { ok: true, ask: taken.ask, call: "write", place: "GitHub", outcome: { kind: "ran" } }
+          : { ok: false, call: "", place: "", outcome: { kind: "refused", why: taken.refused } };
+      },
+    });
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Ship the queue's GitHub part",
+      intent: intentOf("ship the queue's GitHub part"),
+    });
+    await tick();
+    const arrive = (n: number) => {
+      h.tasks.delivery.keepWriteAsk(taskId, ask(n));
+      return h.supervisor.integrationAsks.askIntegration(taskId, ask(n));
+    };
+    for (let n = 1; n <= WRITE_ASK_CAP + 1; n++) arrive(n);
+    await tick();
+    const rows = (cards: { get: (id: string) => { body: string } | undefined }, id: string) =>
+      [...(cards.get(id)?.body ?? "").matchAll(/data-inf-ask-row="([^"]+)"/g)].map(
+        (match) => match[1],
+      );
+    return { h, crewmate, sent, taskId, arrive, rows, ninth: `pr-${WRITE_ASK_CAP + 1}` };
+  }
+
+  it("brings the waiting card up at start when the app stopped after a click took the card before it", async () => {
+    const { h, sent, taskId, ninth } = await nineWaiting();
+    // The click's take committed, then the app stopped before the next card came up.
+    for (let n = 1; n <= WRITE_ASK_CAP; n++) h.tasks.delivery.takeWriteAsk(taskId, `pr-${n}`);
+    h.supervisor.cards.takeDown("integration-ask-pr-1", "answered");
+    expect(h.cardStore.get(`integration-ask-${ninth}`)).toBeUndefined();
+
+    const restarted = reboot({ paths: h.paths, db: h.db, workspace: h.workspace }, async () =>
+      fakeCrewmate(),
+    );
+    restarted.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+    await tick();
+
+    const card = restarted.cards.get(`integration-ask-${ninth}`);
+    expect(card?.body).toContain(`throwaway pull request ${WRITE_ASK_CAP + 1} for`);
+    expect(card?.body).not.toContain("data-inf-asks-more");
+    expect(restarted.cards.get("integration-ask-pr-1")).toBeUndefined();
+    expect(sent).toEqual([]);
+    await restarted.disposeAll();
+  });
+
+  it("brings the next card up once its crewmate withdraws the card before it, whose asks never run", async () => {
+    const { h, sent, taskId, arrive, rows, ninth } = await nineWaiting();
+
+    h.supervisor.closeCard("integration-ask-pr-1", { kind: "crewmate", taskId }, "Not needed.");
+    await tick();
+
+    const alone = h.supervisor.cards.get(`integration-ask-${ninth}`)?.body;
+    expect(alone).toContain(`throwaway pull request ${WRITE_ASK_CAP + 1} for`);
+    expect(alone).not.toContain("data-inf-asks-more");
+    expect(arrive(WRITE_ASK_CAP + 2)).toBe(true);
+    await tick();
+    expect(rows(h.supervisor.cards, `integration-ask-${ninth}`)).toEqual([
+      ninth,
+      `pr-${WRITE_ASK_CAP + 2}`,
+    ]);
+    expect(h.supervisor.cards.get("integration-ask-pr-1")).toBeUndefined();
+
+    h.supervisor.cardActions.act(`integration-ask-${ninth}`, "once", "chrome", { answers: [] });
+    await tick();
+    await tick();
+    expect(sent).toEqual([ninth, `pr-${WRITE_ASK_CAP + 2}`]);
+    expect(h.supervisor.cards.get("integration-ask-pr-1")).toBeUndefined();
+  });
+
+  it("counts the asks waiting behind a card left with one row", () => {
+    const card = integrationApprovalCard(
+      ask(1),
+      { id: "task-1", title: "Prove the queue" },
+      {
+        more: 2,
+      },
+    );
+    expect(card.body).toContain('data-inf-asks-more="2"');
   });
 });
 

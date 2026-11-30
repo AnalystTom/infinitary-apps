@@ -430,8 +430,9 @@ export function startHomeCrew({
       emit("inf:cards:thread", thread);
     },
   });
-  githubGateway.presentReaderAsksWith((taskId, ask) =>
-    supervisor.integrationAsks.askForge(taskId, ask),
+  githubGateway.presentReaderAsksWith(
+    (taskId, ask) => supervisor.integrationAsks.askForge(taskId, ask),
+    (taskId, askId) => supervisor.integrationAsks.waitsOnCard(taskId, askId),
   );
   return supervisor;
 }

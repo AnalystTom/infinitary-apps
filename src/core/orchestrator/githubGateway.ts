@@ -210,9 +210,16 @@ export class GithubGatewayService {
    * Who puts an unsafe data reader's kept write on its task's approval card
    * (`IntegrationAsks.askForge`): the crew, which is built after this gateway.
    */
-  presentReaderAsksWith(present: (taskId: string, ask: ForgeWriteAsk) => void): void {
+  presentReaderAsksWith(
+    present: (taskId: string, ask: ForgeWriteAsk) => void,
+    waitsOnCard?: (taskId: string, askId: string) => boolean,
+  ): void {
     this.presentReaderAsk = present;
+    this.waitsOnCard = waitsOnCard;
   }
+
+  /** Whether a reader's waiting write is on a card not withdrawn (`IntegrationAsks.waitsOnCard`). */
+  private waitsOnCard?: (taskId: string, askId: string) => boolean;
 
   /** The task is an unsafe data reader (docs/agents-reach.md, "An unsafe data reader"). */
   private isReader(taskId: string): boolean {
@@ -1045,20 +1052,26 @@ export class GithubGatewayService {
       const old = this.options.tasks
         .get(taskId)
         ?.delivery?.writeAsks?.find((one) => one.id === call.replaces);
-      if (!old || !replaceableAsk(old, ask))
+      if (
+        !old ||
+        !replaceableAsk(old, ask) ||
+        (this.waitsOnCard && !this.waitsOnCard(taskId, old.id))
+      )
         throw new ForgeError("refused", `Refused: ${replacesRefusal(call.replaces)}`);
     }
     this.options.tasks.delivery.keepWriteAsk(taskId, ask, call.replaces);
+    // A reword keeps the id of the ask it replaced (`withWriteAsk`).
+    const kept: ForgeWriteAsk = call.replaces === undefined ? ask : { ...ask, id: call.replaces };
     const replaced =
       call.replaces === undefined
         ? ""
         : // i18n-exempt: served to the crewmate as a tool answer
-          ` It replaces ask ${call.replaces}, which is never sent.`;
+          ` These words replace its earlier ones in its row, which are never sent.`;
     if (this.isReader(taskId) && this.presentReaderAsk) {
-      this.presentReaderAsk(taskId, ask);
+      this.presentReaderAsk(taskId, kept);
       return [
         // i18n-exempt: served to the crewmate as a tool answer or write-answered outcome
-        `Not sent: ${why}. Kept as ask ${ask.id}: ${ask.method} ${ask.path} on ${ask.place}.${replaced}`,
+        `Not sent: ${why}. Kept as ask ${kept.id}: ${ask.method} ${ask.path} on ${ask.place}.${replaced}`,
         // i18n-exempt: served to the crewmate as a tool answer or write-answered outcome
         "The app put it on its own approval card for the captain, joined with this task's other waiting writes. Do not emit a card for it.",
         // i18n-exempt: served to the crewmate as a tool answer or write-answered outcome

@@ -81,15 +81,16 @@ export function integrationApprovalCard(
     // with its task; a panel cannot answer one, so the first mate does.
     meta: task ? task.title : APPROVAL_CARD_META,
     answeredBy: task ? "crewmate" : "firstmate",
-    body: scope
-      ? scopedAskBody(ask, scope)
-      : [
-          `<p>${asker} wants to use this action. ${effect}</p>`,
-          `<p>${text(ask.description ?? "")}</p>`,
-          `<h3>Why, in ${words}</h3><blockquote>${text(ask.reason ?? "")}</blockquote>`,
-          alwaysParagraph(ask),
-          writeAskStrip(ask),
-        ].join(""),
+    body:
+      (scope
+        ? scopedAskBody(ask, scope)
+        : [
+            `<p>${asker} wants to use this action. ${effect}</p>`,
+            `<p>${text(ask.description ?? "")}</p>`,
+            `<h3>Why, in ${words}</h3><blockquote>${text(ask.reason ?? "")}</blockquote>`,
+            alwaysParagraph(ask),
+            writeAskStrip(ask),
+          ].join("")) + moreWaitingFold(options.more),
     actions: choices.map((choice) => ({
       id: choice,
       label: choiceLabel(choice, ask.always),
@@ -125,7 +126,7 @@ function alwaysParagraph(ask: IntegrationAsk): string {
 /**
  * The fold under a card's rows counting the asks on the cards waiting their
  * turn behind it, which come up once the captain answers it
- * (`IntegrationAsks.showNext`); empty when none waits.
+ * (`IntegrationAsks.showWaiting`); empty when none waits.
  */
 export function moreWaitingFold(more: number | undefined): string {
   if (!more) return "";

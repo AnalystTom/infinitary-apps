@@ -59,7 +59,6 @@ import {
 import { CardWriteAsks } from "./cardWriteAsks";
 import type { CrewCore } from "./crewCore";
 import { SUPERVISOR_STEER } from "./crewRuntime";
-import { offeredAsks } from "./forgeApprovalCard";
 import { standingAuthorization } from "./mergeAuthorization";
 import { MergeCardActions } from "./mergeCardActions";
 import type { ProjectFilter } from "./projectFilter";
@@ -658,6 +657,20 @@ export class CardActions {
         throw new CardChoiceUnavailableError("action-changed");
       }
     }
+    // The same offer can still draw other asks than now name its card, as
+    // when the app stopped between keeping an ask and drawing it: the click
+    // is refused before it resolves the card, so its saved picks stay, and
+    // the card is drawn again from the asks now naming it.
+    if (
+      card.taskId &&
+      card.author === "host" &&
+      effect?.kind === "request_write" &&
+      effect.integration &&
+      !this.core.integrationAsks.drewAsks(card.taskId, card.id, card.body, effect.ask)
+    ) {
+      this.core.integrationAsks.showAsks(card.taskId, card.id);
+      throw new CardChoiceUnavailableError("action-changed");
+    }
     // INF-1108: the first mate's held call waits on its card's own row, which
     // this resolution closes, so the click takes it in the same transaction.
     const firstmateAsk =
@@ -908,7 +921,6 @@ export class CardActions {
             refused,
             answers,
             effect.pick,
-            offeredAsks(card.body),
           );
           return {};
         }

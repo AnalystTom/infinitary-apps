@@ -37,18 +37,26 @@ import { APPROVAL_CARD_META, inputLines, moreWaitingFold } from "./integrationAp
  * now. It has no tick, so it is drawn outside the tally's rows.
  */
 /**
- * The asks an approval card drew, by the row marks it carries; undefined on
- * a card of one ask, whose action names it.
+ * The asks an approval card drew, by the row marks it carries, each with
+ * the revision of its words (`askKey`); undefined on a card of one ask,
+ * whose action names it.
  */
 export function offeredAsks(body: string): string[] | undefined {
-  const ids = [...body.matchAll(/data-inf-(?:ask|build)-row="([^"]*)"/g)].map((match) =>
+  const keys = [...body.matchAll(/data-inf-(?:ask|build)-row="([^"]*)"/g)].map((match) =>
     (match[1] ?? "")
       .replace(/&quot;/g, '"')
       .replace(/&gt;/g, ">")
       .replace(/&lt;/g, "<")
       .replace(/&amp;/g, "&"),
   );
-  return ids.length > 0 ? ids : undefined;
+  return keys.length > 0 ? keys : undefined;
+}
+
+/** An ask as a card's row mark names it: its id, and a reword's revision after a `#`. */
+export function askKey(ask: WriteAsk): string {
+  return ask.kind !== "integration" && ask.kind !== "web" && ask.kind !== "build" && ask.revision
+    ? `${ask.id}#${ask.revision}`
+    : ask.id;
 }
 
 export function readerApprovalCard(
@@ -66,7 +74,7 @@ export function readerApprovalCard(
   const builds = listed.filter((ask): ask is BuildRowAsk => ask.kind === "build");
   const rows = writes.map((ask, index) =>
     [
-      `<li class="inf-ask" data-inf-ask-row="${text(ask.id)}">`,
+      `<li class="inf-ask" data-inf-ask-row="${text(askKey(ask))}">`,
       '<div class="inf-ask-head">',
       `<span class="inf-ask-n">${index + 1}</span>`,
       ask.kind !== "integration"
@@ -75,7 +83,7 @@ export function readerApprovalCard(
       options.joined?.has(ask.id)
         ? `<span class="inf-ask-joined">${ASK_ROW_WORDS.joined}</span>`
         : "",
-      `<label class="inf-ask-out"><input type="checkbox" name="${text(allowFieldOf(ask.kind !== "integration" && ask.kind !== "web" ? (ask.row ?? ask.id) : ask.id))}" value="allow" checked> ${ASK_ROW_WORDS.allow}</label>`,
+      `<label class="inf-ask-out"><input type="checkbox" name="${text(allowFieldOf(ask.id))}" value="allow" checked> ${ASK_ROW_WORDS.allow}</label>`,
       "</div>",
       ask.kind === "integration" ? `<p class="inf-ask-why">${text(callEffect(ask))}</p>` : "",
       ask.kind === "integration"

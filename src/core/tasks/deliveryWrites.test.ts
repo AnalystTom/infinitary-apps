@@ -218,7 +218,7 @@ describe("a reword of a waiting write (INF-7712 part 5)", () => {
     at,
   });
 
-  it("takes the old row's place, time and card, and the old write is gone", () => {
+  it("keeps the old row's id, place, time and card with the next revision, and the old words are gone", () => {
     const { tasks } = setup();
     tasks.delivery.keepWriteAsk("t1", reply("first", 1, "Thanks for the report."));
     tasks.delivery.keepWriteAsk("t1", reply("old-147", 2, "We will add this."));
@@ -228,12 +228,19 @@ describe("a reword of a waiting write (INF-7712 part 5)", () => {
     tasks.delivery.keepWriteAsk("t1", fresh, "old-147");
 
     const asks = tasks.get("t1")?.delivery?.writeAsks ?? [];
-    expect(asks.map((one) => one.id)).toEqual(["last", "new-147", "first"]);
+    expect(asks.map((one) => one.id)).toEqual(["last", "old-147", "first"]);
     expect(asks[1]).toMatchObject({
       at: 2,
       card: "write-ask-first",
+      revision: 1,
       body: JSON.stringify({ body: "We will not add this." }),
     });
+    tasks.delivery.keepWriteAsk(
+      "t1",
+      reply("newer-147", 10, "We will not add this yet."),
+      "old-147",
+    );
+    expect(tasks.get("t1")?.delivery?.writeAsks?.[1]).toMatchObject({ id: "old-147", revision: 2 });
   });
 
   it("refuses to replace a write the captain already answered, and keeps nothing", () => {

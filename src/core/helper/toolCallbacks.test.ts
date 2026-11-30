@@ -101,16 +101,16 @@ describe("toolCallbacks", () => {
     expect(sent.input).toEqual(input);
   });
 
-  // The review of INF-7712's part 5: a reword sent to a home that cannot
-  // read it would be kept there as a second write beside the one it rewords.
+  // A reword sent to a home that cannot read it would be kept there as a
+  // second write beside the one it rewords.
   it("sends a reword's replaces home only to a home that lists the change, and refuses it otherwise", async () => {
     const tasks = new PlacedTasks(scratchDir("infinitary-tool-callbacks-"));
     const folders = tasks.ensure(TASK);
-    const asked: Record<string, unknown>[] = [];
+    const asked: { channel: string; fields: Record<string, unknown> }[] = [];
     const asks: TaskAsks = {
       task: TASK,
-      call: async (_channel, fields) => {
-        asked.push(fields as Record<string, unknown>);
+      call: async (channel, fields) => {
+        asked.push({ channel, fields: fields as Record<string, unknown> });
         return { text: "Kept." };
       },
       withDeadline: (_channel, run, toolSignal) => run(toolSignal ?? new AbortController().signal),
@@ -132,10 +132,11 @@ describe("toolCallbacks", () => {
       homeChanges: () => ["github-write-replaces"],
     });
     expect(await newer.onGithubWrite?.(reword)).toBe("Kept.");
+    expect(asked.map(({ channel }) => channel)).toEqual(["inf:work:github-write"]);
     const [request] = workRequests["inf:work:github-write"].request.parse([
-      { task: TASK, ...asked[0] },
+      { task: TASK, ...asked[0]?.fields },
     ]);
-    expect(request.input.replaces).toBe("wa-147");
+    expect(request.input).toEqual(reword);
   });
 });
 

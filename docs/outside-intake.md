@@ -104,7 +104,7 @@ Never listed:
 
 Whether an account can write is GitHub's collaborator permission (`/repos/{owner}/{repo}/collaborators/{login}/permission`, `admin` or `write`), never a comment's author relation, as the triage mark judges it.
 
-A round's card holds at most 8 places, this method's number, set to the rows the app shows on one approval card (`WRITE_ASK_CAP`, `src/shared/writeAsk.ts`); any more wait on the next card, counted in a fold, which comes up once the captain answers the one before; a reply and its issue's Build row always share a card, even past the cap.
+A round's card holds at most 8 places, this method's number, set to the rows the app shows on one approval card (`WRITE_ASK_CAP`, `src/shared/writeAsk.ts`); any more wait on the next card, counted in a fold, which comes up once the captain answers the one before; a Build row brings its issue's waiting replies onto its card, or onto a card of its own when they do not fit, so a reply never goes out before the maintainer picks the row.
 When the captain asks under the card to reword a reply, the round sends the new reply with `replaces` naming the old one, so it takes that reply's row instead of a new place.
 Only what waits on the round's own card takes a place there: a kept reply, a kept run or rerun row, and a Build row, which counts toward the same cap (`docs/agents-reach.md`, "A reader's Build rows").
 The follow-up for the send task holds at most 8 drafts of its own, since every draft that waits for a tick waits on the send task's card ("The send task"), and a draft there takes no place on the round's card.
@@ -192,7 +192,7 @@ The brief holds:
 4. any error text only as a literal value.
 
 It names no issue and holds no link, and nothing the report asks the fleet to do.
-When the maintainer picks Don't file on an issue's Build row, the app holds back any write of the same tick that addresses that issue, and the round drafts a `declined` reply for it on a new card in the same round.
+When the maintainer picks Don't file on an issue's Build row, the app holds back any waiting write that addresses that issue, on the same card or a card behind it, and the round drafts a `declined` reply for it on a new card in the same round.
 An idea gets a Build row of the kind plan first, whose brief names the problem behind the ask ("What a round answers"), never the ask as a spec.
 
 ### After the reproduce step
@@ -261,7 +261,7 @@ When `main` passes because its own code was fixed, the rerun fails that check ag
 The app sends the ticked rows once each, files each Build row as the maintainer picked it, and tells the round what came of each (`docs/forge.md`, "A reader's writes").
 The send task reports its own writes; the round's report names only the follow-up it filed.
 For each filed Build row the first mate also hears the issue's address the app read open, and files the issue's waiting task ("When the work ends").
-When the maintainer marks an issue's Build row Don't file, any write to that issue kept on the same card is held back, not sent, and the round drafts that issue's `declined` reply, whether or not a reply was held back; it waits on a new approval card, and the round reports and finishes only once it hears what came of that card's click.
+When the maintainer marks an issue's Build row Don't file, any write to that issue waiting on the same card or a card behind it is held back, not sent, and the round drafts that issue's `declined` reply, whether or not a reply was held back; it waits on a new approval card, and the round reports and finishes only once it hears what came of that card's click.
 It reports what was sent, what was left unticked, what was held back and what it filed, and finishes; a write GitHub refused is named in the report, and the item comes back next round since nothing reached GitHub.
 
 ## The review

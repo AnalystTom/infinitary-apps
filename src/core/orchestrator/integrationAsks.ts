@@ -14,7 +14,7 @@ import { addressesRowIssue } from "./buildRows";
 import type { CardService } from "./cardService";
 import type { CrewSupervisorOptions, FirstmateHooks } from "./crewSupervisorOptions";
 import type { WriteAnswered } from "./deliveryWakes";
-import { readerApprovalCard, readerAskCall } from "./forgeApprovalCard";
+import { askKey, offeredAsks, readerApprovalCard, readerAskCall } from "./forgeApprovalCard";
 import type { WriteAskSent } from "./githubGateway";
 import { integrationAheadCard } from "./integrationAheadCard";
 import { integrationApprovalCard } from "./integrationApprovalCard";
@@ -60,7 +60,7 @@ export class IntegrationAsks {
       this.showAsks(taskId, card);
       return false;
     }
-    const chain = connectionChain(task.delivery?.writeAsks, ask.connection).filter(
+    const chain = this.live(connectionChain(task.delivery?.writeAsks, ask.connection)).filter(
       (kept) => kept.id !== ask.id,
     );
     return this.joinPage(taskId, ask, chain, `integration-ask-${ask.id}`);
@@ -79,16 +79,16 @@ export class IntegrationAsks {
    * An unsafe data reader's kept call - a write where its project lives, an
    * integration call or a web page it waits to open - joins the approval
    * cards of its task still waiting, whatever it reaches (docs/agents-reach.md,
-   * "An unsafe data reader"; `joinPage`). A reword already holds the card of
-   * the row it replaced (`withWriteAsk`), so that card is redrawn with it in
-   * that row, not as one that joined.
+   * "An unsafe data reader"; `joinPage`). A reword keeps the id and card of
+   * the row it replaced (`withWriteAsk`), so the card up is redrawn with it
+   * in that row, not as one that joined.
    */
   private askReader(taskId: string, ask: WriteAsk): boolean {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return false;
-    const chain = readerChain(task.delivery?.writeAsks);
+    const chain = this.live(readerChain(task.delivery?.writeAsks));
     if (chain.some((kept) => kept.id === ask.id)) {
-      const shown = shownPage(chain, (card) => this.host.cards.get(card) !== undefined);
+      const shown = shownPage(chain, this.up);
       if (shown !== undefined) this.showAsks(taskId, shown);
       return true;
     }
@@ -101,40 +101,47 @@ export class IntegrationAsks {
   }
 
   /**
-   * Put a new ask on one of the cards its waiting `chain` names, oldest
-   * first, of which only the oldest is up and the rest wait their turn:
-   * beside a reply or Build row for the same issue, so the reply is never
-   * sent before the captain picks for its row; else on the newest card while
-   * it has fewer than `WRITE_ASK_CAP` rows; else on a card of its own
-   * (`fresh`), which comes up when no card of the chain is. Every card is
-   * fixed when its ask arrives, so a click answers only the rows its card
-   * showed. Answers whether the ask joined cards already waiting, the one up
-   * or one behind it.
+   * Whether a reader's waiting ask can still be reworded: it waits on a card
+   * that is up or has yet to come up, never one its crewmate withdrew.
+   */
+  waitsOnCard(taskId: string, askId: string): boolean {
+    const asks = this.options.tasks.get(taskId)?.delivery?.writeAsks;
+    return this.live(readerChain(asks)).some((ask) => ask.id === askId);
+  }
+
+  /**
+   * Put a new ask on one of the cards its waiting `chain` names, of which
+   * only one is up and the rest wait their turn: on the newest card while it
+   * has fewer than `WRITE_ASK_CAP` rows, else on a card of its own (`fresh`).
+   * A Build row brings every waiting write to its issue onto its own card,
+   * so no reply is sent before the captain picks for the row; a later reply
+   * lands on that card or one behind it. Every card is fixed when its ask
+   * arrives, so a click answers only the rows its card showed. Answers
+   * whether the ask joined cards already waiting.
    */
   private joinPage(taskId: string, ask: WriteAsk, chain: WriteAsk[], fresh: string): boolean {
-    const up = (card: string) => this.host.cards.get(card) !== undefined;
-    const shown = shownPage(chain, up);
-    const partner =
-      shown === undefined
-        ? undefined
-        : chain.findLast((kept) =>
-            ask.kind === "build"
-              ? addressesRowIssue(ask, kept)
-              : kept.kind === "build" && addressesRowIssue(kept, ask),
-          );
     const pages = pagesOf(chain);
     const newest = [...pages].at(-1);
-    const card =
-      shown === undefined
-        ? fresh
-        : partner
-          ? cardOf(partner)
-          : newest && newest[1].length < WRITE_ASK_CAP
-            ? newest[0]
-            : fresh;
+    let card = newest && newest[1].length < WRITE_ASK_CAP ? newest[0] : fresh;
+    const replies =
+      ask.kind === "build" ? chain.filter((kept) => addressesRowIssue(ask, kept)) : [];
+    const moving = replies.filter((kept) => cardOf(kept) !== card);
+    if (moving.length > 0 && (pages.get(card)?.length ?? 0) + 1 + moving.length > WRITE_ASK_CAP)
+      card = fresh;
+    const shown = shownPage(chain, this.up);
+    for (const reply of replies)
+      if (cardOf(reply) !== card) this.options.tasks.delivery.listWriteAsk(taskId, reply.id, card);
     this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
-    this.showAsks(taskId, shown ?? card, card === shown ? new Set([ask.id]) : undefined);
-    return shown !== undefined;
+    if (shown !== undefined) {
+      this.showAsks(taskId, shown, card === shown ? new Set([ask.id]) : undefined);
+      return true;
+    }
+    const listed = [
+      ...chain.map((kept) => (replies.includes(kept) ? { ...kept, card } : kept)),
+      { ...ask, card },
+    ];
+    this.showAsks(taskId, [...pagesOf(listed).keys()][0] ?? card);
+    return chain.length > 0;
   }
 
   /**
@@ -160,31 +167,31 @@ export class IntegrationAsks {
    * Draw a crewmate's approval card from the asks of its task still waiting
    * on it, with a fold counting the asks on the cards waiting their turn
    * after it: revised in place while one is left, taken down once none is,
-   * when the next card comes up (`showNext`). `joined` names the asks that
-   * joined in this revision.
+   * when the next card comes up (`showWaiting`). `joined` names the asks
+   * that joined in this revision.
    */
   showAsks(taskId: string, cardId: string, joined?: ReadonlySet<string>): void {
     const task = this.options.tasks.get(taskId);
     const listed = task ? waitingOn(task.delivery?.writeAsks, cardId) : [];
     if (!task || TaskService.isClosed(task) || listed.length === 0) {
       this.host.cards.takeDown(cardId, "no-asks-left");
-      this.showNext(taskId, cardId);
+      this.showWaiting(taskId);
       return;
     }
-    const revise = this.host.cards.get(cardId) !== undefined;
+    const revise = this.up(cardId);
     const owner = { id: taskId, title: task.title };
     const reader = task.shape?.unsafe_data_reader === true;
     const first = listed[0];
-    const chain = !first
-      ? []
-      : reader
-        ? readerChain(task.delivery?.writeAsks)
-        : first.kind === "integration" && !first.confirm
-          ? connectionChain(task.delivery?.writeAsks, first.connection)
-          : [];
-    const more = chain.filter(
-      (ask) => cardOf(ask) !== cardId && this.host.cards.get(cardOf(ask)) === undefined,
-    ).length;
+    const chain = this.live(
+      !first
+        ? []
+        : reader
+          ? readerChain(task.delivery?.writeAsks)
+          : first.kind === "integration" && !first.confirm
+            ? connectionChain(task.delivery?.writeAsks, first.connection)
+            : [],
+    );
+    const more = chain.filter((ask) => cardOf(ask) !== cardId && !this.up(cardOf(ask))).length;
     const options = { id: cardId, ...(joined ? { joined } : {}), ...(more > 0 ? { more } : {}) };
     // A reader's one card lists every kind of call it makes; any other
     // crewmate's card lists asks of one kind, each joining only its own.
@@ -202,26 +209,76 @@ export class IntegrationAsks {
   }
 
   /**
-   * Once a card's asks are answered or gone, the next card of its chain
-   * comes up: the oldest waiting ask that arrived after the card's last one
-   * names it. Nothing comes up while another card of the chain is up.
+   * Bring up the next card of each of a task's chains with none up: the
+   * oldest card whose asks still wait and that never went up. Run once a
+   * card's asks are taken, a card is taken down or withdrawn, and at start,
+   * so a stop between a click and the next card leaves none stranded.
    */
-  showNext(taskId: string, cardId: string): void {
+  showWaiting(taskId: string): void {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return;
-    const arrived = inArrival(task.delivery?.writeAsks);
-    const last = arrived.findLastIndex((ask) => ask.card === cardId);
-    const answered = arrived[last];
-    if (!answered) return;
-    const chain =
+    const asks = task.delivery?.writeAsks;
+    const chains =
       task.shape?.unsafe_data_reader === true
-        ? readerChain(task.delivery?.writeAsks)
-        : answered.kind === "integration"
-          ? connectionChain(task.delivery?.writeAsks, answered.connection)
-          : [];
-    if (shownPage(chain, (card) => this.host.cards.get(card) !== undefined) !== undefined) return;
-    const next = chain.find((ask) => arrived.indexOf(ask) > last);
-    if (next) this.showAsks(taskId, cardOf(next));
+        ? [readerChain(asks)]
+        : [
+            ...new Set(
+              inArrival(asks)
+                .filter((ask) => ask.kind === "integration" && !ask.confirm)
+                .map((ask) => (ask.kind === "integration" ? ask.connection : undefined)),
+            ),
+          ].map((connection) => connectionChain(asks, connection));
+    for (const chain of chains.map((one) => this.live(one))) {
+      if (shownPage(chain, this.up) !== undefined) continue;
+      const next = [...pagesOf(chain).keys()][0];
+      if (next !== undefined) this.showAsks(taskId, next);
+    }
+  }
+
+  /**
+   * Whether a card drew exactly the asks now naming it, each at its words'
+   * revision (`askKey`): a stop between keeping an ask and drawing it, or a
+   * reword, can leave an offer showing other asks than a click would take.
+   */
+  drewAsks(taskId: string, cardId: string, body: string, askId: string): boolean {
+    const listed = waitingOn(this.options.tasks.get(taskId)?.delivery?.writeAsks, cardId).map(
+      askKey,
+    );
+    const keys = listed.length > 0 ? listed : [askId];
+    const drawn = offeredAsks(body) ?? [askId];
+    return keys.length === drawn.length && keys.every((key) => drawn.includes(key));
+  }
+
+  /**
+   * Every waiting write to the issue of a Build row the captain marked
+   * Don't file that waits on a card behind `cardId`, taken so it is never
+   * sent (`CardWriteAsks.answerIntegrationCard`).
+   */
+  takeHeldBehind(
+    taskId: string,
+    cardId: string,
+    skipped: readonly BuildRowAsk[],
+  ): { id: string; taken: IntegrationAskTaken }[] {
+    if (skipped.length === 0) return [];
+    const asks = this.options.tasks.get(taskId)?.delivery?.writeAsks;
+    return this.live(readerChain(asks))
+      .filter((ask) => cardOf(ask) !== cardId && skipped.some((row) => addressesRowIssue(row, ask)))
+      .map((ask) => ({
+        id: ask.id,
+        taken: this.options.tasks.delivery.takeWriteAsk(taskId, ask.id),
+      }));
+  }
+
+  private readonly up = (card: string): boolean => this.host.cards.get(card) !== undefined;
+
+  /**
+   * The asks of a chain on a card that is up or never went up: a card its
+   * crewmate withdrew keeps its asks untaken but out of every chain.
+   */
+  private live<T extends WriteAsk>(chain: readonly T[]): T[] {
+    return chain.filter(
+      (ask) => this.up(cardOf(ask)) || this.host.cards.stored(cardOf(ask)) === undefined,
+    );
   }
 
   /**

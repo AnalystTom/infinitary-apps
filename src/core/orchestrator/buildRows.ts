@@ -156,6 +156,12 @@ export function heldForDontFileWhy(issue: number): string {
   return `The captain chose Don't file for issue #${issue}'s Build row on the same card, so the app held back this write to issue #${issue}. Nothing was sent. If the issue still needs a reply, write a new one that fits the captain's choice not to file the work.`;
 }
 
+/** Why a write to an issue waiting on a card behind its Don't file row was held back. */
+export function heldBehindDontFileWhy(issue: number): string {
+  // i18n-exempt: the why the crewmate's model hears
+  return `The captain chose Don't file for issue #${issue}'s Build row, so the app held back this write to issue #${issue}, which waited on a card behind that row. Nothing was sent. If the issue still needs a reply, write a new one that fits the captain's choice not to file the work.`;
+}
+
 // i18n-exempt: tool answers served to the crewmate's model
 const REFUSED = {
   reader: "issue and start_as are for an unsafe data reader's Build rows only. Nothing was filed.",

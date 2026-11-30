@@ -190,6 +190,7 @@ extension PhoneJourney {
         // The shown view's number and page loads: any switch to another view or reload of this one changes it,
         // however briefly, so a reading that finds it unchanged covers everything since the one before.
         let witness = try XCTUnwrap(viewer.value as? String, "The viewer names its view and loads under the test")
+        XCTAssertNotNil(witness.wholeMatch(of: /view \d+, load \d+/), "The viewer's value is its view and loads: \(witness)")
 
         // The first picture's read is tried again once the computer is back, and held there; the home answers it
         // two seconds after the release, while the viewer is already being read, and it joins before the one shown.
@@ -205,6 +206,12 @@ extension PhoneJourney {
         picture("10-first-picture-joins-before-the-zoomed-second")
         tapOnPhone(app.buttons["Previous picture"])
         sentViewerShows(north)
+        // Another picture is another view, so the value the readings compared is one that changes.
+        let first = app.webViews["card-picture"]
+        let opened = { (first.value as? String).flatMap { $0.wholeMatch(of: /view \d+, load \d+/) != nil ? $0 : nil } }
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in opened() != nil }, object: nil, timeout: 10), .completed,
+                       "The first picture's view names its view and loads: \(String(describing: first.value))")
+        XCTAssertNotEqual(opened(), witness, "Opening the first picture shows another view")
         XCTAssertTrue(sentPosition("1 of 2").waitForPresence(timeout: 10), app.debugDescription)
         sentViewerDone()
         tapOnPhone(app.buttons["close-record"])

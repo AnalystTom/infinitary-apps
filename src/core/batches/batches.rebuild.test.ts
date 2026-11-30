@@ -349,9 +349,6 @@ describe("a change that clashes with the open batch", () => {
     expect(home.heard.rebuilds).toHaveLength(2);
     expect(home.place(EXPORT)).not.toHaveProperty("rebuild");
   });
-  // INF-6854's review: the tell to bring the change up to date with the default branch holds
-  // only for the version it was told at; a new version that clashes with the batch formed
-  // meanwhile is told to rebuild on that batch, as any version is.
   it("tells a new version that clashes with the batch formed after that tell to rebuild on it", async () => {
     const home = setup(EVERY_WAY, {
       rebuilding: true,

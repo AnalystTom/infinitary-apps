@@ -349,6 +349,45 @@ describe("a change that clashes with the open batch", () => {
     expect(home.heard.rebuilds).toHaveLength(2);
     expect(home.place(EXPORT)).not.toHaveProperty("rebuild");
   });
+  // INF-6854's review: the tell to bring the change up to date with the default branch holds
+  // only for the version it was told at; a new version that clashes with the batch formed
+  // meanwhile is told to rebuild on that batch, as any version is.
+  it("tells a new version that clashes with the batch formed after that tell to rebuild on it", async () => {
+    const home = setup(EVERY_WAY, {
+      rebuilding: true,
+      moreBranchNames: ["infinitary-batch/c71d5e90"],
+    });
+    home.clashing.set("t-export", "t-parser");
+    home.approve(PARSER);
+    home.approve(EXPORT);
+    await home.pass();
+    home.host.report([passed("build")]);
+    home.host.ready("clean");
+    await home.pass();
+    expect(home.heard.rebuilds).toHaveLength(2);
+    home.conflicting.add("t-export");
+    home.clashingOpen.add(EXPORT.head);
+    home.approve(EXPORT);
+    home.approve(LEGEND);
+    await home.pass();
+    await home.pass();
+    expect(home.members()).toEqual(["t-legend"]);
+    expect(home.heard.rebuilds).toHaveLength(2);
+
+    const newer = { ...EXPORT, head: "b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f80", at: 9_000 };
+    home.clashingOpen.add(newer.head);
+    home.approve(newer);
+    await home.pass();
+    expect(home.heard.rebuilds.slice(2)).toEqual([
+      {
+        taskId: "t-export",
+        head: newer.head,
+        on: home.open().head,
+        reason: LEFT_OUT_WORDS.clashesBatch,
+      },
+    ]);
+  });
+
   // The independent review's finding: a held batch's fix approved before it is declared, built
   // on the held version, is carried as the fix from that version, never as a change rebuilt
   // on the batch, so a change sent back beside it stays out and no rebuild is asked.

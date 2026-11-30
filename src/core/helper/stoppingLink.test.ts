@@ -1,15 +1,8 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { placedTaskFolders } from "@shared/work";
 import { Type } from "typebox";
 import { describe, expect, it, vi } from "vitest";
-import {
-  model,
-  placed,
-  png,
-  sessionHostHooks,
-  TASK,
-} from "../../../tests/helpers/sessionHostWorld";
+import { model, placed, sessionHostHooks, TASK } from "../../../tests/helpers/sessionHostWorld";
 import { crewmateTool } from "../session/tools";
 import { changeRecoveryCheck } from "../session/workRecovery";
 import { PlacedTasks } from "./placedTasks";

@@ -99,6 +99,8 @@ export async function world(
     pauseTasks?: NonNullable<ConstructorParameters<typeof Computers>[0]["pauseTasks"]>;
     /** How the list waits, in place of the clock's own timers. */
     schedule?: NonNullable<ConstructorParameters<typeof Computers>[0]["schedule"]>;
+    /** A restart over SSH, which `RemoteLogin.restartThere` runs (remoteLoginRestart.test.ts). */
+    restartOverSsh?: NonNullable<ConstructorParameters<typeof Computers>[0]["restartOverSsh"]>;
   } = {},
 ) {
   const userData = scratchDir("infinitary-update-home-");
@@ -163,6 +165,7 @@ export async function world(
     download: async () => options.download ?? null,
     ...(options.prepare ? { prepare: options.prepare } : {}),
     ...(options.schedule ? { schedule: options.schedule } : {}),
+    ...(options.restartOverSsh ? { restartOverSsh: options.restartOverSsh } : {}),
     // Every count is said and asked for at once, so a short download shows some.
     countEveryMs: 50,
     emitUpdate: (event) => {

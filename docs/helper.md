@@ -433,8 +433,8 @@ A development run may stand in the publisher check with `INFINITARY_CODESIGN`; a
 
 ### Restarted by its home
 
-From `work-restart` on, the run answers its home's restart order, `fm:firstmate:restart` (`docs/devices.md`, "Restarting"): it answers `{ restarts }`, whether a background is set up here, then ends as `restarted`, as an update ends it, with nothing copied or changed here.
-An end that hangs past `RESTART_FORCE_MS`, the twenty seconds launchd and systemd already give this program to stop, is cut off, and the work mode exits 75 ("try again") on it without waiting for that end again, so its service manager starts it again.
+From `work-restart` on, the run answers its home's restart order, `fm:firstmate:restart` (`docs/devices.md`, "Restarting"): it answers `{ restarts }`, whether a background is set up here, then ends as `restarted`, as an update ends it, with nothing copied or changed here, and the work mode exits 75 ("try again") so its service manager starts it again.
+With no background here it answers `{ restarts: false }` and goes on, since nothing would start it again, and the home reads that as a restart that failed.
 Asked while an update, a download or a source build runs here, it answers `{ busy }` and nothing ends.
 
 A home that reaches this computer over its own SSH starts the copy kept here as `work restart --from-home --home <pin> --device <id>` instead, which needs nothing of the run, so it works when the run is stuck (`restartFromHome`, `src/core/helper/fromHome.ts`).

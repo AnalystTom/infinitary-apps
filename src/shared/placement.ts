@@ -196,6 +196,8 @@ export const placementSnapshotSchema = z.object({
         reach: computerReachSchema.optional(),
         /** It was being updated when it was compared (`DeviceView.updating`); absent otherwise. */
         updating: z.literal(true).optional(),
+        /** That update was a restart (`DeviceView.restarting`); absent otherwise. */
+        restarting: z.literal(true).optional(),
         missingTools: z.array(z.string().max(80)).max(RESOLVED_TOOL_LIMIT),
         /** What its fresh reading said it runs; absent when unread and on a historical row. */
         system: deviceSystemSchema.optional(),
@@ -288,6 +290,8 @@ export type PlacementWaitRow = {
   reach?: ComputerReach | undefined;
   /** It is being updated (`DeviceView.updating`): out of reach reads updating. */
   updating?: true | undefined;
+  /** That update is a restart (`DeviceView.restarting`): out of reach reads restarting. */
+  restarting?: true | undefined;
   /** Its own room before pending starts are taken off; null when unknown. */
   capacity: PlacementDemand | null;
 };
@@ -410,7 +414,11 @@ const REJECTION_WORDS: Record<PlacementRejection, string> = {
 
 function rejectionWords(
   rejections: readonly PlacementRejection[],
-  away: { reach?: ComputerReach | undefined; updating?: true | undefined },
+  away: {
+    reach?: ComputerReach | undefined;
+    updating?: true | undefined;
+    restarting?: true | undefined;
+  },
   said: Partial<Record<PlacementRejection, string>> = {},
 ): string {
   return rejections
@@ -418,7 +426,7 @@ function rejectionWords(
       (reason) =>
         said[reason] ??
         (reason === "out-of-reach" && (away.updating || away.reach === "connecting")
-          ? servedAwayWord(away.reach === "connecting", away.updating)
+          ? servedAwayWord(away.reach === "connecting", away.updating, away.restarting)
           : REJECTION_WORDS[reason]),
     )
     .join("; ");

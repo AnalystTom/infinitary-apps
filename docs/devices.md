@@ -667,7 +667,8 @@ It goes one of two ways (`restartRoute`):
 Before either, its crew's work is saved as before an update (above, "Saving work before an update"), but for at most a minute (`RESTART_SAVE_MS`): a restart is usually for something stuck, so a save that does not finish never holds it.
 While it saves, the row offers Restart later, which lets the restart go with nothing there stopped: "Infinitary on Mac mini was not restarted, since you chose Restart later.
 Its work carries on."
-From the save until the computer says hello again, every place reads it restarting: its row says "Restarting Infinitary on Mac mini…", its tasks' place says it, and its crew waits as for an update.
+From the save until the computer says hello again, every place that names it reads it restarting: its row says "Restarting Infinitary on Mac mini…", its tasks' place, its sign-ins, a placement's wait and its paused crew's lines say it, and its crew waits as for an update.
+The center crew animation's cluster says updating, as for an update.
 A view from before the restart reads it updating (`computer-restarting`).
 The feed says "Restarting Infinitary on Mac mini." then "Infinitary on Mac mini started again.", or, when no hello came within the update's wait, "Infinitary on Mac mini has not started again yet." and "It may still be starting.
 Check Devices before you restart it again." in warn.
@@ -680,7 +681,7 @@ A restart that cannot go says why in two lines, in the feed and in place on Devi
   Updating starts it again.
 - `other-firstmate`: it runs work for another first mate now.
 - `not-logged-in`: nobody is logged in there as the user Infinitary runs as, so its service manager cannot start it.
-- `failed`: anything else; nothing changed there.
+- `failed`: its run answers that nothing there would start it again (`{ restarts: false }`), so it goes on, or anything else went wrong; nothing changed there.
 
 ## A phone that joins by its address
 

@@ -149,7 +149,9 @@ export class ComputerRestarts {
       console.warn(`[devices] could not restart ${deviceLabel(device)}:`, caught);
       return caught instanceof DeviceOutOfReachError ? "out-of-reach" : "failed";
     }
-    return "busy" in answer ? "busy" : null;
+    if ("busy" in answer) return "busy";
+    // Its run goes on there with nothing to start it again (docs/helper.md, "Restarted by its home").
+    return answer.restarts ? null : "failed";
   }
 
   /**

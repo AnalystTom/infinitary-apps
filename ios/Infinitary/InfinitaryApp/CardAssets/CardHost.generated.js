@@ -144873,9 +144873,10 @@ ${startersHtml()}`;
     updating: literal(true).optional(),
     /**
      * The update the home follows (`updating`) is a restart (docs/devices.md,
-     * "Restarting"): every place that names it says restarting. A view that
-     * does not list `computer-restarting` is sent the list without it, and
-     * without `updating` on this computer.
+     * "Restarting"): every place that names it says restarting, except the
+     * center crew animation, which says updating. A view that does not list
+     * `computer-restarting` is sent the list without it, and reads this
+     * computer updating.
      */
     restarting: literal(true).optional(),
     /**
@@ -147578,6 +147579,8 @@ ${startersHtml()}`;
         reach: computerReachSchema.optional(),
         /** It was being updated when it was compared (`DeviceView.updating`); absent otherwise. */
         updating: literal(true).optional(),
+        /** That update was a restart (`DeviceView.restarting`); absent otherwise. */
+        restarting: literal(true).optional(),
         missingTools: array(string().max(80)).max(RESOLVED_TOOL_LIMIT),
         /** What its fresh reading said it runs; absent when unread and on a historical row. */
         system: deviceSystemSchema.optional(),

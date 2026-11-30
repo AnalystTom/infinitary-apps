@@ -6870,6 +6870,33 @@ ${events}` : prompt;
     }
     return `Your first mate acts only on events that meet this. While the event screen is on in Settings, an event that plainly does not meet this skips your first mate and is still listed in this automation's history.`;
   }
+  function devicesAwayRestarting() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `قيد إعادة التشغيل`;
+      case "de":
+        return `wird neu gestartet`;
+      case "es":
+        return `reiniciándose`;
+      case "fr":
+        return `en cours de redémarrage`;
+      case "ja":
+        return `再起動中`;
+      case "ko":
+        return `다시 시작하는 중`;
+      case "pt-BR":
+        return `reiniciando`;
+      case "zh-Hans":
+        return `正在重启`;
+      case "zh-Hant":
+        return `正在重新啟動`;
+      case "en-XA":
+        return `[ŕéšţáŕţîñĝ ~~~~]`;
+      case "ar-XB":
+        return `‮restarting‬`;
+    }
+    return `restarting`;
+  }
   function devicesAwayUpdating() {
     switch (currentLanguage()) {
       case "ar":
@@ -15447,6 +15474,7 @@ ${events}` : prompt;
     "out-of-reach"
   ]);
   function awayWord(connecting, updating, restarting) {
+    if (updating && restarting) return devicesAwayRestarting();
     if (updating) return devicesAwayUpdating();
     return connecting ? "connecting" : "out of reach";
   }
@@ -15534,9 +15562,10 @@ ${events}` : prompt;
     updating: literal(true).optional(),
     /**
      * The update the home follows (`updating`) is a restart (docs/devices.md,
-     * "Restarting"): every place that names it says restarting. A view that
-     * does not list `computer-restarting` is sent the list without it, and
-     * without `updating` on this computer.
+     * "Restarting"): every place that names it says restarting, except the
+     * center crew animation, which says updating. A view that does not list
+     * `computer-restarting` is sent the list without it, and reads this
+     * computer updating.
      */
     restarting: literal(true).optional(),
     /**
@@ -17367,6 +17396,8 @@ ${events}` : prompt;
         reach: computerReachSchema.optional(),
         /** It was being updated when it was compared (`DeviceView.updating`); absent otherwise. */
         updating: literal(true).optional(),
+        /** That update was a restart (`DeviceView.restarting`); absent otherwise. */
+        restarting: literal(true).optional(),
         missingTools: array(string().max(80)).max(RESOLVED_TOOL_LIMIT),
         /** What its fresh reading said it runs; absent when unread and on a historical row. */
         system: deviceSystemSchema.optional(),
@@ -19214,7 +19245,7 @@ ${events}` : prompt;
   };
   function awayNote(device) {
     if (device.reach === "in-reach" && !device.updating) return null;
-    const away = awayWord(device.reach === "connecting", device.updating);
+    const away = awayWord(device.reach === "connecting", device.updating, device.restarting);
     if (!device.asOf) return away;
     const time2 = formatTime(device.asOf, { hour: "2-digit", minute: "2-digit" });
     return `${away} · ${settingsDevicesSignInsAsOf({ time: time2 })}`;

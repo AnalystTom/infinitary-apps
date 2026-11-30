@@ -59500,6 +59500,10 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "restarting": {
+                      "type": "boolean",
+                      "const": true
+                    },
                     "missingTools": {
                       "maxItems": 65,
                       "type": "array",

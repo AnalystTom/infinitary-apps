@@ -454,6 +454,7 @@ export class Computers {
     const away = servedAwayWord(
       this.options.reachOf?.(deviceId) === "connecting",
       this.updatingOf(deviceId),
+      this.restartingOf(deviceId),
     );
     throw new Error(
       `${label} is ${away}. Choose to remove it when it is back, with its work, or now.`,
@@ -632,7 +633,6 @@ export class Computers {
   restart(deviceId: string): Promise<DeviceRestartResult> {
     return this.restarts.restart(deviceId);
   }
-
   /** Whether the computer the home follows (`updatingOf`) is being restarted, not updated. */
   restartingOf(deviceId: string): boolean {
     return this.restarts.has(deviceId) && this.updatingOf(deviceId);

@@ -121,6 +121,77 @@ describe("restarting Infinitary on a computer that runs work", () => {
     expect(await before.ended).toBe("stopped");
   });
 
+  it("leaves the run going where nothing would start it again, and says it could not restart it", async () => {
+    // Ending it would leave that computer stopped (docs/helper.md, "Restarted by its home").
+    const at = await world({ background: false });
+    const before = at.start({ appVersion: HOME_APP });
+    await expect.poll(() => at.view()?.inReach).toBe(true);
+
+    expect(await at.computers.restart(at.deviceId)).toMatchObject({ refused: "failed" });
+    expect(at.notes()).toEqual([
+      `Restarting Infinitary on ${label}.`,
+      `Could not restart Infinitary on ${label}.`,
+      "Nothing changed there. Try again, or quit and open Infinitary there.",
+    ]);
+    expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
+    expect(at.view()?.inReach).toBe(true);
+    expect(at.view()?.restarting).toBeUndefined();
+    await before.stop();
+    expect(await before.ended).toBe("stopped");
+  });
+
+  it("restarts one added by its address over SSH, after saving its work, and reads restarting until its hello", async () => {
+    const asked: { restarting: boolean | undefined; crew: string[] }[] = [];
+    let run: ReturnType<typeof at.start> | undefined;
+    const at = await world({
+      remoteLogin: "builder@127.0.0.1",
+      // As launchd does once the copy kept there asks it: the run stops, then starts again.
+      restartOverSsh: async () => {
+        asked.push({ restarting: at.view()?.restarting, crew: [...at.crew] });
+        await run?.stop();
+        return "restarted";
+      },
+    });
+    run = at.start({ appVersion: HOME_APP });
+    await expect.poll(() => at.view()?.inReach).toBe(true);
+
+    const restarting = at.computers.restart(at.deviceId);
+    await expect.poll(() => asked.length).toBe(1);
+    expect(asked).toEqual([{ restarting: true, crew: [`paused ${at.deviceId}`] }]);
+    await expect.poll(() => at.view()?.inReach).toBe(false);
+    expect(at.view()?.restarting).toBe(true);
+    run = at.start({ appVersion: HOME_APP });
+    expect(await restarting).toEqual({ restarted: true, back: true });
+    expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
+    expect(at.view()?.restarting).toBeUndefined();
+    expect(at.notes()).toEqual([
+      `Restarting Infinitary on ${label}.`,
+      `Infinitary on ${label} started again.`,
+    ]);
+  });
+
+  it("says why a restart over SSH did not go, and carries its crew on", async () => {
+    const at = await world({
+      remoteLogin: "builder@127.0.0.1",
+      restartOverSsh: async () => "not-logged-in",
+    });
+    const before = at.start({ appVersion: HOME_APP });
+    await expect.poll(() => at.view()?.inReach).toBe(true);
+
+    expect(await at.computers.restart(at.deviceId)).toMatchObject({
+      refused: "not-logged-in",
+      lines: [
+        `Nobody is logged in on ${label} as the user Infinitary runs as.`,
+        "Log in there, and Infinitary starts by itself.",
+      ],
+    });
+    expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
+    expect(at.view()?.restarting).toBeUndefined();
+    expect(at.view()?.updating).toBeUndefined();
+    await before.stop();
+    expect(await before.ended).toBe("stopped");
+  });
+
   it("refuses a second restart while the first runs, and one out of reach", async () => {
     const save = deferred<"saved">();
     const at = await world({ pauseTasks: () => save.promise });

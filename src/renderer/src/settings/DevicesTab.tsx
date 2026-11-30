@@ -684,7 +684,6 @@ function HomeDevicesTab() {
     }
   }, []);
 
-  // Update later: the update waiting on its crew's work goes, and the list says so once it has.
   // Restart Infinitary (docs/devices.md, "Restarting"): its row reads restarting from the core's
   // list while it runs; a refusal's two lines stand where any other refusal here does.
   const restart = useCallback(
@@ -706,6 +705,8 @@ function HomeDevicesTab() {
     },
     [devices, refresh],
   );
+
+  // Update later: the update waiting on its crew's work goes, and the list says so once it has.
   const updateLater = useCallback(
     async (deviceId: string) => {
       setProblem(null);

@@ -714,9 +714,10 @@ export const deviceViewSchema = z.strictObject({
   updating: z.literal(true).optional(),
   /**
    * The update the home follows (`updating`) is a restart (docs/devices.md,
-   * "Restarting"): every place that names it says restarting. A view that
-   * does not list `computer-restarting` is sent the list without it, and
-   * without `updating` on this computer.
+   * "Restarting"): every place that names it says restarting, except the
+   * center crew animation, which says updating. A view that does not list
+   * `computer-restarting` is sent the list without it, and reads this
+   * computer updating.
    */
   restarting: z.literal(true).optional(),
   /**

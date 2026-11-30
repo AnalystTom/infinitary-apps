@@ -177,6 +177,14 @@ export class AutomaticPlacement {
     return computerId !== null && this.options.updatingOf?.(computerId) === true;
   }
 
+  /** That update is a restart (`DeviceView.restarting`): its words say restarting. */
+  private restarting(computerId: string | null): boolean {
+    return (
+      this.updating(computerId) &&
+      this.options.devices().some((device) => device.id === computerId && device.restarting)
+    );
+  }
+
   dispose(): void {
     for (const stop of this.stop) stop();
     this.reads.clear();
@@ -465,6 +473,7 @@ export class AutomaticPlacement {
               rejections: row.rejections,
               ...(row.reach ? { reach: row.reach } : {}),
               ...(this.updating(row.computerId) ? { updating: true as const } : {}),
+              ...(this.restarting(row.computerId) ? { restarting: true as const } : {}),
               capacity: row.capacity,
             })),
             requirements.demand,
@@ -540,6 +549,7 @@ export class AutomaticPlacement {
               rejections: row.rejections,
               ...(row.reach ? { reach: row.reach } : {}),
               ...(this.updating(row.computerId) ? { updating: true as const } : {}),
+              ...(this.restarting(row.computerId) ? { restarting: true as const } : {}),
               missingTools: row.missingTools,
               ...(said?.system ? { system: said.system } : {}),
               ...(said?.chip ? { chip: said.chip } : {}),

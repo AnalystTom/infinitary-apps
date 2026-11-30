@@ -72,12 +72,11 @@ export type WorkUpdateAnswer = z.infer<(typeof updateOrders)[typeof WORK_UPDATE_
  * The restart order a home asks a computer that runs work (docs/devices.md,
  * "Restarting"; docs/helper.md, "Restarted by its home"), of one that lists
  * `work-restart`: the run answers whether a background is set up there to
- * start it again (`restarts`), then ends as an update ends it, and exits within
- * `RESTART_FORCE_MS` even when its end hangs, so its service manager starts
- * it again. One asked while an update, a download or a source build runs
- * there answers `busy` and nothing ends. Nothing is copied or changed
- * there. Its name and shape never
- * change across majors, as the update order's do not.
+ * start it again (`restarts`), and only when one is does it end as an update
+ * ends it, so its service manager starts it again; with none it goes on.
+ * One asked while an update, a download or a source build runs there
+ * answers `busy` and nothing ends. Nothing is copied or changed there. Its
+ * name and shape never change across majors, as the update order's do not.
  */
 export const restartOrders = {
   "fm:firstmate:restart": {
@@ -99,11 +98,6 @@ export type WorkRestartAnswer = z.infer<
 /** The contract change that brings the restart order. */
 export const WORK_RESTART_CHANGE = "work-restart";
 
-/**
- * How long a restarted run's end may take before it is forced: the stop
- * limit launchd and systemd already give this program (`TimeoutStopSec=20`).
- */
-export const RESTART_FORCE_MS = 20_000;
 /**
  * How long a restart waits for the crew's work there to be saved before it
  * goes on: a restart is usually for something stuck, so a stuck save never

@@ -36,7 +36,6 @@ import { placedTaskFolders, worktreesDirOf } from "@shared/work";
 import { isBrowserOrderChannel } from "@shared/workBrowsers";
 import {
   downloadOrders,
-  RESTART_FORCE_MS,
   restartOrders,
   sourceOrders,
   type UpdateProgress,
@@ -290,8 +289,6 @@ export type StartHelperOptions = {
    * the run stops part way, which lets the copy go.
    */
   update?: (grant: DeviceGrant, signal: AbortSignal) => Promise<UpdatedHere>;
-  /** How long a restart's end may hang before `ended` resolves anyway; `RESTART_FORCE_MS` unless a test says. */
-  restartForceMs?: number;
   /**
    * The program a download here checks its publisher with (`downloadHere`):
    * this Mac's own codesign unless a development run or a test stands in
@@ -739,9 +736,9 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
 
   // Restarted by its home (docs/helper.md, "Restarted by its home"): the
   // answer goes, then this run ends as an update ends it, so the background
-  // starts it again from what is kept here, unchanged. An end that hangs is
-  // cut off after `RESTART_FORCE_MS`: `ended` resolves anyway, and the work
-  // mode exits on it, which a stuck stop could not otherwise reach.
+  // starts it again from what is kept here, unchanged. With no background to
+  // start it again the run goes on, since ending it would leave this computer
+  // stopped, and the home reads `restarts: false` as a restart that failed.
   const restart = async (args: unknown): Promise<WorkRestartAnswer> => {
     restartOrders[WORK_RESTART_ORDER].request.parse(args);
     if (downloading || updating || building) return { busy: true };
@@ -749,16 +746,15 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       { background: options.background ?? null },
       readInstalled(dataDir).service,
     );
+    if (!restarts) {
+      // i18n-exempt: a line in that computer's own log, never shown
+      log("not restarting, as nothing here would start this run again");
+      return { restarts };
+    }
     // i18n-exempt: a line in that computer's own log, never shown
     log("restarting, as the home asked");
-    setImmediate(() => {
-      const forced = setTimeout(() => {
-        // i18n-exempt: a line in that computer's own log, never shown
-        log("the run's end did not finish in time, so it ends now");
-        finish("restarted");
-      }, options.restartForceMs ?? RESTART_FORCE_MS);
-      void end("restarted").finally(() => clearTimeout(forced));
-    });
+    // The answer is written before the connection closes.
+    setImmediate(() => void end("restarted"));
     return { restarts };
   };
 

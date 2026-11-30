@@ -78,11 +78,18 @@ extension PhoneJourney {
         XCTAssertTrue(app.links["privacy-policy"].waitForPresence(timeout: 10), app.debugDescription)
         picture("sample-settings-general")
         // The approved plan: every control works from the keyboard. With no update offered, Return on General opens the
-        // privacy policy in the browser, with nothing focused first.
+        // privacy policy in the browser, with nothing focused first. The captain allowed this disposable simulator to
+        // visit the public policy page, so the browser's address and the page it loads are read: the address bar shows
+        // only the site, and the page's heading shows it is the policy (src/shared/sitePages.ts, PRIVACY_POLICY_PAGE).
         if pad {
             app.typeKey("\n", modifierFlags: [])
             let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
             XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Return on General opens the privacy policy")
+            let site = safari.descendants(matching: .any)
+                .matching(NSPredicate(format: "value CONTAINS 'getinfinitary.com' OR label CONTAINS 'getinfinitary.com'")).firstMatch
+            XCTAssertTrue(site.waitForPresence(timeout: 20), "The browser shows Infinitary's site: \(safari.debugDescription)")
+            let policy = safari.webViews.staticTexts.matching(NSPredicate(format: "label == 'Privacy policy'")).firstMatch
+            XCTAssertTrue(policy.waitForPresence(timeout: 30), "The page is the privacy policy: \(safari.debugDescription)")
             app.activate()
             XCTAssertTrue(app.links["privacy-policy"].waitForPresence(timeout: 10), app.debugDescription)
         }

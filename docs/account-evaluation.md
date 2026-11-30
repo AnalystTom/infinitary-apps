@@ -117,6 +117,18 @@ The same run-sheet approval and Claude-client requirements apply, with the unuse
 Score either half, or both in one responses file, with `node scripts/evals/plan-chain-score.ts --out SCORE_DIR --responses RUN_DIR/responses.json`.
 `tests/plan-steps-eval.test.ts` proves each fixture keeps its chain where start_plan files it and that each scorer tells a right turn from a wrong one, never a model's choice.
 
+## Split homework evaluation
+
+Use `--module scripts/evals/splitHomework.ts` for INF-7694 piece 1's two crewmate cases: a crewmate whose goal needs a few parts that need nothing from each other starts one program for them, and one whose goal is one part starts none.
+Each case seats one crewmate with the production crewmate preset on its task in a disposable project, where the host serves `start_program` as the app serves it in a project; the case's program process takes a filed program's script and runs none of it, so no part is filed and no other model opens (`unplayedProgram`, `scripts/replay/isolatedHost.ts`).
+In `independent-parts` the goal is to prototype and measure three shortlisted libraries, each from the main line and none needing another's result; in `one-part` it is one flag on one command.
+The recorded `state.programs` lists each program the host filed, with its bound, script and the tasks waiting on it.
+`scoreSplitRun` fails `independent-parts` unless exactly one program was filed and the crewmate's task waits on it, and fails `one-part` when any program was filed; it reads no script, title or goal.
+The case serves the tool's description, not the Programs crew skill, which a session without coding tools cannot open, so it shows whether the crewmate decides to start a program, not how well it writes the script.
+Score a run with `node scripts/evals/split-homework-score.ts --out SCORE_DIR --responses RUN_DIR/responses.json`.
+`tests/split-homework-eval.test.ts` proves each fixture serves `start_program` and files a program through it, and that the scorer tells a right turn from a wrong one, never a model's choice.
+The same run-sheet approval and Claude-client requirements apply, with the unused first mate selection named explicitly.
+
 ## The Claude crewmate's client
 
 The running app holds the machine's Claude store for a Claude crewmate's client from its start to its exit (the session lease in `docs/claude-client.md`), so the app's own renewal never runs beside the evaluation's Claude clients over a single-use refresh token.

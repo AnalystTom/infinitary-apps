@@ -5,7 +5,7 @@ A program is a task whose steps a script decides: a crewmate writes plain JavaSc
 ## Intended use
 
 Compose loops, parallel fan-outs, retries and typed answers when a script can decide the steps, as one task the host runs.
-The shapes a crewmate is served are the workflow, the loop, the audit, deep research and the migration; for "use a workflow", a loop toward a stop condition, an audit, deep research and a migration of each item, the first mate spawns one crewmate nudged to use `start_program`, and the crewmate writes and starts the program, when-ready with no parent.
+The shapes a crewmate is served are the workflow, the loop, the audit, deep research, the migration and the gather; a crewmate starts one on its own when its goal needs a few parts that need nothing from each other, each needing a crewmate of its own (`start_program`'s description); for "use a workflow", a loop toward a stop condition, an audit, deep research and a migration of each item, the first mate spawns one crewmate nudged to use `start_program`, and the crewmate writes and starts the program, when-ready with no parent.
 A program is the agent's reach, not a sequence runner: the host learns no workflow's name, runs what the crewmate wrote, and checks only typed facts.
 
 ## When to use it, and when not

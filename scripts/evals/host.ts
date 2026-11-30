@@ -35,7 +35,7 @@ import { TaskService } from "../../src/core/tasks/taskService.ts";
 import { APP_GIT_IDENTITY, git } from "../../src/core/workspace/git.ts";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry.ts";
 import { WorkspaceService } from "../../src/core/workspace/workspaceService.ts";
-import { isolatedWorkspace, wireIsolatedHost } from "../replay/isolatedHost.ts";
+import { isolatedWorkspace, unplayedProgram, wireIsolatedHost } from "../replay/isolatedHost.ts";
 import type { ApprovalCase, EvalRun } from "./approvalHandoff.ts";
 
 export function canonicalPath(dir: string): string {
@@ -328,6 +328,7 @@ export async function approvalHost(
       inbox,
       paths,
       mergePullRequest: async () => ({ ok: false, text: "Evaluation never merges" }),
+      ...(test.programs ? { programProcess: unplayedProgram } : {}),
       broadcastEvent: () => {},
       broadcastCards: () => {},
       // A stand-in for the personal workspace: a registered `personal` repo and
@@ -503,7 +504,14 @@ export async function approvalHost(
           "close_card",
           ...(knowledge ? ["knowledge", "app_change"] : []),
         ]
-      : ["tasks", "report", "note_progress", "emit_card", "close_card"];
+      : [
+          "tasks",
+          "report",
+          "note_progress",
+          "emit_card",
+          "close_card",
+          ...(test.programs ? ["start_program"] : []),
+        ];
   const refs = new Set([
     "task",
     "task_id",
@@ -693,6 +701,21 @@ export async function approvalHost(
               taskRef(task.shape?.basis) === ids.PLAN,
           ).length,
         steered: [...steered],
+        ...(test.programs
+          ? {
+              programs: tasks
+                .list()
+                .filter((task) => task.shape?.program)
+                .map((task) => ({
+                  title: task.title,
+                  bound: task.shape!.program!.bound,
+                  script: task.shape!.program!.script,
+                  waitedOnBy: tasks.graph
+                    .blocking(task.id)
+                    .map((row) => String(normalize(row.id))),
+                })),
+            }
+          : {}),
         taskStates: Object.fromEntries(
           Object.entries(ids).map(([alias, id]) => [alias, tasks.get(id)?.status ?? "missing"]),
         ),

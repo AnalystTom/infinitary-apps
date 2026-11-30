@@ -192,7 +192,7 @@ describe("restarting Infinitary on a computer that runs work", () => {
     expect(await before.ended).toBe("stopped");
   });
 
-  it("refuses a second restart while the first runs, and one out of reach", async () => {
+  it("refuses a second restart or an update while the first runs, and one out of reach", async () => {
     const save = deferred<"saved">();
     const at = await world({ pauseTasks: () => save.promise });
     expect(await at.computers.restart(at.deviceId)).toMatchObject({ refused: "out-of-reach" });
@@ -202,6 +202,10 @@ describe("restarting Infinitary on a computer that runs work", () => {
     const first = at.computers.restart(at.deviceId);
     await expect.poll(() => at.view()?.restarting).toBe(true);
     expect(await at.computers.restart(at.deviceId)).toMatchObject({ refused: "busy" });
+    // The first mate's device-update reads this refusal.
+    await expect(at.computers.update(at.deviceId)).rejects.toThrow(
+      `${label} is being restarted already.`,
+    );
     save.resolve("saved");
     expect(await before.ended).toBe("restarted");
     at.start({ appVersion: HOME_APP });

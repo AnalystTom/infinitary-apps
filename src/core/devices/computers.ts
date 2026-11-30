@@ -494,8 +494,9 @@ export class Computers {
           ? m.devicesSourceFailedHere({ device: deviceLabel(device) })
           : remoteLoginWords.failedHere(device, this.options.home?.app ?? "").join(" "),
       );
+    const doing = this.restarts.has(deviceId) ? "restarted" : "updated";
     if (this.updating.has(deviceId) || this.restarts.has(deviceId))
-      throw new Error(`${deviceLabel(device)} is being updated already.`);
+      throw new Error(`${deviceLabel(device)} is being ${doing} already.`);
     // This Mac's commit, built there from its source over the connection
     // (docs/devices.md, "Matching the home's build"), whichever way the
     // computer was added: a home run from source has no release to send over
@@ -582,8 +583,7 @@ export class Computers {
    * Update later. One whose turns are cut instead says nothing of it. False
    * once Update later let the update go first. A save that could not finish
    * - the computer went out of reach and did not come back - is `lost`'s refusal.
-   * With `limitMs`, a save still running then is let go and the caller goes
-   * on, even when the save never hears its stop: a stuck save never holds a restart.
+   * With `limitMs`, a save still running then is let go, even one that never hears its stop.
    */
   private async saveWork(
     device: DeviceView,

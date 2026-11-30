@@ -118,6 +118,8 @@ export class AutomaticPlacement {
       reachOf?: (deviceId: string) => ComputerReach;
       /** Whether the home follows that computer's update now (`Computers.updatingOf`). */
       updatingOf?: (deviceId: string) => boolean;
+      /** Whether that followed update is a restart (`Computers.restartingOf`). */
+      restartingOf?: (deviceId: string) => boolean;
       router: Router;
       repo: (id: string) => RepoView | undefined;
       catalog: () => readonly QuotaCatalogModel[];
@@ -179,10 +181,7 @@ export class AutomaticPlacement {
 
   /** That update is a restart (`DeviceView.restarting`): its words say restarting. */
   private restarting(computerId: string | null): boolean {
-    return (
-      this.updating(computerId) &&
-      this.options.devices().some((device) => device.id === computerId && device.restarting)
-    );
+    return this.updating(computerId) && this.options.restartingOf?.(computerId ?? "") === true;
   }
 
   dispose(): void {

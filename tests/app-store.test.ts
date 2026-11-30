@@ -633,7 +633,9 @@ describe("the App Store workflows", () => {
     const job = jobOf(watch, "watch");
     expect(holds(job.if, { github: main, vars: { APP_STORE_REVIEW_VERSION: "" } })).toBe(false);
     expect(holds(job.if, { github: main, vars: {} })).toBe(false);
-    expect(holds(job.if, { github: main, vars: { APP_STORE_REVIEW_VERSION: UNARMED } })).toBe(false);
+    expect(holds(job.if, { github: main, vars: { APP_STORE_REVIEW_VERSION: UNARMED } })).toBe(
+      false,
+    );
     expect(holds(job.if, { github: main, vars: armed })).toBe(true);
   });
 });
@@ -658,7 +660,9 @@ describe("the watch's variable before the first submission", () => {
       "GET /repos/infinitary-labs/infinitary-apps/actions/variables/APP_STORE_REVIEW_VERSION": 404,
       "POST /repos/infinitary-labs/infinitary-apps/actions/variables": 201,
     });
-    expect(await prepareWatchVariable(request, repository, "APP_STORE_REVIEW_VERSION")).toBe("created");
+    expect(await prepareWatchVariable(request, repository, "APP_STORE_REVIEW_VERSION")).toBe(
+      "created",
+    );
     expect(sent.at(-1)).toEqual({
       method: "POST",
       path: "/repos/infinitary-labs/infinitary-apps/actions/variables",
@@ -670,7 +674,9 @@ describe("the watch's variable before the first submission", () => {
     const { sent, request } = github({
       "GET /repos/infinitary-labs/infinitary-apps/actions/variables/APP_STORE_REVIEW_VERSION": 200,
     });
-    expect(await prepareWatchVariable(request, repository, "APP_STORE_REVIEW_VERSION")).toBe("kept");
+    expect(await prepareWatchVariable(request, repository, "APP_STORE_REVIEW_VERSION")).toBe(
+      "kept",
+    );
     expect(sent.map((each) => each.method)).toEqual(["GET"]);
   });
 
@@ -678,16 +684,16 @@ describe("the watch's variable before the first submission", () => {
     const unread = github({
       "GET /repos/infinitary-labs/infinitary-apps/actions/variables/APP_STORE_REVIEW_VERSION": 403,
     });
-    await expect(prepareWatchVariable(unread.request, repository, "APP_STORE_REVIEW_VERSION")).rejects.toThrow(
-      "The APP_STORE_REVIEW_VERSION variable could not be read (403)",
-    );
+    await expect(
+      prepareWatchVariable(unread.request, repository, "APP_STORE_REVIEW_VERSION"),
+    ).rejects.toThrow("The APP_STORE_REVIEW_VERSION variable could not be read (403)");
     expect(unread.sent.map((each) => each.method)).toEqual(["GET"]);
     const refused = github({
       "GET /repos/infinitary-labs/infinitary-apps/actions/variables/APP_STORE_REVIEW_VERSION": 404,
       "POST /repos/infinitary-labs/infinitary-apps/actions/variables": 403,
     });
-    await expect(prepareWatchVariable(refused.request, repository, "APP_STORE_REVIEW_VERSION")).rejects.toThrow(
-      "The APP_STORE_REVIEW_VERSION variable could not be created (403)",
-    );
+    await expect(
+      prepareWatchVariable(refused.request, repository, "APP_STORE_REVIEW_VERSION"),
+    ).rejects.toThrow("The APP_STORE_REVIEW_VERSION variable could not be created (403)");
   });
 });

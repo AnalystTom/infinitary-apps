@@ -132,7 +132,7 @@ describe("the Pi coding session's production contract", () => {
         callId: "task-1:compaction",
         toolName: "compact_context",
         isError: false,
-        usage: { input: 100, output: 20 },
+        usage: { input: 100, output: 20, request: { kind: "summary" } },
       },
     ]);
     expect(seen.some((event) => (event as { type: string }).type === "turn_closed")).toBe(false);
@@ -243,12 +243,13 @@ describe("the Pi coding session's production contract", () => {
     emit(attempt("prompt is too long: 3 tokens > 2 maximum"));
     emit({ type: "compaction_end", reason: "overflow", aborted: false, willRetry: true });
     expect(seen.filter((event) => (event as { type: string }).type === "turn_failed")).toEqual([]);
+    // Each dropped attempt is still a request the ledger marks as a turn, with no counts.
     expect(
       seen.filter(
         (event) =>
           (event as { type: string }).type === "turn_end" &&
-          (event as { usage?: object }).usage &&
-          Object.keys((event as { usage: object }).usage).length === 0,
+          JSON.stringify((event as { usage?: object }).usage) ===
+            JSON.stringify({ request: { kind: "turn" } }),
       ),
     ).toHaveLength(2);
   });

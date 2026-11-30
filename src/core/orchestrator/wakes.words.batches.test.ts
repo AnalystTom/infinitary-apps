@@ -246,7 +246,7 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
         },
       },
       words:
-        "Your change at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c waits in line for this project's next batch of approved changes, but it clashed with a batch that has since merged, before a version of it rebuilt on that batch's version 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e arrived. Bring it up to date with the default branch now rather than waiting to be left out of that batch: git fetch origin main, then bring only your own commits onto 2b8d4f6a0c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c, resolve the clash, run your validation again and push. No merge approval of the captain's covers this version any more: once the new version's own checks pass, show a new merge card.",
+        "Your change at 7c3e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c is in no batch and not in line, because no merge approval of the captain's covers it, and it clashed with a batch that has since merged, before a version of it rebuilt on that batch's version 9a1e4c7b2d8f0a3e6c5b1d9f7a2e4c8b0d6f3a1e arrived. Bring it up to date with the default branch now: git fetch origin main, then bring only your own commits onto 2b8d4f6a0c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c, resolve the clash, run your validation again and push. No merge approval of the captain's covers this version any more: once the new version's own checks pass, show a new merge card.",
     },
   ],
   "batch-trial-failed": [

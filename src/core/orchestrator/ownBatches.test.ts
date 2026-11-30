@@ -1221,6 +1221,34 @@ describe("an approval that ends while its change waits, wired to the task record
     ]);
   });
 
+  // Review finding on pieces A and B together: a left-out change whose rebuild stands when its
+  // approval ends hears one accurate instruction when the batch carrying the change ahead merges.
+  it("wakes a left-out change once, with no approval, when its standing rebuild's batch merges with the change ahead", async () => {
+    const at = home(clashAhead);
+    await rebuiltAfterClash(at);
+    await stop(removing(at), EXPORT.id);
+    await at.pass();
+    const before = at.heard.steered.length;
+    // The default branch as the merge-time wake reads it.
+    const main = commitId("main after the batch");
+    at.forge.branchHead = async () => main;
+    at.forge.report([{ name: "unit-tests", state: "success" }], "clean");
+    await at.pass();
+    expect(at.record().receipts.map((receipt) => receipt.taskId)).toEqual([PARSER.id, LEGEND.id]);
+    await at.pass();
+    const heard = at.heard.steered
+      .slice(before)
+      .filter((entry) => entry.taskId === EXPORT.id)
+      .map((entry) => entry.wake.facts);
+    expect(heard.map((facts) => facts.kind)).toEqual(["batch-rebuild"]);
+    expect(heard[0]).toMatchObject({
+      on: main,
+      head: EXPORT.head,
+      waiting: "main",
+      unapproved: true,
+    });
+  });
+
   it("leaves a clash that ends at a merge to the kept merge while the approval stands", async () => {
     const at = home(clashAhead);
     at.approve(PARSER);

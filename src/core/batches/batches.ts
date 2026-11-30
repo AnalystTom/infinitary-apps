@@ -794,7 +794,7 @@ export class Batches {
     if (ended.length === 0) return;
     this.save(repoId, record);
     for (const entry of ended) {
-      // Its crewmate was told to rebuild on the batch that merged, and that rebuild stands.
+      // Its crewmate already holds this version's one instruction (`EndedClash.rebuilt`).
       if (entry.how === "merged" && entry.rebuilt) continue;
       this.options.taskNote(
         entry.taskId,
@@ -802,7 +802,7 @@ export class Batches {
       );
       if (entry.how === "merged") this.options.clashMerged?.(entry);
     }
-    // One whose rebuild stands since that batch merged keeps waiting for its rebuilt version.
+    // One already instructed keeps waiting for its rebuilt version; `wakeStanding` settled a main tell.
     const read = ended.filter((entry) => !(entry.how === "merged" && entry.rebuilt));
     if (read.length) this.options.settle(read.map((entry) => entry.taskId));
   }

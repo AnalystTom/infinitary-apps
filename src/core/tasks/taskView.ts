@@ -221,10 +221,13 @@ export function viewOf(
   facts: LiveFacts,
 ): TaskView {
   const blockers = graph.blockersOf.get(record.id) ?? [];
-  const unreleased = options.tasks.graph.awaitingRelease(record);
+  const unshipped = [
+    ...options.tasks.graph.awaitingRelease(record),
+    ...options.tasks.graph.awaitingTag(record),
+  ];
   const waiting = [
     ...blockers.filter((blocker) => !TaskService.blockerCleared(blocker)),
-    ...unreleased,
+    ...unshipped,
   ];
   const liveBlockers = blockers.filter(TaskService.blockerHoldsClose);
   const { repo, posture, place, startAttempt, computerMove } = facts;
@@ -338,7 +341,8 @@ export function viewOf(
           graph.linksInto.get(record.id) ?? [],
           graph.parts.get(record.id) ?? [],
           awaitsGo,
-          unreleased,
+          options.tasks.graph.awaitingRelease(record),
+          options.tasks.graph.awaitingTag(record),
         ),
     flags: {
       blocked,

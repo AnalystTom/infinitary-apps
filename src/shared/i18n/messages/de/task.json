@@ -44,6 +44,7 @@
   "taskQueueWaitEvent": "Wartet auf {event}",
   "taskQueueWaitPlanParts": "Wartet, bis die Teile des Plans angelegt sind",
   "taskQueueWaitRelease": "Wartet, bis {tasks} in einer Version erscheint",
+  "taskQueueWaitTag": "Wartet auf ein Tag, das {tasks} enthält",
   "taskReleaseCheckClosed": "die Versionsprüfung hat gemeldet",
   "taskReleaseCheckReported": "Die Versionsprüfung hat gemeldet, was sie gefunden hat.",
   "taskReleaseCheckTitle": "Erste Version mit der zusammengeführten Arbeit finden",

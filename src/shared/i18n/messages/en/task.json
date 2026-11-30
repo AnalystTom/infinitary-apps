@@ -44,6 +44,7 @@
   "taskQueueWaitEvent": "Waiting for {event}",
   "taskQueueWaitPlanParts": "Waiting for the plan's parts to be filed",
   "taskQueueWaitRelease": "Waiting for {tasks} to ship in a release",
+  "taskQueueWaitTag": "Waiting for a tag holding {tasks}",
   "taskReleaseCheckClosed": "the release check reported",
   "taskReleaseCheckReported": "The release check reported what it found.",
   "taskReleaseCheckTitle": "Find the first release of merged work",

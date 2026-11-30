@@ -850,6 +850,20 @@ It is filed with deliverable `change`, as the folder and pull request repairs ar
 A declared release fires "Work ships in a release" (`docs/automation.md`) and the next start sweep starts the waiting task.
 A task still in no published release keeps its waiting task unstarted until a later check finds it.
 
+## A tag wait
+
+A `tasks/task_tagged` rule or a tag-moment side-effect task waits until one of the project's tags holds every merged part of the work it names (`TagWaits`, `src/core/orchestrator/tagWaits.ts`).
+A tag holds a merge once the merge commit (`mergedSha`) is in the tag's history, which git answers in the project's folder with `merge-base --is-ancestor`.
+A wait may give a regular expression the tag's name must match, such as `^v[0-9]` for one kind of tag; it names a kind of tag, never a predicted tag name, and one that does not compile is refused when the wait is made (`tagExpressionRefusal`, `src/shared/tagExpression.ts`).
+The answer is the earliest matching tag, by its commit's time, that holds every merge; in a project whose merges live in more than one project folder, each project needs such a tag of its own.
+A merge the record names no commit for is in no tag, and work that closed with nothing merged never reaches one.
+The host reads origin's tags with `git ls-remote --tags`, each annotated tag peeled to its commit, and a folder with no origin reads its own tags (`projectTags`, `src/core/workspace/projectTags.ts`).
+The folder's own fetches skip tags, so the host fetches the commits of matching tags the folder lacks with `fetchTagCommits` (`src/core/workspace/projectTags.ts`), run as one of the folder's fetches through `WorkspaceService.oneFetchAtATime`, which writes objects only: no tag, branch or `FETCH_HEAD`.
+Its reads ask no partial clone's remote for a missing object.
+It keeps no memory of tags it has seen: every look works the answer out again, so a tag that came while the app was closed is found at the first look.
+A rule looks every five minutes (`TAG_LOOK_MINUTES`), and the host looks at the open tag-moment tasks whose waits all finished on the same cadence; only those rules' and tasks' projects are read.
+Each look of the tag-moment tasks replaces the graph's last answer (`TaskGraph.holdTagged`), which lives only in memory, so after a restart such a task waits for the first look.
+
 ## A task waiting to start
 
 Every open work row waiting to start carries `queueWait`, derived by `src/core/tasks/queueWait.ts` from its prerequisites, parts, gate, start policy and recorded placement wait.

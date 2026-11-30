@@ -141,6 +141,9 @@ export type ApprovedBase = {
 };
 
 export class TaskGraph {
+  /** The tag watcher's latest look (`holdTagged`). */
+  private tagged = new Map<string, ReadonlySet<string>>();
+
   constructor(
     private readonly writer: TaskWriter,
     private readonly tasks: TaskService,
@@ -577,7 +580,8 @@ export class TaskGraph {
    * then age. The R1 sweep dispatches these.
    */
   listReady(): TaskRecord[] {
-    // A release-moment task's merged work with no first release, a merged wait
+    // A release-moment task's merged work with no first release, or a
+    // tag-moment task's merged work no matching tag holds yet, a merged wait
     // or a finished wait's merged part, still holds its start ("A side-effect
     // task"), and so do a side-effect task's waits closed with nothing merged
     // and a wait on an answered plan whose parts are still to come ("A wait on
@@ -586,7 +590,10 @@ export class TaskGraph {
     const ready = this.writer.store
       .listReady()
       .filter(
-        (record) => !this.awaitsFirstmateGo(record) && this.awaitingRelease(record).length === 0,
+        (record) =>
+          !this.awaitsFirstmateGo(record) &&
+          this.awaitingRelease(record).length === 0 &&
+          this.awaitingTag(record).length === 0,
       );
     const approved = this.approvedCandidates().filter(
       (record) => this.awaitingPlanParts(record).length === 0,
@@ -1080,7 +1087,8 @@ export class TaskGraph {
    * What holds an open task's start: each wait not closed done, less the
    * ones an approval answers, and, on a release-moment side-effect task,
    * each merged wait or finished wait's merged part with no recorded first
-   * release (`awaitingRelease`).
+   * release (`awaitingRelease`), or on a tag-moment one, each such part no
+   * matching tag holds yet (`awaitingTag`).
    */
   waitingOn(id: string): TaskRecord[] {
     const waiting = this.unanswered(
@@ -1091,7 +1099,9 @@ export class TaskGraph {
       ).map(({ task }) => task),
     );
     const record = this.writer.store.get(id);
-    return record ? [...waiting, ...this.awaitingRelease(record)] : waiting;
+    return record
+      ? [...waiting, ...this.awaitingRelease(record), ...this.awaitingTag(record)]
+      : waiting;
   }
 
   /**
@@ -1102,9 +1112,43 @@ export class TaskGraph {
    */
   awaitingRelease(record: Pick<TaskRecord, "id" | "status" | "shape">): TaskRecord[] {
     if (!TaskGraph.startsAtRelease(record)) return [];
+    return this.mergedWaits(record).filter((task) => !task.delivery?.firstRelease);
+  }
+
+  /** Each merge a task's done waits shipped in (`mergedWork`), once each, in edge order. */
+  mergedWaits(record: Pick<TaskRecord, "id">): TaskRecord[] {
     const merged = this.blocksIn(record.id, ["done"]).flatMap(({ task }) => this.mergedWork(task));
-    return [...new Map(merged.map((task) => [task.id, task])).values()].filter(
-      (task) => !task.delivery?.firstRelease,
+    return [...new Map(merged.map((task) => [task.id, task])).values()];
+  }
+
+  /**
+   * The merged work a tag-moment side-effect task still waits on
+   * (docs/task-graph.md, "A side-effect task"): each merge its done waits
+   * shipped in that the tag watcher's latest look found in no matching tag
+   * (`TagWaits.look`). Before that watcher's first look, all of it. Empty for
+   * any other task.
+   */
+  awaitingTag(record: Pick<TaskRecord, "id" | "status" | "shape">): TaskRecord[] {
+    if (!TaskGraph.startsAtTag(record)) return [];
+    const held = this.tagged.get(record.id);
+    return this.mergedWaits(record).filter((task) => !held?.has(task.id));
+  }
+
+  /**
+   * The tag watcher's latest look: for each tag-moment task one tag holds,
+   * the merged tasks that tag was found to hold. It replaces the last look's
+   * and lives only in memory, so a restart waits for the next look.
+   */
+  holdTagged(tagged: ReadonlyMap<string, ReadonlySet<string>>): void {
+    this.tagged = new Map(tagged);
+  }
+
+  /** Whether an open side-effect task's moment is a tag ("A side-effect task"). */
+  static startsAtTag(record: Pick<TaskRecord, "status" | "shape">): boolean {
+    return (
+      record.status === "open" &&
+      record.shape?.side_effect === true &&
+      record.shape.side_effect_moment === "tag"
     );
   }
 

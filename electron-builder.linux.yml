@@ -99,15 +99,19 @@ linux:
 # program path".
 #
 # Secrets keeps its keys in the session's secret store, so the Ubuntu package
-# recommends one and the Fedora package carries the same as a weak
-# dependency, GNOME Keyring first: apt and dnf install recommended packages by
-# default, and take the first alternative only when none is installed, so a
+# recommends one, GNOME Keyring first: apt installs recommended packages by
+# default and takes the first alternative only when none is installed, so a
 # computer with KWallet's or KeePassXC's store gets nothing new. KWallet's
 # store is kwallet6 on Ubuntu 26.04 and Debian 13 and libkf5wallet-bin on
-# Ubuntu 24.04, kf6-kwallet on Fedora. fpm writes no rpm Recommends of its
-# own, so the Fedora package names it as a spec tag. libappindicator3-1 is
-# electron-builder's own recommendation, which naming `recommends` replaces.
-# docs/linux-packages.md, "A secret store".
+# Ubuntu 24.04. KeePassXC's is keepassxc-full where Debian splits it, since
+# keepassxc-minimal has no Secret Service, and keepassxc before 2.7.7 where
+# it does not, as on Ubuntu 24.04. The Fedora package carries the same as a weak
+# dependency, which dnf installs by default; an rpm `or` ranks no provider,
+# so it also suggests GNOME Keyring, which dnf reads as the provider to
+# prefer and never installs on its own. fpm writes no rpm Recommends or
+# Suggests of its own, so the Fedora package names them as spec tags.
+# libappindicator3-1 is electron-builder's own recommendation, which naming
+# `recommends` replaces. docs/linux-packages.md, "A secret store".
 deb:
   packageName: infinitary
   afterInstall: packaging/linux/scripts/after-install.tpl
@@ -135,7 +139,7 @@ deb:
     - libgbm1
   recommends:
     - libappindicator3-1
-    - gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc
+    - gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc-full | keepassxc (<< 2.7.7)
 rpm:
   packageName: infinitary
   afterInstall: packaging/linux/scripts/after-install.tpl
@@ -146,6 +150,7 @@ rpm:
     - --provides=firstmate-3000
     - --rpm-posttrans=packaging/linux/scripts/rpm-posttrans.sh
     - "--rpm-tag=Recommends: (gnome-keyring or kf6-kwallet or keepassxc)"
+    - "--rpm-tag=Suggests: gnome-keyring"
     - packaging/linux/package-type/rpm=/opt/infinitary/resources/package-type
     - packaging/generated/linux/app.infinitary.secrets.approve.policy=/usr/share/polkit-1/actions/app.infinitary.secrets.approve.policy
   depends:

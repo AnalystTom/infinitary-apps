@@ -97,14 +97,20 @@ The installed-package check parses the installed policy and checks its ownership
 ## A secret store
 
 Secrets keeps its keys in the session's secret store (`docs/secrets.md`), and a computer with none cannot keep a secret.
-So the Ubuntu package recommends `gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc`, the Fedora package carries `(gnome-keyring or kf6-kwallet or keepassxc)` as a weak dependency, and the Arch recipe lists `gnome-keyring`, `kwallet` and `keepassxc` as optional dependencies, GNOME Keyring first in each.
+So each package names the stores its system's package manager knows, GNOME Keyring first: the Ubuntu package recommends `gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc-full | keepassxc (<< 2.7.7)`, the Fedora package carries `(gnome-keyring or kf6-kwallet or keepassxc)` as a weak dependency and suggests `gnome-keyring`, and the Arch recipe lists `gnome-keyring`, `kwallet` and `keepassxc` as optional dependencies.
 KWallet's store is `kwallet6` on Ubuntu 26.04 and Debian 13 and `libkf5wallet-bin` on Ubuntu 24.04.
-Both apt and dnf install recommended packages by default and take the first alternative only when none is installed, so a fresh install with no store gets GNOME Keyring and a computer with KWallet's or KeePassXC's store gets nothing new.
+Debian splits KeePassXC from 2.7.7 into `keepassxc-full` and `keepassxc-minimal`, whose minimal build has no Secret Service, so only the full build or an older unsplit `keepassxc`, such as Ubuntu 24.04's, counts as a store.
+By default apt installs recommended packages and takes the first alternative only when none is installed, so a computer with no store gets GNOME Keyring, and one with KWallet's store or KeePassXC's full build gets nothing new.
+An rpm `or` ranks no provider, so the Fedora package also suggests GNOME Keyring, which dnf reads as the provider to prefer when it installs the weak dependency and never installs on its own.
+This is a default, not a guarantee: a system with recommended packages or weak dependencies turned off installs no store, and a store installed outside the package manager, such as KeePassXC's AppImage, is invisible to it, so the package manager adds GNOME Keyring beside it.
 Arch's pacman installs no optional dependency; it lists them after the install.
-The Ubuntu package keeps `libappindicator3-1`, electron-builder's own recommendation, which naming `recommends` replaces, and the Fedora package names its weak dependency with fpm's `--rpm-tag`, since fpm writes no rpm Recommends of its own.
+The Ubuntu package keeps `libappindicator3-1`, electron-builder's own recommendation, which naming `recommends` replaces, and the Fedora package names its weak dependency and suggestion with fpm's `--rpm-tag`, since fpm writes no rpm Recommends or Suggests of its own.
 The Nix package recommends nothing, since Nix has no such relation.
-A store that is installed but turned off, such as KWallet's with its Secret Service turned off, is still the person's to turn on.
-The installed-package check reads the Ubuntu package's `Recommends`, the Fedora package's weak dependency and the Arch package's optional ones, and checks that the clean Ubuntu and Fedora containers, which hold no store, get GNOME Keyring from the install, Fedora's with weak dependencies on as a person's Fedora has them.
+A store that is installed but turned off, such as KeePassXC's with its Secret Service integration turned off, is still the person's to turn on.
+The installed-package check reads the Ubuntu package's `Recommends`, the Fedora package's weak dependency and suggestion and each of the Arch package's optional dependencies.
+On Ubuntu and Fedora it then installs the package with `scripts/linux-store-case.sh`, which prints the stores installed before and after, with recommended packages and weak dependencies on as a person's system has them.
+With no store the install must add GNOME Keyring alone, with KWallet's store or KeePassXC's full build it must add none, and on Ubuntu 26.04, where KeePassXC is split, with only its minimal build it must add GNOME Keyring.
+The no-store case is the check's own container, which the journey then runs on, and each other case runs in a throwaway container of the same image.
 
 ## The sandbox
 
@@ -143,7 +149,7 @@ Each job takes the workflow's local actions, and the script the package check ru
 The build reads Electron's zip from the Electron download step's cache through that checkout's reader, `.github/actions/electron-download/zips.mjs`, so electron-builder asks GitHub's release server for nothing the cache holds (`docs/testing.md`, "Downloads from GitHub's release server").
 No pull request starts it, so the package checks run once for a change rather than on each push (INF-2834).
 A task whose change edits how the packages are made requests it once, at its final version, as it requests its edited journeys (`docs/testing.md`, "What a task branch requests").
-These files make the packages: `electron-builder.yml`, `electron-builder.linux.yml`, `packaging/linux/`, `scripts/check-linux-package.sh`, `scripts/linux-package-sums.ts`, `.github/actions/linux-packages/`, `.github/actions/electron-download/zips.mjs`, `.github/actions/electron-builder-tools/`, `scripts/linux-recipes.ts`, `src/main/linuxStartup.ts`, `tests/installed/`, `playwright.installed.config.ts` and the workflow itself.
+These files make the packages: `electron-builder.yml`, `electron-builder.linux.yml`, `packaging/linux/`, `scripts/check-linux-package.sh`, `scripts/linux-store-case.sh`, `scripts/linux-package-sums.ts`, `.github/actions/linux-packages/`, `.github/actions/electron-download/zips.mjs`, `.github/actions/electron-builder-tools/`, `scripts/linux-recipes.ts`, `src/main/linuxStartup.ts`, `tests/installed/`, `playwright.installed.config.ts` and the workflow itself.
 The build job restores the tools electron-builder downloads from GitHub's release server - the AppImage tools, 7-Zip and fpm - from the Actions cache, and keeps them there after the build, even one that failed partway (`docs/testing.md`, "Downloads from GitHub's release server").
 It keeps the packages, the two rendered recipes and `SHA256SUMS` as the run's `linux-packages` artifact, for one day on request and three days in a release; the workflow itself uploads them nowhere else, and only a release's upload job, once every check passed, uploads the files it checked, which its publication job fetches back and checks before switching anything.
 `SHA256SUMS` lists the packages and both recipes, and the build job also passes that list on as its `sums` output.

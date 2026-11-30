@@ -82,17 +82,40 @@ done'
 
 # Secrets keeps its keys in the session's secret store, so the Ubuntu
 # package recommends one, the Fedora package carries the same as a weak
-# dependency and the Arch recipe as an optional one, GNOME Keyring first
-# (docs/linux-packages.md, "A secret store"). The clean containers hold no
-# store, so apt and dnf, installing recommended packages as a person's
-# system does, must bring GNOME Keyring.
-DEB_STORE='gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc'
+# dependency and suggests GNOME Keyring, and the Arch recipe lists them as
+# optional (docs/linux-packages.md, "A secret store"). The Ubuntu and Fedora
+# checks read that metadata, then install the package with
+# scripts/linux-store-case.sh, which compares the stores installed before and
+# after: with no store it adds GNOME Keyring alone, with KWallet's store or
+# KeePassXC's full build it adds none, and with KeePassXC's minimal build,
+# which has no Secret Service, it adds GNOME Keyring. The check's own
+# container takes the no-store case, so the journey runs on that install;
+# each other case gets a throwaway container of the same image.
+DEB_STORE='gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc-full | keepassxc (<< 2.7.7)'
 RPM_STORE='(gnome-keyring or kf6-kwallet or keepassxc)'
 deb_recommends_store() {
   local recommends
   recommends="$(dpkg-deb -f "$DEB" Recommends)"
   echo "$recommends" > "$EVIDENCE/deb-recommends.txt"
   [[ ", $recommends," == *", $DEB_STORE,"* ]] || fail "the Ubuntu package recommends '$recommends', not '$DEB_STORE'"
+}
+
+# Judges one store case's output, kept as store-<case>.txt: the stores the
+# install added must be exactly the expected ones. A case this system does
+# not package passes only where it may be missing.
+judge_store_case() {
+  local case="$1" expected="$2" may_be_missing="$3" out="$EVIDENCE/store-$1.txt"
+  if grep -qx unavailable "$out"; then
+    [[ "$may_be_missing" == yes ]] || fail "this system packages no store for the $case case"
+    return
+  fi
+  grep -qx "added: $expected" "$out" || fail "with $case, installing the package added '$(sed -n 's/^added: //p' "$out")', not '$expected'"
+}
+
+store_case() {
+  local package="$1" case="$2"
+  docker run --rm -v "$WORKSPACE:$WORKSPACE:ro" -v "$PACKAGES:$PACKAGES:ro" "$IMAGE" \
+    "$WORKSPACE/scripts/linux-store-case.sh" "$package" "$case" | tee "$EVIDENCE/store-$case.txt"
 }
 
 # As a person, never root: Chromium refuses to run as root with its sandbox on.
@@ -129,9 +152,12 @@ case "$SYSTEM" in
   ubuntu)
     start_box
     deb_recommends_store
-    in_box "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y '$DEB'"
+    in_box "'$WORKSPACE/scripts/linux-store-case.sh' '$DEB' none" | tee "$EVIDENCE/store-none.txt"
+    judge_store_case none gnome-keyring no
     in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
-    in_box "dpkg-query -W -f='\${Status}' gnome-keyring | grep -qx 'install ok installed'" || fail "installing the package brought no GNOME Keyring"
+    for case in kwallet keepassxc-full; do store_case "$DEB" "$case"; judge_store_case "$case" "" no; done
+    store_case "$DEB" keepassxc-minimal
+    judge_store_case keepassxc-minimal gnome-keyring yes
     in_box "command -v git"
     journey_in_box /usr/bin/infinitary
     ;;
@@ -140,10 +166,11 @@ case "$SYSTEM" in
     RPM="$(one '*.rpm')"
     in_box "rpm -qp --recommends '$RPM'" | tee "$EVIDENCE/rpm-recommends.txt"
     grep -qxF "$RPM_STORE" "$EVIDENCE/rpm-recommends.txt" || fail "the Fedora package does not recommend '$RPM_STORE'"
-    # Weak dependencies on, as a person's Fedora has them, whatever the
-    # container image sets.
-    in_box "dnf install -y --setopt=install_weak_deps=True '$RPM'"
-    in_box "rpm -q gnome-keyring" || fail "installing the package brought no GNOME Keyring"
+    in_box "rpm -qp --suggests '$RPM'" | tee "$EVIDENCE/rpm-suggests.txt"
+    grep -qx gnome-keyring "$EVIDENCE/rpm-suggests.txt" || fail "the Fedora package does not suggest gnome-keyring"
+    in_box "'$WORKSPACE/scripts/linux-store-case.sh' '$RPM' none" | tee "$EVIDENCE/store-none.txt"
+    judge_store_case none gnome-keyring no
+    for case in kwallet keepassxc-full; do store_case "$RPM" "$case"; judge_store_case "$case" "" no; done
     in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
     in_box "command -v git"
     journey_in_box /usr/bin/infinitary
@@ -156,7 +183,12 @@ case "$SYSTEM" in
     in_box "cd /tmp/build && su builder -c 'makepkg --cleanbuild --nodeps'"
     in_box "pacman -U --noconfirm /tmp/build/*.pkg.tar.zst"
     in_box "pacman -Qi \$(pacman -Qq | grep '^infinitary')" | tee "$EVIDENCE/pacman.txt"
-    grep -q '^Optional Deps *: gnome-keyring: ' "$EVIDENCE/pacman.txt" || fail "the Arch package does not list GNOME Keyring first among its optional dependencies"
+    # Each optional dependency's name, in order, from the field and its
+    # continuation lines.
+    awk '/^Optional Deps/ {on = 1; sub(/^[^:]*: */, "")} on && /^[A-Z]/ && !/^Optional Deps/ {on = 0} on {sub(/^ +/, ""); sub(/:.*/, ""); print}' \
+      "$EVIDENCE/pacman.txt" > "$EVIDENCE/arch-optional.txt"
+    [[ "$(grep -xE 'gnome-keyring|kwallet|keepassxc' "$EVIDENCE/arch-optional.txt" | xargs)" == "gnome-keyring kwallet keepassxc" ]] \
+      || fail "the Arch package's optional dependencies are '$(xargs < "$EVIDENCE/arch-optional.txt")', not gnome-keyring, kwallet and keepassxc in that order"
     in_box "command -v git"
     journey_in_box /usr/bin/infinitary
     ;;

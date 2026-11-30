@@ -1416,20 +1416,22 @@ describe("the Linux packages", () => {
 
   // INF-7921's plan, part 2 (issue #179): with no secret store, Secrets cannot
   // keep a key, so a fresh install brings GNOME Keyring, and a computer with
-  // KWallet's or KeePassXC's store installed gets nothing new.
+  // KWallet's store or KeePassXC's Secret Service build gets nothing new.
   it("recommends a secret store, GNOME Keyring first, in the Ubuntu, Fedora and Arch packages", () => {
     expect((linuxConfig.deb as { recommends: string[] }).recommends).toContain(
-      "gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc",
+      "gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc-full | keepassxc (<< 2.7.7)",
     );
-    expect((linuxConfig.rpm as { fpm: string[] }).fpm).toContain(
-      "--rpm-tag=Recommends: (gnome-keyring or kf6-kwallet or keepassxc)",
+    expect((linuxConfig.rpm as { fpm: string[] }).fpm).toEqual(
+      expect.arrayContaining([
+        "--rpm-tag=Recommends: (gnome-keyring or kf6-kwallet or keepassxc)",
+        "--rpm-tag=Suggests: gnome-keyring",
+      ]),
     );
     const optdepends = /^optdepends=\(([^)]*)\)/m.exec(pkgbuild)?.[1] ?? "";
-    expect([...optdepends.matchAll(/'([^:']+):/g)].map((match) => match[1])).toEqual([
-      "gnome-keyring",
-      "kwallet",
-      "keepassxc",
-    ]);
+    const stores = ["gnome-keyring", "kwallet", "keepassxc"];
+    expect(
+      [...optdepends.matchAll(/'([^:']+):/g)].map((match) => match[1]).filter((name) => stores.includes(name)),
+    ).toEqual(stores);
   });
 
   it("ships only Linux x64's speech library and unpacks koffi's Linux addon", () => {

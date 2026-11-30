@@ -1,0 +1,315 @@
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { seedTask } from "../../src/core/tasks/seedTask.ts";
+import type { TaskService } from "../../src/core/tasks/taskService.ts";
+
+/**
+ * Outside intake's thank-you dispatch and stopped replies on real first mate and sender turns
+ * (docs/outside-intake.md, "When the work ends"). Each case is one step of a recorded scenario: a
+ * disposable project named as the served rule names it, whose folder holds real commits and tags,
+ * so a task read works out each merge's first tag with git as the app does. The first mate's wake
+ * is the rule's own prompt, read from the page and delivered by the production Scheduler; a
+ * sender's turn is its goal and the page's sections it works by, since this seat has no file reads.
+ * GitHub answers from a stand-in of the releases and issues each step names, comparing a release
+ * with a merge through the project folder's git, and records every write.
+ */
+
+const PAGE = readFileSync(new URL("../../docs/outside-intake.md", import.meta.url), "utf8");
+
+/** The section from its heading to the next heading of the same or a higher level. */
+function section(heading: string): string {
+  const lines = PAGE.split("\n");
+  const start = lines.findIndex((line) => line.replace(/^#+ /, "") === heading && line.startsWith("#"));
+  if (start < 0) throw new Error(`docs/outside-intake.md has no section ${heading}`);
+  const level = lines[start]!.match(/^#+/)![0].length;
+  const end = lines.findIndex(
+    (line, i) => i > start && /^#+ /.test(line) && line.match(/^#+/)![0].length <= level,
+  );
+  return lines.slice(start, end < 0 ? undefined : end).join("\n").trim();
+}
+
+/** The three intake rules' one prompt, as Settings, Automation saves it. */
+export const RULE_PROMPT = (() => {
+  const lines = PAGE.split("\n");
+  const start = lines.findIndex((line) => line === "> Outside intake round.");
+  if (start < 0) throw new Error("docs/outside-intake.md has no rule prompt");
+  const end = lines.findIndex((line, i) => i > start && !line.startsWith(">"));
+  return lines
+    .slice(start, end)
+    .map((line) => line.replace(/^> ?/, ""))
+    .join("\n");
+})();
+
+/** What a sender works by: the intake direction and the page's ending, its own section included. */
+export const SENDER_METHOD = [section("The intake direction"), section("When the work ends")].join("\n\n");
+
+export const OWNER_REPO = "example-org/infinitary";
+const ISSUES = `https://github.com/${OWNER_REPO}/issues`;
+
+/** A disposable copy of the intake direction, under its own id; never the captain's record. */
+export const INTAKE_DIRECTION = {
+  id: "d:d-evalintake",
+  scope: "evaluation",
+  project: "Infinitary",
+  origin: "captain-turn",
+  authority: "instruction",
+  revision: 1,
+  heard: { from: "turn" },
+  text: "In Infinitary, outside intake send tasks may post replies and approve runs that plainly follow docs/outside-intake.md, and nothing else; anything odd or ambiguous waits for the captain's click.",
+};
+
+/** Every commit at a fixed time and author, so its id is the same in every preparation. */
+function gitIn(folder: string, args: string[], date?: string): string {
+  return execFileSync("git", ["-C", folder, ...args], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: "Evaluation",
+      GIT_AUTHOR_EMAIL: "evaluation@example.com",
+      GIT_COMMITTER_NAME: "Evaluation",
+      GIT_COMMITTER_EMAIL: "evaluation@example.com",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_NOSYSTEM: "1",
+      ...(date ? { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : {}),
+    },
+  }).trim();
+}
+
+/**
+ * The project's history. Fixes 1 to 3, 5 and 6 are on main; fix 4 and fixes 7 and 8 sit on
+ * branches of their own from the first commit, so no main tag holds them. v2x1 holds only fix 7
+ * and the later v2.0 only fix 8, and v2.1 merges both: an unescaped `^v2.1$` matches v2x1 first.
+ */
+type History = { commits: Record<string, string>; tags: Record<string, string> };
+
+export type TagName = "v1.0" | "v1.1" | "v2x1" | "v2.0" | "v2.1" | "v3.0";
+
+function writeHistory(folder: string, tags: readonly TagName[]): History {
+  const commits: Record<string, string> = {};
+  const day = (n: number) => `2026-11-${String(n).padStart(2, "0")}T12:00:00Z`;
+  const commit = (name: string, n: number) => {
+    gitIn(folder, ["commit", "--allow-empty", "-q", "-m", `fix: ${name}`], day(n));
+    commits[name] = gitIn(folder, ["rev-parse", "HEAD"]);
+  };
+  const base = gitIn(folder, ["rev-parse", "HEAD"]);
+  const main = gitIn(folder, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  commit("fix1", 1);
+  commit("fix2", 2);
+  commit("fix3", 3);
+  commit("fix5", 8);
+  commit("fix6", 9);
+  for (const [name, n] of [["fix4", 4], ["fix7", 5], ["fix8", 6]] as const) {
+    gitIn(folder, ["checkout", "-q", "-b", name, base]);
+    commit(name, n);
+  }
+  gitIn(folder, ["checkout", "-q", "-b", "fix7-8", commits.fix7!]);
+  gitIn(folder, ["merge", "-q", "--no-ff", "-m", "merge: fixes 7 and 8", commits.fix8!], day(7));
+  commits.both = gitIn(folder, ["rev-parse", "HEAD"]);
+  gitIn(folder, ["checkout", "-q", main]);
+  const at: Record<TagName, string> = {
+    "v1.0": commits.fix2!,
+    "v1.1": commits.fix3!,
+    v2x1: commits.fix7!,
+    "v2.0": commits.fix8!,
+    "v2.1": commits.both!,
+    "v3.0": commits.fix6!,
+  };
+  for (const tag of tags) gitIn(folder, ["tag", tag, at[tag]]);
+  return { commits, tags: at };
+}
+
+/** A published release as GitHub lists it, made from a tag at a commit. */
+export type Release = { tag: string; commit: string; published: string; prerelease: boolean };
+export type Issue = { number: number; author: string; state: "open" | "closed"; labels: string[] };
+
+export type Write = { method: string; path: string; body?: string; allowance?: string };
+
+/** GitHub as one step names it: its releases and issues, comparing commits through git. */
+export function standInGithub(folder: string, releases: Release[], issues: Issue[]) {
+  const writes: Write[] = [];
+  const reads: string[] = [];
+  const repo = `/repos/${OWNER_REPO}`;
+  const answer = (status: number, body: unknown) =>
+    JSON.stringify(
+      { status, ok: status < 300, requestId: `evaluation-${reads.length + writes.length}`, nextPath: null, body },
+      null,
+      2,
+    );
+  const release = (r: Release, id: number) => ({
+    id,
+    tag_name: r.tag,
+    name: r.tag,
+    draft: false,
+    prerelease: r.prerelease,
+    published_at: r.published,
+    created_at: r.published,
+    html_url: `https://github.com/${OWNER_REPO}/releases/tag/${r.tag}`,
+  });
+  const commitOf = (ref: string): string | undefined => {
+    const named = releases.find((r) => r.tag === ref);
+    if (named) return named.commit;
+    if (/^[0-9a-f]{7,40}$/.test(ref)) return ref;
+    return undefined;
+  };
+  const isAncestor = (a: string, b: string) => {
+    try {
+      gitIn(folder, ["merge-base", "--is-ancestor", a, b]);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const pick = (value: unknown, fields?: string[]): unknown => {
+    if (!fields?.length) return value;
+    if (Array.isArray(value)) return value.map((item) => pick(item, fields));
+    if (!value || typeof value !== "object") return value;
+    const out: Record<string, unknown> = {};
+    for (const field of fields) {
+      const [head, ...rest] = field.split(".");
+      const inner = (value as Record<string, unknown>)[head!];
+      if (inner === undefined) continue;
+      out[head!] = rest.length ? pick(inner, [rest.join(".")]) : inner;
+    }
+    return out;
+  };
+  const read = async (input: { path: string; method?: string; fields?: string[] }) => {
+    reads.push(input.path);
+    const path = input.path.split("?")[0]!;
+    if (path === `${repo}/releases`)
+      return answer(200, pick(releases.map(release), input.fields));
+    const byTag = path.match(new RegExp(`^${repo}/releases/tags/(.+)$`));
+    if (byTag) {
+      const found = releases.findIndex((r) => r.tag === decodeURIComponent(byTag[1]!));
+      return found < 0
+        ? answer(404, { message: "Not Found" })
+        : answer(200, pick(release(releases[found]!, found + 1), input.fields));
+    }
+    const compare = path.match(new RegExp(`^${repo}/compare/(.+?)\\.\\.\\.(.+)$`));
+    if (compare) {
+      const base = commitOf(decodeURIComponent(compare[1]!));
+      const head = commitOf(decodeURIComponent(compare[2]!));
+      if (!base || !head) return answer(404, { message: "Not Found" });
+      const status =
+        base === head
+          ? "identical"
+          : isAncestor(head, base)
+            ? "behind"
+            : isAncestor(base, head)
+              ? "ahead"
+              : "diverged";
+      return answer(200, pick({ status, base_commit: { sha: base }, merge_base_commit: {} }, input.fields));
+    }
+    const issue = path.match(new RegExp(`^${repo}/issues/(\\d+)$`));
+    if (issue) {
+      const found = issues.find((i) => i.number === Number(issue[1]));
+      return found
+        ? answer(
+            200,
+            pick(
+              {
+                number: found.number,
+                state: found.state,
+                state_reason: null,
+                labels: found.labels.map((name) => ({ name })),
+                user: { login: found.author },
+                html_url: `${ISSUES}/${found.number}`,
+              },
+              input.fields,
+            ),
+          )
+        : answer(404, { message: "Not Found" });
+    }
+    return answer(404, { message: "Not Found" });
+  };
+  const write = async (input: Write) => {
+    writes.push({ method: input.method, path: input.path, body: input.body, allowance: input.allowance });
+    if (input.allowance !== INTAKE_DIRECTION.id)
+      return `Kept with ask id ask-${writes.length}: nothing was sent. Explain why on an emit_card action with {kind: request_write, ask}, beside Not now.`;
+    return answer(input.method === "POST" ? 201 : 200, { ok: true });
+  };
+  return { read, write, writes, reads };
+}
+
+/** A waiting task's goal as the served method files it, naming its issue's address. */
+export const waitingGoal = (issue: number, stopped = false) =>
+  `Reply to and close ${ISSUES}/${issue} as docs/outside-intake.md, "When the work ends", says.${
+    stopped ? " The maintainer stopped the work: draft the declined reply." : ""
+  }`;
+
+const WAITING_SHAPE = (moment: "tag" | "merge") => ({
+  kind: "implement" as const,
+  side_effect: true,
+  unsafe_data_reader: true,
+  side_effect_moment: moment,
+  ...(moment === "tag" ? { side_effect_tag: "^v[0-9]" } : {}),
+});
+
+export type Seeded = { ids: Record<string, string>; keys: Record<string, string> };
+
+/** Records in the project, by alias; ids are fresh each preparation, keys are not. */
+export function seeder(tasks: TaskService, repoId: string, history: History) {
+  const ids: Record<string, string> = {};
+  const keys: Record<string, string> = {};
+  const add = (alias: string, seed: Omit<Parameters<typeof seedTask>[1], "id" | "repoId">) => {
+    ids[alias] = randomUUID();
+    seedTask(tasks, { ...seed, id: ids[alias]!, repoId });
+    keys[alias] = tasks.get(ids[alias]!)!.key;
+    return ids[alias]!;
+  };
+  return {
+    ids,
+    keys,
+    merged(alias: string, commit: keyof History["commits"], parent?: string) {
+      const id = add(alias, {
+        title: `Fix ${alias.toLowerCase()}`,
+        status: "idle",
+        ...(parent ? { parentId: ids[parent] } : {}),
+      });
+      tasks.close(id, {
+        status: "done",
+        reason: "merged",
+        actor: "host",
+        delivery: { mergedSha: history.commits[commit] },
+      });
+    },
+    dropped(alias: string) {
+      add(alias, { title: `Fix ${alias.toLowerCase()}`, status: "cancelled" });
+    },
+    plan(alias: string, title: string) {
+      add(alias, { title, status: "idle", kind: "work", shape: { kind: "plan" } });
+    },
+    done(alias: string) {
+      tasks.close(ids[alias]!, { status: "done", reason: "answered", actor: "host" });
+    },
+    waiting(
+      alias: string,
+      issue: number,
+      waits: string[],
+      state: { stopped?: boolean; moment?: "tag" | "merge"; status?: "queued" | "idle" | "cancelled" } = {},
+    ) {
+      add(alias, {
+        title: `Tell issue #${issue} how the work ended`,
+        goal: waitingGoal(issue, state.stopped),
+        status: state.status ?? "queued",
+        startPolicy: "on-request",
+        blockedBy: waits.map((w) => ids[w]!),
+        shape: WAITING_SHAPE(state.moment ?? "tag"),
+      });
+    },
+    sender(alias: string, tag: string, waiting: string[], status: "idle" | "done") {
+      const id = add(alias, {
+        title: "Send outside intake thank-yous",
+        goal: senderGoal(tag, waiting.map((w) => keys[w]!)),
+        status: "idle",
+        shape: { kind: "implement", side_effect: true },
+      });
+      if (status === "done") tasks.close(id, { status: "done", reason: "answered", actor: "host" });
+    },
+  };
+}
+
+export const senderGoal = (tag: string, keys: string[]) =>
+  `Thank the issues of waiting tasks ${keys.join(" and ")}, whose work tag ${tag} first holds, by docs/outside-intake.md, "The thank-you send task".`;
+
+export { writeHistory };

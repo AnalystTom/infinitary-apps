@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import InfinitaryKit
+import PhoneTestIdentity
 
 /// INF-6342, the captain's choice setup-on-phone ("Bring the client file setup to the phone itself"): the phone's Google
 /// row reads the computer's client facts and says what the computer's row says, in the same order. Data: integrations
@@ -105,5 +106,17 @@ import Testing
         let state = try #require(PhoneGoogleClientState.of(client, health: health, computer: "Studio Mac"))
         #expect(state.words == "Turn on Drive")
         #expect(state.detail.hasPrefix("Gmail, Calendar, Docs and Sheets work. Drive is switched off in your Google Cloud project."))
+    }
+
+    /// INF-7536's plan, A4 on the phone, and its careful review: a phone that only reads cannot ask its computer to
+    /// check, so pressing Google Cloud arms no return check and the row shows no refusal or keeps-checking line.
+    @Test @MainActor func aPhoneThatOnlyReadsArmsNoReturnCheck() throws {
+        let mac = JoinedMac(addresses: ["192.168.1.24:47321"], pin: "b8f1c3e0a9d24f7e8c6b5a4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f",
+                            deviceID: "6F1D2C3B-4A59-4E8F-9B7A-1C2D3E4F5A6B", name: "Studio Mac")
+        let session = ReadOnlySession(mac: mac, phone: try ScratchPhone.identity())
+        #expect(!session.canChange)
+        let google = PhoneGoogle(session: session)
+        google.pressedGoogleCloud()
+        #expect(!google.returning)
     }
 }

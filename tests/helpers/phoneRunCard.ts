@@ -100,12 +100,20 @@ export function phoneRunCardControls(core: Core, until: Until, bodies: () => rea
         });
         return { task: task.id, issue };
       });
-      for (const row of started)
+      // Each crewmate asks its question and ends its turn, which brings its card to the stage. One starts once the
+      // last one's row is drawn, so the card draws the rows in the issues' order, which the phone test reads them in.
+      for (const row of started) {
         await core.services.supervisor.starts.startQueuedNow(row.task, { audience: "captain" });
-      // Each crewmate asks its question and ends its turn, which brings its card to the stage.
-      await until(() => started.every((row) => cardOf(row.task) && drawn(cardOf(row.task) ?? "")));
+        await until(() => drawn(cardOf(row.task) ?? ""));
+      }
       rows = started.map((row) => ({ ...row, card: cardOf(row.task) ?? "" }));
-      await until(() => rows.every((row) => drawn(row.card)));
+      const order = rows.map((row) =>
+        (runCard()?.body ?? "").indexOf(`data-inf-run-row="${row.card}"`),
+      );
+      if (order.some((at, index) => at < 0 || (index > 0 && at < (order[index - 1] ?? 0))))
+        throw new Error(
+          `The run card draws its rows out of the issues' order: ${JSON.stringify(order)}`,
+        );
       cards.flushBroadcast();
       return {
         title: runCard()?.title ?? "",

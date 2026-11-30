@@ -22,6 +22,7 @@ import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
+  reboot,
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
@@ -341,47 +342,151 @@ describe("a reword on a reader's full approval card", () => {
 
   // The approved plan: a card shows at most 8 rows, and a reply never goes
   // out before the captain picks its issue's Build row.
-  it("moves a Build row and its issue's waiting reply to a card of their own when the full card has no room", async () => {
-    const { h, sent, arrive, body, shown, cardOf } = await fullCard();
-    const offer154: BuildRowAsk = {
-      ...offer,
-      id: "offer-154",
-      issue: 154,
-      issueUrl: "https://github.com/octo/meter/issues/154",
-      title: "Reproduce the crash on issue 154",
-      at: 50,
-    };
-    const other = reply("reply-160", 160, "Thanks for issue 160.", 51);
-
-    expect(arrive(offer154)).toBe(true);
-    expect(arrive(other)).toBe(true);
-    await tick();
-
-    expect(shown()).toHaveLength(7);
-    expect(shown()).not.toContain("reply-154");
-    expect(cardOf("reply-154")).toBe("write-ask-offer-154");
-    expect(cardOf("offer-154")).toBe("write-ask-offer-154");
-    expect(cardOf("reply-160")).toBe("write-ask-offer-154");
-    expect(body()).toContain('data-inf-asks-more="3"');
-
-    const card = h.supervisor.cards.get(cardId);
-    h.supervisor.cardActions.act(
-      cardId,
+  const offerFor = (issue: number, at: number): BuildRowAsk => ({
+    ...offer,
+    id: `offer-${issue}`,
+    issue,
+    issueUrl: `https://github.com/octo/meter/issues/${issue}`,
+    title: `Reproduce the crash on issue ${issue}`,
+    at,
+  });
+  const clickOnce = (
+    h: Awaited<ReturnType<typeof fullCard>>["h"],
+    id: string,
+    answers: { name: string; values: string[]; changed: true }[],
+  ) => {
+    const card = h.supervisor.cards.get(id);
+    return h.supervisor.cardActions.act(
+      id,
       "once",
       "chrome",
-      { answers: [{ name: buildRowFieldOf("offer-152"), values: ["skip"], changed: true }] },
+      { answers },
       { id: "gesture-0003", lifecycleId: card?.lifecycleId, offerId: card?.offerId },
     );
+  };
+  const rowsOn = (h: Awaited<ReturnType<typeof fullCard>>["h"], id: string) =>
+    [
+      ...(h.supervisor.cards.get(id)?.body ?? "").matchAll(/data-inf-(?:ask|build)-row="([^"]+)"/g),
+    ].map((m) => m[1]);
+
+  it("keeps a reply in its row until the click, then moves it still ticked to its issue's Build row on a later card", async () => {
+    const { h, sent, arrive, body, shown, cardOf } = await fullCard();
+
+    expect(arrive(offerFor(154, 50))).toBe(true);
+    expect(arrive(reply("reply-160", 160, "Thanks for issue 160.", 51))).toBe(true);
+    await tick();
+
+    expect(shown()).toContain("reply-154");
+    expect(cardOf("offer-154")).toBe("write-ask-offer-154");
+    expect(body()).toContain("Goes out only after you pick for issue #154's Build row");
+    expect(body()).toContain('data-inf-asks-more="2"');
+    expect(body()).toContain("except a write to an issue you mark Don't file here");
+
+    clickOnce(h, cardId, [
+      { name: buildRowFieldOf("offer-152"), values: ["start"], changed: true },
+    ]);
+    expect(cardOf("reply-154")).toBe("write-ask-offer-154");
     await tick();
     await tick();
 
     expect(sentIds(sent)).not.toContain("reply-154");
-    const next = h.supervisor.cards.get("write-ask-offer-154")?.body ?? "";
-    expect([...next.matchAll(/data-inf-(?:ask|build)-row="([^"]+)"/g)].map((m) => m[1])).toEqual([
-      "reply-154",
-      "reply-160",
-      "offer-154",
-    ]);
+    expect(rowsOn(h, "write-ask-offer-154")).toEqual(["reply-154", "reply-160", "offer-154"]);
+    expect(h.supervisor.cards.get("write-ask-offer-154")?.body).toMatch(
+      new RegExp(`name="${allowFieldOf("reply-154")}" value="allow" checked`),
+    );
+  });
+
+  it("refuses an unticked reply whose Build row waits on a later card, rather than moving it", async () => {
+    const { h, taskId, sent, arrive, cardOf } = await fullCard();
+    arrive(offerFor(154, 50));
+    await tick();
+
+    clickOnce(h, cardId, [{ name: allowFieldOf("reply-154"), values: [], changed: true }]);
+    await tick();
+    await tick();
+
+    expect(sentIds(sent)).not.toContain("reply-154");
+    expect(cardOf("reply-154")).toBe(cardId);
+    expect(
+      h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "reply-154")?.outcome,
+    ).toEqual({ kind: "refused", why: NOT_ALLOWED_WHY });
+    expect(rowsOn(h, "write-ask-offer-154")).toEqual(["offer-154"]);
+  });
+
+  it("moves a reply behind a full Build card, and that card comes up before a card that began later", async () => {
+    const { h, sent, arrive, cardOf } = await fullCard();
+    arrive(offerFor(154, 50));
+    for (const issue of [161, 162, 163, 164, 165, 166, 167])
+      arrive(reply(`reply-${issue}`, issue, `Thanks for issue ${issue}.`, issue));
+    arrive(reply("reply-170", 170, "Thanks for issue 170.", 170));
+    await tick();
+    expect(rowsOn(h, "write-ask-offer-154")).toHaveLength(0);
+    expect(cardOf("reply-167")).toBe("write-ask-offer-154");
+    expect(cardOf("reply-170")).toBe("write-ask-reply-170");
+
+    clickOnce(h, cardId, []);
+    await tick();
+    await tick();
+
+    expect(sentIds(sent)).not.toContain("reply-154");
+    expect(cardOf("reply-154")).toBe("write-ask-offer-154~2");
+    expect(rowsOn(h, "write-ask-offer-154")).toHaveLength(8);
+
+    clickOnce(h, "write-ask-offer-154", []);
+    await tick();
+    await tick();
+
+    expect(rowsOn(h, "write-ask-offer-154~2")).toEqual(["reply-154"]);
+    expect(h.supervisor.cards.get("write-ask-reply-170")).toBeUndefined();
+  });
+
+  it("joins a reply kept before the app stopped to the reader's cards at start", async () => {
+    const { h, taskId, cardOf } = await fullCard();
+    // Kept, then the app stopped before the reply named its card.
+    h.tasks.delivery.keepWriteAsk(taskId, reply("reply-170", 170, "Thanks for issue 170.", 70));
+
+    const restarted = reboot({ paths: h.paths, db: h.db, workspace: h.workspace }, async () =>
+      fakeCrewmate(),
+    );
+    restarted.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+    await tick();
+
+    expect(cardOf("reply-170")).toBe("write-ask-reply-170");
+    expect(restarted.cards.get(cardId)?.body).toContain('data-inf-asks-more="1"');
+    await restarted.disposeAll();
+  });
+
+  it("refuses Only this time that names no offer it was read from, and keeps the card up", async () => {
+    const { h, sent } = await fullCard();
+
+    expect(() => h.supervisor.cardActions.act(cardId, "once")).toThrow(CardChoiceUnavailableError);
+    await tick();
+
+    expect(sent).not.toHaveBeenCalled();
+    expect(h.supervisor.cards.get(cardId)).toBeDefined();
+  });
+
+  it("answers Don't file and holds back its issue's later reply in one write, so a stop between them leaves neither", async () => {
+    const { h, taskId, sent, arrive } = await fullCard();
+    arrive(reply("later-152", 152, "We looked into the stuck sync.", 60));
+    await tick();
+    const held = vi.spyOn(h.supervisor.integrationAsks, "takeHeldBehind").mockImplementation(() => {
+      throw new Error("The app stopped.");
+    });
+
+    expect(() =>
+      clickOnce(h, cardId, [
+        { name: buildRowFieldOf("offer-152"), values: ["skip"], changed: true },
+      ]),
+    ).toThrow("The app stopped.");
+    held.mockRestore();
+    await tick();
+
+    expect(sent).not.toHaveBeenCalled();
+    expect(h.supervisor.cards.get(cardId)).toBeDefined();
+    expect(
+      h.tasks.get(taskId)?.delivery?.writeAsks?.filter((ask) => ask.sentAt !== undefined),
+    ).toEqual([]);
   });
 
   it("holds back a later reply on a card behind the row the captain marked Don't file", async () => {
@@ -391,6 +496,9 @@ describe("a reword on a reader's full approval card", () => {
     arrive(later);
     await tick();
     expect(cardOf("later-152")).toBe("write-ask-later-152");
+    expect(h.supervisor.cards.get(cardId)?.body).toContain(
+      "Don't file also holds back this issue's writes waiting on other cards.",
+    );
 
     const card = h.supervisor.cards.get(cardId);
     h.supervisor.cardActions.act(

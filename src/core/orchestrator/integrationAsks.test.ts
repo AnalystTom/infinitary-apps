@@ -33,6 +33,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
+import { CardChoiceUnavailableError } from "./cardActions";
 import { WRITE_ANSWERED_LEAD } from "./deliveryWakes";
 import type { WriteAskSent } from "./githubGateway";
 import { integrationApprovalCard } from "./integrationApprovalCard";
@@ -578,7 +579,16 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     expect(h.supervisor.cards.get(`integration-ask-${ninth}`)).toBeUndefined();
     expect(crewmate.promptCalls.slice(prompts).join("\n")).not.toContain("ask pr-1");
 
-    h.supervisor.cardActions.act("integration-ask-pr-1", "once", "chrome", { answers: [] });
+    h.supervisor.cardActions.act(
+      "integration-ask-pr-1",
+      "once",
+      "chrome",
+      { answers: [] },
+      {
+        id: "gesture-0001",
+        offerId: h.supervisor.cards.get("integration-ask-pr-1")?.offerId,
+      },
+    );
     await tick();
 
     expect(sent).toEqual([]);
@@ -633,8 +643,16 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     h.supervisor.cards.takeDown("integration-ask-pr-1", "answered");
     expect(h.cardStore.get(`integration-ask-${ninth}`)).toBeUndefined();
 
-    const restarted = reboot({ paths: h.paths, db: h.db, workspace: h.workspace }, async () =>
-      fakeCrewmate(),
+    const replayed: string[] = [];
+    const restarted = reboot(
+      { paths: h.paths, db: h.db, workspace: h.workspace },
+      async () => fakeCrewmate(),
+      {
+        sendTakenIntegrationAsk: async (_taskId, taken) => {
+          replayed.push("ask" in taken ? taken.ask.id : "refused");
+          return { ok: false, call: "", place: "", outcome: { kind: "refused", why: "unused" } };
+        },
+      },
     );
     restarted.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
     await tick();
@@ -644,6 +662,52 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     expect(card?.body).not.toContain("data-inf-asks-more");
     expect(restarted.cards.get("integration-ask-pr-1")).toBeUndefined();
     expect(sent).toEqual([]);
+    expect(replayed).toEqual([]);
+    await restarted.disposeAll();
+  });
+
+  it("refuses a click on a one-row card no ask names any more, rather than taking its button's ask", async () => {
+    const { h, sent, taskId, ninth } = await nineWaiting();
+    for (let n = 1; n <= WRITE_ASK_CAP; n++) h.tasks.delivery.takeWriteAsk(taskId, `pr-${n}`);
+    h.supervisor.cards.takeDown("integration-ask-pr-1", "answered");
+    h.supervisor.integrationAsks.showWaiting(taskId);
+    await tick();
+    expect(h.supervisor.cards.get(`integration-ask-${ninth}`)).toBeDefined();
+    // The ninth now names another card, as a stop before its old card was drawn again leaves it.
+    h.tasks.delivery.listWriteAsk(taskId, ninth, "integration-ask-elsewhere");
+
+    expect(() =>
+      h.supervisor.cardActions.act(`integration-ask-${ninth}`, "once", "chrome", undefined, {
+        id: "gesture-0001",
+        offerId: h.supervisor.cards.get(`integration-ask-${ninth}`)?.offerId,
+      }),
+    ).toThrow(CardChoiceUnavailableError);
+    await tick();
+
+    expect(sent).toEqual([]);
+    expect(
+      h.tasks.get(taskId)?.delivery?.writeAsks?.find((one) => one.id === ninth)?.sentAt,
+    ).toBeUndefined();
+  });
+
+  it("names a card at start for an ask the app kept before it stopped, and shows it there", async () => {
+    const { h, taskId, ninth } = await nineWaiting();
+    // Kept, then the app stopped before the ask named its card.
+    h.tasks.delivery.keepWriteAsk(taskId, ask(WRITE_ASK_CAP + 2));
+    h.supervisor.cards.takeDown("integration-ask-pr-1", "answered");
+    for (let n = 1; n <= WRITE_ASK_CAP; n++) h.tasks.delivery.takeWriteAsk(taskId, `pr-${n}`);
+
+    const restarted = reboot({ paths: h.paths, db: h.db, workspace: h.workspace }, async () =>
+      fakeCrewmate(),
+    );
+    restarted.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+    await tick();
+
+    const body = restarted.cards.get(`integration-ask-${ninth}`)?.body ?? "";
+    expect([...body.matchAll(/data-inf-ask-row="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      ninth,
+      `pr-${WRITE_ASK_CAP + 2}`,
+    ]);
     await restarted.disposeAll();
   });
 
@@ -664,7 +728,16 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     ]);
     expect(h.supervisor.cards.get("integration-ask-pr-1")).toBeUndefined();
 
-    h.supervisor.cardActions.act(`integration-ask-${ninth}`, "once", "chrome", { answers: [] });
+    h.supervisor.cardActions.act(
+      `integration-ask-${ninth}`,
+      "once",
+      "chrome",
+      { answers: [] },
+      {
+        id: "gesture-0001",
+        offerId: h.supervisor.cards.get(`integration-ask-${ninth}`)?.offerId,
+      },
+    );
     await tick();
     await tick();
     expect(sent).toEqual([ninth, `pr-${WRITE_ASK_CAP + 2}`]);
@@ -813,7 +886,10 @@ describe("a reader's web pages on its approval card", () => {
       INTEGRATION_APPROVAL_WORDS.once,
     ]);
 
-    h.supervisor.cardActions.act(cardId, "once");
+    h.supervisor.cardActions.act(cardId, "once", "chrome", undefined, {
+      id: "gesture-0001",
+      offerId: h.supervisor.cards.get(cardId)?.offerId,
+    });
     await tick();
     await tick();
     // Oldest first, each once: this stand-in answers only the page.
@@ -922,7 +998,16 @@ describe("a place's own question on its confirmation card", () => {
     expect(sent).toEqual([]);
 
     const tool = card?.actions.find((action) => action.label === "Always allow this tool");
-    h.supervisor.cardActions.act(cardId, tool?.id ?? "", "chrome", { answers: [] });
+    h.supervisor.cardActions.act(
+      cardId,
+      tool?.id ?? "",
+      "chrome",
+      { answers: [] },
+      {
+        id: "gesture-0001",
+        offerId: h.supervisor.cards.get(cardId)?.offerId,
+      },
+    );
     await tick();
     await tick();
     expect(sent).toEqual([{ askId: confirm.id, choice: "once", picked: "ALLOW_TOOL_ALWAYS" }]);

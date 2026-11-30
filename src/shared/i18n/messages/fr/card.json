@@ -36,6 +36,7 @@
   "cardAskNoticeNothingSeen": "L’app n’a vu aucune carte ni réponse de votre second pour ce message.",
   "cardAskNoticeQuoteLabel": "Votre message, {time}",
   "cardAskNoticeTitle": "Votre second a peut-être manqué votre message",
+  "cardAskWaitsForBuild": "Ne part qu’après votre choix sur la ligne Build du ticket #{number}, qui est sur une autre carte.",
   "cardAskedAutomation": "Lancé par une automatisation",
   "cardAskedChoseOn": "Vous avez choisi sur « {card} »",
   "cardAskedFrom": "De {key}",
@@ -52,6 +53,7 @@
   "cardAskedYouChose": "Vous avez choisi",
   "cardAskedYouSaid": "Vous avez dit",
   "cardAsksMoreHow": "Ils apparaissent sur une carte à eux dès que vous répondez à celle-ci. Aucun n’est écarté avant que vous l’ayez vu.",
+  "cardAsksMoreHowHeld": "Ils apparaissent sur une carte à eux dès que vous répondez à celle-ci, sauf une écriture vers un ticket que vous marquez ici Ne pas classer, qui n’est jamais envoyée.",
   "cardAsksMoreWaiting": {
     "plural": "count",
     "one": "{count} autre appel attend",
@@ -95,6 +97,7 @@
   "cardBrowserWord": "Navigateur",
   "cardBuildRowChoice": "Quand la démarrer",
   "cardBuildRowGoal": "Objectif",
+  "cardBuildRowHoldsLater": "Ne pas classer retient aussi les écritures vers ce ticket qui attendent sur d’autres cartes.",
   "cardBuildRowIssue": "Ticket #{number}",
   "cardBuildRowLater": "Garder pour plus tard",
   "cardBuildRowPlan": "Planifier d’abord",

@@ -307,7 +307,12 @@ describe("a crewmate's integration approval card (INF-2993)", () => {
     await endTurn(crewmate, taskId, "The proof pull request waits on the captain's click.");
     const prompts = crewmate.promptCalls.length;
 
-    expect(h.supervisor.cardActions.act("integration-ask-pulls", "task")).toEqual({});
+    expect(
+      h.supervisor.cardActions.act("integration-ask-pulls", "task", "chrome", undefined, {
+        id: "gesture-0001",
+        offerId: h.supervisor.cards.get("integration-ask-pulls")?.offerId,
+      }),
+    ).toEqual({});
     await tick();
     await tick();
 
@@ -418,7 +423,12 @@ describe("a crewmate's integration approval card (INF-2993)", () => {
     expect(h.supervisor.integrationAsks.askIntegration(taskId, later)).toBe(false);
     await endTurn(crewmate, taskId, "The proof pull request waits on the captain's click.");
 
-    expect(h.supervisor.cardActions.act("integration-ask-pr-b", "task")).toEqual({});
+    expect(
+      h.supervisor.cardActions.act("integration-ask-pr-b", "task", "chrome", undefined, {
+        id: "gesture-0001",
+        offerId: h.supervisor.cards.get("integration-ask-pr-b")?.offerId,
+      }),
+    ).toEqual({});
     await tick();
     await tick();
 

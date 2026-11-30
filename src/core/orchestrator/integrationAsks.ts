@@ -113,34 +113,21 @@ export class IntegrationAsks {
    * Put a new ask on one of the cards its waiting `chain` names, of which
    * only one is up and the rest wait their turn: on the newest card while it
    * has fewer than `WRITE_ASK_CAP` rows, else on a card of its own (`fresh`).
-   * A Build row brings every waiting write to its issue onto its own card,
-   * so no reply is sent before the captain picks for the row; a later reply
-   * lands on that card or one behind it. Every card is fixed when its ask
-   * arrives, so a click answers only the rows its card showed. Answers
-   * whether the ask joined cards already waiting.
+   * No row moves when an ask arrives, so a card the captain sees keeps its
+   * rows and their picks; a reply waiting before its issue's Build row is
+   * held at the click instead (`deferForBuilds`). Answers whether the ask
+   * joined cards already waiting.
    */
   private joinPage(taskId: string, ask: WriteAsk, chain: WriteAsk[], fresh: string): boolean {
-    const pages = pagesOf(chain);
-    const newest = [...pages].at(-1);
-    let card = newest && newest[1].length < WRITE_ASK_CAP ? newest[0] : fresh;
-    const replies =
-      ask.kind === "build" ? chain.filter((kept) => addressesRowIssue(ask, kept)) : [];
-    const moving = replies.filter((kept) => cardOf(kept) !== card);
-    if (moving.length > 0 && (pages.get(card)?.length ?? 0) + 1 + moving.length > WRITE_ASK_CAP)
-      card = fresh;
+    const newest = [...pagesOf(chain)].at(-1);
+    const card = newest && newest[1].length < WRITE_ASK_CAP ? newest[0] : fresh;
     const shown = shownPage(chain, this.up);
-    for (const reply of replies)
-      if (cardOf(reply) !== card) this.options.tasks.delivery.listWriteAsk(taskId, reply.id, card);
     this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
     if (shown !== undefined) {
       this.showAsks(taskId, shown, card === shown ? new Set([ask.id]) : undefined);
       return true;
     }
-    const listed = [
-      ...chain.map((kept) => (replies.includes(kept) ? { ...kept, card } : kept)),
-      { ...ask, card },
-    ];
-    this.showAsks(taskId, [...pagesOf(listed).keys()][0] ?? card);
+    this.showAsks(taskId, [...pagesOf([...chain, { ...ask, card }]).keys()][0] ?? card);
     return chain.length > 0;
   }
 
@@ -192,7 +179,26 @@ export class IntegrationAsks {
             : [],
     );
     const more = chain.filter((ask) => cardOf(ask) !== cardId && !this.up(cardOf(ask))).length;
-    const options = { id: cardId, ...(joined ? { joined } : {}), ...(more > 0 ? { more } : {}) };
+    const waits = new Map<string, number>();
+    const holds = new Map<string, number>();
+    if (reader)
+      for (const ask of listed) {
+        const build = buildRowFor(chain, ask, cardId);
+        if (build) waits.set(ask.id, build.issue);
+        if (ask.kind === "build") {
+          const later = chain.filter(
+            (kept) => cardOf(kept) !== cardId && addressesRowIssue(ask, kept),
+          ).length;
+          if (later > 0) holds.set(ask.id, later);
+        }
+      }
+    const options = {
+      id: cardId,
+      ...(joined ? { joined } : {}),
+      ...(more > 0 ? { more } : {}),
+      ...(waits.size > 0 ? { waits } : {}),
+      ...(holds.size > 0 ? { holds } : {}),
+    };
     // A reader's one card lists every kind of call it makes; any other
     // crewmate's card lists asks of one kind, each joining only its own.
     const integration = listed.filter((ask): ask is IntegrationAsk => ask.kind === "integration");
@@ -217,22 +223,38 @@ export class IntegrationAsks {
   showWaiting(taskId: string): void {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return;
-    const asks = task.delivery?.writeAsks;
-    const chains =
-      task.shape?.unsafe_data_reader === true
-        ? [readerChain(asks)]
-        : [
-            ...new Set(
-              inArrival(asks)
-                .filter((ask) => ask.kind === "integration" && !ask.confirm)
-                .map((ask) => (ask.kind === "integration" ? ask.connection : undefined)),
-            ),
-          ].map((connection) => connectionChain(asks, connection));
+    const reader = task.shape?.unsafe_data_reader === true;
+    // An ask kept before a stop let it name its card, whose card never went
+    // up: it joins its chain now, as it would have, and a place's question
+    // raises its own card. Joining can bring a chain's card up, so this runs first.
+    for (const ask of inArrival(task.delivery?.writeAsks)) {
+      if (ask.sentAt !== undefined || (ask.kind === "integration" && ask.by !== undefined))
+        continue;
+      if (this.up(cardOf(ask)) || this.host.cards.stored(cardOf(ask)) !== undefined) continue;
+      if (isConfirm(ask)) this.askIntegration(taskId, ask as IntegrationAsk);
+      else if (ask.card !== undefined) continue;
+      else if (reader) this.askReader(taskId, ask);
+      else if (ask.kind === "integration") this.askIntegration(taskId, ask);
+    }
+    const asks = this.options.tasks.get(taskId)?.delivery?.writeAsks;
+    const chains = reader
+      ? [readerChain(asks)]
+      : [
+          ...new Set(
+            inArrival(asks)
+              .filter((ask) => ask.kind === "integration" && !ask.confirm)
+              .map((ask) => (ask.kind === "integration" ? ask.connection : undefined)),
+          ),
+        ].map((connection) => connectionChain(asks, connection));
     for (const chain of chains.map((one) => this.live(one))) {
       if (shownPage(chain, this.up) !== undefined) continue;
       const next = [...pagesOf(chain).keys()][0];
       if (next !== undefined) this.showAsks(taskId, next);
     }
+  }
+
+  private isReader(taskId: string): boolean {
+    return this.options.tasks.get(taskId)?.shape?.unsafe_data_reader === true;
   }
 
   /**
@@ -244,9 +266,34 @@ export class IntegrationAsks {
     const listed = waitingOn(this.options.tasks.get(taskId)?.delivery?.writeAsks, cardId).map(
       askKey,
     );
-    const keys = listed.length > 0 ? listed : [askId];
     const drawn = offeredAsks(body) ?? [askId];
-    return keys.length === drawn.length && keys.every((key) => drawn.includes(key));
+    return listed.length === drawn.length && listed.every((key) => drawn.includes(key));
+  }
+
+  /**
+   * At a click, the ticked writes of `cardId` whose issue's Build row waits
+   * on another card: each is held, not taken, and joins that row's card, or
+   * a card right behind it while that one is full, so it goes out only once
+   * the captain picks for the row, still ticked as the captain left it.
+   * Answers the ids held. Runs in the click's own write.
+   */
+  deferForBuilds(taskId: string, cardId: string, ticked: readonly WriteAsk[]): Set<string> {
+    const asks = this.options.tasks.get(taskId)?.delivery?.writeAsks;
+    if (!this.isReader(taskId)) return new Set();
+    const chain = this.live(readerChain(asks));
+    const sizes = new Map([...pagesOf(chain)].map(([card, rows]) => [card, rows.length]));
+    const held = new Set<string>();
+    for (const ask of ticked) {
+      const build = buildRowFor(chain, ask, cardId);
+      if (!build) continue;
+      const home = cardOf(build);
+      let card = home;
+      for (let n = 2; (sizes.get(card) ?? 0) >= WRITE_ASK_CAP; n++) card = `${home}~${n}`;
+      sizes.set(card, (sizes.get(card) ?? 0) + 1);
+      this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
+      held.add(ask.id);
+    }
+    return held;
   }
 
   /**
@@ -469,11 +516,45 @@ function connectionChain(
   );
 }
 
-/** The cards a chain of waiting asks names, in the order their first ask arrived, with their asks. */
+/**
+ * The cards a chain of waiting asks names, with their asks, in the order the
+ * cards began: a card named for an ask (`write-ask-<id>`) began when that ask
+ * arrived, and a card behind it (`~2`, `~3`, `deferForBuilds`) comes right
+ * after it. Held writes join a card that began after them, so the order
+ * never follows a card's oldest row.
+ */
 function pagesOf(chain: readonly WriteAsk[]): Map<string, WriteAsk[]> {
   const pages = new Map<string, WriteAsk[]>();
   for (const ask of chain) pages.set(cardOf(ask), [...(pages.get(cardOf(ask)) ?? []), ask]);
-  return pages;
+  const began = (card: string, rows: readonly WriteAsk[]): [number, number] => {
+    const [base = card, behind] = card.split("~");
+    const founder = base.replace(/^(?:write|integration)-ask-/, "");
+    const at = chain.findIndex((ask) => ask.id === founder);
+    return [at >= 0 ? at : chain.indexOf(rows[0] as WriteAsk), Number(behind ?? 1)];
+  };
+  return new Map(
+    [...pages].sort(([a, rowsA], [b, rowsB]) => {
+      const [atA, nA] = began(a, rowsA);
+      const [atB, nB] = began(b, rowsB);
+      return atA - atB || nA - nB;
+    }),
+  );
+}
+
+/** The waiting Build row of `ask`'s issue on another card than `cardId`, for a write. */
+function buildRowFor(
+  chain: readonly WriteAsk[],
+  ask: WriteAsk,
+  cardId: string,
+): BuildRowAsk | undefined {
+  return chain.find(
+    (kept): kept is BuildRowAsk =>
+      kept.kind === "build" && cardOf(kept) !== cardId && addressesRowIssue(kept, ask),
+  );
+}
+
+function isConfirm(ask: WriteAsk): boolean {
+  return ask.kind === "integration" && ask.confirm !== undefined;
 }
 
 /** The card of a chain that is up, if any: the one its newer cards wait behind. */

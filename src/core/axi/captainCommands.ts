@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
@@ -596,7 +597,15 @@ async function cardChange(
       connection,
       "card",
       "inf:cards:act",
-      [id, action, "chrome", ...(answers.length > 0 ? [{ answers }] : [])],
+      // The offer this command read binds the choice to the words it listed
+      // (docs/integrations.md, "The rules"): a card redrawn since is refused.
+      [
+        id,
+        action,
+        "chrome",
+        answers.length > 0 ? { answers } : null,
+        { id: `cli-${randomUUID()}`, ...(open.offerId ? { offerId: open.offerId } : {}) },
+      ],
     );
     if (result.refusal) throw new AxiError(result.refusal, "REFUSED", [`${C} card show ${id}`]);
     return printed(

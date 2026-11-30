@@ -62,7 +62,15 @@ export function askKey(ask: WriteAsk): string {
 export function readerApprovalCard(
   listed: readonly WriteAsk[],
   task: { id: string; title: string },
-  options: { id?: string; joined?: ReadonlySet<string>; more?: number } = {},
+  options: {
+    id?: string;
+    joined?: ReadonlySet<string>;
+    more?: number;
+    /** A write's id to the issue whose Build row waits on another card; it goes out only after that row's pick. */
+    waits?: ReadonlyMap<string, number>;
+    /** A Build row's id to how many writes to its issue wait on other cards, held back with it on Don't file. */
+    holds?: ReadonlyMap<string, number>;
+  } = {},
 ): Card {
   const first = listed[0];
   if (!first) throw new Error("An approval card lists at least one ask.");
@@ -95,11 +103,19 @@ export function readerApprovalCard(
       ask.kind === "integration" && ask.reason
         ? `<p class="inf-ask-why">${m.cardReaderCallWhy()} ${text(ask.reason)}</p>`
         : "",
+      options.waits?.has(ask.id)
+        ? `<p class="inf-ask-why" data-inf-waits-for-build>${text(m.cardAskWaitsForBuild({ number: String(options.waits.get(ask.id)) }))}</p>`
+        : "",
       "</li>",
     ].join(""),
   );
   const buildRows = builds.map((ask, index) =>
-    buildRowLines(ask, writes.length + index + 1, options.joined?.has(ask.id) === true),
+    buildRowLines(
+      ask,
+      writes.length + index + 1,
+      options.joined?.has(ask.id) === true,
+      options.holds?.has(ask.id) === true,
+    ),
   );
   // Only this time's line speaks of ticked rows; a card of Build rows alone
   // has none, and its own lines already say what each row's choice files.
@@ -160,7 +176,7 @@ export function readerApprovalCard(
             `<ol class="inf-asks inf-builds" start="${writes.length + 1}">${buildRows.join("")}</ol>`,
           ]
         : []),
-      moreWaitingFold(options.more),
+      moreWaitingFold(options.more, builds.length > 0),
       '<dl class="inf-asks-buttons">',
       ...legend.map(
         ({ choice, words }) => `<dt>${INTEGRATION_APPROVAL_WORDS[choice]}</dt><dd>${words}</dd>`,
@@ -202,7 +218,7 @@ const BUILD_ROW_CHOICE_WORDS: Record<BuildRowChoice, () => string> = {
 };
 
 /** One Build row: what its task would be told, and its one choice, Start now picked. */
-function buildRowLines(ask: BuildRowAsk, n: number, joined: boolean): string {
+function buildRowLines(ask: BuildRowAsk, n: number, joined: boolean, holds: boolean): string {
   const text = escapeCardText;
   const field = text(buildRowFieldOf(ask.id));
   return [
@@ -226,6 +242,9 @@ function buildRowLines(ask: BuildRowAsk, n: number, joined: boolean): string {
         `<label><input type="radio" name="${field}" value="${choice}"${choice === "start" ? " checked" : ""}> ${text(BUILD_ROW_CHOICE_WORDS[choice]())}</label>`,
     ),
     "</fieldset>",
+    holds
+      ? `<p class="inf-ask-why" data-inf-build-holds>${text(m.cardBuildRowHoldsLater())}</p>`
+      : "",
     "</li>",
   ].join("");
 }

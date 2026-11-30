@@ -1,5 +1,10 @@
 import { type IntegrationApprovalChoice, NOT_ALLOWED_WHY } from "@shared/integrations";
-import { allowanceCovers, buildRowChoiceOf, type IntegrationAllowance } from "@shared/writeAsk";
+import {
+  allowanceCovers,
+  type BuildRowAsk,
+  buildRowChoiceOf,
+  type IntegrationAllowance,
+} from "@shared/writeAsk";
 import type { IntegrationAskTaken } from "../integrations";
 import { TaskService } from "../tasks/taskService";
 import { addressesRowIssue, heldBehindDontFileWhy, heldForDontFileWhy } from "./buildRows";
@@ -37,37 +42,36 @@ export class CardWriteAsks {
   }
 
   /**
-   * The captain's click on a crewmate's integration approval card answers
-   * every ask it listed (INF-2993 piece 2), oldest first: one the captain
-   * unticked is refused in the app's words, the others run once each with the choice.
-   * An Allow for the rest of this task also runs the task's other waiting
-   * asks inside it. Every ask is taken before the first runs, so none can
-   * drop or run twice, and the crewmate hears every outcome in one steer.
-   * A reader's Build row is never sent: the click files it as the captain
-   * picked on its row (`BuildRows.answer`). A write to an issue whose row
-   * the captain marked Don't file on this click is held back, never sent,
-   * on this card or one waiting behind it.
-   * `pick` is the place's own choice the clicked button carries, for the
-   * question `askId` names (Google's confirmation). `CardActions` has
-   * already refused a click on a card whose rows differ from the asks now
-   * naming it (`IntegrationAsks.drewAsks`). Once the card's asks are taken,
-   * before any runs, the next card of its task comes up
-   * (`IntegrationAsks.showWaiting`).
+   * What the captain's click on a crewmate's integration approval card takes,
+   * in the same write that resolves the card (`CardActions.act`), so a stop
+   * after the click never leaves its rows sendable again: every ask the card
+   * listed, oldest first, one the captain unticked refused in the app's
+   * words. A ticked write whose issue's Build row waits on another card is
+   * held, not taken, and joins that row's card (`IntegrationAsks.deferForBuilds`).
+   * A write to an issue whose Build row the captain marked Don't file is held
+   * back, never sent, on this card or one waiting behind it.
+   * `CardActions` has already refused a click on a card whose rows differ
+   * from the asks now naming it (`IntegrationAsks.drewAsks`).
    */
-  async answerIntegrationCard(
+  takeIntegrationCard(
     cardId: string,
     taskId: string,
-    askId: string,
     choice: IntegrationApprovalChoice,
     notAllowed: readonly string[],
     answers?: readonly { name: string; values: readonly string[] }[],
-    pick?: string,
-  ): Promise<void> {
+  ): TakenCard | undefined {
     const delivery = this.core.options.tasks.delivery;
-    const send = this.core.options.sendTakenIntegrationAsk;
-    if (!send) return;
+    if (!this.core.options.sendTakenIntegrationAsk) return undefined;
     const listed = listedOn(this.core.options.tasks.get(taskId)?.delivery?.writeAsks, cardId);
-    const ids = listed.length > 0 ? listed.map((ask) => ask.id) : [askId];
+    const held =
+      choice === "deny"
+        ? new Set<string>()
+        : this.core.integrationAsks.deferForBuilds(
+            taskId,
+            cardId,
+            listed.filter((ask) => !notAllowed.includes(ask.id)),
+          );
+    const ids = listed.map((ask) => ask.id).filter((id) => !held.has(id));
     const outcomes: { id: string; sent: WriteAskSent }[] = [];
     const taken: { id: string; taken: IntegrationAskTaken }[] = [];
     for (const id of ids) {
@@ -92,17 +96,43 @@ export class CardWriteAsks {
         ? [took.ask]
         : [],
     );
-    for (const held of this.core.integrationAsks.takeHeldBehind(taskId, cardId, skipped)) {
-      if (!("ask" in held.taken)) continue;
-      const ask = held.taken.ask;
+    for (const behind of this.core.integrationAsks.takeHeldBehind(taskId, cardId, skipped)) {
+      if (!("ask" in behind.taken)) continue;
+      const ask = behind.taken.ask;
       const row = skipped.find((one) => addressesRowIssue(one, ask));
       const outcome = { kind: "refused" as const, why: heldBehindDontFileWhy(row?.issue ?? 0) };
-      delivery.recordWriteAskOutcome(taskId, held.id, outcome);
+      delivery.recordWriteAskOutcome(taskId, behind.id, outcome);
       outcomes.push({
-        id: held.id,
+        id: behind.id,
         sent: { ok: false, ask, call: askCall(ask), place: ask.place, outcome },
       });
     }
+    return { ids, outcomes, taken, skipped };
+  }
+
+  /**
+   * Run what a click took (`takeIntegrationCard`) once the card resolved
+   * (INF-2993 piece 2): the next card of its task comes up first, then the
+   * taken asks run once each with the choice, and the crewmate hears every
+   * outcome in one steer. An Allow for the rest of this task also runs the
+   * task's other waiting asks inside it. A reader's Build row is never sent:
+   * the click files it as the captain picked on its row (`BuildRows.answer`).
+   * `pick` is the place's own choice the clicked button carries, for the
+   * question `askId` names (Google's confirmation).
+   */
+  async answerIntegrationCard(
+    cardId: string,
+    taskId: string,
+    askId: string,
+    choice: IntegrationApprovalChoice,
+    takenCard: TakenCard,
+    answers?: readonly { name: string; values: readonly string[] }[],
+    pick?: string,
+  ): Promise<void> {
+    const delivery = this.core.options.tasks.delivery;
+    const send = this.core.options.sendTakenIntegrationAsk;
+    if (!send) return;
+    const { ids, outcomes, taken, skipped } = takenCard;
     this.core.integrationAsks.showWaiting(taskId);
     const allowances: IntegrationAllowance[] = [];
     const run = async (id: string, took: IntegrationAskTaken, as: IntegrationApprovalChoice) => {
@@ -224,3 +254,11 @@ export class CardWriteAsks {
       });
   }
 }
+
+/** What a click on an integration approval card took, before any of it runs. */
+export type TakenCard = {
+  ids: string[];
+  outcomes: { id: string; sent: WriteAskSent }[];
+  taken: { id: string; taken: IntegrationAskTaken }[];
+  skipped: BuildRowAsk[];
+};

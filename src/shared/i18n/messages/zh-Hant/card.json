@@ -30,6 +30,7 @@
   "cardAskNoticeNothingSeen": "程式沒有看到你的大副為它發出的卡片或回覆。",
   "cardAskNoticeQuoteLabel": "你的訊息，{time}",
   "cardAskNoticeTitle": "你的大副可能漏看了你的訊息",
+  "cardAskWaitsForBuild": "只有在你為議題 #{number} 的 Build 列做出選擇後才會送出，該列在另一張卡片上。",
   "cardAskedAutomation": "由自動化執行",
   "cardAskedChoseOn": "你在「{card}」上選擇",
   "cardAskedFrom": "來自 {key}",
@@ -44,6 +45,7 @@
   "cardAskedYouChose": "你選了",
   "cardAskedYouSaid": "你說了",
   "cardAsksMoreHow": "你回答這張卡片後，它們會出現在一張單獨的卡片上。在你看到之前，不會捨棄任何一個。",
+  "cardAsksMoreHowHeld": "你回答這張卡片後，它們會出現在一張單獨的卡片上；寫給你在這裡標記為不排入的議題的寫入除外，它永遠不會送出。",
   "cardAsksMoreWaiting": {
     "plural": "count",
     "other": "還有 {count} 個呼叫在等待"
@@ -85,6 +87,7 @@
   "cardBrowserWord": "瀏覽器",
   "cardBuildRowChoice": "何時開始",
   "cardBuildRowGoal": "目標",
+  "cardBuildRowHoldsLater": "不排入也會扣下這個議題在其他卡片上等待的寫入。",
   "cardBuildRowIssue": "議題 #{number}",
   "cardBuildRowLater": "留待以後",
   "cardBuildRowPlan": "先規劃",

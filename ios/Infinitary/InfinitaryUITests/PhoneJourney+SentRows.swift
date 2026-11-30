@@ -1,5 +1,8 @@
 import XCTest
 
+/// Each sent picture's own pixel size, by name, as the test home seeded it; one test reads it at a time.
+nonisolated(unsafe) private var sentSizes: [String: CGSize] = [:]
+
 /// The sent-rows part (scripts/phone-test-plan.ts): its test and the steps only it takes.
 extension PhoneJourney {
     /// INF-7521's approved plan, parts 2 and 3 (docs/composer.md, "Pictures you sent" and "Files you sent"), whose
@@ -19,6 +22,8 @@ extension PhoneJourney {
         let seeded = try await home("sent-rows", budget: 180)
         let names = try XCTUnwrap(seeded["names"] as? [String])
         let (north, south) = (names[0], names[1])
+        let sizes = try XCTUnwrap(seeded["sizes"] as? [[Double]])
+        sentSizes = [north: CGSize(width: sizes[0][0], height: sizes[0][1]), south: CGSize(width: sizes[1][0], height: sizes[1][1])]
         let alone = try XCTUnwrap(seeded["alone"] as? String)
         let logLine = try XCTUnwrap(seeded["logLine"] as? String)
         try await sentConversation(seeded, north: north, south: south, alone: alone, logLine: logLine)
@@ -108,8 +113,7 @@ extension PhoneJourney {
         tapOnPhone(sentTile(north))
         sentViewerShows(north)
         _ = try await home("sent-reads", body: sentRead("card-message", 1, atLeast: before + 1))
-        XCTAssertTrue(app.webViews["card-picture"].images[north].waitForPresence(timeout: 10),
-                      "A picture whose full read failed stays drawn from its small copy\n\(app.debugDescription)")
+        XCTAssertFalse(sentFull(north), "A picture whose full read failed stays drawn from its small copy\n\(app.debugDescription)")
         picture("5-full-read-failed-keeps-the-small-copy")
         tapOnPhone(app.buttons["Next picture"])
         let goneLabel = "\(south). Its saved copy is gone"
@@ -146,8 +150,9 @@ extension PhoneJourney {
     }
 
     /// The task's Crewmate tab: the steer shows its words, pictures and paste row. With the first picture's read
-    /// failing, the second opens alone and is zoomed; once the computer is back the first joins before it, and the
-    /// second stays drawn and zoomed throughout, the count coming in only as 2 of 2. Previous then opens the first.
+    /// failing, the second opens alone, drawn in full, and is zoomed. The first's read, tried again once the computer
+    /// is back, is held while the viewer is being read, then joins before the second, which stays drawn in full and
+    /// zoomed throughout, the count coming in only as 2 of 2. Previous then opens the first.
     private func sentCrewmateTab(_ seeded: [String: Any], north: String, south: String, logLine: String) async throws {
         let task = try XCTUnwrap(seeded["task"] as? [String: Any])
         let steer = try XCTUnwrap((seeded["steer"] as? [String: Any])?["words"] as? String)
@@ -168,12 +173,12 @@ extension PhoneJourney {
         sentPasteRow(logLine)
         picture("9-crewmate-tab-rows")
 
-        let thumbnailReads = try await home("sent-reads", body: sentRead("steer", 2))["reads"] as? Int ?? 0
         tapOnPhone(sentTile(south))
         sentViewerShows(south)
         XCTAssertFalse(sentPosition("1 of 1").exists || sentPosition("1 of 2").exists, "One picture read, the viewer counts no pages")
-        // The full picture is read before it is zoomed, so the zoom is the full picture's.
-        _ = try await home("sent-reads", body: sentRead("steer", 2, atLeast: thumbnailReads + 1))
+        // The zoom is the full picture's: the viewer draws it across its whole width, wider than the small copy.
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in self.sentFull(south) }, object: nil, timeout: 30), .completed,
+                       "The viewer draws the second picture in full\n\(app.debugDescription)")
         let viewer = app.webViews["card-picture"]
         let across = viewer.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "Horizontal scroll bar")).firstMatch
         XCTAssertTrue(across.waitForPresence(timeout: 10), app.debugDescription)
@@ -183,11 +188,14 @@ extension PhoneJourney {
                        "A double-tap zooms the second picture: \(across.label)")
         let zoomed = across.label
 
-        // The first picture's read succeeds once the computer is back; it joins before the one shown.
-        _ = try await sentGate("steer", 1, "release")
+        // The first picture's read is tried again once the computer is back, and held there until the viewer is
+        // being read; only then does it answer, and it joins before the one shown.
+        let failed = try await sentGate("steer", 1, "hold")
         _ = try await home("offline")
-        sentSample(south, zoomed: zoomed, before: true)
         _ = try await home("online")
+        _ = try await home("sent-reads", body: sentRead("steer", 1, atLeast: failed + 1))
+        for _ in 0..<3 { sentSample(south, zoomed: zoomed, before: true) }
+        _ = try await sentGate("steer", 1, "release")
         let samples = sentSampleUntilJoined(south, zoomed: zoomed)
         print("The open second picture was read \(samples) times across the first picture's arrival")
         picture("10-first-picture-joins-before-the-zoomed-second")
@@ -220,10 +228,10 @@ extension PhoneJourney {
     /// One reading of the open viewer while a picture joins before the one shown: that picture's caption and image, its
     /// zoom unchanged, and no count before the other picture is read, 2 of 2 at most once it is.
     private func sentSample(_ name: String, zoomed: String, before: Bool) {
-        let viewer = app.webViews["card-picture"]
-        let across = viewer.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "Horizontal scroll bar")).firstMatch
+        let across = app.webViews["card-picture"].otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "Horizontal scroll bar")).firstMatch
         XCTAssertTrue(app.staticTexts[name].exists, "The shown picture's caption stays \(name)\n\(app.debugDescription)")
-        XCTAssertTrue(viewer.images[name].exists, "The shown picture stays \(name)\n\(app.debugDescription)")
+        XCTAssertTrue(sentDrawn(name), "The shown picture stays \(name)\n\(app.debugDescription)")
+        XCTAssertTrue(sentFull(name), "The shown picture stays drawn in full, never loaded again from its small copy")
         XCTAssertEqual(across.exists ? across.label : "no scroll bar", zoomed, "The shown picture keeps its zoom")
         let counts = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ of [0-9]+")).allElementsBoundByIndex.map(\.label)
         XCTAssertEqual(counts, before ? [] : counts.isEmpty ? [] : ["2 of 2"], "The viewer counts the shown picture's place only as 2 of 2")
@@ -249,7 +257,28 @@ extension PhoneJourney {
     private func sentViewerShows(_ name: String) {
         XCTAssertTrue(app.navigationBars["Pictures you sent"].waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.staticTexts[name].waitForPresence(timeout: 10), "The viewer's caption names \(name)\n\(app.debugDescription)")
-        XCTAssertTrue(app.webViews["card-picture"].images[name].waitForPresence(timeout: 10), "The viewer draws \(name)\n\(app.debugDescription)")
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in self.sentDrawn(name) }, object: nil, timeout: 10), .completed,
+                       "The viewer draws \(name)\n\(app.debugDescription)")
+    }
+
+    /// The viewer's picture: its page names every picture alike, so which one it draws shows in its drawn shape.
+    private var sentImage: XCUIElement { app.webViews["card-picture"].images["Card picture"] }
+
+    /// Whether the viewer draws this picture: its drawn width to height matches the picture's own, within rounding.
+    private func sentDrawn(_ name: String) -> Bool {
+        guard let size = sentSizes[name], sentImage.exists else { return false }
+        let frame = sentImage.frame
+        guard frame.width > 0, frame.height > 0 else { return false }
+        return abs(frame.width / frame.height - size.width / size.height) < 0.03 * size.width / size.height
+    }
+
+    /// Whether the viewer draws this picture in full: the page never draws a picture wider than its own pixels, so
+    /// the full picture fills the viewer's width, or its own, where its small copy, a 60-point-high tile's pixels, is
+    /// narrower.
+    private func sentFull(_ name: String) -> Bool {
+        guard let size = sentSizes[name], sentDrawn(name) else { return false }
+        let room = app.webViews["card-picture"].frame.width
+        return sentImage.frame.width >= min(room, size.width) - 1
     }
 
     private func sentViewerDone() {

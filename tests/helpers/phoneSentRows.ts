@@ -27,6 +27,12 @@ const PICTURES = {
   alone: png("release-notes/pictures/activity-settles-setting-runs-light.png"),
 };
 
+/** A PNG's own width and height, read from its header, which the phone tells each drawn picture apart by. */
+const sizeOf = (data: string) => {
+  const bytes = Buffer.from(data, "base64");
+  return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+};
+
 /** A build log as a person pastes one: 160 lines, about 11 KB, the e2e journey's own. */
 export const SENT_ROWS_LOG = Array.from(
   { length: 160 },
@@ -202,6 +208,7 @@ export function phoneSentRowControls(core: Core) {
       });
       return {
         names: two.map((picture) => picture.name),
+        sizes: two.map((picture) => sizeOf(picture.data)),
         alone: "buoy-survey.png",
         thread: { ...thread, id: threadId },
         past: { ...past, id: pastId },

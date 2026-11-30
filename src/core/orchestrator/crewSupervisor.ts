@@ -815,6 +815,7 @@ export class CrewSupervisor {
   bindRuleNotes(rules: RuleNotesRules): void {
     this.ruleNotes = new RuleNotes(this.options.tasks, rules, (taskId, path, name, sha256) =>
       this.sessions.deliverHandover(taskId, path, name, sha256),
+      this.options.broadcastEvent,
     );
   }
 

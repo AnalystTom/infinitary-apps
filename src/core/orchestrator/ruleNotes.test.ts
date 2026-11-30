@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { RULE_NOTES_MAX_CHARS } from "@shared/automation";
+import type { FmEvent } from "@shared/events";
 import { fencedSpans } from "@shared/outsideData";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -30,19 +31,25 @@ const LEARNED = [
 function setup(clock: { now?: () => number; notify?: (wake: TypedWake) => void } = {}) {
   const db = openInMemoryDatabase();
   const store = new ScheduleStore(db);
+  const events: FmEvent[] = [];
   const scheduler = new Scheduler({
     store,
     notify: (wake) => clock.notify?.(wake),
-    broadcastEvent: () => {},
+    broadcastEvent: (event) => events.push(event),
     ...(clock.now ? { now: clock.now } : {}),
   });
   const tasks = new TaskService({ db, strict: true });
   const home = scratchDir("rule-notes-");
   const handover = (taskId: string) => join(home, taskId, "handover");
-  const notes = new RuleNotes(tasks, scheduler, async (taskId, path, name, sha256) => {
-    const file = handoverFileName(name, sha256);
-    return { file, path: await deliverHandoverFile(path, handover(taskId), file) };
-  });
+  const notes = new RuleNotes(
+    tasks,
+    scheduler,
+    async (taskId, path, name, sha256) => {
+      const file = handoverFileName(name, sha256);
+      return { file, path: await deliverHandoverFile(path, handover(taskId), file) };
+    },
+    (event) => events.push(event),
+  );
   const rule = scheduler.create(
     { kind: "daily", hour: 9, minute: 0, timeZone: "America/New_York" },
     "Audit last night's crewmate sessions and file what went wrong.",
@@ -66,7 +73,7 @@ function setup(clock: { now?: () => number; notify?: (wake: TypedWake) => void }
     const path = /(\/\S+automation-notes\.md)/.exec(section)?.[1];
     return { section, path };
   };
-  return { store, scheduler, tasks, notes, rule, run, report, handed, home };
+  return { store, scheduler, tasks, notes, rule, run, report, handed, home, events };
 }
 
 describe("a rule's notes", () => {
@@ -398,11 +405,25 @@ describe("keeping a Build row's pick as its rule's standing answer", () => {
     seedTask(f.tasks, { id: "asked", title: "Fix the meter", status: "running" });
     expect(f.notes.standingRule(run)).toBe("Nightly session audit");
     expect(f.notes.standingRule("asked")).toBeUndefined();
+    f.events.length = 0;
     expect(f.notes.keepStandingStart(run, "plan", "later")).toBe("Nightly session audit");
     expect(f.scheduler.rule(f.rule.id).standingStarts).toEqual({
       reproduce: "start",
       plan: "later",
     });
+    // The tick names the captain and the answer kept, as a Settings save does
+    // (docs/automation.md, "Who changed it").
+    const line =
+      "Automation now files for later every idea's plan step, with no card - Nightly session audit";
+    expect(f.events).toEqual([{ type: "personalized", text: line, actor: "captain" }]);
+    const [operation] = f.tasks.list().filter((task) => task.kind === "operation");
+    expect(operation?.outcome).toBe(line);
+    expect(new Set(f.tasks.timeline(operation?.id ?? "").map((entry) => entry.actor))).toEqual(
+      new Set(["captain"]),
+    );
+    f.events.length = 0;
+    expect(f.notes.keepStandingStart(run, "plan", "later")).toBe("Nightly session audit");
+    expect(f.events).toEqual([]);
     expect(f.notes.keepStandingStart("asked", "plan", "start")).toBeUndefined();
     f.scheduler.pause(f.rule.id);
     expect(f.notes.standingRule(run)).toBeUndefined();

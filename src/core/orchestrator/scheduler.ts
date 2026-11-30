@@ -7,12 +7,14 @@ import {
   fillScheduleDetails,
   RULE_NOTES_MAX_CHARS,
   ruleNotesTooLong,
+  type StandingStartAnswer,
 } from "@shared/automation";
 import type { FmEvent } from "@shared/events";
 import { HEARTBEAT_RULE_ID } from "@shared/heartbeat";
 import { formatDateTime } from "@shared/i18n/format";
 import type { DecisionRecord } from "@shared/provenance";
 import { cutText } from "@shared/textCut";
+import type { BuildRowStart } from "@shared/writeAsk";
 import { scanKnowledgeThreat } from "../knowledge/threatScan";
 import type { InboxRow } from "../storage/inboxStore";
 import {
@@ -312,6 +314,12 @@ export const automationWords = {
   cancelled: (prompt: string) => `Schedule cancelled - ${cutText(prompt, PROMPT_EXCERPT)}`,
   notes: (rule: Pick<ScheduleRecord, "name" | "prompt">, cleared: boolean) =>
     `Automation notes ${cleared ? "cleared" : "saved"} - ${label(rule)}`,
+  standingStart: (
+    rule: Pick<ScheduleRecord, "name" | "prompt">,
+    kind: BuildRowStart,
+    answer: StandingStartAnswer,
+  ) =>
+    `Automation now ${answer === "start" ? "starts" : "files for later"} every ${kind === "reproduce" ? "bug's reproduce step" : "idea's plan step"}, with no card - ${label(rule)}`,
   resynced: (rule: Pick<ScheduleRecord, "name" | "prompt">, integration: string) =>
     `Automation lost its place in ${integration} and listens again from now; nothing was sent for the gap - ${label(rule)}`,
 };

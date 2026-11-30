@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,11 +8,13 @@ import {
   type StandingStartAnswer,
 } from "@shared/automation";
 import { servedNumber } from "@shared/i18n/format";
+import type { FmEvent } from "@shared/events";
 import { fencedAnswer } from "@shared/outsideData";
 import type { HandoverFile } from "@shared/work";
 import type { BuildRowStart } from "@shared/writeAsk";
 import type { RuleNotesVersion, ScheduleRecord } from "../storage/scheduleStore";
 import type { TaskService } from "../tasks/taskService";
+import { automationWords, type SaysChange } from "./scheduler";
 
 /**
  * A rule's notes as a file (docs/automation.md, "A rule's notes"): a
@@ -53,7 +55,11 @@ export type RuleNotesRules = {
     source: { by: "crewmate"; taskId: string },
     options: { expected?: number },
   ): RuleNotesVersion | undefined;
-  update(id: string, changes: { standingStarts: AutomationStandingStarts }): ScheduleRecord;
+  update(
+    id: string,
+    changes: { standingStarts: AutomationStandingStarts },
+    options: SaysChange,
+  ): ScheduleRecord;
 };
 
 /** Delivers one file into a task's hand-over folder where it runs, answering its path there. */
@@ -77,6 +83,7 @@ export class RuleNotes {
     private readonly tasks: Pick<TaskService, "capture" | "get" | "list" | "note">,
     private readonly rules: RuleNotesRules,
     private readonly deliver: DeliverHandover,
+    private readonly broadcast: (event: FmEvent) => void,
   ) {}
 
   /**
@@ -121,12 +128,29 @@ export class RuleNotes {
   ): string | undefined {
     const rule = this.ruleOf(taskId);
     if (rule?.state !== "enabled") return undefined;
+    if (rule.standingStarts?.[kind] === answer) return ruleName(rule);
+    // The captain's tick leaves the trail a Settings save does (docs/automation.md,
+    // "Who changed it"): an operation and an Activity line naming the captain,
+    // never the Scheduler's own unnamed line.
+    let said: string | undefined;
     try {
-      this.rules.update(rule.id, {
-        standingStarts: { ...rule.standingStarts, [kind]: answer },
-      });
+      this.rules.update(
+        rule.id,
+        { standingStarts: { ...rule.standingStarts, [kind]: answer } },
+        { say: () => (said = automationWords.standingStart(rule, kind, answer)) },
+      );
     } catch {
       return undefined;
+    }
+    if (said) {
+      this.tasks.capture.fileOperation({
+        id: randomUUID().slice(0, 8),
+        title: said,
+        outcome: said,
+        tool: "card",
+        actor: "captain",
+      });
+      this.broadcast({ type: "personalized", text: said, actor: "captain" });
     }
     return ruleName(rule);
   }

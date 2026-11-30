@@ -63636,6 +63636,9 @@
                           "bytes"
                         ]
                       }
+                    },
+                    "words": {
+                      "type": "string"
                     }
                   },
                   "required": [

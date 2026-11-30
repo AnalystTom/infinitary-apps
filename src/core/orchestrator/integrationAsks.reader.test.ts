@@ -587,6 +587,7 @@ describe("a reword on a reader's full approval card", () => {
 
   it("holds back a reply waiting behind the Build row when the captain presses Not now on the whole card, and brings up the rest", async () => {
     const { h, taskId, sent, arrive } = await fullCard();
+    const stale = h.supervisor.cards.get(cardId);
     arrive(reply("later-152", 152, "We looked into the stuck sync.", 60));
     arrive(reply("reply-170", 170, "Thanks for issue 170.", 70));
     await tick();
@@ -594,6 +595,26 @@ describe("a reword on a reader's full approval card", () => {
       "Don't file or Not now also holds back this issue's writes waiting on other cards.",
     );
     const card = h.supervisor.cards.get(cardId);
+    expect(card?.offerId).not.toBe(stale?.offerId);
+
+    // A Not now read before the reply waited behind the Build row, or naming
+    // no offer, never saw that it refuses the reply, so it is refused.
+    expect(() =>
+      h.supervisor.cardActions.act(
+        cardId,
+        "deny",
+        "chrome",
+        { answers: [] },
+        { id: "gesture-0002", lifecycleId: stale?.lifecycleId, offerId: stale?.offerId },
+      ),
+    ).toThrow(CardChoiceUnavailableError);
+    expect(() => h.supervisor.cardActions.act(cardId, "deny", "chrome", { answers: [] })).toThrow(
+      CardChoiceUnavailableError,
+    );
+    expect(h.supervisor.cards.get(cardId)).toBeDefined();
+    expect(
+      h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "later-152")?.sentAt,
+    ).toBeUndefined();
 
     h.supervisor.cardActions.act(
       cardId,

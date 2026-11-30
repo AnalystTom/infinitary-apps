@@ -383,11 +383,35 @@ export class IntegrationAsks {
     cardId: string,
     why: (issue: number) => string,
   ): { ask: WriteAsk; why: string }[] {
+    return this.refuseDependents(taskId, cardId, this.buildRowsOn(taskId, cardId), why);
+  }
+
+  /**
+   * Whether Not now on `cardId` would refuse a write waiting on another
+   * card, one its Build rows' disclosure names (`CardActions.act`).
+   */
+  declineReachesOtherCards(taskId: string, cardId: string): boolean {
+    return this.dependents(taskId, cardId, this.buildRowsOn(taskId, cardId)).length > 0;
+  }
+
+  private buildRowsOn(taskId: string, cardId: string): BuildRowAsk[] {
     if (!this.isReader(taskId)) return [];
-    const rows = waitingOn(this.options.tasks.get(taskId)?.delivery?.writeAsks, cardId).filter(
+    return waitingOn(this.options.tasks.get(taskId)?.delivery?.writeAsks, cardId).filter(
       (ask): ask is BuildRowAsk => ask.kind === "build",
     );
-    return this.refuseDependents(taskId, cardId, rows, why);
+  }
+
+  private dependents(
+    taskId: string,
+    cardId: string,
+    rows: readonly BuildRowAsk[],
+  ): { ask: WriteAsk; row: BuildRowAsk }[] {
+    if (rows.length === 0) return [];
+    const asks = this.options.tasks.get(taskId)?.delivery?.writeAsks;
+    return this.live(readerChain(asks)).flatMap((ask) => {
+      const row = rows.find((one) => addressesRowIssue(one, ask));
+      return cardOf(ask) !== cardId && row ? [{ ask, row }] : [];
+    });
   }
 
   private refuseDependents(
@@ -396,12 +420,11 @@ export class IntegrationAsks {
     rows: readonly BuildRowAsk[],
     why: (issue: number) => string,
   ): { ask: WriteAsk; why: string }[] {
-    if (rows.length === 0) return [];
-    const asks = this.options.tasks.get(taskId)?.delivery?.writeAsks;
-    const refusals = this.live(readerChain(asks)).flatMap((ask) => {
-      const row = rows.find((one) => addressesRowIssue(one, ask));
-      return cardOf(ask) !== cardId && row ? [{ askId: ask.id, why: why(row.issue) }] : [];
-    });
+    const refusals = this.dependents(taskId, cardId, rows).map(({ ask, row }) => ({
+      askId: ask.id,
+      why: why(row.issue),
+    }));
+    if (refusals.length === 0) return [];
     return this.options.tasks.delivery.refuseWriteAsks(taskId, refusals);
   }
 
@@ -562,10 +585,6 @@ export function listedOn(asks: readonly WriteAsk[] | undefined, cardId: string):
   return waitingOn(asks, cardId);
 }
 
-/**
- * Every ask still waiting on a crewmate's approval card: those naming it,
- * or, on a card raised before cards listed several, its one ask.
- */
 function closedCardWhy(by: "crewmate" | "duplicate"): string {
   // i18n-exempt: the why the crewmate's model hears
   return by === "crewmate"
@@ -573,6 +592,10 @@ function closedCardWhy(by: "crewmate" | "duplicate"): string {
     : "The first mate closed the approval card this write waited on as a duplicate, so the app never sent it.";
 }
 
+/**
+ * Every ask still waiting on a crewmate's approval card: those naming it,
+ * or, on a card raised before cards listed several, its one ask.
+ */
 function waitingOn(asks: readonly WriteAsk[] | undefined, cardId: string): WriteAsk[] {
   return inArrival(asks).filter(
     (ask) =>

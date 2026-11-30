@@ -245,9 +245,16 @@ export function phoneSentRowControls(core: Core) {
       };
       const at = named(asked);
       const held = gates.get(at);
+      if (held && asked.mode === "release" && asked.afterMs) {
+        // The gate stays until it lets go, so a read that arrives in between waits as the held one does.
+        setTimeout(() => {
+          if (gates.get(at) === held) gates.delete(at);
+          held.release();
+        }, asked.afterMs);
+        return { ok: true, reads: counted(asked) };
+      }
       gates.delete(at);
-      if (held && asked.afterMs) setTimeout(held.release, asked.afterMs);
-      else held?.release();
+      held?.release();
       if (asked.mode !== "release") {
         let release = () => {};
         const released = new Promise<void>((resolve) => {

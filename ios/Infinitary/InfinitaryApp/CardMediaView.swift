@@ -162,6 +162,7 @@ private struct PassiveCardMedia: UIViewRepresentable {
         view.allowsLinkPreview = false
         view.navigationDelegate = context.coordinator
         view.isOpaque = false; view.backgroundColor = .clear; view.accessibilityIdentifier = "card-picture"
+        context.coordinator.view = Views.next()
         view.scrollView.backgroundColor = .clear
         if zoom != nil {
             // This double-tap goes to the picture's own size where tapped; WebKit's own one waits for it to fail (below).
@@ -191,6 +192,22 @@ private struct PassiveCardMedia: UIViewRepresentable {
             let shown = drawing ? await CardDrawing.withFaces(source, assets: assets) : source
             guard !Task.isCancelled else { return }
             view.loadHTMLString(Self.page(shown, zoom: zoom, theme: theme), baseURL: nil)
+            context.coordinator.loads += 1
+            Views.witness(view, number: context.coordinator.view, loads: context.coordinator.loads)
+        }
+    }
+    /// Counts the viewer's views since launch. Under the isolated phone test alone, each view carries its number and
+    /// its page loads as its accessibility value, so a journey reading it at any moment learns whether the picture
+    /// shown was swapped for another view or loaded again since it last looked; no person's view carries it.
+    @MainActor enum Views {
+        private static var made = 0
+        static func next() -> Int { made += 1; return made }
+        static func witness(_ view: WKWebView, number: Int, loads: Int) {
+            #if targetEnvironment(simulator)
+            if ProcessInfo.processInfo.environment["INFINITARY_ISOLATED_PHONE_TEST"] == "1" {
+                view.accessibilityValue = "view \(number), load \(loads)" // i18n-exempt: read by the phone test alone
+            }
+            #endif
         }
     }
     /// Fitted at first: a drawing fills the screen, a picture never grows past its own pixels. Pinch runs from fitted to 8x.
@@ -228,6 +245,9 @@ private struct PassiveCardMedia: UIViewRepresentable {
         var zoom: CardMediaZoom?
         var close: (() -> Void)?
         var loading: Task<Void, Never>?
+        /// This view's place among the views made since launch, and how many pages it has loaded.
+        var view = 0
+        var loads = 0
         init(session: ReadOnlySession) { assets = CardAssets(session: session) }
         /// Fitted: to its own size, centred where tapped. Zoomed: back to fitted, as Photos does.
         @objc func doubleTapped(_ gesture: UITapGestureRecognizer) {

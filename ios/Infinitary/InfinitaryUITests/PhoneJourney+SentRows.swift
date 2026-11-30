@@ -187,18 +187,19 @@ extension PhoneJourney {
         XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in across.exists && across.label != fitted }, object: nil, timeout: 10), .completed,
                        "A double-tap zooms the second picture: \(across.label)")
         let zoomed = across.label
+        // The shown view's number and page loads: any switch to another view or reload of this one changes it,
+        // however briefly, so a reading that finds it unchanged covers everything since the one before.
+        let witness = try XCTUnwrap(viewer.value as? String, "The viewer names its view and loads under the test")
 
         // The first picture's read is tried again once the computer is back, and held there; the home answers it
         // two seconds after the release, while the viewer is already being read, and it joins before the one shown.
-        // Any reload or switch of the shown picture sets its zoom back to fitted, so the zoom each reading finds
-        // unchanged is what shows none happened between readings.
         let failed = try await sentGate("steer", 1, "hold")
         _ = try await home("offline")
         _ = try await home("online")
         _ = try await home("sent-reads", body: sentRead("steer", 1, atLeast: failed + 1))
-        for _ in 0..<3 { sentSample(south, zoomed: zoomed, before: true) }
+        for _ in 0..<3 { sentSample(south, zoomed: zoomed, witness: witness, before: true) }
         _ = try await sentGate("steer", 1, "release", afterMs: 2000)
-        let samples = sentSampleUntilJoined(south, zoomed: zoomed)
+        let samples = sentSampleUntilJoined(south, zoomed: zoomed, witness: witness)
         XCTAssertGreaterThan(samples, 1, "The viewer was read before the first picture joined, not only after")
         print("The open second picture was read \(samples) times across the first picture's arrival")
         picture("10-first-picture-joins-before-the-zoomed-second")
@@ -212,12 +213,12 @@ extension PhoneJourney {
 
     /// Reads the open viewer again and again from the held read's release until its count shows, and once with it;
     /// answers how many readings it took.
-    private func sentSampleUntilJoined(_ name: String, zoomed: String) -> Int {
+    private func sentSampleUntilJoined(_ name: String, zoomed: String, witness: String) -> Int {
         let deadline = Date().addingTimeInterval(30)
         var samples = 0
         while true {
             let joined = sentPosition("2 of 2").exists
-            sentSample(name, zoomed: zoomed, before: false)
+            sentSample(name, zoomed: zoomed, witness: witness, before: false)
             samples += 1
             if joined { return samples }
             if Date() >= deadline {
@@ -229,12 +230,14 @@ extension PhoneJourney {
     }
 
     /// One reading of the open viewer while a picture joins before the one shown: that picture's caption and image, its
-    /// zoom unchanged, and no count before the other picture is read, 2 of 2 at most once it is.
-    private func sentSample(_ name: String, zoomed: String, before: Bool) {
+    /// zoom and its view unchanged, and no count before the other picture is read, 2 of 2 at most once it is.
+    private func sentSample(_ name: String, zoomed: String, witness: String, before: Bool) {
         let across = app.webViews["card-picture"].otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "Horizontal scroll bar")).firstMatch
         XCTAssertTrue(app.staticTexts[name].exists, "The shown picture's caption stays \(name)\n\(app.debugDescription)")
         XCTAssertTrue(sentDrawn(name), "The shown picture stays \(name)\n\(app.debugDescription)")
         XCTAssertEqual(across.exists ? across.label : "no scroll bar", zoomed, "The shown picture keeps its zoom")
+        XCTAssertEqual(app.webViews["card-picture"].value as? String, witness,
+                       "The shown picture's view is neither swapped nor loaded again")
         let counts = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ of [0-9]+")).allElementsBoundByIndex.map(\.label)
         XCTAssertEqual(counts, before ? [] : counts.isEmpty ? [] : ["2 of 2"], "The viewer counts the shown picture's place only as 2 of 2")
     }

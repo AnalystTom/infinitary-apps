@@ -273,6 +273,10 @@
 "activityPanelLinesLabel" = "Activity lines";
 "attachCancelled" = "Cancelled %1$@";
 "automationEventsSkipped" = "Events skipped";
+"automationKeptPlanLater" = "Automation now files every idea's plan step for later, with no card - %1$@";
+"automationKeptPlanStart" = "Automation now starts every idea's plan step, with no card - %1$@";
+"automationKeptReproduceLater" = "Automation now files every bug's reproduce step for later, with no card - %1$@";
+"automationKeptReproduceStart" = "Automation now starts every bug's reproduce step, with no card - %1$@";
 "automationLooksFailing" = "Every look for new events has failed since %1$@, so nothing new reaches your first mate. It runs again by itself once a look works.";
 "automationLooksFailingAnswer" = "The newest answer: %1$@";
 "automationPanelEmpty" = "No automations yet";

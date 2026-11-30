@@ -7,8 +7,8 @@ import {
   RULE_NOTES_MAX_CHARS,
   type StandingStartAnswer,
 } from "@shared/automation";
-import { servedNumber } from "@shared/i18n/format";
 import type { FmEvent } from "@shared/events";
+import { servedNumber } from "@shared/i18n/format";
 import { fencedAnswer } from "@shared/outsideData";
 import type { HandoverFile } from "@shared/work";
 import type { BuildRowStart } from "@shared/writeAsk";

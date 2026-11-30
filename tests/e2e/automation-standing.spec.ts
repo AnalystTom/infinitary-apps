@@ -309,7 +309,7 @@ test("a rule's run files its reader's reproduce step with no card on Start it, i
     const keptLine = feedLineFrom({
       type: "personalized",
       actor: "captain",
-      text: `Automation now files for later every idea's plan step, with no card - ${INTAKE}`,
+      text: `Automation now files every idea's plan step for later, with no card - ${INTAKE}`,
     })?.text;
     await expect
       .poll(async () =>

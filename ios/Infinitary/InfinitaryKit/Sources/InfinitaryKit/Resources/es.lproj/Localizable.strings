@@ -273,6 +273,10 @@
 "activityPanelLinesLabel" = "Líneas de actividad";
 "attachCancelled" = "Se canceló %1$@";
 "automationEventsSkipped" = "Eventos omitidos";
+"automationKeptPlanLater" = "La automatización ahora anota para después el paso de planificar cada idea, sin tarjeta - %1$@";
+"automationKeptPlanStart" = "La automatización ahora empieza el paso de planificar cada idea, sin tarjeta - %1$@";
+"automationKeptReproduceLater" = "La automatización ahora anota para después el paso de reproducir cada error, sin tarjeta - %1$@";
+"automationKeptReproduceStart" = "La automatización ahora empieza el paso de reproducir cada error, sin tarjeta - %1$@";
 "automationLooksFailing" = "Cada consulta de eventos nuevos falla desde %1$@, así que no llega nada nuevo a tu primer oficial. Vuelve a funcionar sola en cuanto una consulta salga bien.";
 "automationLooksFailingAnswer" = "La respuesta más reciente: %1$@";
 "automationPanelEmpty" = "Todavía no hay automatizaciones";

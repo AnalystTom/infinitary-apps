@@ -282,6 +282,10 @@ public enum PhoneMessages {
     public static func `activityPanelLinesLabel`() -> String { PhoneWords.format("activityPanelLinesLabel", []) }
     public static func `attachCancelled`(`name`: String) -> String { PhoneWords.format("attachCancelled", [`name`]) }
     public static func `automationEventsSkipped`() -> String { PhoneWords.format("automationEventsSkipped", []) }
+    public static func `automationKeptPlanLater`(`rule`: String) -> String { PhoneWords.format("automationKeptPlanLater", [`rule`]) }
+    public static func `automationKeptPlanStart`(`rule`: String) -> String { PhoneWords.format("automationKeptPlanStart", [`rule`]) }
+    public static func `automationKeptReproduceLater`(`rule`: String) -> String { PhoneWords.format("automationKeptReproduceLater", [`rule`]) }
+    public static func `automationKeptReproduceStart`(`rule`: String) -> String { PhoneWords.format("automationKeptReproduceStart", [`rule`]) }
     public static func `automationLooksFailing`(`since`: String) -> String { PhoneWords.format("automationLooksFailing", [`since`]) }
     public static func `automationLooksFailingAnswer`(`reason`: String) -> String { PhoneWords.format("automationLooksFailingAnswer", [`reason`]) }
     public static func `automationPanelActiveCount`(`count`: Int) -> String { PhoneWords.format("automationPanelActiveCount", [`count`]) }
@@ -5561,6 +5565,10 @@ extension PhoneWords {
         "activityPanelLinesLabel": [],
         "attachCancelled": ["name"],
         "automationEventsSkipped": [],
+        "automationKeptPlanLater": ["rule"],
+        "automationKeptPlanStart": ["rule"],
+        "automationKeptReproduceLater": ["rule"],
+        "automationKeptReproduceStart": ["rule"],
         "automationLooksFailing": ["since"],
         "automationLooksFailingAnswer": ["reason"],
         "automationPanelActiveCount": ["count"],

@@ -12,6 +12,7 @@ import {
 import type { FmEvent } from "@shared/events";
 import { HEARTBEAT_RULE_ID } from "@shared/heartbeat";
 import { formatDateTime } from "@shared/i18n/format";
+import * as m from "@shared/i18n/messages.generated";
 import type { DecisionRecord } from "@shared/provenance";
 import { cutText } from "@shared/textCut";
 import type { BuildRowStart } from "@shared/writeAsk";
@@ -319,7 +320,13 @@ export const automationWords = {
     kind: BuildRowStart,
     answer: StandingStartAnswer,
   ) =>
-    `Automation now ${answer === "start" ? "starts" : "files for later"} every ${kind === "reproduce" ? "bug's reproduce step" : "idea's plan step"}, with no card - ${label(rule)}`,
+    (kind === "reproduce"
+      ? answer === "start"
+        ? m.automationKeptReproduceStart
+        : m.automationKeptReproduceLater
+      : answer === "start"
+        ? m.automationKeptPlanStart
+        : m.automationKeptPlanLater)({ rule: label(rule) }),
   resynced: (rule: Pick<ScheduleRecord, "name" | "prompt">, integration: string) =>
     `Automation lost its place in ${integration} and listens again from now; nothing was sent for the gap - ${label(rule)}`,
 };

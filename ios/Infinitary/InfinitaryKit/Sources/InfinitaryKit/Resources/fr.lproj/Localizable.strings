@@ -273,6 +273,10 @@
 "activityPanelLinesLabel" = "Lignes d’activité";
 "attachCancelled" = "%1$@ annulé";
 "automationEventsSkipped" = "Événements ignorés";
+"automationKeptPlanLater" = "L’automatisation classe désormais pour plus tard l’étape de planification de chaque idée, sans carte - %1$@";
+"automationKeptPlanStart" = "L’automatisation démarre désormais l’étape de planification de chaque idée, sans carte - %1$@";
+"automationKeptReproduceLater" = "L’automatisation classe désormais pour plus tard l’étape de reproduction de chaque bug, sans carte - %1$@";
+"automationKeptReproduceStart" = "L’automatisation démarre désormais l’étape de reproduction de chaque bug, sans carte - %1$@";
 "automationLooksFailing" = "Chaque vérification des nouveaux événements échoue depuis %1$@, donc rien de nouveau n’arrive à votre second. Elle reprend d’elle-même dès qu’une vérification réussit.";
 "automationLooksFailingAnswer" = "La réponse la plus récente : %1$@";
 "automationPanelEmpty" = "Aucune automatisation pour l’instant";

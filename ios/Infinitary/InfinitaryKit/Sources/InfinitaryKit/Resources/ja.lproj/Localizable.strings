@@ -273,6 +273,10 @@
 "activityPanelLinesLabel" = "アクティビティの行";
 "attachCancelled" = "%1$@ を取り消しました";
 "automationEventsSkipped" = "スキップしたイベント";
+"automationKeptPlanLater" = "自動化はこれから、すべてのアイデアの計画ステップをカードなしで後で行うとして登録します - %1$@";
+"automationKeptPlanStart" = "自動化はこれから、すべてのアイデアの計画ステップをカードなしで開始します - %1$@";
+"automationKeptReproduceLater" = "自動化はこれから、すべてのバグの再現ステップをカードなしで後で行うとして登録します - %1$@";
+"automationKeptReproduceStart" = "自動化はこれから、すべてのバグの再現ステップをカードなしで開始します - %1$@";
 "automationLooksFailing" = "%1$@ から新しいイベントの確認がすべて失敗しているため、一等航海士には何も届いていません。確認が成功すると自動的に再開します。";
 "automationLooksFailingAnswer" = "最新の応答: %1$@";
 "automationPanelEmpty" = "自動化はまだありません";

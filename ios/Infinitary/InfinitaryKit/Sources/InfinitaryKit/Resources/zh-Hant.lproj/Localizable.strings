@@ -273,6 +273,10 @@
 "activityPanelLinesLabel" = "動態項目";
 "attachCancelled" = "已取消 %1$@";
 "automationEventsSkipped" = "已略過的事件";
+"automationKeptPlanLater" = "自動化現在會把每個想法的規劃步驟留待以後，不出卡片 - %1$@";
+"automationKeptPlanStart" = "自動化現在會直接開始每個想法的規劃步驟，不出卡片 - %1$@";
+"automationKeptReproduceLater" = "自動化現在會把每個錯誤的重現步驟留待以後，不出卡片 - %1$@";
+"automationKeptReproduceStart" = "自動化現在會直接開始每個錯誤的重現步驟，不出卡片 - %1$@";
 "automationLooksFailing" = "自 %1$@ 起，每次查看新事件都失敗了，因此大副收不到任何新內容。一旦查看成功，它會自動恢復執行。";
 "automationLooksFailingAnswer" = "最新的回覆：%1$@";
 "automationPanelEmpty" = "還沒有自動化";

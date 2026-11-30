@@ -273,6 +273,10 @@
 "activityPanelLinesLabel" = "أسطر النشاط";
 "attachCancelled" = "أُلغي %1$@";
 "automationEventsSkipped" = "أحداث متخطاة";
+"automationKeptPlanLater" = "الأتمتة تُدرج الآن خطوة تخطيط كل فكرة لوقت لاحق، دون بطاقة - %1$@";
+"automationKeptPlanStart" = "الأتمتة تبدأ الآن خطوة تخطيط كل فكرة، دون بطاقة - %1$@";
+"automationKeptReproduceLater" = "الأتمتة تُدرج الآن خطوة إعادة إنتاج كل خطأ لوقت لاحق، دون بطاقة - %1$@";
+"automationKeptReproduceStart" = "الأتمتة تبدأ الآن خطوة إعادة إنتاج كل خطأ، دون بطاقة - %1$@";
 "automationLooksFailing" = "فشلت كل محاولة للبحث عن أحداث جديدة منذ %1$@، لذا لا يصل أي جديد إلى نائب القبطان. ستعمل من جديد تلقائيًا بمجرد نجاح إحدى المحاولات.";
 "automationLooksFailingAnswer" = "أحدث رد: %1$@";
 "automationPanelEmpty" = "لا توجد عمليات أتمتة بعد";

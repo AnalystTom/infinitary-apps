@@ -414,7 +414,7 @@ describe("keeping a Build row's pick as its rule's standing answer", () => {
     // The tick names the captain and the answer kept, as a Settings save does
     // (docs/automation.md, "Who changed it").
     const line =
-      "Automation now files for later every idea's plan step, with no card - Nightly session audit";
+      "Automation now files every idea's plan step for later, with no card - Nightly session audit";
     expect(f.events).toEqual([{ type: "personalized", text: line, actor: "captain" }]);
     const [operation] = f.tasks.list().filter((task) => task.kind === "operation");
     expect(operation?.outcome).toBe(line);

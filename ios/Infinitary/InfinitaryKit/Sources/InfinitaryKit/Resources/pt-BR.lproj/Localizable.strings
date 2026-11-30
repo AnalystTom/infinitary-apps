@@ -273,6 +273,10 @@
 "activityPanelLinesLabel" = "Linhas de atividade";
 "attachCancelled" = "%1$@ cancelado";
 "automationEventsSkipped" = "Eventos ignorados";
+"automationKeptPlanLater" = "A automação agora registra para depois a etapa de planejar cada ideia, sem cartão - %1$@";
+"automationKeptPlanStart" = "A automação agora começa a etapa de planejar cada ideia, sem cartão - %1$@";
+"automationKeptReproduceLater" = "A automação agora registra para depois a etapa de reproduzir cada bug, sem cartão - %1$@";
+"automationKeptReproduceStart" = "A automação agora começa a etapa de reproduzir cada bug, sem cartão - %1$@";
 "automationLooksFailing" = "Toda verificação de novos eventos falha desde %1$@, então nada novo chega ao seu imediato. Ela volta a funcionar sozinha assim que uma verificação der certo.";
 "automationLooksFailingAnswer" = "A resposta mais recente: %1$@";
 "automationPanelEmpty" = "Nenhuma automação ainda";

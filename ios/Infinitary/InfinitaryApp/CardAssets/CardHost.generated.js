@@ -14349,6 +14349,118 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Events skipped`;
   }
+  function automationKeptPlanLater(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الأتمتة تُدرج الآن خطوة تخطيط كل فكرة لوقت لاحق، دون بطاقة - ${rule}`;
+      case "de":
+        return `Automatisierung legt jetzt den Planungsschritt jeder Idee für später ab, ohne Karte - ${rule}`;
+      case "es":
+        return `La automatización ahora anota para después el paso de planificar cada idea, sin tarjeta - ${rule}`;
+      case "fr":
+        return `L’automatisation classe désormais pour plus tard l’étape de planification de chaque idée, sans carte - ${rule}`;
+      case "ja":
+        return `自動化はこれから、すべてのアイデアの計画ステップをカードなしで後で行うとして登録します - ${rule}`;
+      case "ko":
+        return `이제 자동화가 모든 아이디어의 계획 단계를 카드 없이 나중에 하기로 등록해요 - ${rule}`;
+      case "pt-BR":
+        return `A automação agora registra para depois a etapa de planejar cada ideia, sem cartão - ${rule}`;
+      case "zh-Hans":
+        return `自动化现在会把每个想法的规划步骤留待以后，不出卡片 - ${rule}`;
+      case "zh-Hant":
+        return `自動化現在會把每個想法的規劃步驟留待以後，不出卡片 - ${rule}`;
+      case "en-XA":
+        return `[Åûţöɱáţîöñ ñöŵ ƒîļéš éṽéŕý îðéá'š þļáñ šţéþ ƒöŕ ļáţéŕ, ŵîţĥ ñö çáŕð - ${rule} ~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Automation now files every idea's plan step for later, with no card - ‬${rule}`;
+    }
+    return `Automation now files every idea's plan step for later, with no card - ${rule}`;
+  }
+  function automationKeptPlanStart(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الأتمتة تبدأ الآن خطوة تخطيط كل فكرة، دون بطاقة - ${rule}`;
+      case "de":
+        return `Automatisierung startet jetzt den Planungsschritt jeder Idee, ohne Karte - ${rule}`;
+      case "es":
+        return `La automatización ahora empieza el paso de planificar cada idea, sin tarjeta - ${rule}`;
+      case "fr":
+        return `L’automatisation démarre désormais l’étape de planification de chaque idée, sans carte - ${rule}`;
+      case "ja":
+        return `自動化はこれから、すべてのアイデアの計画ステップをカードなしで開始します - ${rule}`;
+      case "ko":
+        return `이제 자동화가 모든 아이디어의 계획 단계를 카드 없이 시작해요 - ${rule}`;
+      case "pt-BR":
+        return `A automação agora começa a etapa de planejar cada ideia, sem cartão - ${rule}`;
+      case "zh-Hans":
+        return `自动化现在会直接开始每个想法的规划步骤，不出卡片 - ${rule}`;
+      case "zh-Hant":
+        return `自動化現在會直接開始每個想法的規劃步驟，不出卡片 - ${rule}`;
+      case "en-XA":
+        return `[Åûţöɱáţîöñ ñöŵ šţáŕţš éṽéŕý îðéá'š þļáñ šţéþ, ŵîţĥ ñö çáŕð - ${rule} ~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Automation now starts every idea's plan step, with no card - ‬${rule}`;
+    }
+    return `Automation now starts every idea's plan step, with no card - ${rule}`;
+  }
+  function automationKeptReproduceLater(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الأتمتة تُدرج الآن خطوة إعادة إنتاج كل خطأ لوقت لاحق، دون بطاقة - ${rule}`;
+      case "de":
+        return `Automatisierung legt jetzt den Reproduktionsschritt jedes Fehlers für später ab, ohne Karte - ${rule}`;
+      case "es":
+        return `La automatización ahora anota para después el paso de reproducir cada error, sin tarjeta - ${rule}`;
+      case "fr":
+        return `L’automatisation classe désormais pour plus tard l’étape de reproduction de chaque bug, sans carte - ${rule}`;
+      case "ja":
+        return `自動化はこれから、すべてのバグの再現ステップをカードなしで後で行うとして登録します - ${rule}`;
+      case "ko":
+        return `이제 자동화가 모든 버그의 재현 단계를 카드 없이 나중에 하기로 등록해요 - ${rule}`;
+      case "pt-BR":
+        return `A automação agora registra para depois a etapa de reproduzir cada bug, sem cartão - ${rule}`;
+      case "zh-Hans":
+        return `自动化现在会把每个错误的复现步骤留待以后，不出卡片 - ${rule}`;
+      case "zh-Hant":
+        return `自動化現在會把每個錯誤的重現步驟留待以後，不出卡片 - ${rule}`;
+      case "en-XA":
+        return `[Åûţöɱáţîöñ ñöŵ ƒîļéš éṽéŕý ƀûĝ'š ŕéþŕöðûçé šţéþ ƒöŕ ļáţéŕ, ŵîţĥ ñö çáŕð - ${rule} ~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Automation now files every bug's reproduce step for later, with no card - ‬${rule}`;
+    }
+    return `Automation now files every bug's reproduce step for later, with no card - ${rule}`;
+  }
+  function automationKeptReproduceStart(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الأتمتة تبدأ الآن خطوة إعادة إنتاج كل خطأ، دون بطاقة - ${rule}`;
+      case "de":
+        return `Automatisierung startet jetzt den Reproduktionsschritt jedes Fehlers, ohne Karte - ${rule}`;
+      case "es":
+        return `La automatización ahora empieza el paso de reproducir cada error, sin tarjeta - ${rule}`;
+      case "fr":
+        return `L’automatisation démarre désormais l’étape de reproduction de chaque bug, sans carte - ${rule}`;
+      case "ja":
+        return `自動化はこれから、すべてのバグの再現ステップをカードなしで開始します - ${rule}`;
+      case "ko":
+        return `이제 자동화가 모든 버그의 재현 단계를 카드 없이 시작해요 - ${rule}`;
+      case "pt-BR":
+        return `A automação agora começa a etapa de reproduzir cada bug, sem cartão - ${rule}`;
+      case "zh-Hans":
+        return `自动化现在会直接开始每个错误的复现步骤，不出卡片 - ${rule}`;
+      case "zh-Hant":
+        return `自動化現在會直接開始每個錯誤的重現步驟，不出卡片 - ${rule}`;
+      case "en-XA":
+        return `[Åûţöɱáţîöñ ñöŵ šţáŕţš éṽéŕý ƀûĝ'š ŕéþŕöðûçé šţéþ, ŵîţĥ ñö çáŕð - ${rule} ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Automation now starts every bug's reproduce step, with no card - ‬${rule}`;
+    }
+    return `Automation now starts every bug's reproduce step, with no card - ${rule}`;
+  }
   function automationLooksFailing(input2) {
     const since = input2.since;
     switch (currentLanguage()) {
@@ -126998,6 +127110,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     accountsUseSavedResetsSignInFirst,
     attachCancelled,
     automationEventsSkipped,
+    automationKeptPlanLater,
+    automationKeptPlanStart,
+    automationKeptReproduceLater,
+    automationKeptReproduceStart,
     automationLooksFailing,
     automationLooksFailingAnswer,
     automationRunAlsoSkipped,
@@ -131080,6 +131196,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "accountsUseSavedResetsSignInFirst": ["account"],
     "attachCancelled": ["name"],
     "automationEventsSkipped": [],
+    "automationKeptPlanLater": ["rule"],
+    "automationKeptPlanStart": ["rule"],
+    "automationKeptReproduceLater": ["rule"],
+    "automationKeptReproduceStart": ["rule"],
     "automationLooksFailing": ["since"],
     "automationLooksFailingAnswer": ["reason"],
     "automationRunAlsoSkipped": ["count"],

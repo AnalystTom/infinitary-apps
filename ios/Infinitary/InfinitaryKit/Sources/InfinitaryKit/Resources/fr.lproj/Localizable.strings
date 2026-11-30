@@ -3271,6 +3271,7 @@
 "settingsAutomationTimeOfDay" = "Heure de la journée";
 "settingsAutomationTimeTwice" = "Indiquez chaque heure une seule fois.";
 "settingsAutomationTimeZone" = "Fuseau horaire";
+"settingsAutomationTimesApart" = "Laissez au moins %1$@ minutes entre deux heures.";
 "settingsAutomationTitle" = "Automatisation";
 "settingsAutomationTue" = "Mar";
 "settingsAutomationTuesday" = "Mardi";

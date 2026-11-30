@@ -170,11 +170,11 @@ Guarde as duas em lugares diferentes: quem tiver as duas pode ler os valores sal
 ## Quando seu computador não consegue confirmar que é você {#when-your-computer-cannot-confirm-you}
 
 Alguns computadores não têm como confirmar que é você, como um computador Linux que roda o AppImage.
-Nele, Segredos continua guardando os logins de **Integrações**, mas sua tripulação não pode usar segredos.
+Nele, Segredos continua guardando os logins de **Integrações**, mas nenhum novo uso da sua tripulação pode ser permitido.
 Um aviso no topo da seção Segredos diz isso e como mudar, por exemplo instalando o pacote .deb, .rpm ou Arch.
 **Adicionar segredo** e **Trazer de outra ferramenta** ficam desativados, assim como **Aprova usos de segredos** em Ajustes → **Dispositivos**, **Remover** em **Decisões salvas** e **Parar aprovações**.
 Um uso que você salvou com **Sempre permitir** continua rodando.
-Se um celular ou Mac já aprova usos de segredos, a seção diz o nome dele e tudo continua ativado.
+Se um celular ou Mac já aprova usos de segredos, a seção diz o nome dele: permita cada uso uma vez a partir dele, e **Adicionar segredo** e **Trazer de outra ferramenta** continuam ativados, enquanto decisões salvas e dispositivos que aprovam só mudam em um computador que consegue confirmar que é você.
 
 ## Quando Segredos não abre {#when-secrets-cannot-open}
 

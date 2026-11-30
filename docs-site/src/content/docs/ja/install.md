@@ -1,5 +1,5 @@
 ---
-source: a500cd4051ec5998
+source: 7d5e8f937191909c
 title: インストール
 description: Mac、Linux、Windows 用の安定版 Infinitary をダウンロードするか、iPhone と iPad 用の非公開 TestFlight への招待をリクエストします。
 ---
@@ -18,7 +18,7 @@ Apple シリコン搭載の Mac 用、または Intel 搭載の Mac 用の **デ
 Ubuntu または Debian では **.deb** パッケージを、Fedora では **.rpm** パッケージを選び、システムのソフトウェアインストーラーで開きます。
 Arch または Omarchy では Arch パッケージのレシピを、NixOS では Nix のレシピを使います。
 そのほかの x64 Linux システムでは、**AppImage** をダウンロードし、ファイルのプロパティでプログラムとしての実行を許可してから開きます。
-AppImage ではコンピューターがあなた本人であることを確認できないため、そこでは乗組員がシークレットを使えません。.deb、.rpm、Arch のパッケージなら使えます。
+AppImage ではコンピューターがあなた本人であることを確認できないため、そこでは乗組員のシークレットの使用を、使用を承認するスマートフォンや Mac からしか許可できません。.deb、.rpm、Arch のパッケージなら、コンピューター自体であなたを確認できます。
 
 ## Windows の場合 {#on-windows}
 

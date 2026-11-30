@@ -602,10 +602,6 @@ export class SecretBrings {
       help,
     });
     if (!this.options.offered) return unavailable(SECRET_BRING_WORDS.notOffered);
-    const owner = await this.options.owner().catch(() => undefined);
-    // Nothing a crewmate could use is brought where no use can be allowed.
-    if (owner && (await secretAllowsWhere(owner)) === "nowhere")
-      return unavailable(SECRET_BRING_WORDS.cannotConfirm);
     // Kept keys are handed only to a program on this computer.
     if (there && copied.from.uses) return unavailable(SECRET_BRING_WORDS.usesNotThere);
     const key = SecretBrings.key(task, copied.id);
@@ -615,6 +611,11 @@ export class SecretBrings {
       if (!this.running.has(key)) this.raise(waiting);
       return { bring: copied.id, state: "waiting" };
     }
+    const owner = await this.options.owner().catch(() => undefined);
+    // Nothing new a crewmate could use is brought where no use can be
+    // allowed; a bring already waiting above keeps its card.
+    if (owner && (await secretAllowsWhere(owner)) === "nowhere")
+      return unavailable(SECRET_BRING_WORDS.cannotConfirm);
     const bound =
       there?.source ??
       (await bindSource(copied.from.source, this.options.environment(), cwd).catch(

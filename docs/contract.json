@@ -98005,7 +98005,8 @@
                         "type": "string",
                         "enum": [
                           "secret",
-                          "unavailable"
+                          "unavailable",
+                          "confirmation"
                         ]
                       }
                     },
@@ -98066,6 +98067,10 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
+                      },
+                      "reason": {
+                        "type": "string",
+                        "const": "confirmation"
                       }
                     },
                     "required": [

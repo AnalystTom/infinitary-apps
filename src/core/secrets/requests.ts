@@ -24,7 +24,17 @@ export type UseState =
   | "invalidated"
   | "unavailable"
   | "unknown";
-export type UseReceipt = { request: string; state: UseState; exitCode?: number };
+/**
+ * A use's receipt. `reason` says why an unavailable use asked nothing when
+ * that is a typed fact: no allow can be carried out where Secrets is kept
+ * (docs/secrets.md, "On a computer that cannot confirm you").
+ */
+export type UseReceipt = {
+  request: string;
+  state: UseState;
+  exitCode?: number;
+  reason?: UseRefused["refused"];
+};
 
 /** What the crew's pre-check reads: an injection's run, before it is asked with a reason. */
 export type UseCheckInput = Pick<Injection, "argv" | "env" | "cwd">;
@@ -126,6 +136,14 @@ export type PreparedUse = {
   /** Dispose snapshots and private output, recording how the use ended; failure makes the outcome unknown. */
   dispose: (ended: UseState) => Promise<void>;
 };
+/**
+ * A use the backend checked and refused before asking anyone, for a typed
+ * reason: only the captain's card could allow it, and no allow can be carried
+ * out where Secrets is kept (docs/secrets.md, "On a computer that cannot confirm you").
+ */
+export type UseRefused = { refused: "confirmation" };
+/** What a backend's prepare answers: the checked use, a typed refusal, or a refusal naming nothing. */
+export type Prepared = PreparedUse | UseRefused | undefined;
 export interface SecretsBackend {
   /** The captain's own entries' metadata, never system credentials or values. */
   list(): Promise<SecretReference[]>;
@@ -134,20 +152,11 @@ export interface SecretsBackend {
    * `asker` names the task whose channel asked, as the app's own channel names it:
    * it can meet that task's own allowance (docs/secrets.md, "Allow for this task").
    */
-  prepare(
-    input: Injection,
-    request: string,
-    expires: number,
-    asker?: UseAsker,
-  ): Promise<PreparedUse | undefined>;
+  prepare(input: Injection, request: string, expires: number, asker?: UseAsker): Promise<Prepared>;
   /** The same checks `prepare` makes, and nothing recorded, approved or run. */
   check?(input: UseCheckInput, asker?: UseAsker): Promise<UseCheck>;
   /** A use whose program runs on a computer that runs work, bound there. */
-  prepareElsewhere?(
-    use: ElsewhereUse,
-    request: string,
-    expires: number,
-  ): Promise<PreparedUse | undefined>;
+  prepareElsewhere?(use: ElsewhereUse, request: string, expires: number): Promise<Prepared>;
   /** The secrets and saved decision a run on a computer that runs work meets. */
   checkElsewhere?(computer: string, facts: RecipientFacts): Promise<ElsewhereCheck>;
   /** A registered trusted adapter, not an arbitrary value getter. */
@@ -370,7 +379,7 @@ export class SecretRequests {
   private async submit(
     intent: string,
     digest: string,
-    prepare: (request: string, expires: number) => Promise<PreparedUse | undefined>,
+    prepare: (request: string, expires: number) => Promise<Prepared>,
     waits = false,
   ): Promise<UseReceipt> {
     if (this.paused) return { request: randomUUID(), state: "unavailable" };
@@ -386,7 +395,7 @@ export class SecretRequests {
   }
 
   private async prepare(
-    prepare: (request: string, expires: number) => Promise<PreparedUse | undefined>,
+    prepare: (request: string, expires: number) => Promise<Prepared>,
     inputDigest: string,
     waits: boolean,
   ): Promise<Kept> {
@@ -397,7 +406,9 @@ export class SecretRequests {
     };
     this.requests.set(kept.receipt.request, kept);
     try {
-      kept.prepared = await prepare(kept.receipt.request, this.window(kept));
+      const prepared = await prepare(kept.receipt.request, this.window(kept));
+      if (prepared && "refused" in prepared) kept.receipt.reason = prepared.refused;
+      else kept.prepared = prepared;
       if (kept.prepared) {
         kept.receipt.state = kept.prepared.rule === "never" ? "denied" : "waiting";
         if (kept.prepared.rule === "allow") void this.start(kept);

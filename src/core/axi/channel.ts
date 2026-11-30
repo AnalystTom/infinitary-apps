@@ -1013,14 +1013,11 @@ export class AxiChannel {
           });
           if (receipt.state !== "unavailable") return { receipt };
           // A request that failed a check raised no card; the pre-check names
-          // which, unless no allow could be carried out here at all.
-          const check = await secrets
-            .check({ ...(message.input as UseCheckInput), ...(cwd ? { cwd } : {}) })
-            .catch(() => undefined);
+          // which, unless no allow could be carried out where Secrets is kept.
           return {
             receipt,
             help:
-              check && "problem" in check && check.problem === "confirmation"
+              receipt.reason === "confirmation"
                 ? SECRETS_CHECK_WORDS.cannotConfirm
                 : SECRETS_CHECK_WORDS.refused,
           };

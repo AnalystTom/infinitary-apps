@@ -5,6 +5,7 @@ import type { FmEvent } from "@shared/events";
 import type { CrewWord, FirstRunView } from "@shared/firstRun";
 import type { LastRound, LastTurn } from "@shared/lastTurn";
 import type { ReleaseNotesView } from "@shared/releaseTracking";
+import { secretsCrewOff } from "@shared/secrets";
 import type { TaskBoard } from "@shared/tasks";
 import { create, type StoreApi } from "zustand";
 import {
@@ -183,6 +184,12 @@ type ShellCore = {
    */
   secretsShown: boolean;
   /**
+   * Whether no crewmate's use of a secret can be allowed here (`secretsCrewOff`,
+   * docs/secrets.md, "On a computer that cannot confirm you"): Move from
+   * another tool is then off from Settings and from its command alike.
+   */
+  secretsCrewOff: boolean;
+  /**
    * Reads the stage again from the Mac this one controls, after a gap it
    * could not replay (that Mac restarted, or this one was away too long),
    * settling once the cards, their threads, the board, the release notes,
@@ -245,7 +252,18 @@ function readDevicesShown(): void {
 function readSecretsShown(): void {
   void window.infinitary.secrets
     .shown()
-    .then(({ shown }) => useShellStore.setState({ secretsShown: shown }))
+    .then(({ shown }) => {
+      useShellStore.setState({ secretsShown: shown });
+      if (shown) readSecretsCrewOff();
+    })
+    .catch(() => {});
+}
+
+/** Whether the crew's part of Secrets is off here, from its view; unanswered, the last known stays. */
+function readSecretsCrewOff(): void {
+  void window.infinitary.secrets
+    .view()
+    .then((view) => useShellStore.setState({ secretsCrewOff: secretsCrewOff(view) }))
     .catch(() => {});
 }
 
@@ -326,6 +344,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
   linkReturns: 0,
   devicesShown: false,
   secretsShown: false,
+  secretsCrewOff: false,
   applyThisMac: (thisMac) => {
     const before = get().thisMac;
     set({ thisMac });
@@ -459,6 +478,9 @@ export const useShellStore = create<ShellState>()((set, get) => ({
       .catch(() => {});
     // What's new reads the notes the app showed (docs/release-notes.md).
     window.infinitary.releaseNotes.onChange((releaseNotes) => set({ releaseNotes }));
+    window.infinitary.secrets.onChange(() => {
+      if (get().secretsShown) readSecretsCrewOff();
+    });
     void readReleaseNotes();
     // The graphics gate: no card or adapter where the model runs means the
     // voice affordance hides entirely.

@@ -10,24 +10,30 @@ import { SECRETS_COMMAND } from "../../src/core/secrets/requests";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { SECRETS_CREW_OFF_WORDS, SECRETS_WORDS } from "../../src/shared/secrets";
 import { scratchDir } from "../helpers/scratchDirs";
+import { promptInput } from "./prompt";
 import { launchSecrets, type SecretsJourneyGlobal } from "./secretsHarness";
 import { settingsSection } from "./settings";
-import { runFromSearch } from "./windowKeys";
+import { commandSearch, pressWindowKey, runFromSearch } from "./windowKeys";
 
-const TASK = { id: "secrets-cannot-confirm-task", title: "Check the staging deployment" };
+const TASK = {
+  id: "secrets-cannot-confirm-task",
+  title: "Check the staging deployment",
+};
 const SECRET = { ref: "staging-deploy", label: "Staging deployment" };
 const TOKEN = "invented-cannot-confirm-token";
 
 // Intent: INF-7715's plan, the captain's pick "Keep it for your sign-ins; turn
 // off the crew's part and say why": on a computer that cannot confirm the
 // person and has no approving phone or Mac, Settings -> Secrets leads with the
-// notice and keeps Add secret and Move from another tool off, and the crew's
-// check, inject and ask answer at once with the reason instead of a card.
+// notice and keeps Add secret and Move from another tool off, from the button
+// and from command search, the crew's check, inject and ask answer at once with
+// the reason instead of a card, and the app's own sign-in still runs.
 // Data: an invented secret kept through the real controller, the real app,
 // renderer, IPC and task command, over `launchSecrets`' disposable custody,
 // with its confirmation stand-in saying the system cannot confirm anyone.
-// Completion: the notice and the off buttons show, the check answers
-// confirmation, inject and ask answer unavailable, and no card goes up.
+// Completion: the notice and the off buttons show, the Move command is refused
+// and starts no message, the check answers confirmation, inject and ask answer
+// unavailable, a hidden sign-in's own use completes, and no card goes up.
 // Prerequisites: Electron and the built renderer; no account, native store or
 // network. Shared resources: none beyond its own scratch folders.
 test("a computer that cannot confirm the person turns off the crew's part of Secrets and says so", async () => {
@@ -69,12 +75,32 @@ test("a computer that cannot confirm the person turns off the crew's part of Sec
       await expect(button).toHaveAttribute("aria-description", SECRETS_CREW_OFF_WORDS.note);
     }
 
+    // The keyboard's Move from another tool is refused with the same reason.
+    const search = commandSearch(page);
+    await pressWindowKey(app, "k", ["meta"]);
+    await search.field.fill(m.commandSecretsMove());
+    const move = search.row("secrets.move");
+    await expect(move).toHaveAttribute("aria-disabled", "true");
+    await expect(move.locator("[data-command-refusal]")).toHaveText(SECRETS_CREW_OFF_WORDS.note);
+    await pressWindowKey(app, "Enter");
+    await expect(search.dialog).toBeVisible();
+    await pressWindowKey(app, "Escape");
+    await expect(search.dialog).toHaveCount(0);
+    // A started move goes home to the message box with its draft; this one
+    // stayed on Secrets.
+    await expect(notice).toBeVisible();
+    await expect(promptInput(page)).toHaveCount(0);
+
     const [bin] = shell.path;
     if (!bin) throw new Error("The task channel supplied no command folder.");
     const axi = async (args: string[]) => {
       const result = await promisify(execFile)(join(bin, SECRETS_COMMAND), args, {
         cwd,
-        env: { ...hostEnv(), ...shell.env, PATH: [...shell.path, hostEnv().PATH].join(delimiter) },
+        env: {
+          ...hostEnv(),
+          ...shell.env,
+          PATH: [...shell.path, hostEnv().PATH].join(delimiter),
+        },
         encoding: "utf8",
       });
       expect(result.stdout).not.toContain(TOKEN);
@@ -113,6 +139,72 @@ test("a computer that cannot confirm the person turns off the crew's part of Sec
         "stripe-key",
       ]),
     ).toMatchObject({ help: SECRET_ASK_WORDS.cannotConfirm });
+
+    // The app's own sign-in, kept hidden as Integrations keeps one, still runs
+    // here: signing in was the consent (docs/secrets.md, "App sign-ins").
+    const signedIn = await app.evaluate(async () => {
+      const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+      const secrets = fixture.core.services.secrets;
+      const refresh = "1//invented-cannot-confirm-refresh";
+      const ref = await secrets.keepHidden({
+        label: "Calendar sign-in",
+        value: Buffer.from(refresh),
+      });
+      if (!ref) throw new Error("Secrets kept no sign-in.");
+      fixture.readProbe = { deliveries: 0, credentialMatched: true };
+      secrets.registerBroker(
+        fixture.httpBroker({
+          id: "calendar-sign-in",
+          label: "Calendar sign-in",
+          signIn: true,
+          resolve: () => ({
+            url: "https://oauth2.googleapis.com/token",
+            method: "POST",
+            form: { grant_type: "refresh_token" },
+            credentials: {
+              refresh: {
+                ref,
+                delivery: { kind: "form", name: "refresh_token" },
+              },
+            },
+            operation: "Renew the calendar sign-in",
+            read: false,
+            result: "A new access key for the app",
+          }),
+          send: async (_url, options) => {
+            const probe = fixture.readProbe;
+            if (!probe) throw new Error("No sign-in proof was prepared.");
+            probe.deliveries += 1;
+            probe.credentialMatched &&=
+              new URLSearchParams(String(options?.body)).get("refresh_token") === refresh;
+            return new Response(JSON.stringify({ access_token: "invented-access" }));
+          },
+        }),
+      );
+      return (
+        await secrets.broker({
+          id: "renew-calendar",
+          reason: "Renew the calendar sign-in",
+          broker: "calendar-sign-in",
+          input: {},
+        })
+      ).request;
+    });
+    await expect
+      .poll(() =>
+        app.evaluate(async (_electron, request) => {
+          const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+          const view = await fixture.core.services.secrets.view();
+          return {
+            state: view.uses.find((use) => use.request === request)?.state,
+            probe: fixture.readProbe,
+          };
+        }, signedIn),
+      )
+      .toEqual({
+        state: "completed",
+        probe: { deliveries: 1, credentialMatched: true },
+      });
     // Every answer came before any card: none waits for the captain.
     expect(
       await app.evaluate(async () =>

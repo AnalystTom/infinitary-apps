@@ -531,6 +531,18 @@ export const SECRET_COPY_WORDS = {
  * this computer cannot confirm the person (docs/secrets.md, "On a computer
  * that cannot confirm you").
  */
+/**
+ * Whether Secrets keeps what it holds here but no crewmate's use can be
+ * allowed: it can write, cannot confirm the person and has no approving
+ * phone or Mac (docs/secrets.md, "On a computer that cannot confirm you").
+ */
+export function secretsCrewOff(view: Pick<SecretsView, "availability" | "allows">): boolean {
+  return (
+    (view.availability === "available" || view.availability === "uninitialized") &&
+    view.allows === "nowhere"
+  );
+}
+
 export const SECRETS_CREW_OFF_WORDS = {
   get title() {
     return m.settingsSecretsCrewOffTitle();

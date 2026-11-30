@@ -1397,10 +1397,20 @@ export class SecretsSettings {
         const check = await owner.requests.check(structuredClone(input), { task: context.task });
         // A run only the captain's card could allow is refused before any card
         // where no allow can be carried out (docs/secrets.md, "On a computer
-        // that cannot confirm you"); a saved Allow still runs.
-        return "decision" in check &&
-          check.decision === "ask" &&
-          (await secretAllowsWhere(owner.protected)) === "nowhere"
+        // that cannot confirm you"); a saved Allow, or this task's own
+        // allowance for these secrets and program, still runs.
+        if (!("decision" in check) || check.decision !== "ask") return check;
+        const refs = [...new Set(Object.values(input.env))];
+        const held = owner.protected
+          .taskAllowances()
+          .some(
+            (allowance) =>
+              allowance.task === context.task &&
+              allowance.program.path === (check.interpreter ?? check.program) &&
+              allowance.secrets.length === refs.length &&
+              allowance.secrets.every((secret) => refs.includes(secret.ref)),
+          );
+        return !held && (await secretAllowsWhere(owner.protected)) === "nowhere"
           ? { problem: "confirmation" }
           : check;
       },

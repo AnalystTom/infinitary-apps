@@ -91,15 +91,16 @@ export class SecretAsks {
     if (!this.host.options.open)
       return { ask: copied.id, state: "unavailable", help: SECRET_ASK_WORDS.notOffered };
     const owner = await this.host.ready().catch(() => undefined);
-    // Nothing a crewmate could use is asked for where no use can be allowed.
-    if (owner && (await secretAllowsWhere(owner.protected)) === "nowhere")
-      return { ask: copied.id, state: "unavailable", help: SECRET_ASK_WORDS.cannotConfirm };
     const key = SecretAskBook.key(task, copied.id);
     const waiting = this.asks.get(key);
     if (waiting) {
       await this.raiseAsItStands(waiting);
       return { ask: copied.id, state: "waiting" };
     }
+    // Nothing new a crewmate could use is asked for where no use can be
+    // allowed; an ask already waiting above can still be kept from its card.
+    if (owner && (await secretAllowsWhere(owner.protected)) === "nowhere")
+      return { ask: copied.id, state: "unavailable", help: SECRET_ASK_WORDS.cannotConfirm };
     const state = owner ? await owner.protected.status().catch(() => "unavailable" as const) : null;
     const readable = state === "available";
     const entries = readable

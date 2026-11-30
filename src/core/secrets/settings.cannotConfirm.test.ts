@@ -3,12 +3,15 @@ import { realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Card } from "@shared/cards";
 import { SECRET_DEVICE_WORDS, SECRETS_WORDS } from "@shared/secrets";
+import { placedSecretUseAnswerSchema } from "@shared/workSecrets";
 import { describe, expect, it } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { SecretUsesThere } from "../helper/secretUses";
 import { decisionMessage } from "./approvals";
 import { SecretBrings } from "./bring";
-import { SECRET_ASK_WORDS, SECRET_BRING_WORDS, SECRETS_CHECK_WORDS } from "./commandWords";
+import { SECRET_ASK_WORDS, SECRET_BRING_WORDS } from "./commandWords";
+import { forOlderComputer } from "./elsewhere";
 import { ProtectedSecrets } from "./protected";
 import { SecretsSettings } from "./settings";
 
@@ -21,8 +24,10 @@ import { SecretsSettings } from "./settings";
 // INF-7715's approved plan, the captain's pick "Keep it for your sign-ins;
 // turn off the crew's part and say why": on such a computer Settings keeps no
 // new secret, the crew's check, use, ask and bring answer before any card,
-// and no phone's code card goes up; a saved Allow still runs, and an enrolled
-// phone keeps every use allowable once from there.
+// and no phone's code card goes up; a saved Allow and a task's own allowance
+// still run, an ask or bring already waiting still waits, a computer that runs
+// work hears the same reason (or the older answer, built before it), and an
+// enrolled phone keeps every use allowable once from there.
 // Custody and the system confirmation are disposable stand-ins; the program is
 // a real /bin/sh script and the phone's key and signature are real P-256 ones.
 
@@ -94,6 +99,7 @@ function fixture() {
   return {
     settings,
     cards,
+    brings: undefined as SecretBrings | undefined,
     click,
     command,
     keepDeployment,
@@ -104,6 +110,32 @@ function fixture() {
       canConfirm = false;
     },
   };
+}
+
+/** A bring from an old vault, through the real bring owner over this fixture's Secrets. */
+async function bringFrom(f: ReturnType<typeof fixture>, id: string) {
+  const brings = new SecretBrings({
+    owner: async () => (await f.settings.ready())?.protected,
+    offered: true,
+    environment: () => ({}),
+    raise: (card) => {
+      f.cards.push(card);
+    },
+    withdraw: () => {},
+    changed: () => {},
+    brought: () => {},
+    taskOpen: () => true,
+    taskTitle: () => "Deploy the website",
+  });
+  f.brings ??= brings;
+  return f.brings.commandFor("deploy-task").bring(
+    {
+      id,
+      reason: "Move the staging keys from the old vault",
+      from: { tool: "Old vault", source: { run: ["/usr/bin/env"] }, reads: "lines" },
+    },
+    await realpath(scratchDir("secrets-cannot-confirm-vault-")),
+  );
 }
 
 describe("a use card on a computer that cannot confirm the person", () => {
@@ -218,10 +250,25 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     expect(await f.command.check(run)).toEqual({ problem: "confirmation" });
     const raised = f.cards.length;
     const use = await f.deploy(run);
-    expect(use.asked.state).toBe("unavailable");
+    // The refusal itself says why, so the crew's command needs no second check.
+    expect(use.asked).toMatchObject({ state: "unavailable", reason: "confirmation" });
     expect(f.cards).toHaveLength(raised);
     expect(f.confirms()).toBe(0);
-    expect(SECRETS_CHECK_WORDS.problem.confirmation).toContain("Say in your report");
+  });
+
+  it("answers a run this task's own allowance covers as before, and runs it", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    const run = await f.deployRun();
+    const first = await f.deploy(run, "deploy-first");
+    await f.click(SECRETS_WORDS.task, first.card());
+    await expect.poll(first.state).toBe("completed");
+    f.cannotConfirm();
+    expect(await f.command.check(run)).toMatchObject({ decision: "ask" });
+    const raised = f.cards.length;
+    const again = await f.deploy(run, "deploy-again");
+    await expect.poll(again.state).toBe("completed");
+    expect(f.cards).toHaveLength(raised);
   });
 
   it("still runs a use a saved Always allow covers, with no card", async () => {
@@ -230,12 +277,77 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     const run = await f.deployRun();
     const first = await f.deploy(run, "deploy-first");
     await f.click(SECRETS_WORDS.always, first.card());
-    expect(["launched", "executing", "completed"]).toContain(await first.state());
+    await expect.poll(first.state).toBe("completed");
     f.cannotConfirm();
     expect(await f.command.check(run)).toMatchObject({ decision: "allow" });
     const raised = f.cards.length;
     const again = await f.deploy(run, "deploy-again");
-    expect(["launched", "executing", "completed", "waiting"]).toContain(again.asked.state);
+    await expect.poll(again.state).toBe("completed");
+    expect(f.cards).toHaveLength(raised);
+  });
+
+  it("keeps answering waiting for an ask already raised, and refuses a new one", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    const ask = (id: string) => ({
+      id,
+      reason: "Sign the release",
+      secrets: [{ name: "Signing" }],
+    });
+    expect(await f.settings.askToKeep("deploy-task", ask("signing"))).toEqual({
+      ask: "signing",
+      state: "waiting",
+    });
+    f.cannotConfirm();
+    expect(await f.settings.askToKeep("deploy-task", ask("signing"))).toEqual({
+      ask: "signing",
+      state: "waiting",
+    });
+    expect(await f.settings.askToKeep("deploy-task", ask("signing-2"))).toMatchObject({
+      state: "unavailable",
+    });
+  });
+
+  it("keeps answering waiting for a bring already raised, and refuses a new one", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    expect(await bringFrom(f, "vault")).toMatchObject({ state: "waiting" });
+    f.cannotConfirm();
+    expect(await bringFrom(f, "vault")).toEqual({ bring: "vault", state: "waiting" });
+    expect(await bringFrom(f, "vault-2")).toMatchObject({ state: "unavailable" });
+  });
+
+  it("answers a computer that runs work with the home's reason, and an older one as it reads", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    f.cannotConfirm();
+    const context = { task: "deploy-task", computer: { id: "work-mac-1", label: "Build Mac" } };
+    const there = (older: boolean) =>
+      new SecretUsesThere({
+        home: {
+          list: async () => [],
+          use: async (input) => {
+            const answer = await f.settings.elsewhere(context, structuredClone(input));
+            // What crosses the work route, parsed as that computer parses it.
+            return placedSecretUseAnswerSchema.parse(older ? forOlderComputer(answer) : answer);
+          },
+          take: (request) => f.settings.take(context, request, "take-1"),
+        },
+        runsDir: scratchDir("secrets-cannot-confirm-runs-"),
+        environment: () => ({ PATH: "/usr/bin:/bin" }),
+      });
+    const run = await f.deployRun();
+    const raised = f.cards.length;
+    const newer = there(false);
+    expect(await newer.check(run)).toEqual({ problem: "confirmation" });
+    expect(
+      await newer.inject({ ...run, id: "deploy-there", reason: "Deploy the website" }),
+    ).toMatchObject({ state: "unavailable", reason: "confirmation" });
+    const older = there(true);
+    expect(await older.check(run)).toEqual({ problem: "unavailable" });
+    const olderUse = await older.inject({ ...run, id: "deploy-older", reason: "Deploy it" });
+    expect(olderUse.state).toBe("unavailable");
+    expect(olderUse).not.toHaveProperty("reason");
     expect(f.cards).toHaveLength(raised);
   });
 
@@ -252,26 +364,11 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     const refused = { ask: "signing", state: "unavailable", help: SECRET_ASK_WORDS.cannotConfirm };
     expect(await f.settings.askToKeep("deploy-task", ask)).toEqual(refused);
     expect(await f.settings.firstMateAsks().ask(ask)).toEqual(refused);
-    const brings = new SecretBrings({
-      owner: async () => (await f.settings.ready())?.protected,
-      offered: true,
-      environment: () => ({}),
-      raise: (card) => {
-        f.cards.push(card);
-      },
-      withdraw: () => {},
-      changed: () => {},
-      brought: () => {},
-      taskOpen: () => true,
-      taskTitle: () => "Deploy the website",
+    expect(await bringFrom(f, "vault")).toEqual({
+      bring: "vault",
+      state: "unavailable",
+      help: SECRET_BRING_WORDS.cannotConfirm,
     });
-    expect(
-      await brings.commandFor("deploy-task").bring({
-        id: "vault",
-        reason: "Move the staging keys from the old vault",
-        from: { tool: "Old vault", source: { run: ["/usr/bin/env"] }, reads: "lines" },
-      }),
-    ).toEqual({ bring: "vault", state: "unavailable", help: SECRET_BRING_WORDS.cannotConfirm });
     expect(f.cards).toHaveLength(raised);
   });
 

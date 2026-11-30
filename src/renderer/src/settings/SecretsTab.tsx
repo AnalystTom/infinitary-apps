@@ -15,6 +15,7 @@ import {
   type SecretEntryInput,
   type SecretsView,
   secretEntryInputSchema,
+  secretsCrewOff,
 } from "@shared/secrets";
 import {
   type FormEvent,
@@ -130,6 +131,10 @@ export function SecretsTab() {
       )?.focus();
     }
   }, [managing]);
+  // Command search's Move from another tool reads the same fact (secretsMove.ts).
+  useEffect(() => {
+    if (view) useShellStore.setState({ secretsCrewOff: secretsCrewOff(view) });
+  }, [view]);
   const refresh = useCallback(() => window.infinitary.secrets.view().then(setView), []);
   useEffect(() => {
     let live = true;
@@ -289,7 +294,7 @@ export function SecretsTab() {
       : undefined;
   // Where no use can be allowed, nothing the crew could use is added here
   // (docs/secrets.md, "On a computer that cannot confirm you").
-  const crewOff = canWrite && view?.allows === "nowhere";
+  const crewOff = view ? secretsCrewOff(view) : false;
   const confirmsElsewhere = canWrite && view?.allows === "elsewhere";
   const waiting = (view?.uses ?? []).filter((use) => use.state === "waiting");
   return (

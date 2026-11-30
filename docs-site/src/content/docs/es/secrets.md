@@ -170,11 +170,11 @@ Guárdalas por separado: cualquiera que tenga las dos puede leer los valores gua
 ## Cuando tu computadora no puede confirmar que eres tú {#when-your-computer-cannot-confirm-you}
 
 Algunas computadoras no tienen forma de confirmar que eres tú, como una computadora Linux que ejecuta la AppImage.
-Allí, Secretos sigue guardando los inicios de sesión de **Integraciones**, pero tu tripulación no puede usar secretos.
+Allí, Secretos sigue guardando los inicios de sesión de **Integraciones**, pero no se puede permitir ningún uso nuevo de tu tripulación.
 Un aviso arriba de la sección Secretos lo dice, y cómo cambiarlo, por ejemplo instalando el paquete .deb, .rpm o Arch.
 **Agregar secreto** y **Traer de otra herramienta** quedan desactivados, y también **Aprueba usos de secretos** en Configuración → **Dispositivos**, **Quitar** en **Decisiones guardadas** y **Dejar de aprobar**.
 Un uso que guardaste con **Permitir siempre** sigue ejecutándose.
-Si un teléfono o Mac ya aprueba usos de secretos, la sección lo nombra y todo sigue activado.
+Si un teléfono o Mac ya aprueba usos de secretos, la sección lo nombra: permite cada uso una vez desde allí, y **Agregar secreto** y **Traer de otra herramienta** siguen activados, mientras que las decisiones guardadas y los dispositivos que aprueban solo cambian en una computadora que puede confirmar que eres tú.
 
 ## Cuando Secretos no puede abrirse {#when-secrets-cannot-open}
 

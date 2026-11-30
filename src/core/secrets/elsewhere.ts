@@ -70,22 +70,29 @@ export class SecretUsesElsewhere {
       return placed?.computer === context.computer.id && placed.task === context.task;
     };
     const receipt = (found: UseReceipt | undefined) =>
-      found ? { request: found.request, state: found.state, ...exitOf(found) } : null;
+      found
+        ? {
+            request: found.request,
+            state: found.state,
+            ...exitOf(found),
+            ...(found.reason ? { reason: found.reason } : {}),
+          }
+        : null;
     switch (input.op) {
       case "check": {
         const check = owner
           ? await owner.requests.checkElsewhere(context.computer.id, input.facts as RecipientFacts)
           : ({ problem: "unavailable" } as const);
         // Where no allow can be carried out, a run only the captain's card could
-        // allow answers `unavailable`: an older computer there reads no
-        // `confirmation`, and both mean nothing was asked.
+        // allow is refused before any card (`forOlderComputer` keeps it
+        // `unavailable` for a computer that reads no `confirmation`).
         return {
           check:
             owner &&
             "decision" in check &&
             check.decision === "ask" &&
             (await secretAllowsWhere(owner.protected)) === "nowhere"
-              ? { problem: "unavailable" }
+              ? { problem: "confirmation" }
               : check,
         };
       }
@@ -202,4 +209,19 @@ export class SecretUsesElsewhere {
 
 function exitOf(receipt: UseReceipt): { exitCode?: number } {
   return receipt.exitCode === undefined ? {} : { exitCode: receipt.exitCode };
+}
+
+/**
+ * The same answer for a computer whose build reads no typed confirmation
+ * refusal (`secret-use-confirmation.md`): its strict schema takes only the
+ * older problems and receipt fields, and both mean nothing was asked.
+ */
+export function forOlderComputer(answer: PlacedSecretUseAnswer): PlacedSecretUseAnswer {
+  if ("check" in answer && "problem" in answer.check && answer.check.problem === "confirmation")
+    return { check: { problem: "unavailable" } };
+  if ("receipt" in answer && answer.receipt?.reason) {
+    const { reason: _reason, ...receipt } = answer.receipt;
+    return { receipt };
+  }
+  return answer;
 }

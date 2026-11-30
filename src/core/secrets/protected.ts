@@ -49,6 +49,7 @@ import {
   type EndedUseReceipt,
   type Injection,
   inputDigest,
+  type Prepared,
   type PreparedUse,
   type SecretReference,
   type SecretsBackend,
@@ -311,7 +312,7 @@ export class ProtectedSecrets implements SecretsBackend {
     request: string,
     _expires: number,
     asker?: UseAsker,
-  ): Promise<PreparedUse | undefined> {
+  ): Promise<Prepared> {
     return this.prepareProgram(input, request, undefined, asker);
   }
 
@@ -320,7 +321,7 @@ export class ProtectedSecrets implements SecretsBackend {
     input: Injection,
     request: string,
     capture: { limitMs: number; authorized(): boolean; receive(output: SourceOutput): void },
-  ): Promise<PreparedUse | undefined> {
+  ): Promise<Prepared> {
     if (!validInjection(input)) return undefined;
     return this.prepareProgram(input, request, capture);
   }
@@ -330,7 +331,7 @@ export class ProtectedSecrets implements SecretsBackend {
     request: string,
     capture?: { limitMs: number; authorized(): boolean; receive(output: SourceOutput): void },
     asker?: UseAsker,
-  ): Promise<PreparedUse | undefined> {
+  ): Promise<Prepared> {
     if (this.recovering || this.retired) return undefined;
     const ready = this.ready;
     if (!ready || !input.cwd || !(await this.custodyCurrent())) return undefined;
@@ -419,11 +420,7 @@ export class ProtectedSecrets implements SecretsBackend {
    * after its last authorization check. The computer checks its bound facts
    * again right before the program starts.
    */
-  async prepareElsewhere(
-    use: ElsewhereUse,
-    request: string,
-    _expires: number,
-  ): Promise<PreparedUse | undefined> {
+  async prepareElsewhere(use: ElsewhereUse, request: string, _expires: number): Promise<Prepared> {
     if (this.recovering || this.retired) return undefined;
     const ready = this.ready;
     const input = elsewhereInjection(use);
@@ -475,7 +472,7 @@ export class ProtectedSecrets implements SecretsBackend {
     freshOnly = false,
     asker?: UseAsker,
     allowance?: TaskUse,
-  ): Promise<PreparedUse | undefined> {
+  ): Promise<Prepared> {
     const refs = entries.map((entry) => entry.ref);
     const authority = ready.authority.authority;
     const saved = ready.authority.evaluate(refs, recipient.operations);
@@ -493,7 +490,7 @@ export class ProtectedSecrets implements SecretsBackend {
           : saved;
     // Only the captain's card could allow it, and no allow can be carried out here.
     if (evaluation.effect === "ask" && (await secretAllowsWhere(this)) === "nowhere")
-      return recipient.dispose().then(() => undefined);
+      return recipient.dispose().then(() => ({ refused: "confirmation" }));
     const versions = entries.map(({ ref, version, revision }) => ({ ref, version, revision }));
     const digest = sha256(
       canonical({

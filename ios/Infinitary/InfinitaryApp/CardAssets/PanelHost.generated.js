@@ -97133,29 +97133,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const devices = input2.devices;
     switch (currentLanguage()) {
       case "ar":
-        return `لا يستطيع هذا الحاسوب التأكد من أنك أنت، لذا اسمح بكل استخدام لفرد الطاقم مرة واحدة من ${devices}.`;
+        return `لا يستطيع هذا الحاسوب التأكد من أنك أنت، لذا اسمح بكل استخدام لفرد الطاقم مرة واحدة من ${devices}. لا تتغير القرارات المحفوظة والأجهزة الموافِقة إلا حيث يمكن التأكد من أنك أنت.`;
       case "de":
-        return `Dieser Computer kann nicht bestätigen, dass du es bist, darum erlaube jede Nutzung eines Crewmitglieds einmal von ${devices} aus.`;
+        return `Dieser Computer kann nicht bestätigen, dass du es bist, darum erlaube jede Nutzung eines Crewmitglieds einmal von ${devices} aus. Gespeicherte Entscheidungen und freigebende Geräte ändern sich nur dort, wo er dich bestätigen kann.`;
       case "es":
-        return `Esta computadora no puede confirmar que eres tú, así que permite cada uso de un tripulante una vez desde ${devices}.`;
+        return `Esta computadora no puede confirmar que eres tú, así que permite cada uso de un tripulante una vez desde ${devices}. Las decisiones guardadas y los dispositivos que aprueban solo cambian donde puede confirmar que eres tú.`;
       case "fr":
-        return `Cet ordinateur ne peut pas confirmer que c’est vous : autorisez donc chaque utilisation d’un équipier une fois depuis ${devices}.`;
+        return `Cet ordinateur ne peut pas confirmer que c’est vous : autorisez donc chaque utilisation d’un équipier une fois depuis ${devices}. Les décisions enregistrées et les appareils qui approuvent ne changent que là où il peut confirmer que c’est vous.`;
       case "ja":
-        return `このコンピュータではご本人の確認ができないため、乗組員の使用はそれぞれ${devices}から1回ずつ許可してください。`;
+        return `このコンピュータではご本人の確認ができないため、乗組員の使用はそれぞれ${devices}から1回ずつ許可してください。保存された判断と承認するデバイスは、ご本人を確認できる場所でのみ変更できます。`;
       case "ko":
-        return `이 컴퓨터는 본인인지 확인할 수 없으니, 선원의 사용은 각각 ${devices}에서 한 번씩 허용하세요.`;
+        return `이 컴퓨터는 본인인지 확인할 수 없으니, 선원의 사용은 각각 ${devices}에서 한 번씩 허용하세요. 저장한 결정과 승인하는 기기는 본인을 확인할 수 있는 곳에서만 바뀌어요.`;
       case "pt-BR":
-        return `Este computador não consegue confirmar que é você, então permita cada uso de um tripulante uma vez a partir de ${devices}.`;
+        return `Este computador não consegue confirmar que é você, então permita cada uso de um tripulante uma vez a partir de ${devices}. Decisões salvas e dispositivos que aprovam só mudam onde ele consegue confirmar que é você.`;
       case "zh-Hans":
-        return `这台电脑无法确认是你本人，所以请从 ${devices} 逐次允许船员的每次使用。`;
+        return `这台电脑无法确认是你本人，所以请从 ${devices} 逐次允许船员的每次使用。已保存的决定和批准设备只能在能确认你本人的地方更改。`;
       case "zh-Hant":
-        return `這台電腦無法確認是你本人，所以請從 ${devices} 逐次允許船員的每次使用。`;
+        return `這台電腦無法確認是你本人，所以請從 ${devices} 逐次允許船員的每次使用。保存的決定和核准裝置只能在能確認你本人的地方變更。`;
       case "en-XA":
-        return `[Ţĥîš çöɱþûţéŕ çáññöţ çöñƒîŕɱ îţ îš ýöû, šö áļļöŵ éáçĥ çŕéŵɱáţé'š ûšé öñçé ƒŕöɱ ${devices}. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥîš çöɱþûţéŕ çáññöţ çöñƒîŕɱ îţ îš ýöû, šö áļļöŵ éáçĥ çŕéŵɱáţé'š ûšé öñçé ƒŕöɱ ${devices}. Šáṽéð ðéçîšîöñš áñð áþþŕöṽîñĝ ðéṽîçéš çĥáñĝé öñļý ŵĥéŕé îţ çáñ çöñƒîŕɱ ýöû. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮This computer cannot confirm it is you, so allow each crewmate's use once from ‬${devices}‮.‬`;
+        return `‮This computer cannot confirm it is you, so allow each crewmate's use once from ‬${devices}‮. Saved decisions and approving devices change only where it can confirm you.‬`;
     }
-    return `This computer cannot confirm it is you, so allow each crewmate's use once from ${devices}.`;
+    return `This computer cannot confirm it is you, so allow each crewmate's use once from ${devices}. Saved decisions and approving devices change only where it can confirm you.`;
   }
   function settingsSecretsCrewOffAppImage() {
     switch (currentLanguage()) {
@@ -97187,29 +97187,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function settingsSecretsCrewOffBody() {
     switch (currentLanguage()) {
       case "ar":
-        return `لا يستطيع التأكد من أنك أنت، وكل استخدام يحتاج إلى ذلك. ما تحفظه هنا يبقى، وتسجيلات دخولك في التكاملات تظل تعمل.`;
+        return `لا يستطيع التأكد من أنك أنت، والسماح بأي استخدام يحتاج إلى ذلك. الاستخدامات التي حفظتها بـ«السماح دائمًا» تظل تعمل، وما تحفظه هنا يبقى، وتسجيلات دخولك في التكاملات تظل تعمل.`;
       case "de":
-        return `Er kann nicht bestätigen, dass du es bist, und jede Nutzung braucht das. Was du hier aufbewahrst, bleibt, und deine Anmeldungen unter Integrationen funktionieren weiter.`;
+        return `Er kann nicht bestätigen, dass du es bist, und eine Nutzung zu erlauben braucht das. Nutzungen, die du mit Immer erlauben gespeichert hast, laufen weiter, was du hier aufbewahrst, bleibt, und deine Anmeldungen unter Integrationen funktionieren weiter.`;
       case "es":
-        return `No puede confirmar que eres tú, y cada uso lo necesita. Lo que guardes aquí se queda, y tus inicios de sesión en Integraciones siguen funcionando.`;
+        return `No puede confirmar que eres tú, y permitir un uso lo necesita. Los usos que guardaste con Permitir siempre siguen ejecutándose, lo que guardes aquí se queda, y tus inicios de sesión en Integraciones siguen funcionando.`;
       case "fr":
-        return `Il ne peut pas confirmer que c’est vous, ce que chaque utilisation exige. Ce que vous conservez ici reste, et vos connexions dans Intégrations continuent de fonctionner.`;
+        return `Il ne peut pas confirmer que c’est vous, ce qu’exige l’autorisation d’une utilisation. Les utilisations enregistrées avec Toujours autoriser s’exécutent toujours, ce que vous conservez ici reste, et vos connexions dans Intégrations continuent de fonctionner.`;
       case "ja":
-        return `このコンピュータはご本人の確認ができず、使用するたびにその確認が必要です。ここに保管したものは残り、連携のサインインは引き続き使えます。`;
+        return `このコンピュータはご本人の確認ができず、使用の許可にはその確認が必要です。「常に許可」で保存した使用は引き続き実行され、ここに保管したものは残り、連携のサインインも引き続き使えます。`;
       case "ko":
-        return `이 컴퓨터는 본인인지 확인할 수 없는데, 사용할 때마다 이 확인이 필요해요. 여기에 보관한 것은 그대로 남고, 연동의 로그인은 계속 작동해요.`;
+        return `이 컴퓨터는 본인인지 확인할 수 없는데, 사용을 허용하려면 이 확인이 필요해요. 항상 허용으로 저장한 사용은 계속 실행되고, 여기에 보관한 것은 그대로 남으며, 연동의 로그인은 계속 작동해요.`;
       case "pt-BR":
-        return `Ele não consegue confirmar que é você, e cada uso precisa disso. O que você guarda aqui continua, e seus logins em Integrações continuam funcionando.`;
+        return `Ele não consegue confirmar que é você, e permitir um uso precisa disso. Usos que você salvou com Sempre permitir continuam rodando, o que você guarda aqui continua, e seus logins em Integrações continuam funcionando.`;
       case "zh-Hans":
-        return `它无法确认是你本人，而每次使用都需要这项确认。你在这里保存的内容会保留，集成中的登录也照常可用。`;
+        return `它无法确认是你本人，而允许使用需要这项确认。你用“始终允许”保存的使用仍会运行，你在这里保存的内容会保留，集成中的登录也照常可用。`;
       case "zh-Hant":
-        return `它無法確認是你本人，而每次使用都需要這項確認。你在這裡保存的內容會保留，整合中的登入也照常可用。`;
+        return `它無法確認是你本人，而允許使用需要這項確認。你用「一律允許」儲存的使用仍會執行，你在這裡保存的內容會保留，整合中的登入也照常可用。`;
       case "en-XA":
-        return `[Îţ çáññöţ çöñƒîŕɱ îţ îš ýöû, ŵĥîçĥ éṽéŕý ûšé ñééðš. Ŵĥáţ ýöû ķééþ ĥéŕé šţáýš, áñð ýöûŕ šîĝñ-îñš îñ Îñţéĝŕáţîöñš ķééþ ŵöŕķîñĝ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Îţ çáññöţ çöñƒîŕɱ îţ îš ýöû, ŵĥîçĥ áļļöŵîñĝ á ûšé ñééðš. Ûšéš ýöû šáṽéð ŵîţĥ Åļŵáýš áļļöŵ šţîļļ ŕûñ, ŵĥáţ ýöû ķééþ ĥéŕé šţáýš, áñð ýöûŕ šîĝñ-îñš îñ Îñţéĝŕáţîöñš ķééþ ŵöŕķîñĝ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮It cannot confirm it is you, which every use needs. What you keep here stays, and your sign-ins in Integrations keep working.‬`;
+        return `‮It cannot confirm it is you, which allowing a use needs. Uses you saved with Always allow still run, what you keep here stays, and your sign-ins in Integrations keep working.‬`;
     }
-    return `It cannot confirm it is you, which every use needs. What you keep here stays, and your sign-ins in Integrations keep working.`;
+    return `It cannot confirm it is you, which allowing a use needs. Uses you saved with Always allow still run, what you keep here stays, and your sign-ins in Integrations keep working.`;
   }
   function settingsSecretsCrewOffNix() {
     switch (currentLanguage()) {
@@ -97322,29 +97322,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function settingsSecretsCrewOffTitle() {
     switch (currentLanguage()) {
       case "ar":
-        return `لا يستطيع أفراد الطاقم استخدام الأسرار على هذا الحاسوب`;
+        return `لا يستطيع هذا الحاسوب السماح باستخدامات جديدة للأسرار`;
       case "de":
-        return `Crewmitglieder können auf diesem Computer keine Geheimnisse nutzen`;
+        return `Dieser Computer kann keine neuen Nutzungen von Geheimnissen erlauben`;
       case "es":
-        return `Los tripulantes no pueden usar secretos en esta computadora`;
+        return `Esta computadora no puede permitir nuevos usos de secretos`;
       case "fr":
-        return `Les équipiers ne peuvent pas utiliser de secrets sur cet ordinateur`;
+        return `Cet ordinateur ne peut pas autoriser de nouvelles utilisations de secrets`;
       case "ja":
-        return `このコンピュータでは乗組員がシークレットを使えません`;
+        return `このコンピュータではシークレットの新しい使用を許可できません`;
       case "ko":
-        return `이 컴퓨터에서는 선원이 비밀 정보를 사용할 수 없어요`;
+        return `이 컴퓨터에서는 비밀 정보의 새 사용을 허용할 수 없어요`;
       case "pt-BR":
-        return `Os tripulantes não podem usar segredos neste computador`;
+        return `Este computador não pode permitir novos usos de segredos`;
       case "zh-Hans":
-        return `在这台电脑上，船员无法使用机密`;
+        return `这台电脑无法允许新的机密使用`;
       case "zh-Hant":
-        return `在這台電腦上，船員無法使用機密`;
+        return `這台電腦無法允許新的機密使用`;
       case "en-XA":
-        return `[Çŕéŵɱáţéš çáññöţ ûšé šéçŕéţš öñ ţĥîš çöɱþûţéŕ ~~~~~~~~~~~~~~~]`;
+        return `[Ţĥîš çöɱþûţéŕ çáññöţ áļļöŵ ñéŵ šéçŕéţ ûšéš ~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Crewmates cannot use secrets on this computer‬`;
+        return `‮This computer cannot allow new secret uses‬`;
     }
-    return `Crewmates cannot use secrets on this computer`;
+    return `This computer cannot allow new secret uses`;
   }
   function settingsSecretsCustodyLinux() {
     switch (currentLanguage()) {

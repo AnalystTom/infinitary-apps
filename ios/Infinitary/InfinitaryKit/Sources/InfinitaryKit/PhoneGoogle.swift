@@ -185,7 +185,7 @@ private struct PhoneSignedIn: Decodable, Sendable { let id: String; let view: Ph
     public private(set) var returning = false
     /// The return check runs on the computer.
     public private(set) var checking = false
-    /// When the return check began: the computer keeps checking for `GoogleFollowUp.window` after it.
+    /// When the return check began: the computer keeps checking for `followUpWindow` after it.
     public private(set) var checkedAt: Date?
     /// Said once when Google stops refusing after a return check.
     public private(set) var cleared: String?
@@ -197,6 +197,7 @@ private struct PhoneSignedIn: Decodable, Sendable { let id: String; let view: Ph
     /// The refusal as it stood at the press: the computer's follow-ups clear services one at a time, and the words
     /// name every one that came back on.
     @ObservationIgnored private var pressedOn: PhoneGoogleClientState?
+    @ObservationIgnored private var following: Task<Void, Never>?
 
     public init(session: ReadOnlySession) {
         self.session = session
@@ -231,7 +232,11 @@ private struct PhoneSignedIn: Decodable, Sendable { let id: String; let view: Ph
     }
 
     /// The row's Google Cloud step was pressed: the next return to the app checks again.
-    public func pressedGoogleCloud() { returning = true; cleared = nil; pressedOn = clientState }
+    /// A phone that only reads cannot ask its computer to check, so nothing is armed and its row stays as it is.
+    public func pressedGoogleCloud() {
+        guard session.canChange else { return }
+        returning = true; cleared = nil; pressedOn = clientState
+    }
 
     /// Back from Google Cloud: the computer asks Google again (`inf:integrations:check`), and keeps asking for a few
     /// minutes after (docs/integrations.md, "Google").
@@ -244,6 +249,23 @@ private struct PhoneSignedIn: Decodable, Sendable { let id: String; let view: Ph
             take(view)
         } catch { problem = error.localizedDescription }
         noteCleared()
+        if pressedOn != nil { follow(from: now) }
+    }
+
+    /// Nothing tells the phone when the computer's follow-ups clear a refusal, so it reads the connections again on
+    /// the same schedule, a moment after each follow-up (which waits for Google's answer first), and its waiting line
+    /// goes when the schedule ends.
+    private func follow(from start: Date) {
+        following?.cancel()
+        following = Task { [weak self] in
+            for wait in PhoneGoogleWords.followUpWaits {
+                try? await Task.sleep(for: .seconds(wait + 2))
+                guard !Task.isCancelled, let google = self, google.checkedAt == start else { return }
+                await google.refresh()
+            }
+            guard !Task.isCancelled, let google = self, google.checkedAt == start else { return }
+            google.checkedAt = nil
+        }
     }
 
     /// The line under the row while Google still refuses services inside the computer's follow-up window.
@@ -253,9 +275,8 @@ private struct PhoneSignedIn: Decodable, Sendable { let id: String; let view: Ph
         return PhoneMessages.integrationsGoogleNotOnYet(count: off.count)
     }
 
-    /// How long the computer keeps checking after a check that finds a refusal: the sum of its
-    /// `GOOGLE_FOLLOW_UP_WAITS_MS` (src/shared/integrations.ts), 5, 15, 30, 60 and 120 seconds.
-    public static let followUpWindow: TimeInterval = 230
+    /// How long the computer keeps checking after a check that finds a refusal.
+    public static let followUpWindow: TimeInterval = PhoneGoogleWords.followUpWaits.reduce(0, +)
 
     private func noteCleared() {
         guard let pressedOn, pressedOn.next.link != nil, clientState?.next.link == nil else { return }

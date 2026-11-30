@@ -379,6 +379,8 @@ public enum PhoneGoogleWords {
     public static let signInReturn = "sign-in-return"
     public static let setupPage = "https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=desktop&isAgent=true"
     public static let clientFileBytes = 16384
+    /// Seconds between the computer's follow-up checks after a check that finds Google refusing (`GOOGLE_FOLLOW_UP_WAITS_MS`).
+    public static let followUpWaits: [Double] = [5, 15, 30, 60, 120]
     public static let kind = "google"
     public static let name = "Google"
     public struct Item: Sendable { public let name: String?; public let text: String }

@@ -173,6 +173,30 @@ extension PhoneJourney {
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label == %@", "Set up again"), object: next, timeout: 20),
                        .completed, "The client's own line comes back: \(app.debugDescription)")
 
+        // The careful review of INF-7536's plan, A5 and A6: Google often applies Enable a while after the person comes
+        // back, so the return check still finds Calendar off and the row waits; the computer's own follow-up check then
+        // sees it on, and the phone's row says so with no Check now.
+        let off = try await home("google-calendar-off")
+        XCTAssertEqual(off["off"] as? [String], ["calendar"])
+        openIntegrationsAgain()
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label == %@", "Turn on Calendar"), object: line, timeout: 20),
+                       .completed, app.debugDescription)
+        XCTAssertEqual(next.label, "Turn on in Google Cloud")
+        waitForSteadyTarget(next)
+        picture("google-service-off")
+        tapOnPhone(next, repeatDiscarded: false)
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Turn on in Google Cloud opens the browser")
+        app.activate()
+        let detail = app.staticTexts["google-client-detail"]
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label BEGINSWITH %@", "Google has not switched it on yet"),
+                                             object: detail, timeout: 30), .completed, app.debugDescription)
+        picture("google-service-waiting")
+        let on = try await home("google-calendar-on")
+        XCTAssertEqual(on["off"] as? [String], [])
+        XCTAssertTrue(cleared.waitForPresence(timeout: 60), app.debugDescription)
+        XCTAssertEqual(cleared.label, "Calendar is on.")
+        picture("google-service-cleared")
+
         let signOut = app.buttons["google-sign-out"]
         waitForSteadyTarget(signOut)
         tapOnPhone(signOut, repeatDiscarded: false)

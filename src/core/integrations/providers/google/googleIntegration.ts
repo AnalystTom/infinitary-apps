@@ -227,7 +227,8 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
   /**
    * The access key Google refused just after renewing it: renewing again
    * cannot help until the captain marks the client, so a request with it
-   * stops there, until the key ends or the captain checks the row.
+   * stops there, until the key ends, the captain checks the row, or a
+   * follow-up check renews it once more.
    */
   let agentRefused: string | undefined;
   const schedule = options.schedule ?? scheduleByTimer;
@@ -605,6 +606,8 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
    * Enable; it stops once none is refused or the schedule ends.
    */
   const followUp = (step = 0) => {
+    // Two checks can overlap (the window's return check beside Check now), so a new schedule ends the older one.
+    if (step === 0) stopFollowUps();
     const wait = GOOGLE_FOLLOW_UP_WAITS_MS[step];
     if (wait === undefined || refusals.size === 0) {
       followUps = undefined;

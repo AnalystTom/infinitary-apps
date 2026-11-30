@@ -363,6 +363,10 @@ describe("Google's MCP servers", () => {
 
     await integrations.check("google");
     expect(timers).toHaveLength(1);
+    // The careful review's finding: two checks that overlap, such as the return check beside Check now, keep one
+    // schedule, so the removal below ends every follow-up.
+    await Promise.all([integrations.check("google"), integrations.check("google")]);
+    expect(timers).toHaveLength(1);
     await integrations.remove("google");
     expect(timers).toEqual([]);
   });

@@ -1,0 +1,10 @@
+# A standing yes on a kept write, and standing answers to offers to start work
+
+Part 3 of INF-7712's approved plan: a yes the captain gave before on the same kind of write can be made standing from the write's own card, and an automation's offers to start work get a typed standing answer per rule and kind.
+
+- The crewmate's `emit_card` gains the top-level parameter `standing` (`STANDING_PARAM`, its one home): on a card asking to send one write kept by `github_write` on its own project, with at most one other action, the host adds Yes, and make it standing beside the send. The parameter says when to offer it - the task record, the rule's notes or the Already allowed list show the captain approved this kind of write before - and that `covers` is the direction in the captain's voice. The host refuses it for an integration's ask, a page read, a Build row, a feedback report, a write through the github.com sign-in, a task with no project, an unsafe data reader and a card with no room for the third button.
+- The first mate's `card-choice` wake for that click (`standingText` in `captainWakes.ts`, its one home) says the write went and asks it to keep the card's words as one of that project's directions with `app_change` direction, `from` that card, revising a direction that already says the same instead of adding a second. The host saves nothing itself.
+- The first mate's `automation-edit` line gains `standingStarts`: the captain's standing answer, per kind (reproduce or plan), to offers to start work that readers of the rule's runs propose, "start" or "later"; it replaces the answers the rule had, a kind left out asks again, and `{}` clears them.
+- The `build-row-filed` wake says when the rule's standing answer filed the row with no card. A reader's `file_followup` answer says the step was filed on that answer and not to file it again.
+
+The crewmate's fixed context and the first mate's stay under their boundaries (`tests/crewmate-fixed-context.test.ts`, `tests/firstmate-fixed-context.test.ts`).

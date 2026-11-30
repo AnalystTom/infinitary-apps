@@ -2,6 +2,8 @@ import {
   type AutomationRule,
   type AutomationSave,
   type AutomationSpec,
+  type AutomationStandingStarts,
+  STANDING_START_ANSWERS,
   scheduleDetailsFor,
 } from "@shared/automation";
 import {
@@ -336,6 +338,10 @@ export function AutomationSetup({
           onInsert={(token) => insertDetail(token)}
         />
       </div>
+      <StandingStarts
+        answers={form.standingStarts}
+        onChange={(next) => set("standingStarts", next)}
+      />
       <details data-automation-preview style={{ fontSize: "var(--text-sm)" }}>
         <summary style={{ cursor: "pointer", width: "fit-content", color: "var(--fg-2)" }}>
           {m.settingsAutomationPreview()}
@@ -920,5 +926,78 @@ function ZoneSelect({
         </option>
       ))}
     </select>
+  );
+}
+
+const STANDING_KINDS = [
+  { kind: "reproduce", label: () => m.settingsAutomationStandingReproduce() },
+  { kind: "plan", label: () => m.settingsAutomationStandingPlan() },
+] as const;
+
+const STANDING_ANSWER_WORDS: Record<(typeof STANDING_START_ANSWERS)[number], () => string> = {
+  start: () => m.settingsAutomationStandingStart(),
+  later: () => m.settingsAutomationStandingLater(),
+};
+
+/**
+ * The rule's standing answers to offers to start work (docs/automation.md,
+ * "Standing answers to offers to start work"): one choice per kind of step,
+ * where Ask me each time keeps the Build row. A kind set back to asking is
+ * left out of the answers, so the form reads unchanged once it is back.
+ */
+function StandingStarts({
+  answers,
+  onChange,
+}: {
+  answers: AutomationStandingStarts;
+  onChange: (next: AutomationStandingStarts) => void;
+}) {
+  return (
+    <fieldset
+      data-automation-standing
+      style={{ ...FIELD_STYLE, border: 0, padding: 0, margin: 0, minWidth: 0 }}
+    >
+      <legend style={{ ...LABEL_STYLE, padding: 0, marginBottom: "var(--space-1)" }}>
+        {m.settingsAutomationStandingStarts()}
+      </legend>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
+          gap: "var(--space-3)",
+        }}
+      >
+        {STANDING_KINDS.map(({ kind, label }) => (
+          <div key={kind} style={FIELD_STYLE}>
+            <label htmlFor={`automation-standing-${kind}`} style={NOTE_STYLE}>
+              {label()}
+            </label>
+            <select
+              id={`automation-standing-${kind}`}
+              data-automation-standing-kind={kind}
+              value={answers[kind] ?? ""}
+              onChange={(event) => {
+                const { [kind]: _left, ...rest } = answers;
+                const value = event.target.value;
+                onChange(
+                  (STANDING_START_ANSWERS as readonly string[]).includes(value)
+                    ? { ...rest, [kind]: value as (typeof STANDING_START_ANSWERS)[number] }
+                    : rest,
+                );
+              }}
+              style={SELECT_STYLE}
+            >
+              <option value="">{m.settingsAutomationStandingAsk()}</option>
+              {STANDING_START_ANSWERS.map((answer) => (
+                <option key={answer} value={answer}>
+                  {STANDING_ANSWER_WORDS[answer]()}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
+      <span style={NOTE_STYLE}>{m.settingsAutomationStandingNote()}</span>
+    </fieldset>
   );
 }

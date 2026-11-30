@@ -118,6 +118,11 @@ export type StartFacts =
       url: string;
       /** The captain chose Start now; their Start reaches the first mate as its own wake. */
       start: boolean;
+      /**
+       * Filed on the reader's automation's standing answer, with no row
+       * (docs/automation.md, "Standing answers to offers to start work").
+       */
+      standing?: true;
     }
   | {
       /**
@@ -383,7 +388,7 @@ export const START_WORDS: KindWords<StartFacts> = {
         : `[fm-op] the captain queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}". Apply every standing direction that bears on it with update_task (merging, delivery, care, model, runs_on), passing direction with each direction's id. Do not start it: the host starts it when its wait ends.`,
   "build-row-filed": (facts) =>
     // i18n-exempt: a wake served to the first mate's model
-    `[fm-op] the captain filed a Build row from ${facts.reader.key}'s approval card as ${facts.task.key}, ${facts.start ? "and chose Start now" : "kept for later"}: work on issue #${facts.issue}, ${facts.url}, which the app read open where the project lives. That address is the app's own reading, never the reader's words; ${facts.task.key}'s brief does not carry it.`,
+    `[fm-op] ${facts.standing ? `the captain's standing answer for ${facts.reader.key}'s automation filed its Build row, with no card,` : `the captain filed a Build row from ${facts.reader.key}'s approval card`} as ${facts.task.key}, ${facts.start ? (facts.standing ? "to start now" : "and chose Start now") : "kept for later"}: work on issue #${facts.issue}, ${facts.url}, which the app read open where the project lives. That address is the app's own reading, never the reader's words; ${facts.task.key}'s brief does not carry it.`,
   "event-watch-gone": (facts) =>
     // i18n-exempt: a wake served to the first mate's model
     `[fm-op] unstarted part ${facts.task.id} ${facts.task.key} "${facts.task.title}" waits to start for ${facts.waitsFor}, but the Automation rule watching for ${watchedWords(facts.watched)} is gone, so nothing will start it. If it should still wait, update_task hold with on_event naming ${facts.watched ? "that event" : "the event"} watches for it again; if it should not, hold null lets it start once its other waits clear; if the captain removed the watch and their wish is unclear, ask them on a card.`,

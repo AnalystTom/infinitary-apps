@@ -661,6 +661,9 @@
 "cardSoundUnplayable" = "This sound could not be played.";
 "cardSoundWord" = "Sound";
 "cardSpentTryOnce" = "If your first mate reaches %1$@ on another sign-in, such as a token your own setup passes, trying again sends your messages once; if the allowance is still used up, it pauses again.";
+"cardStandingStripLead" = "%1$@ also asks your first mate to keep this as a standing direction for this project";
+"cardStandingStripNote" = "Later writes it covers go without asking you. Ask your first mate to take it back.";
+"cardStandingYes" = "Yes, and make it standing";
 "cardTabStripLabel" = "Task card";
 "cardThreadAddFiles" = "Add files to this reply";
 "cardThreadCard" = "card";
@@ -3295,6 +3298,13 @@
 "settingsAutomationSearch" = "Search automations";
 "settingsAutomationSetUpByFirstMate" = "set up by your first mate";
 "settingsAutomationSetup" = "Setup";
+"settingsAutomationStandingAsk" = "Ask me each time";
+"settingsAutomationStandingLater" = "File it for later";
+"settingsAutomationStandingNote" = "When a run reads an issue and proposes work of this kind, your answer here files it with no card, up to 8 a run.";
+"settingsAutomationStandingPlan" = "Plan an idea";
+"settingsAutomationStandingReproduce" = "Reproduce a bug";
+"settingsAutomationStandingStart" = "Start it";
+"settingsAutomationStandingStarts" = "Offers to start work";
 "settingsAutomationStoppedNote" = "Saving it listens to the one picked under When.";
 "settingsAutomationStoppedWhen" = "Waiting for its integration to be picked again";
 "settingsAutomationSun" = "Sun";

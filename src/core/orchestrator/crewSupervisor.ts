@@ -662,6 +662,7 @@ export class CrewSupervisor {
       startNow: (key) => this.starts.startQueuedNow(key, { audience: "captain" }),
       notifyOp: (wake, origin, ref) => this.hooks.notifyOp(wake, origin, ref),
       now: this.now,
+      standingStart: (taskId, kind) => this.ruleNotes?.standingStart(taskId, kind),
     });
     this.reportIntake = new ReportIntake(options, {
       cards: this.cards,

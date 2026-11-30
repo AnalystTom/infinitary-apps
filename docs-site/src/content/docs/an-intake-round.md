@@ -37,7 +37,15 @@ A reply can go out with no card when you said it may, in your own words.
 Infinitary checks only that your direction still stands: its current wording was heard from you, and it is not retired.
 Whether a reply is one your words allow is your crewmate's judgment.
 A yes you already gave on a card for the same work lets a reply go the same way.
+When you approved the same kind of reply before, its card can also offer **Yes, and make it standing**.
+That button sends the reply and asks your first mate to keep the words under it as a direction for the project, so later replies they cover go with no card.
 See [Who follows a direction](/knowledge/#who-follows-a-direction).
+
+## Answer offers to start work once
+
+When the crewmate that reads proposes work on an issue, such as reproducing a bug or planning an idea, its card asks you whether to start it.
+To answer once for every round, open the round's automation in **Settings** → **Automation**, and under **Offers to start work** pick **Start it** or **File it for later** for each kind.
+While the automation is on, Infinitary then files that work with no card, up to 8 a round.
 
 ## What still waits for you
 

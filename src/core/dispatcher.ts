@@ -1490,11 +1490,13 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
               prompt: rule.prompt,
               projectId: rule.projectId ?? null,
               ...(rule.reconnect === true ? { reconnect: true } : {}),
+              ...(rule.standingStarts ? { standingStarts: rule.standingStarts } : {}),
             },
             { enable: rule.enable === true, say },
           )
         : services.scheduler.create(rule.spec, rule.prompt, true, rule.name, rule.projectId, {
             draft: rule.enable !== true,
+            ...(rule.standingStarts ? { standingStarts: rule.standingStarts } : {}),
             say,
           });
       return automationRuleOf(services, await services.scheduler.armed(record));

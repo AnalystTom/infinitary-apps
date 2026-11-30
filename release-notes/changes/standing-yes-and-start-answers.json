@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "standing-yes-and-start-answers",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Make a yes standing from the card that asks it",
+      "body": "When a crewmate's card asks before it posts something to your project on GitHub, such as a reply on an issue, it can now offer Yes, and make it standing. That click sends the write once and asks your first mate to keep the card's words as a standing direction for that project, so later writes those words cover go without a card. A run that reads strangers' words still asks you each time. In Settings → Automation, a rule's Setup can also answer offers to start work once per kind: start it or file it for later when a run proposes reproducing a bug or planning an idea.",
+      "picture": {
+        "dark": "standing-yes-and-start-answers-dark.webp",
+        "light": "standing-yes-and-start-answers-light.webp",
+        "alt": "A crewmate's card asking to post a reply on an issue, with Yes, and make it standing beside Send it to GitHub and the words that would stand for the project"
+      },
+      "docsSite": ["an-intake-round"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

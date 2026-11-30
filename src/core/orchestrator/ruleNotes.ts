@@ -2,10 +2,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RULE_NOTES_MAX_CHARS } from "@shared/automation";
+import { RULE_NOTES_MAX_CHARS, type StandingStartAnswer } from "@shared/automation";
 import { servedNumber } from "@shared/i18n/format";
 import { fencedAnswer } from "@shared/outsideData";
 import type { HandoverFile } from "@shared/work";
+import type { BuildRowStart } from "@shared/writeAsk";
 import type { RuleNotesVersion, ScheduleRecord } from "../storage/scheduleStore";
 import type { TaskService } from "../tasks/taskService";
 
@@ -83,6 +84,17 @@ export class RuleNotes {
   ruleOf(taskId: string): ScheduleRecord | undefined {
     const served = this.servedRule(taskId);
     return served === "gone" ? undefined : served;
+  }
+
+  /**
+   * The captain's standing answer to an offer of this kind from a task the
+   * rule's run started (docs/automation.md, "Standing answers to offers to
+   * start work"): only while the rule is turned on, so pausing a rule puts
+   * its offers back on the card.
+   */
+  standingStart(taskId: string, kind: BuildRowStart): StandingStartAnswer | undefined {
+    const rule = this.ruleOf(taskId);
+    return rule?.state === "enabled" ? rule.standingStarts?.[kind] : undefined;
   }
 
   /** As `ruleOf`, with `gone` for a task an automation started whose rule was deleted since. */

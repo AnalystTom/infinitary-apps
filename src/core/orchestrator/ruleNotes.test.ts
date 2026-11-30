@@ -370,3 +370,19 @@ describe("a rule's notes", () => {
     expect(section).toContain("written before the captain last changed the automation");
   });
 });
+
+// INF-7712's approved plan, part 3: an offer to start work from a rule's run
+// gets that rule's typed standing answer for its kind.
+describe("a rule's standing answers to offers to start work", () => {
+  it("answers each kind for its run's tasks while the rule is on, and nothing once it is paused or for another task", () => {
+    const f = setup();
+    f.scheduler.update(f.rule.id, { standingStarts: { reproduce: "start" } }, { enable: true });
+    const run = f.run("run-1");
+    seedTask(f.tasks, { id: "asked", title: "Fix the meter", status: "running" });
+    expect(f.notes.standingStart(run, "reproduce")).toBe("start");
+    expect(f.notes.standingStart(run, "plan")).toBeUndefined();
+    expect(f.notes.standingStart("asked", "reproduce")).toBeUndefined();
+    f.scheduler.pause(f.rule.id);
+    expect(f.notes.standingStart(run, "reproduce")).toBeUndefined();
+  });
+});

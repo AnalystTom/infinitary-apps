@@ -1,5 +1,5 @@
 import type { WorkShape } from "@shared/routingPolicy";
-import type { BuildRowAsk } from "@shared/writeAsk";
+import { type BuildRowAsk, WRITE_ASK_CAP } from "@shared/writeAsk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -7,7 +7,12 @@ import { seedTask } from "../tasks/seedTask";
 import { resultRefusal } from "../tasks/taskResult";
 import { TaskService } from "../tasks/taskService";
 import { seedProject } from "../workspace/seedProject";
-import { BuildRows, linkedIssuesSection } from "./buildRows";
+import {
+  BuildRows,
+  type BuildRowsHost,
+  linkedIssuesSection,
+  STANDING_ROW_PROVENANCE,
+} from "./buildRows";
 import { DELIVERY_WORDS } from "./deliveryWakes";
 import { writeAnsweredFacts } from "./integrationAsks";
 import { holdsReaderData } from "./readerData";
@@ -26,6 +31,8 @@ import { workShape } from "./workShape";
 // result gains next, the captain's choice after a step that did not reproduce.
 // INF-6845's approved plan, piece 2: a filed row's notice to the first mate
 // names the issue's address the app read open, and nothing else is saved.
+// INF-7712's approved plan, part 3: an offer to start work gets the rule's
+// typed standing answer per kind, filed with no card, up to a card's worth.
 
 const cleanup: (() => void)[] = [];
 afterEach(() => {
@@ -39,7 +46,7 @@ const ROW = {
   why: "The issue's reporter sees -3 kWh on the first reading after midnight in the daily view.",
 };
 
-function fixture() {
+function fixture(standingStart?: BuildRowsHost["standingStart"]) {
   const db = freshDatabase();
   cleanup.push(() => db.close());
   const dir = scratchDir("fm-build-rows-");
@@ -68,7 +75,7 @@ function fixture() {
   const notifyOp = vi.fn();
   const rows = new BuildRows(
     { tasks, readerOpenIssue },
-    { present, startNow, notifyOp, now: () => 5000 },
+    { present, startNow, notifyOp, now: () => 5000, ...(standingStart ? { standingStart } : {}) },
   );
   const keep = (input: Partial<Parameters<BuildRows["keep"]>[1]> = {}) =>
     rows.keep("reader", { ...ROW, issue: 7, startAs: "reproduce", ...input });
@@ -219,6 +226,48 @@ describe("a reader's Build rows", () => {
     expect(task?.shape).toMatchObject({ kind: "plan", issue: { number: 7, url: ISSUE_URL } });
     expect(task?.shape?.internal_step).toBeUndefined();
     expect(task?.prompt).toContain("This is an idea's plan step. Treat the ask as a symptom");
+  });
+});
+
+describe("a reader's Build rows on its automation's standing answer", () => {
+  it("files a bug with no row on Start it and an idea on File it for later, each kind by its own answer", async () => {
+    const f = fixture((_taskId, kind) => (kind === "reproduce" ? "start" : "later"));
+    const bug = await f.keep();
+    const idea = await f.keep({ title: "Show the reading in watts", startAs: "plan" });
+    const [step, plan] = f.filed();
+    expect(bug).toBe(
+      `Filed as ${step?.key} for issue #7, and started, on the captain's standing answer for this automation: no card asks about it. Do not file it again.`,
+    );
+    expect(idea).toContain(`Filed as ${plan?.key} for issue #7, kept for later`);
+    expect(f.kept()).toEqual([]);
+    expect(f.present).not.toHaveBeenCalled();
+    expect(f.startNow.mock.calls).toEqual([[step?.key]]);
+    expect(step?.shape).toMatchObject({ kind: "reproduce", issue: { number: 7, url: ISSUE_URL } });
+    expect(plan?.shape).toMatchObject({ kind: "plan", issue: { number: 7, url: ISSUE_URL } });
+    expect(step?.prompt).toContain(STANDING_ROW_PROVENANCE);
+    expect(step?.prompt).not.toContain(ISSUE_URL);
+    expect(f.notifyOp.mock.calls.map(([wake]) => wake.facts)).toMatchObject([
+      { kind: "build-row-filed", task: { key: step?.key }, start: true, standing: true },
+      { kind: "build-row-filed", task: { key: plan?.key }, start: false, standing: true },
+    ]);
+  });
+
+  it("keeps a row for the captain's card for a kind with no standing answer", async () => {
+    const f = fixture((_taskId, kind) => (kind === "plan" ? "start" : undefined));
+    const answer = await f.keep();
+    expect(answer).toContain("Not filed: kept as Build row");
+    expect(f.kept()).toHaveLength(1);
+    expect(f.filed()).toEqual([]);
+  });
+
+  it("keeps rows for the card again once a reader filed a card's worth on its standing answer", async () => {
+    const f = fixture(() => "later");
+    for (let row = 1; row <= WRITE_ASK_CAP; row += 1)
+      expect(await f.keep({ title: `Negative reading case ${row}` })).toContain("Filed as");
+    const past = await f.keep({ title: "Negative reading case past the cap" });
+    expect(past).toContain("Not filed: kept as Build row");
+    expect(f.filed()).toHaveLength(WRITE_ASK_CAP);
+    expect(f.kept()).toHaveLength(1);
   });
 });
 

@@ -661,6 +661,9 @@
 "cardSoundUnplayable" = "Ce son n’a pas pu être lu.";
 "cardSoundWord" = "Son";
 "cardSpentTryOnce" = "Si votre second atteint %1$@ avec une autre connexion, comme un jeton que votre propre configuration transmet, réessayer envoie vos messages une fois ; si l’allocation est toujours épuisée, il se remet en pause.";
+"cardStandingStripLead" = "%1$@ demande aussi à votre second de garder ceci comme consigne permanente pour ce projet";
+"cardStandingStripNote" = "Les écritures suivantes qu’elle couvre partent sans vous demander. Demandez à votre second de la retirer.";
+"cardStandingYes" = "Oui, et de façon permanente";
 "cardTabStripLabel" = "Carte de la tâche";
 "cardThreadAddFiles" = "Ajouter des fichiers à cette réponse";
 "cardThreadCard" = "carte";
@@ -3295,6 +3298,13 @@
 "settingsAutomationSearch" = "Rechercher des automatisations";
 "settingsAutomationSetUpByFirstMate" = "créée par votre second";
 "settingsAutomationSetup" = "Configuration";
+"settingsAutomationStandingAsk" = "Me demander à chaque fois";
+"settingsAutomationStandingLater" = "Le garder pour plus tard";
+"settingsAutomationStandingNote" = "Quand une exécution lit un ticket et propose du travail de ce type, votre réponse ici l’enregistre sans carte, jusqu’à 8 par exécution.";
+"settingsAutomationStandingPlan" = "Planifier une idée";
+"settingsAutomationStandingReproduce" = "Reproduire un bug";
+"settingsAutomationStandingStart" = "Le lancer";
+"settingsAutomationStandingStarts" = "Propositions de lancer du travail";
 "settingsAutomationStoppedNote" = "Une fois enregistrée, elle écoute celle choisie sous Quand.";
 "settingsAutomationStoppedWhen" = "En attente d’un nouveau choix de son intégration";
 "settingsAutomationSun" = "Dim";

@@ -661,6 +661,9 @@
 "cardSoundUnplayable" = "このサウンドを再生できませんでした。";
 "cardSoundWord" = "サウンド";
 "cardSpentTryOnce" = "一等航海士が別のサインイン（ご自身の設定が渡すトークンなど）で %1$@ に届く場合は、もう一度試すとメッセージを一度だけ送ります。利用枠がまだ使い切られていれば、再び一時停止します。";
+"cardStandingStripLead" = "%1$@を押すと、この内容をこのプロジェクトの方針として保持するよう一等航海士にも依頼します";
+"cardStandingStripNote" = "これに該当する今後の書き込みは確認なしで送信されます。取り消すには一等航海士に伝えてください。";
+"cardStandingYes" = "はい、今後も許可する";
 "cardTabStripLabel" = "タスクカード";
 "cardThreadAddFiles" = "この返信にファイルを追加";
 "cardThreadCard" = "カード";
@@ -3295,6 +3298,13 @@
 "settingsAutomationSearch" = "自動化を検索";
 "settingsAutomationSetUpByFirstMate" = "一等航海士が設定";
 "settingsAutomationSetup" = "設定";
+"settingsAutomationStandingAsk" = "毎回確認する";
+"settingsAutomationStandingLater" = "後で行うために登録する";
+"settingsAutomationStandingNote" = "実行が課題を読んでこの種類の作業を提案すると、ここでの回答に従ってカードなしで登録します。1回の実行につき最大8件です。";
+"settingsAutomationStandingPlan" = "アイデアを計画する";
+"settingsAutomationStandingReproduce" = "バグを再現する";
+"settingsAutomationStandingStart" = "開始する";
+"settingsAutomationStandingStarts" = "作業開始の提案";
 "settingsAutomationStoppedNote" = "保存すると、「タイミング」で選んだものを待ち受けます。";
 "settingsAutomationStoppedWhen" = "連携がもう一度選ばれるのを待っています";
 "settingsAutomationSun" = "日";

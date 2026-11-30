@@ -709,6 +709,9 @@ public enum PhoneMessages {
     public static func `cardSoundUnplayable`() -> String { PhoneWords.format("cardSoundUnplayable", []) }
     public static func `cardSoundWord`() -> String { PhoneWords.format("cardSoundWord", []) }
     public static func `cardSpentTryOnce`(`provider`: String) -> String { PhoneWords.format("cardSpentTryOnce", [`provider`]) }
+    public static func `cardStandingStripLead`(`button`: String) -> String { PhoneWords.format("cardStandingStripLead", [`button`]) }
+    public static func `cardStandingStripNote`() -> String { PhoneWords.format("cardStandingStripNote", []) }
+    public static func `cardStandingYes`() -> String { PhoneWords.format("cardStandingYes", []) }
     public static func `cardTabStripLabel`() -> String { PhoneWords.format("cardTabStripLabel", []) }
     public static func `cardThreadAddFiles`() -> String { PhoneWords.format("cardThreadAddFiles", []) }
     public static func `cardThreadCard`() -> String { PhoneWords.format("cardThreadCard", []) }
@@ -3451,6 +3454,13 @@ public enum PhoneMessages {
     public static func `settingsAutomationSearch`() -> String { PhoneWords.format("settingsAutomationSearch", []) }
     public static func `settingsAutomationSetUpByFirstMate`() -> String { PhoneWords.format("settingsAutomationSetUpByFirstMate", []) }
     public static func `settingsAutomationSetup`() -> String { PhoneWords.format("settingsAutomationSetup", []) }
+    public static func `settingsAutomationStandingAsk`() -> String { PhoneWords.format("settingsAutomationStandingAsk", []) }
+    public static func `settingsAutomationStandingLater`() -> String { PhoneWords.format("settingsAutomationStandingLater", []) }
+    public static func `settingsAutomationStandingNote`() -> String { PhoneWords.format("settingsAutomationStandingNote", []) }
+    public static func `settingsAutomationStandingPlan`() -> String { PhoneWords.format("settingsAutomationStandingPlan", []) }
+    public static func `settingsAutomationStandingReproduce`() -> String { PhoneWords.format("settingsAutomationStandingReproduce", []) }
+    public static func `settingsAutomationStandingStart`() -> String { PhoneWords.format("settingsAutomationStandingStart", []) }
+    public static func `settingsAutomationStandingStarts`() -> String { PhoneWords.format("settingsAutomationStandingStarts", []) }
     public static func `settingsAutomationStoppedNote`() -> String { PhoneWords.format("settingsAutomationStoppedNote", []) }
     public static func `settingsAutomationStoppedWhen`() -> String { PhoneWords.format("settingsAutomationStoppedWhen", []) }
     public static func `settingsAutomationSun`() -> String { PhoneWords.format("settingsAutomationSun", []) }
@@ -5982,6 +5992,9 @@ extension PhoneWords {
         "cardSoundUnplayable": [],
         "cardSoundWord": [],
         "cardSpentTryOnce": ["provider"],
+        "cardStandingStripLead": ["button"],
+        "cardStandingStripNote": [],
+        "cardStandingYes": [],
         "cardTabStripLabel": [],
         "cardThreadAddFiles": [],
         "cardThreadCard": [],
@@ -8724,6 +8737,13 @@ extension PhoneWords {
         "settingsAutomationSearch": [],
         "settingsAutomationSetUpByFirstMate": [],
         "settingsAutomationSetup": [],
+        "settingsAutomationStandingAsk": [],
+        "settingsAutomationStandingLater": [],
+        "settingsAutomationStandingNote": [],
+        "settingsAutomationStandingPlan": [],
+        "settingsAutomationStandingReproduce": [],
+        "settingsAutomationStandingStart": [],
+        "settingsAutomationStandingStarts": [],
         "settingsAutomationStoppedNote": [],
         "settingsAutomationStoppedWhen": [],
         "settingsAutomationSun": [],

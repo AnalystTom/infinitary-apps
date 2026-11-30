@@ -138,7 +138,7 @@ Settings → Automation lists the rules on the left, with New automation at the 
 
 - **The header**: the rule's name as the title, then its state with its dot (Failing in red), its schedule, its next run and who set it up, and Pause or Resume, which acts at once.
   One note under it says why a failing rule gets nothing new, that a stopped rule waits for its integration, that a rule comes with the Heartbeat runbook ("The heartbeat"), or that a draft never runs.
-- **Setup**: Name and Project in one row; one When group holding the kind, its time, the time zone, the weekdays, and an event with its filters and Only if, under one caption that says what is missing, else the next three runs, else how often the app looks; the prompt with one button per schedule detail; Preview, which opens what the rule will do in place; and a foot with Save, lit once something changed, and Discard changes, or a draft's Turn on… and Save draft, with Delete at the far end asking once as Delete for good.
+- **Setup**: Name and Project in one row; one When group holding the kind, its time, the time zone, the weekdays, and an event with its filters and Only if, under one caption that says what is missing, else the next three runs, else how often the app looks; the prompt with one button per schedule detail; Offers to start work, the rule's standing answers ("Standing answers to offers to start work"); Preview, which opens what the rule will do in place; and a foot with Save, lit once something changed, and Discard changes, or a draft's Turn on… and Save draft, with Delete at the far end asking once as Delete for good.
 - **History** and **Notes**, each its own tab beside Setup, one Tab stop moved between with the arrow keys.
   Every tab stays drawn while another is shown, so unsaved edits survive a switch; a new automation, not saved yet, has Setup alone.
 
@@ -342,6 +342,16 @@ Settings → Automation shows a saved rule's notes in its Notes tab, where the c
 The tab reads only the newest version, and Earlier versions reads every version only while it is open, since versions are never pruned.
 A captain's save leaves an operation and an Activity line, as every catalog change does; a rule itself carries no notes, so a view on an older build reads rules unchanged.
 The notes are the rule's own page, not knowledge: they reach only the rule's own crewmates, never the knowledge graph, the first mate or standing directions.
+
+## Standing answers to offers to start work
+
+A rule keeps the captain's standing answer to offers to start work that readers of its runs propose, one per kind: reproducing a bug (`reproduce`) and planning an idea (`plan`), each Start it (`start`), File it for later (`later`) or absent, which asks on the reader's card as before (`AutomationStandingStarts`, `src/shared/automation.ts`).
+They are the rule's one typed setting beside its schedule, kept in the `standing_starts` column of its row; a save without them keeps them, `{}` clears them, and changing them makes no new revision and changes nothing about when it runs (`Scheduler.update`).
+The captain sets them on the rule's Setup, under Offers to start work, and the first mate through the same catalog line, `automation-edit`'s `standingStarts`.
+While the rule is turned on, a Build row a reader its run started proposes is filed on its kind's answer with no row on the card, through the same filing a click makes (`RuleNotes.standingStart`, `BuildRows.keep`; `docs/agents-reach.md`, "A reader's Build rows").
+A paused, failing or draft rule's answers wait, and its runs' offers ask again.
+A reader files at most 8 rows this way (`WRITE_ASK_CAP`), a full card's worth; later ones ask on the card.
+Only offers to start work have standing answers: the reader's writes and integration calls still wait for the captain's tick on its card.
 
 ## History and retention
 

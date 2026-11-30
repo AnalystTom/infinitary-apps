@@ -661,6 +661,9 @@
 "cardSoundUnplayable" = "No se pudo reproducir este sonido.";
 "cardSoundWord" = "Sonido";
 "cardSpentTryOnce" = "Si tu primer oficial llega a %1$@ con otro inicio de sesión, como un token que pasa tu propia configuración, volver a intentarlo envía tus mensajes una vez; si la asignación sigue agotada, vuelve a pausarse.";
+"cardStandingStripLead" = "%1$@ también pide a tu primer oficial que guarde esto como una directriz permanente para este proyecto";
+"cardStandingStripNote" = "Las escrituras posteriores que cubra se envían sin preguntarte. Pide a tu primer oficial que lo retire.";
+"cardStandingYes" = "Sí, y que sea permanente";
 "cardTabStripLabel" = "Tarjeta de la tarea";
 "cardThreadAddFiles" = "Agregar archivos a esta respuesta";
 "cardThreadCard" = "tarjeta";
@@ -3295,6 +3298,13 @@
 "settingsAutomationSearch" = "Buscar automatizaciones";
 "settingsAutomationSetUpByFirstMate" = "creada por tu primer oficial";
 "settingsAutomationSetup" = "Configuración";
+"settingsAutomationStandingAsk" = "Preguntarme cada vez";
+"settingsAutomationStandingLater" = "Guardarlo para más tarde";
+"settingsAutomationStandingNote" = "Cuando una ejecución lee una incidencia y propone trabajo de este tipo, tu respuesta aquí lo registra sin tarjeta, hasta 8 por ejecución.";
+"settingsAutomationStandingPlan" = "Planificar una idea";
+"settingsAutomationStandingReproduce" = "Reproducir un error";
+"settingsAutomationStandingStart" = "Empezarlo";
+"settingsAutomationStandingStarts" = "Ofertas para empezar trabajo";
 "settingsAutomationStoppedNote" = "Al guardarla, escucha la que esté elegida en Cuándo.";
 "settingsAutomationStoppedWhen" = "Esperando a que vuelvas a elegir su integración";
 "settingsAutomationSun" = "Dom";

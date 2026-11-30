@@ -661,6 +661,9 @@
 "cardSoundUnplayable" = "無法播放這段聲音。";
 "cardSoundWord" = "聲音";
 "cardSpentTryOnce" = "如果你的大副透過另一個登入（例如你自己的設定傳入的權杖）連到 %1$@，再試一次會把你的訊息送出一次；如果額度仍已用完，它會再次暫停。";
+"cardStandingStripLead" = "%1$@還會請你的大副把這句話保存為此專案的長期指引";
+"cardStandingStripNote" = "之後它涵蓋的寫入會直接送出，不再問你。要收回，請告訴你的大副。";
+"cardStandingYes" = "同意，並長期有效";
 "cardTabStripLabel" = "任務卡片";
 "cardThreadAddFiles" = "在這則回覆加入檔案";
 "cardThreadCard" = "卡片";
@@ -3295,6 +3298,13 @@
 "settingsAutomationSearch" = "搜尋自動化";
 "settingsAutomationSetUpByFirstMate" = "由你的大副設定";
 "settingsAutomationSetup" = "設定";
+"settingsAutomationStandingAsk" = "每次都問我";
+"settingsAutomationStandingLater" = "留待以後";
+"settingsAutomationStandingNote" = "當一次執行讀取議題並提議此類工作時，會依你在此的回答直接登記，不出卡片，每次執行最多 8 項。";
+"settingsAutomationStandingPlan" = "規劃想法";
+"settingsAutomationStandingReproduce" = "重現錯誤";
+"settingsAutomationStandingStart" = "開始";
+"settingsAutomationStandingStarts" = "開始工作的提議";
 "settingsAutomationStoppedNote" = "儲存後會監聽「時間」下所選的那一個。";
 "settingsAutomationStoppedWhen" = "正在等待重新選擇它的整合";
 "settingsAutomationSun" = "週日";

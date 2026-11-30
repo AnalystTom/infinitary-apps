@@ -661,6 +661,9 @@
 "cardSoundUnplayable" = "Dieser Ton konnte nicht abgespielt werden.";
 "cardSoundWord" = "Ton";
 "cardSpentTryOnce" = "Wenn dein erster Offizier %1$@ über eine andere Anmeldung erreicht, etwa einen Token, den deine eigene Einrichtung übergibt, sendet ein neuer Versuch deine Nachrichten einmal; ist das Kontingent noch aufgebraucht, pausiert er wieder.";
+"cardStandingStripLead" = "%1$@ bittet deinen ersten Offizier außerdem, dies als dauerhafte Vorgabe für dieses Projekt zu behalten";
+"cardStandingStripNote" = "Spätere Schreibvorgänge, die es abdeckt, gehen ohne Rückfrage raus. Bitte deinen ersten Offizier, es zurückzunehmen.";
+"cardStandingYes" = "Ja, und dauerhaft erlauben";
 "cardTabStripLabel" = "Aufgabenkarte";
 "cardThreadAddFiles" = "Dateien zu dieser Antwort hinzufügen";
 "cardThreadCard" = "Karte";
@@ -3295,6 +3298,13 @@
 "settingsAutomationSearch" = "Automatisierungen durchsuchen";
 "settingsAutomationSetUpByFirstMate" = "von deinem ersten Offizier eingerichtet";
 "settingsAutomationSetup" = "Einrichtung";
+"settingsAutomationStandingAsk" = "Jedes Mal fragen";
+"settingsAutomationStandingLater" = "Für später ablegen";
+"settingsAutomationStandingNote" = "Wenn ein Lauf ein Issue liest und Arbeit dieser Art vorschlägt, legt deine Antwort hier sie ohne Karte an, bis zu 8 pro Lauf.";
+"settingsAutomationStandingPlan" = "Eine Idee planen";
+"settingsAutomationStandingReproduce" = "Einen Fehler nachstellen";
+"settingsAutomationStandingStart" = "Starten";
+"settingsAutomationStandingStarts" = "Angebote, Arbeit zu starten";
 "settingsAutomationStoppedNote" = "Beim Speichern hört sie auf die unter „Wann“ gewählte Integration.";
 "settingsAutomationStoppedWhen" = "Wartet darauf, dass ihre Integration wieder gewählt wird";
 "settingsAutomationSun" = "So";

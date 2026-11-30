@@ -661,6 +661,9 @@
 "cardSoundUnplayable" = "تعذّر تشغيل هذا الصوت.";
 "cardSoundWord" = "الصوت";
 "cardSpentTryOnce" = "إذا كان نائب القبطان يصل إلى %1$@ بتسجيل دخول آخر، مثل رمز يمرّره إعدادك الخاص، فإن المحاولة مرة أخرى ترسل رسائلك مرة واحدة؛ وإذا كان الرصيد لا يزال مستنفدًا، يتوقف مؤقتًا مرة أخرى.";
+"cardStandingStripLead" = "يطلب %1$@ أيضًا من نائب القبطان حفظ هذا توجيهًا دائمًا لهذا المشروع";
+"cardStandingStripNote" = "تُرسَل الكتابات اللاحقة التي يشملها دون سؤالك. اطلب من نائب القبطان التراجع عنه.";
+"cardStandingYes" = "نعم، واجعلها دائمة";
 "cardTabStripLabel" = "بطاقة المهمة";
 "cardThreadAddFiles" = "إضافة ملفات إلى هذا الرد";
 "cardThreadCard" = "بطاقة";
@@ -3295,6 +3298,13 @@
 "settingsAutomationSearch" = "البحث في عمليات الأتمتة";
 "settingsAutomationSetUpByFirstMate" = "أعدّها نائب القبطان";
 "settingsAutomationSetup" = "الإعداد";
+"settingsAutomationStandingAsk" = "اسألني كل مرة";
+"settingsAutomationStandingLater" = "احفظه لوقت لاحق";
+"settingsAutomationStandingNote" = "عندما يقرأ تشغيلٌ مشكلةً ويقترح عملًا من هذا النوع، تحفظه إجابتك هنا دون بطاقة، حتى 8 في كل تشغيل.";
+"settingsAutomationStandingPlan" = "تخطيط فكرة";
+"settingsAutomationStandingReproduce" = "إعادة إنتاج خلل";
+"settingsAutomationStandingStart" = "ابدأه";
+"settingsAutomationStandingStarts" = "عروض بدء العمل";
 "settingsAutomationStoppedNote" = "عند حفظها تستمع إلى التكامل المختار تحت «متى».";
 "settingsAutomationStoppedWhen" = "في انتظار اختيار التكامل الخاص بها من جديد";
 "settingsAutomationSun" = "أحد";

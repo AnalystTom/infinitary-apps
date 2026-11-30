@@ -685,6 +685,8 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
       // INF-6091 finding 1: the first mate's own open card still asks.
       const held = cardHeldStartRefusal(record, cardHold(record.id));
       if (held) return held;
+      // A message of the captain's asking for it makes its answer theirs.
+      if (host.asks.current()) tasks.capture.captainStarted(record.id);
       const text = await supervisor.starts.startQueuedNow(record.id);
       // A refusal comes back as text; a start now running behind the
       // answer (INF-3060), or a task a crewmate now holds, took effect.

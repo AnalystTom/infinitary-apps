@@ -31,16 +31,19 @@ import type { TaskEvent, TaskEventActor } from "../storage/taskEventStore";
 import type { TaskCoverageFields, TaskRecord } from "../storage/taskRecords";
 import { AskThreads, CARRIED_VIA, type ThreadCoverage } from "./askThreads";
 import {
+  type AutomationOrigin,
   automationLead,
   ORIGIN_NOTE_KEY,
   originAbout,
   originNoteText,
+  RUN_NOTE_KEY,
   type SavedOrigin,
   savedOriginOf,
+  savedRunOf,
   type TaskOriginLine,
 } from "./taskOrigin";
 import type { TaskService } from "./taskService";
-import type { TaskWriter } from "./taskWriter";
+import { type TaskWriter, withShapeKey } from "./taskWriter";
 
 export type OpenAskInput = {
   /** The turn id. */
@@ -225,21 +228,47 @@ export class TaskCapture {
   }
 
   /**
-   * The automation this task was filed or started while answering, and when
-   * that was saved: what an automation run's history reads to keep only the
-   * tasks its own rule started (docs/automation.md, "Deliveries").
+   * The automation run this task's work came from, and when that was saved:
+   * what an automation run's history reads to keep only the tasks its own
+   * run led to (docs/automation.md, "Deliveries").
    */
-  automationStart(id: string): { ruleId: string; at: number } | undefined {
+  automationStart(id: string): { ruleId: string; run?: number; at: number } | undefined {
     for (const event of this.writer.events.listFor(id)) {
-      const saved = savedOriginOf(event);
+      const saved = savedRunOf(event);
       if (saved)
-        return saved.kind === "automation" ? { ruleId: saved.ruleId, at: event.at } : undefined;
+        return {
+          ruleId: saved.ruleId,
+          ...(saved.run !== undefined ? { run: saved.run } : {}),
+          at: event.at,
+        };
     }
     return undefined;
   }
 
+  /** The automation run this task's work came from (`RUN_NOTE_KEY`): provenance, never who its answer is for. */
+  automationRun(id: string): AutomationOrigin | undefined {
+    for (const event of this.writer.events.listFor(id)) {
+      const saved = savedRunOf(event);
+      if (saved) return saved;
+    }
+    return undefined;
+  }
+
+  /**
+   * The captain asked to start this task, by message or by its Start: work
+   * the host marked as an automation's own is their answer again, as it was
+   * before it was marked (INF-7712 part 1). Its run stays kept.
+   */
+  captainStarted(id: string): void {
+    this.writer.write(() => {
+      const record = this.writer.store.get(id);
+      if (record?.shape?.internal_step !== true || !this.automationLead(id)) return;
+      this.writer.patch(id, { shape: withShapeKey(record.shape, "internal_step", undefined) });
+    })();
+  }
+
   /** The automation this task's work leads back to with no words of the captain's on the way (`automationLead`). */
-  automationLead(id: string): Extract<SavedOrigin, { kind: "automation" }> | undefined {
+  automationLead(id: string): AutomationOrigin | undefined {
     return automationLead({ events: (taskId) => this.writer.events.listOriginEvents(taskId) }, id);
   }
 
@@ -247,7 +276,7 @@ export class TaskCapture {
    * The automation work filed while answering `origin` leads back to: the
    * automation itself, or the one a word-less report's task leads back to.
    */
-  automationLeadOf(origin: SavedOrigin): Extract<SavedOrigin, { kind: "automation" }> | undefined {
+  automationLeadOf(origin: SavedOrigin): AutomationOrigin | undefined {
     if (origin.kind === "automation") return origin;
     return origin.kind === "report" && !origin.words
       ? this.automationLead(origin.taskId)
@@ -274,13 +303,15 @@ export class TaskCapture {
       this.writer.mustGet(taskId);
       if (this.writer.events.listFor(taskId).some((event) => savedOriginOf(event))) return false;
       const reporter = origin.kind === "report" ? this.writer.store.get(origin.taskId) : undefined;
+      // A report's work keeps the run its reporter came from beside it.
+      const run = origin.kind === "report" ? this.automationRun(origin.taskId) : undefined;
       this.writer.addEvent({
         taskId,
         at: this.writer.now(),
         actor: "host",
         kind: "note",
         text: originNoteText(origin, reporter?.key || reporter?.title),
-        data: { [ORIGIN_NOTE_KEY]: origin },
+        data: { [ORIGIN_NOTE_KEY]: origin, ...(run ? { [RUN_NOTE_KEY]: run } : {}) },
         feed: false,
       });
       return true;

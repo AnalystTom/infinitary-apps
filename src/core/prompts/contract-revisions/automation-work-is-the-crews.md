@@ -11,7 +11,9 @@ This reverses the recorded choice that the host infers nothing about who started
 
 What the first mate is now told, in its one home, `INTERNAL_STEP_DESCRIPTION` on `spawn_crewmate` (pointed to from `create_task` and `update_task`): a schedule no longer makes work the captain's; work it files answering an automation, a report or a notice of work one led to, with no words of the captain's, is marked for it, and `false` is only for a run's one answer to the captain, such as a briefing.
 `spawn_crewmate` and `create_task` now read `internal_step` by presence, so `false` reaches the host.
-A notice about a task an automation leads to now offers that automation as the turn's origin, and several reads that all name one automation count as one.
+Each automation origin now keeps the run it answered, and work filed from such a task's report keeps that run beside its report origin, which rule notes and the run's history read.
+A notice about a task an automation leads to now offers that run as the turn's origin, unless it tells of the captain's own Start, and several reads that all name one run count as one.
+A task the host marked is the captain's answer again when the captain starts it, by message through `update_task` `start_now` or by its Start.
 The new words cost the fixed part about 30 tokens by the app's count (characters / 4).
 
 Served sentences removed or altered (`node scripts/served-sentences.ts`):

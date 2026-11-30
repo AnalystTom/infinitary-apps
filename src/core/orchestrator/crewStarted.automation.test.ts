@@ -19,7 +19,12 @@ import { FLEET_STARTED_ANSWER_WORDS, type SpawnIntent } from "./intentBrief";
 
 fakeCrewTimersEachTest();
 
-const RUN: SavedOrigin = { kind: "automation", ruleId: "r-intake", name: "Outside intake" };
+const RUN: SavedOrigin = {
+  kind: "automation",
+  ruleId: "r-intake",
+  name: "Outside intake",
+  run: 41,
+};
 const answer = (text: string): SpawnIntent => ({
   ...intentOf(text),
   constraints: [{ kind: "read-only" }],
@@ -83,7 +88,9 @@ describe("work an automation leads to", () => {
           })
         ).taskId,
       );
-    expect((await filed({ kind: "report", taskId: "round" }))?.shape?.internal_step).toBe(true);
+    const fromReport = await filed({ kind: "report", taskId: "round" });
+    expect(fromReport?.shape?.internal_step).toBe(true);
+    expect(tasks.capture.automationRun(fromReport?.id ?? "")).toEqual(RUN);
     const words = { text: "send them today", at: Date.now() };
     expect(
       (await filed({ kind: "report", taskId: "round", words }))?.shape?.internal_step,
@@ -116,12 +123,32 @@ describe("work an automation leads to", () => {
       through: 0,
     });
 
+    // A Build row the captain chose is theirs, and keeps the run it came from.
     const chosen = follow("round", "captain");
     expect(tasks.capture.savedOrigin(chosen.id)).toBeUndefined();
     expect(chosen.shape?.internal_step).toBeUndefined();
+    expect(tasks.capture.automationRun(chosen.id)).toEqual(RUN);
 
     const fromAsked = follow("asked", "crewmate");
     expect(tasks.capture.savedOrigin(fromAsked.id)).toBeUndefined();
     expect(fromAsked.shape ?? undefined).toBeUndefined();
+    expect(tasks.capture.automationRun(fromAsked.id)).toBeUndefined();
+  });
+
+  it("is the captain's answer again once they press its Start", async () => {
+    const crewmate = fakeCrewmate();
+    const { supervisor, tasks } = setup(crewmate);
+    const { taskId } = await supervisor.intake.commission({
+      title: "Post the round's replies",
+      intent: answer("post the round's replies"),
+      origin: RUN,
+      startAfter: { at: Date.now() + 3_600_000 },
+    });
+    expect(tasks.get(taskId)?.shape?.internal_step).toBe(true);
+    await supervisor.starts.startQueuedNow(taskId, { audience: "captain" });
+    await tick();
+    expect(tasks.get(taskId)?.shape?.internal_step).toBeUndefined();
+    expect(tasks.capture.automationRun(taskId)).toEqual(RUN);
+    expect(crewmate.promptCalls[0] ?? "").toContain("it lands as one card");
   });
 });

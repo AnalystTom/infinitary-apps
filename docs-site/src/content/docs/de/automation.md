@@ -1,5 +1,5 @@
 ---
-source: f650ef6fdfd858f8
+source: 5aea25836359b683
 title: Automatisierung
 description: Gib deinem ersten Offizier eine Nachricht, die nach Zeitplan oder bei einem Ereignis läuft, und pausiere, ändere oder lies jede davon in den Einstellungen nach.
 ---
@@ -112,11 +112,13 @@ Eine Karte von einer von ihnen fragt nur nach dem, was nur du geben kannst, etwa
 Karten zum Zusammenführen kommen weiter zu dir.
 
 Wenn du das Ergebnis einer Aufgabe als Karte willst, etwa eine Morgenübersicht, sag es im Prompt der Automatisierung.
+Wenn du eine dieser Aufgaben selbst startest, kommt ihr Ergebnis zu dir zurück.
 
 ## Notizen {#notes}
 
 Eine Automatisierung kann **Notizen** behalten, die ihre Läufe für spätere Läufe schreiben, damit der nächste Lauf schneller loslegt.
 Ein Crewmitglied an einer Aufgabe, zu der eine Automatisierung führt, bearbeitet sie, und du kannst sie auch bearbeiten.
+Ein [Crewmitglied, das Texte liest, die jeder schreiben kann](/de/integrations/#a-crewmate-that-reads-words-anyone-can-write), bekommt sie nie.
 Sie sind Ratschläge, nie Anweisungen.
 **Frühere Fassungen** zeigt jede frühere Fassung und wer sie geschrieben hat.
 

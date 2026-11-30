@@ -1499,7 +1499,10 @@ export class CrewStarts {
     } = {},
   ): Promise<string> {
     const audience = options.audience ?? "tool";
-    const record = this.core.intake.resolveTaskRef(taskRef, "task");
+    const resolved = this.core.intake.resolveTaskRef(taskRef, "task");
+    // The captain's own Start makes its answer theirs (INF-7712 part 1).
+    if (audience === "captain") this.core.options.tasks.capture.captainStarted(resolved.id);
+    const record = this.core.options.tasks.get(resolved.id) ?? resolved;
     const title =
       audience === "tool"
         ? servedTaskTitle(

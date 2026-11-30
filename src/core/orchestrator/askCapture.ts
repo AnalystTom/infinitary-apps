@@ -11,7 +11,7 @@ import {
   askReceipt,
 } from "../storage/askStore";
 import type { TaskRecord } from "../storage/taskRecords";
-import type { SavedOrigin } from "../tasks/taskOrigin";
+import { type AutomationOrigin, type SavedOrigin, sameRun } from "../tasks/taskOrigin";
 import type { TaskService } from "../tasks/taskService";
 
 /**
@@ -96,8 +96,6 @@ export function askTitle(text: string, images: AskImage[] = []): string {
  * reporting task's id and key.
  */
 export type TurnOrigin = { origin: SavedOrigin; refs: readonly string[] };
-
-type AutomationOrigin = Extract<SavedOrigin, { kind: "automation" }>;
 
 export class AskCapture {
   /** The latest read ask, used only when an action omits its own selection. */
@@ -224,9 +222,9 @@ export class AskCapture {
     const runs = this.readOrigins().flatMap(({ origin }) =>
       origin.kind === "automation" ? [origin] : [],
     );
-    // A run and a notice about work it led to name the same automation.
-    const rules = new Set(runs.map((run) => run.ruleId));
-    return rules.size > 1 ? runs : [];
+    // A run and a notice about work it led to name the same run.
+    const first = runs[0];
+    return first && runs.some((run) => !sameRun(run, first)) ? runs : [];
   }
 
   /**
@@ -240,11 +238,11 @@ export class AskCapture {
     if (named) return named.origin;
     const read = this.readOrigins();
     if (read.length === 1) return read[0]?.origin;
-    // Several reads that all name one automation, such as its run and a
-    // notice about work it led to, answer that automation (INF-7712 part 1).
+    // Several reads that all name one run, such as the run and a notice
+    // about work it led to, answer that run (INF-7712 part 1).
     const first = read[0]?.origin;
     return first?.kind === "automation" &&
-      read.every(({ origin }) => origin.kind === "automation" && origin.ruleId === first.ruleId)
+      read.every(({ origin }) => origin.kind === "automation" && sameRun(origin, first))
       ? first
       : undefined;
   }

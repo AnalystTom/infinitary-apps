@@ -84,6 +84,7 @@ import { CLOSE_EVENT_KIND } from "./taskCloses";
 import { TaskDeliveries } from "./taskDeliveries";
 import { recordReference, updateTaskFields } from "./taskFieldEdits";
 import { TaskGraph, TaskGraphRefusal } from "./taskGraph";
+import { RUN_NOTE_KEY } from "./taskOrigin";
 import { TaskPlacement } from "./taskPlacement";
 import { TaskStarts } from "./taskStarts";
 import {
@@ -1368,8 +1369,10 @@ export class TaskService {
       const origin = this.writer.mustGet(input.originId);
       // A follow-up a crewmate of an automation's work files carries that
       // automation forward, and is the crew's own (INF-7712 part 1); the
-      // captain's own filing, such as a Build row they chose, stays theirs.
+      // captain's own filing, such as a Build row they chose, stays theirs
+      // and keeps only the run it came from.
       const lead = actor === "captain" ? undefined : this.capture.automationLead(origin.id);
+      const run = lead ? undefined : this.capture.automationRun(origin.id);
       const shape =
         lead && input.shape?.internal_step === undefined
           ? {
@@ -1402,7 +1405,12 @@ export class TaskService {
         actor,
         kind: "note",
         text: `filed while working on "${origin.title}" (${keyOrId(origin)}): ${input.why}`,
-        data: { why: input.why, originId: origin.id, news: true },
+        data: {
+          why: input.why,
+          originId: origin.id,
+          news: true,
+          ...(run ? { [RUN_NOTE_KEY]: run } : {}),
+        },
         ref: origin.id,
         feed: false,
       });

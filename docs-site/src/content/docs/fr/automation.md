@@ -1,5 +1,5 @@
 ---
-source: f650ef6fdfd858f8
+source: 5aea25836359b683
 title: Automatisation
 description: Donnez à votre second une consigne qui s’exécute selon un horaire ou quand quelque chose se produit, et mettez en pause, modifiez ou relisez chacune dans les Réglages.
 ---
@@ -112,11 +112,13 @@ Une carte de l’une d’elles ne demande que ce que vous seul pouvez donner, co
 Les cartes de fusion vous arrivent toujours.
 
 Si vous voulez le résultat d’une tâche sous forme de carte, comme un point du matin, dites-le dans le prompt de l’automatisation.
+Si vous lancez vous-même l’une de ces tâches, son résultat vous revient.
 
 ## Notes {#notes}
 
 Une automatisation peut garder des **Notes** que ses exécutions écrivent pour les suivantes, pour que la prochaine démarre plus vite.
 Un équipier sur une tâche à laquelle mène une automatisation les modifie, et vous pouvez les modifier aussi.
+Un [équipier qui lit des mots que tout le monde peut écrire](/fr/integrations/#a-crewmate-that-reads-words-anyone-can-write) ne les reçoit jamais.
 Ce sont des conseils, jamais des instructions.
 **Versions précédentes** affiche chaque version passée et qui l’a écrite.
 

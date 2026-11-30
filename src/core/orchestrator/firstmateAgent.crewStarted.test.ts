@@ -2,6 +2,7 @@ import type { ServedWakeOrigin } from "@shared/servedFrame";
 import { describe, expect, it, vi } from "vitest";
 import { fakeClockEachTest, setup, tick, toolsOf } from "../../../tests/helpers/firstmateHarness";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
+import { seedTask } from "../tasks/seedTask";
 import type { TypedWake } from "./wakes";
 
 // This file is not about the utility-QoS clamp, so what the product spawns
@@ -13,6 +14,8 @@ vi.mock("../utilityQos", async (importOriginal) =>
 fakeClockEachTest();
 
 const RULE = { id: "r-intake", name: "Outside intake" };
+/** The run as `schedule_runs` numbers it, which the scheduled wake carries. */
+const RUN = { kind: "automation", ruleId: RULE.id, name: RULE.name, run: 41 } as const;
 const LATER = () => new Date(Date.now() + 3_600_000).toISOString();
 
 /**
@@ -28,7 +31,15 @@ describe("work an automation leads to is the crew's own", () => {
   it("marks work filed in an automation's turn, unless the first mate keeps it the captain's", async () => {
     const { agent, session, specs, tasks } = setup();
     agent.notifyOp(
-      { facts: { kind: "scheduled", prompt: "run outside intake", catchUp: false, rule: RULE } },
+      {
+        facts: {
+          kind: "scheduled",
+          prompt: "run outside intake",
+          catchUp: false,
+          rule: RULE,
+          run: 41,
+        },
+      },
       "scheduled",
     );
     await tick();
@@ -54,9 +65,7 @@ describe("work an automation leads to is the crew's own", () => {
     const byTitle = (title: string) => tasks.list().find((task) => task.title === title);
     for (const title of ["Send the round's replies", "Read today's reports"]) {
       expect(byTitle(title)?.shape?.internal_step).toBe(true);
-      expect(tasks.capture.automationLead(byTitle(title)?.id ?? "")).toMatchObject({
-        ruleId: RULE.id,
-      });
+      expect(tasks.capture.automationLead(byTitle(title)?.id ?? "")).toEqual(RUN);
     }
     expect(byTitle("Write the morning briefing")?.shape?.internal_step).toBeUndefined();
     session.emitTurnEnd("Filed the round's work.");
@@ -84,7 +93,7 @@ describe("work an automation leads to is the crew's own", () => {
     const { agent, session, specs, tasks, db } = setup({
       seedTasks: [{ id: "round", title: "Outside intake round", status: "idle" }],
     });
-    tasks.capture.saveOrigin("round", { kind: "automation", ruleId: RULE.id, name: RULE.name });
+    tasks.capture.saveOrigin("round", RUN);
     const inbox = new InboxStore(db);
     const report = (captainWords?: { text: string; at: number }) =>
       ({
@@ -115,6 +124,12 @@ describe("work an automation leads to is the crew's own", () => {
 
     const fromReport = await fileIn(report(), "crewmate-report", "Send the drafted replies");
     expect(fromReport?.shape?.internal_step).toBe(true);
+    // Its origin stays the report; the run it came from is kept beside it.
+    expect(tasks.capture.savedOrigin(fromReport?.id ?? "")).toEqual({
+      kind: "report",
+      taskId: "round",
+    });
+    expect(tasks.capture.automationRun(fromReport?.id ?? "")).toEqual(RUN);
 
     const notice = {
       facts: {
@@ -130,10 +145,126 @@ describe("work an automation leads to is the crew's own", () => {
     } as unknown as TypedWake;
     const fromNotice = await fileIn(notice, "agent", "Finish the stalled round");
     expect(fromNotice?.shape?.internal_step).toBe(true);
-    expect(tasks.capture.automationLead(fromNotice?.id ?? "")).toMatchObject({ ruleId: RULE.id });
+    expect(tasks.capture.automationLead(fromNotice?.id ?? "")).toEqual(RUN);
 
     const words = { text: "please also thank the reporter", at: Date.now() };
     const fromWords = await fileIn(report(words), "crewmate-report", "Thank the reporter");
     expect(fromWords?.shape?.internal_step).toBeUndefined();
+  });
+
+  it("answers one run read twice, and never mixes two runs of one rule", async () => {
+    const { agent, session, specs, tasks, db } = setup({
+      seedTasks: [{ id: "round", title: "Outside intake round", status: "idle" }],
+    });
+    tasks.capture.saveOrigin("round", RUN);
+    const inbox = new InboxStore(db);
+    // Each notice differs, as two stalls do, so the inbox keeps both.
+    const stall = (idleMs: number) =>
+      ({
+        facts: {
+          kind: "idle-stall",
+          task: { id: "round", title: "Outside intake round" },
+          crewmate: "crewmate",
+          key: tasks.get("round")?.key,
+          idleMs,
+          thread: false,
+          nudged: true,
+          wakes: 1,
+        },
+      }) as unknown as TypedWake;
+    const turn = async (run: number, title: string) => {
+      inbox.enqueueWake(
+        FIRSTMATE_RECIPIENT,
+        {
+          facts: {
+            kind: "scheduled",
+            prompt: "run outside intake",
+            catchUp: false,
+            rule: RULE,
+            run,
+          },
+        },
+        "scheduled",
+      );
+      inbox.enqueueWake(FIRSTMATE_RECIPIENT, stall(run * 60_000), "agent", "round");
+      agent.pokeInbox();
+      await tick();
+      const filed = toolsOf(specs)
+        .get("create_task")
+        ?.execute(title, { title, goal: "It is done.", user_words: "run outside intake" });
+      const outcome = await filed?.then(
+        () => "filed",
+        (refused: Error) => refused.message,
+      );
+      session.emitTurnEnd("Done.");
+      session.resolveNextPrompt();
+      await tick();
+      return outcome;
+    };
+
+    // The run and a notice about work it led to name one run.
+    expect(await turn(41, "Finish the round")).toBe("filed");
+    const same = tasks.list().find((task) => task.title === "Finish the round");
+    expect(tasks.capture.automationStart(same?.id ?? "")).toMatchObject({
+      ruleId: RULE.id,
+      run: 41,
+    });
+    expect(same?.shape?.internal_step).toBe(true);
+
+    // A later run of the same rule beside a notice from run 41 is two runs.
+    expect(await turn(42, "Start the next round")).toMatch(/name the one this work answers/);
+    expect(tasks.list().some((task) => task.title === "Start the next round")).toBe(false);
+  });
+
+  it("leaves work filed after the captain's own Start, or started by their message, theirs", async () => {
+    const { agent, session, specs, tasks, db } = setup({
+      seedTasks: [{ id: "round", title: "Outside intake round", status: "idle" }],
+    });
+    tasks.capture.saveOrigin("round", RUN);
+    const inbox = new InboxStore(db);
+    inbox.enqueueWake(
+      FIRSTMATE_RECIPIENT,
+      {
+        facts: {
+          kind: "queued-start-failed",
+          task: { id: "round", title: "Outside intake round" },
+          error: "No computer can take it now.",
+          by: "captain",
+        },
+      } as unknown as TypedWake,
+      "agent",
+      "round",
+    );
+    agent.pokeInbox();
+    await tick();
+    const tools = toolsOf(specs);
+    await tools.get("create_task")?.execute("file", {
+      title: "Send the drafted replies",
+      goal: "Every picked reply is posted.",
+      user_words: "Send the drafted replies",
+    });
+    const filed = tasks.list().find((task) => task.title === "Send the drafted replies");
+    expect(filed?.shape?.internal_step).toBeUndefined();
+    session.emitTurnEnd("Filed.");
+    session.resolveNextPrompt();
+    await tick();
+
+    // Work the host marked, which the captain then asks by message to start.
+    seedTask(tasks, {
+      id: "send",
+      title: "Post the round's replies",
+      status: "queued",
+      shape: { kind: "unclear", kind_source: "none", internal_step: true },
+    });
+    tasks.capture.saveOrigin("send", RUN);
+    await agent.converse("start the round's replies now");
+    await tools
+      .get("update_task")
+      ?.execute("start", { task: tasks.get("send")?.key, start_now: true });
+    expect(tasks.get("send")?.shape?.internal_step).toBeUndefined();
+    expect(tasks.capture.automationRun("send")).toEqual(RUN);
+    session.emitTurnEnd("Started.");
+    session.resolveNextPrompt();
+    await tick();
   });
 });

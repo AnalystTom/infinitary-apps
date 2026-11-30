@@ -287,7 +287,23 @@ describe("Scheduler (R3)", () => {
     // existing task neither run started.
     const startedAt = Date.now();
     seedTask(tasks, { id: "audit-task", title: "Audit last day's sessions", status: "running" });
-    tasks.capture.saveOrigin("audit-task", { kind: "automation", ruleId: audit.id });
+    const auditRun = store.runByInbox(rows[0]?.id ?? 0);
+    expect(auditRun?.scheduleId).toBe(audit.id);
+    tasks.capture.saveOrigin("audit-task", {
+      kind: "automation",
+      ruleId: audit.id,
+      run: auditRun?.id,
+    });
+    // INF-7712 part 1: work filed from the audit's report keeps its run, and
+    // a task an older run of the same rule led to is not this run's.
+    seedTask(tasks, { id: "fix-task", title: "Fix the stale session reader", status: "running" });
+    tasks.capture.saveOrigin("fix-task", { kind: "report", taskId: "audit-task" });
+    seedTask(tasks, { id: "older-task", title: "Audit the week's sessions", status: "running" });
+    tasks.capture.saveOrigin("older-task", {
+      kind: "automation",
+      ruleId: audit.id,
+      run: (auditRun?.id ?? 0) + 1_000,
+    });
     seedTask(tasks, {
       id: "velocity-task",
       title: "Audit development velocity",
@@ -299,12 +315,12 @@ describe("Scheduler (R3)", () => {
       handledTurn(
         startedAt,
         rows.map((row) => row.id),
-        ["audit-task", "velocity-task", "steered-task"],
+        ["audit-task", "velocity-task", "steered-task", "fix-task", "older-task"],
       ),
     );
 
     expect(scheduler.history(audit.id).map((run) => [run.state, run.tasks])).toEqual([
-      ["handled", ["audit-task"]],
+      ["handled", ["audit-task", "fix-task"]],
     ]);
     expect(scheduler.history(velocity.id).map((run) => [run.state, run.tasks])).toEqual([
       ["handled", ["velocity-task"]],

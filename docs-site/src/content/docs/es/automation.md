@@ -1,5 +1,5 @@
 ---
-source: f650ef6fdfd858f8
+source: 5aea25836359b683
 title: Automatización
 description: Dale a tu primer oficial una indicación que se ejecuta según un horario o cuando pasa algo, y pausa, cambia o vuelve a leer cualquiera de ellas en Configuración.
 ---
@@ -112,11 +112,13 @@ Una tarjeta de una de ellas solo pide lo que solo tú puedes dar, como un sí o 
 Las tarjetas de fusión te siguen llegando.
 
 Si quieres el resultado de una tarea como tarjeta, como un resumen de la mañana, dilo en el prompt de la automatización.
+Si inicias tú mismo una de estas tareas, su resultado vuelve a ti.
 
 ## Notas {#notes}
 
 Una automatización puede guardar **Notas** que sus ejecuciones escriben para las siguientes, para que la próxima ejecución empiece más rápido.
 Un tripulante en una tarea a la que da lugar una automatización las edita, y tú también puedes editarlas.
+Un [tripulante que lee palabras que cualquiera puede escribir](/es/integrations/#a-crewmate-that-reads-words-anyone-can-write) nunca las recibe.
 Son consejos, nunca instrucciones.
 **Versiones anteriores** muestra cada versión pasada y quién la escribió.
 

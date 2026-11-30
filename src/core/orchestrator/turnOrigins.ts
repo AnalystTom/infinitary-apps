@@ -1,6 +1,6 @@
 import { anythingElseOf } from "@shared/cards";
 import type { InboxRow } from "../storage/inboxStore";
-import type { SavedOrigin } from "../tasks/taskOrigin";
+import type { AutomationOrigin } from "../tasks/taskOrigin";
 import type { TurnOrigin } from "./askCapture";
 
 /**
@@ -11,14 +11,14 @@ import type { TurnOrigin } from "./askCapture";
  * wrote with it; a crewmate's report names its task, and the captain's words
  * it passes on with when he typed them (INF-3202). A script's click is not
  * the captain's; any other typed wake about a task offers the automation
- * that task leads back to, and none when it leads to none.
+ * run that task leads back to, and none when it leads to none or tells of
+ * the captain's own Start.
  */
 export function turnOriginOf(
   row: InboxRow,
   keyOf: (taskId: string) => string | undefined,
   /** The automation a task leads back to with no words of the captain's (`TaskCapture.automationLead`). */
-  leadOf: (taskId: string) => Extract<SavedOrigin, { kind: "automation" }> | undefined = () =>
-    undefined,
+  leadOf: (taskId: string) => AutomationOrigin | undefined = () => undefined,
 ): TurnOrigin | undefined {
   const facts = row.facts;
   switch (facts?.kind) {
@@ -29,6 +29,7 @@ export function turnOriginOf(
               kind: "automation",
               ruleId: facts.rule.id,
               ...(facts.rule.name ? { name: facts.rule.name } : {}),
+              ...(facts.run !== undefined ? { run: facts.run } : {}),
             },
             refs: [facts.rule.id],
           }
@@ -66,9 +67,11 @@ export function turnOriginOf(
       };
     }
     default: {
-      // A notice about a task an automation leads to offers that automation,
-      // so work filed while serving it stays the crew's (INF-7712 part 1).
-      const lead = facts && row.ref ? leadOf(row.ref) : undefined;
+      // A notice about a task an automation leads to offers that automation's
+      // run, so work filed while serving it stays the crew's (INF-7712 part
+      // 1); one about the captain's own Start is theirs and offers none.
+      const captains = facts && "by" in facts && facts.by === "captain";
+      const lead = facts && row.ref && !captains ? leadOf(row.ref) : undefined;
       if (!lead || !row.ref) return undefined;
       const key = keyOf(row.ref);
       return { origin: lead, refs: [row.ref, ...(key ? [key] : [])] };

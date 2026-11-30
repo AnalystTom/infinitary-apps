@@ -1,5 +1,5 @@
 ---
-source: f650ef6fdfd858f8
+source: 5aea25836359b683
 title: Automação
 description: Dê ao seu imediato um pedido que roda em um horário marcado ou quando algo acontece, e pause, mude ou releia qualquer um deles em Ajustes.
 ---
@@ -112,11 +112,13 @@ Um cartão de uma delas só pede o que só você pode dar, como um sim ou uma es
 Os cartões de mesclagem continuam chegando para você.
 
 Se quiser o resultado de uma tarefa como cartão, como um resumo da manhã, diga isso no prompt da automação.
+Se você mesmo iniciar uma dessas tarefas, o resultado volta para você.
 
 ## Notas {#notes}
 
 Uma automação pode guardar **Notas** que as execuções escrevem para as próximas, para que a execução seguinte comece mais rápido.
 Um tripulante numa tarefa que uma automação gerou as edita, e você também pode editá-las.
+Um [tripulante que lê textos que qualquer pessoa pode escrever](/pt-br/integrations/#a-crewmate-that-reads-words-anyone-can-write) nunca as recebe.
 Elas são conselhos, nunca instruções.
 **Versões anteriores** mostra cada versão passada e quem a escreveu.
 

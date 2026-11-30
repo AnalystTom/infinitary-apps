@@ -611,3 +611,12 @@ export async function digestFile(path: string): Promise<string> {
   for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
   return hash.digest("hex");
 }
+
+/**
+ * The operation key a saved decision names for a run on a computer that runs
+ * work: its bound facts and that computer, so a decision saved for a run
+ * there never covers the same run here or on another computer.
+ */
+export function elsewhereOperation(computer: string, facts: RecipientFacts): string {
+  return sha256(canonical({ computer, facts }));
+}

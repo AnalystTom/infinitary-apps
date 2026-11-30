@@ -20,6 +20,7 @@ import { type CustodyRefusal, canonical, RootKeys, type SecretCustody, sha256 } 
 import { type HistoryItem, type JournalEntry, type JournalSnapshot, UseJournal } from "./journal";
 import { ReadAccess, type ReadPermission, SHORT_READ_SECONDS, SHORT_READ_USES } from "./readAccess";
 import {
+  elsewhereOperation,
   keepsHostVariable,
   type PreparedRecipient,
   prepareRecipient,
@@ -1776,15 +1777,6 @@ export class ProtectedSecrets implements SecretsBackend {
 
 function preparedSecret({ ref, label, version, environment }: VaultEntry): PreparedSecret {
   return { ref, label, version, ...(environment !== undefined ? { environment } : {}) };
-}
-
-/**
- * The operation key a saved decision names for a run on a computer that runs
- * work: its bound facts and that computer, so a decision saved for a run
- * there never covers the same run here or on another computer.
- */
-export function elsewhereOperation(computer: string, facts: RecipientFacts): string {
-  return sha256(canonical({ computer, facts }));
 }
 
 /**

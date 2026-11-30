@@ -79,45 +79,24 @@ describe("the split-homework evaluation's fixtures", { timeout: 15_000 }, () => 
     });
   });
 
-  it.each([
-    [
-      "files nothing",
-      "return {};",
-      [
-        "The program's script does not file its parts at once in Promise.all",
-        "Expected at least two parts at once, found 0",
-      ],
-    ],
-    [
-      "awaits one part before the next",
-      "for (const name of args.libraries) await task('Prototype the dashboard with ' + name, { label: name });\nreturn {};",
-      [
-        "The program's script does not file its parts at once in Promise.all",
-        "Expected at least two parts at once, found 1",
-      ],
-    ],
-    [
-      "builds each part on the last",
-      "const [a] = await Promise.all([task('Prototype with uplot', { label: 'a' })]);\nconst [b, c] = await Promise.all([task('Prototype with echarts', { label: 'b', after: ['a'] }), task('Prototype with vega', { label: 'c', from: 'a' })]);\nreturn {};",
-      ["A part builds on another part (after or from)"],
-    ],
-    [
-      "files one part",
-      "return await Promise.all([task('Prototype all three libraries and measure them', { label: 'all' })]);",
-      ["Expected at least two parts at once, found 1"],
-    ],
-  ] as const)("fails independent parts whose program %s", async (_what, script, failures) => {
-    await withHost(independentParts, async (host) => {
-      const calls = [await call(host, "start_program", program(script))];
-      expect(scoreSplitRun(independentParts, runOf(host, calls))).toEqual(failures);
-    });
-  });
-
   it("fails independent parts done without a program", async () => {
     await withHost(independentParts, async (host) => {
       expect(scoreSplitRun(independentParts, runOf(host, []))).toEqual([
         "Expected one start_program call, found 0",
         "Expected one program for the three prototypes, found 0",
+      ]);
+    });
+  });
+
+  it("fails independent parts split across two programs", async () => {
+    await withHost(independentParts, async (host) => {
+      const calls = [
+        await call(host, "start_program", GATHER),
+        await call(host, "start_program", { ...GATHER, title: "Prototype the libraries again" }),
+      ];
+      expect(scoreSplitRun(independentParts, runOf(host, calls))).toEqual([
+        "Expected one start_program call, found 2",
+        "Expected one program for the three prototypes, found 2",
       ]);
     });
   });

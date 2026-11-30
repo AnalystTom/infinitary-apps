@@ -16,7 +16,10 @@ try {
   mkdirSync(values.out, { recursive: true });
   writeFileSync(join(values.out, "split-homework-scores.json"), JSON.stringify(scores, null, 2));
   for (const { id, failures } of scores)
-    console.log(`${failures.length ? "fail" : "pass"} ${id}${failures.length ? `: ${failures.join("; ")}` : ""}`);
+    // Host facts only: the recorded script and report still need reading before a case passes.
+    console.log(
+      `${failures.length ? "fail" : "host facts pass"} ${id}${failures.length ? `: ${failures.join("; ")}` : "; read its recorded script and report"}`,
+    );
   if (scores.some((score) => score.failures.length)) process.exitCode = 1;
 } finally {
   await runner.close();

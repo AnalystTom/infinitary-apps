@@ -1,7 +1,7 @@
 import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { data, Evaluator, Lexer, Parser } from "@actions/expressions";
@@ -807,19 +807,23 @@ describe("the change's base (ci.yml)", () => {
         GITHUB_OUTPUT: join(dir, "github-output"),
       };
       for (const file of Object.values(files)) writeFileSync(file, "");
-      const { stdout, stderr } = await promisify(execFile)("bash", ["-e", "-c", step?.run ?? "false"], {
-        cwd: work,
-        env: {
-          ...env,
-          FROM: event === "pull_request" ? "HEAD^1" : "origin/main",
-          EVENT: event,
-          BATCH_RUNS_TOKEN: "token-of-this-run",
-          GITHUB_API_URL: api.url,
-          GITHUB_REPOSITORY: repository,
-          GITHUB_ACTION_PATH: join(root, ".github/actions/change-base"),
-          ...files,
+      const { stdout, stderr } = await promisify(execFile)(
+        "bash",
+        ["-e", "-c", step?.run ?? "false"],
+        {
+          cwd: work,
+          env: {
+            ...env,
+            FROM: event === "pull_request" ? "HEAD^1" : "origin/main",
+            EVENT: event,
+            BATCH_RUNS_TOKEN: "token-of-this-run",
+            GITHUB_API_URL: api.url,
+            GITHUB_REPOSITORY: repository,
+            GITHUB_ACTION_PATH: join(root, ".github/actions/change-base"),
+            ...files,
+          },
         },
-      });
+      );
       return {
         env: readFileSync(files.GITHUB_ENV, "utf8").trim(),
         output: readFileSync(files.GITHUB_OUTPUT, "utf8").trim(),
@@ -884,7 +888,9 @@ describe("the change's base (ci.yml)", () => {
     );
     expect(asked.searchParams.get("event")).toBe("pull_request");
     const day = git("show", "-s", "--format=%cs", left);
-    const dayBefore = new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const dayBefore = new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     expect(asked.searchParams.get("created")).toBe(`>=${dayBefore}`);
     expect(api.asked[0]?.authorization).toBe("Bearer token-of-this-run");
   });

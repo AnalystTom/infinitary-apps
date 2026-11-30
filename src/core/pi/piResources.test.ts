@@ -836,6 +836,6 @@ it("keeps the full authoring and handoff sources word for word", () => {
   // INF-7851's approved plan (the captain's "Approve and build") has a planner check its plan's fit before the card goes up
   // and fold it under How this fits, with a finding the captain must decide on in the open.
   // Its search reaches closed tasks by several of the ask's words, after the plan fit evaluation's live run missed merged work;
-  // How this fits is the first folded part and names only the closest tasks, as that plan specifies.
-  expect(hash(HANDOFF)).toBe("645638e644c71ab12a585575cb0e5aa6fa7def564bd450b5aa14386d181dcf28");
+  // How this fits is the first folded part, closed, labeled "How this fits" in English, and names only the closest tasks, as that plan specifies.
+  expect(hash(HANDOFF)).toBe("fae8f6a9f8e01df6b7ee17672fc0992073df14342f2a62db3e58ad185cbdc078");
 });

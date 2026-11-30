@@ -172,7 +172,7 @@ describe("work an automation leads to is the crew's own", () => {
           wakes: 1,
         },
       }) as unknown as TypedWake;
-    const turn = async (run: number, title: string) => {
+    const turn = async (run: number, title: string, retry?: string) => {
       inbox.enqueueWake(
         FIRSTMATE_RECIPIENT,
         {
@@ -192,10 +192,25 @@ describe("work an automation leads to is the crew's own", () => {
       const filed = toolsOf(specs)
         .get("create_task")
         ?.execute(title, { title, goal: "It is done.", user_words: "run outside intake" });
-      const outcome = await filed?.then(
+      let outcome = await filed?.then(
         () => "filed",
         (refused: Error) => refused.message,
       );
+      if (retry) {
+        // The first mate copies a run's own id from the refusal.
+        outcome = await toolsOf(specs)
+          .get("create_task")
+          ?.execute(title, {
+            title,
+            goal: "It is done.",
+            user_words: "run outside intake",
+            origin: retry,
+          })
+          .then(
+            () => "filed",
+            (refused: Error) => refused.message,
+          );
+      }
       session.emitTurnEnd("Done.");
       session.resolveNextPrompt();
       await tick();
@@ -211,9 +226,26 @@ describe("work an automation leads to is the crew's own", () => {
     });
     expect(same?.shape?.internal_step).toBe(true);
 
-    // A later run of the same rule beside a notice from run 41 is two runs.
-    expect(await turn(42, "Start the next round")).toMatch(/name the one this work answers/);
+    // A later run of the same rule beside a notice from run 41 is two runs,
+    // and the refusal names each by its own id.
+    const refused = await turn(42, "Start the next round");
+    expect(refused).toMatch(/name the one this work answers/);
+    expect(refused).toContain(`${RULE.id}#41 ("${RULE.name}")`);
+    expect(refused).toContain(`${RULE.id}#42 ("${RULE.name}")`);
     expect(tasks.list().some((task) => task.title === "Start the next round")).toBe(false);
+
+    // The rule's id alone names neither; each run's own id names that run.
+    expect(await turn(43, "Close the round", RULE.id)).toMatch(/name the one this work answers/);
+    expect(await turn(44, "Start round 44", `${RULE.id}#44`)).toBe("filed");
+    expect(await turn(45, "Finish round 41", `${RULE.id}#41`)).toBe("filed");
+    for (const [title, run] of [
+      ["Start round 44", 44],
+      ["Finish round 41", 41],
+    ] as const) {
+      const filed = tasks.list().find((task) => task.title === title);
+      expect(tasks.capture.automationStart(filed?.id ?? "")).toMatchObject({ run });
+      expect(filed?.shape?.internal_step).toBe(true);
+    }
   });
 
   it("leaves work filed after the captain's own Start, or started by their message, theirs", async () => {
@@ -256,7 +288,7 @@ describe("work an automation leads to is the crew's own", () => {
       status: "queued",
       shape: { kind: "unclear", kind_source: "none", internal_step: true },
     });
-    tasks.capture.saveOrigin("send", RUN);
+    tasks.capture.saveOrigin("send", RUN, true);
     await agent.converse("start the round's replies now");
     await tools
       .get("update_task")
@@ -264,6 +296,43 @@ describe("work an automation leads to is the crew's own", () => {
     expect(tasks.get("send")?.shape?.internal_step).toBeUndefined();
     expect(tasks.capture.automationRun("send")).toEqual(RUN);
     session.emitTurnEnd("Started.");
+    session.resolveNextPrompt();
+    await tick();
+  });
+
+  it("leaves work filed while serving the captain's own Start theirs", async () => {
+    const { agent, session, specs, tasks, db } = setup({
+      seedTasks: [{ id: "round", title: "Outside intake round", status: "queued" }],
+    });
+    tasks.capture.saveOrigin("round", RUN, true);
+    new InboxStore(db).enqueueWake(
+      FIRSTMATE_RECIPIENT,
+      {
+        facts: {
+          kind: "captain-start",
+          task: {
+            id: "round",
+            key: tasks.get("round")?.key ?? "round",
+            title: "Outside intake round",
+          },
+          move: "start",
+          at: Date.now(),
+        },
+      },
+      "agent",
+      "round",
+    );
+    agent.pokeInbox();
+    await tick();
+    await toolsOf(specs).get("create_task")?.execute("file", {
+      title: "Send the drafted replies",
+      goal: "Every picked reply is posted.",
+      user_words: "Send the drafted replies",
+    });
+    const filed = tasks.list().find((task) => task.title === "Send the drafted replies");
+    expect(filed?.shape?.internal_step).toBeUndefined();
+    expect(tasks.capture.automationLead(filed?.id ?? "")).toBeUndefined();
+    session.emitTurnEnd("Filed.");
     session.resolveNextPrompt();
     await tick();
   });

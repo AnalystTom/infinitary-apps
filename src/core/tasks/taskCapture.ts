@@ -33,6 +33,7 @@ import { AskThreads, CARRIED_VIA, type ThreadCoverage } from "./askThreads";
 import {
   type AutomationOrigin,
   automationLead,
+  HOST_MARK_KEY,
   ORIGIN_NOTE_KEY,
   originAbout,
   originNoteText,
@@ -245,25 +246,37 @@ export class TaskCapture {
     return undefined;
   }
 
-  /** The automation run this task's work came from (`RUN_NOTE_KEY`): provenance, never who its answer is for. */
+  /**
+   * The automation run this task's work came from (`RUN_NOTE_KEY`):
+   * provenance, never who its answer is for. A program's part, which the
+   * program files with no note, comes from its program's run.
+   */
   automationRun(id: string): AutomationOrigin | undefined {
     for (const event of this.writer.events.listFor(id)) {
       const saved = savedRunOf(event);
       if (saved) return saved;
     }
-    return undefined;
+    const record = this.writer.store.get(id);
+    return record?.shape?.program_part && record.parentId
+      ? this.automationRun(record.parentId)
+      : undefined;
   }
 
   /**
-   * The captain asked to start this task, by message or by its Start: work
-   * the host marked as an automation's own is their answer again, as it was
-   * before it was marked (INF-7712 part 1). Its run stays kept.
+   * The captain's start of this task was accepted, by message or by its
+   * Start: a mark the host set from an automation's origin is cleared, so
+   * its answer is theirs again (INF-7712 part 1). The first mate's own
+   * declaration stays, and the run stays kept.
    */
   captainStarted(id: string): void {
     this.writer.write(() => {
       const record = this.writer.store.get(id);
-      if (record?.shape?.internal_step !== true || !this.automationLead(id)) return;
-      this.writer.patch(id, { shape: withShapeKey(record.shape, "internal_step", undefined) });
+      if (record?.shape?.internal_step !== true) return;
+      const marked = this.writer.events
+        .listFor(id)
+        .some((event) => event.kind === "note" && event.data?.[HOST_MARK_KEY] === true);
+      if (marked)
+        this.writer.patch(id, { shape: withShapeKey(record.shape, "internal_step", undefined) });
     })();
   }
 
@@ -298,7 +311,7 @@ export class TaskCapture {
    * report the first mate answered by filing or starting it. The first one
    * saved stands; a later one adds nothing.
    */
-  saveOrigin(taskId: string, origin: SavedOrigin): boolean {
+  saveOrigin(taskId: string, origin: SavedOrigin, hostMarked?: boolean): boolean {
     const run = this.writer.write((): boolean => {
       this.writer.mustGet(taskId);
       if (this.writer.events.listFor(taskId).some((event) => savedOriginOf(event))) return false;
@@ -311,7 +324,11 @@ export class TaskCapture {
         actor: "host",
         kind: "note",
         text: originNoteText(origin, reporter?.key || reporter?.title),
-        data: { [ORIGIN_NOTE_KEY]: origin, ...(run ? { [RUN_NOTE_KEY]: run } : {}) },
+        data: {
+          [ORIGIN_NOTE_KEY]: origin,
+          ...(run ? { [RUN_NOTE_KEY]: run } : {}),
+          ...(hostMarked ? { [HOST_MARK_KEY]: true } : {}),
+        },
         feed: false,
       });
       return true;

@@ -1373,14 +1373,14 @@ export class TaskService {
       // and keeps only the run it came from.
       const lead = actor === "captain" ? undefined : this.capture.automationLead(origin.id);
       const run = lead ? undefined : this.capture.automationRun(origin.id);
-      const shape =
-        lead && input.shape?.internal_step === undefined
-          ? {
-              // The shape a follow-up filed without one is sorted from when it starts.
-              ...(input.shape ?? { kind: "unclear" as const, kind_source: "none" as const }),
-              internal_step: true,
-            }
-          : input.shape;
+      const marked = lead !== undefined && input.shape?.internal_step === undefined;
+      const shape = marked
+        ? {
+            // The shape a follow-up filed without one is sorted from when it starts.
+            ...(input.shape ?? { kind: "unclear" as const, kind_source: "none" as const }),
+            internal_step: true,
+          }
+        : input.shape;
       const record = this.create({
         id: input.id,
         kind: "work",
@@ -1397,7 +1397,7 @@ export class TaskService {
         ...(shape ? { shape } : {}),
       });
       if (testPath) this.writer.patch(record.id, { testPath });
-      if (lead) this.capture.saveOrigin(record.id, lead);
+      if (lead) this.capture.saveOrigin(record.id, lead, marked);
       this.graph.insertLink(record.id, origin.id, "discovered-from", actor, at);
       this.writer.addEvent({
         taskId: record.id,

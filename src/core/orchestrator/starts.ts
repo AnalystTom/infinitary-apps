@@ -1496,13 +1496,12 @@ export class CrewStarts {
       panel?: string;
       /** The captain's Start that skips the first mate's directions. */
       direct?: boolean;
+      /** The first mate starts it because a message of the captain's asked. */
+      captainAsked?: boolean;
     } = {},
   ): Promise<string> {
     const audience = options.audience ?? "tool";
-    const resolved = this.core.intake.resolveTaskRef(taskRef, "task");
-    // The captain's own Start makes its answer theirs (INF-7712 part 1).
-    if (audience === "captain") this.core.options.tasks.capture.captainStarted(resolved.id);
-    const record = this.core.options.tasks.get(resolved.id) ?? resolved;
+    const record = this.core.intake.resolveTaskRef(taskRef, "task");
     const title =
       audience === "tool"
         ? servedTaskTitle(
@@ -1526,6 +1525,7 @@ export class CrewStarts {
       from?: typeof TASK_CARD_VIA;
       panel?: string;
       direct?: boolean;
+      captainAsked?: boolean;
     },
   ): Promise<string> {
     const audience = options.audience;
@@ -1556,6 +1556,11 @@ export class CrewStarts {
       return `${handle} is starting. Your first mate applies your standing directions first.`;
     }
     const asCaptain = audience === "captain" || pending !== undefined;
+    // An accepted start the captain asked for makes its answer theirs, before
+    // the brief is written; a refused or deferred one above changes nothing
+    // (INF-7712 part 1).
+    if (asCaptain || options.captainAsked)
+      this.core.options.tasks.capture.captainStarted(record.id);
     // Publish before classification and routing, so both surfaces leave
     // Backlog while that work is still going. A known refusal above never
     // publishes. startOnRequest may already hold `starting`; this is the

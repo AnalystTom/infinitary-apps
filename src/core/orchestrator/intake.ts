@@ -385,10 +385,11 @@ export class TaskIntake {
     // another project, or with none in an empty folder of its own.
     if (input.shape?.unsafe_data_reader && placement.personal)
       throw new Error(`${NOTHING_SPAWNED} ${UNSAFE_DATA_READER_PROJECT}`);
+    const crewStarted = this.crewStarted(input.shape, input.origin);
     const shape = withDeliverable(
       {
         ...workShape(this.options.tasks, input.shape, escalation),
-        ...this.crewStarted(input.shape, input.origin),
+        ...crewStarted,
         ...handOff,
         ...(runsOnAsk ? { runs_on_ask: runsOnAsk } : {}),
       },
@@ -409,7 +410,8 @@ export class TaskIntake {
         ...wait,
         ...graph,
       });
-      if (input.origin) this.options.tasks.capture.saveOrigin(taskId, input.origin);
+      if (input.origin)
+        this.options.tasks.capture.saveOrigin(taskId, input.origin, crewStarted.internal_step);
       this.announcePlanSkip(shape);
       const blockers = this.options.tasks.graph.blockers(taskId);
       if (escalation) await this.applyEscalation(escalation, taskId);
@@ -427,7 +429,8 @@ export class TaskIntake {
     // on them. The row starts through the queue's own path with the
     // message's pictures and files; `started` settles when that start has.
     this.insertQueuedWork(taskId, title, renderBrief(shape), intent, boundRepoId, shape, graph);
-    if (input.origin) this.options.tasks.capture.saveOrigin(taskId, input.origin);
+    if (input.origin)
+      this.options.tasks.capture.saveOrigin(taskId, input.origin, crewStarted.internal_step);
     if (escalation) await this.applyEscalation(escalation, taskId);
     this.announcePlanSkip(shape);
     const started = this.host.startBehind(taskId, {
@@ -778,9 +781,10 @@ export class TaskIntake {
     if (input.shape?.unsafe_data_reader && placement.personal)
       // i18n-exempt: served to the first mate's tool, never shown to a person
       throw new TaskGraphRefusal(`Nothing was filed. ${UNSAFE_DATA_READER_PROJECT}`);
+    const crewStarted = this.crewStarted(input.shape, input.origin);
     const planned = {
       ...workShape(this.options.tasks, input.shape),
-      ...this.crewStarted(input.shape, input.origin),
+      ...crewStarted,
       ...handOff,
       ...(startAt ? { start_at_approval: startAt } : {}),
       ...(needsMerge.length ? { needs_merge: needsMerge } : {}),
@@ -815,6 +819,11 @@ export class TaskIntake {
         ...(input.priority !== undefined ? { priority: input.priority } : {}),
         status: "open",
       });
+      // The host's own mark is kept with the origin that set it, so a
+      // captain's later Start can tell it from the first mate's declaration;
+      // the filing's own attach saves the same origin otherwise.
+      if (input.origin && crewStarted.internal_step)
+        this.options.tasks.capture.saveOrigin(taskId, input.origin, true);
       alongside?.(filed);
       return filed;
     };

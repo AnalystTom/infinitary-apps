@@ -107,7 +107,7 @@ describe("a crewmate's start_program (INF-3022)", () => {
   // INF-7712 part 1: the run a task's work came from reaches every task filed
   // from it, a program its crewmate starts included; the program runs as it
   // would have.
-  it("keeps the automation run its task came from on the program it starts", async () => {
+  it("keeps the automation run its task came from on the program it starts, and its parts", async () => {
     const run: SavedOrigin = { kind: "automation", ruleId: "r-meter", name: "Meter sweep", run: 7 };
     const h = await started({ origin: run });
     await h.spec?.onStartProgram?.({
@@ -121,6 +121,9 @@ describe("a crewmate's start_program (INF-3022)", () => {
     expect(h.tasks.capture.automationRun(program?.id ?? "")).toEqual(run);
     expect(program?.shape?.internal_step).toBeUndefined();
     expect(program?.startPolicy).toBe("when-ready");
+    // A part the program files keeps the run too, so its rule's notes reach it.
+    const part = await h.part(program?.id ?? "", 0);
+    expect(h.tasks.capture.automationRun(part.id)).toEqual(run);
   });
 
   it("files the program found on the task, which waits on it until it closes, and steers the crewmate once at its end", async () => {

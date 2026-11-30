@@ -206,9 +206,19 @@ export class AskCapture {
     return this.actionAsk.exit(turn);
   }
 
-  /** The read automation run, click or report an action names, or undefined when it names none this turn read. */
+  /**
+   * The read automation run, click or report an action names, or undefined
+   * when it names none this turn read, or a rule id two read runs of that
+   * rule share: the host never picks one of them (INF-7712 part 1).
+   */
   readOrigin(ref: string): TurnOrigin | undefined {
-    return this.readOrigins().find((entry) => entry.refs.includes(ref));
+    const named = this.readOrigins().filter((entry) => entry.refs.includes(ref));
+    const first = named[0];
+    if (first?.origin.kind !== "automation") return first;
+    const run = first.origin;
+    return named.every(({ origin }) => origin.kind === "automation" && sameRun(origin, run))
+      ? first
+      : undefined;
   }
 
   /**

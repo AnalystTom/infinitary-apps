@@ -1043,17 +1043,16 @@ export class Scheduler {
     });
     const touched = record.disposition.tasks.filter((task) => !about.has(task));
     const tasksOf = (run: RecordedRun): string[] =>
-      runs.length < 2
-        ? touched
-        : touched.filter((task) => {
-            const started = this.options.startedBy?.(task);
-            // An origin saved before runs were kept with it names its rule alone.
-            return (
-              started?.ruleId === run.scheduleId &&
-              (started.run === undefined || started.run === run.id) &&
-              started.at >= record.startedAt
-            );
-          });
+      touched.filter((task) => {
+        const started = this.options.startedBy?.(task);
+        // A task that keeps its run belongs to that run alone, even in a
+        // turn that served one run; one saved before runs were kept with
+        // their origin names its rule alone, and is matched by when it began.
+        if (started?.run !== undefined)
+          return started.ruleId === run.scheduleId && started.run === run.id;
+        if (runs.length < 2) return true;
+        return started?.ruleId === run.scheduleId && started.at >= record.startedAt;
+      });
     for (const run of runs) {
       this.options.store.settle(run.id, {
         delivery: "handled",

@@ -151,4 +151,33 @@ describe("work an automation leads to", () => {
     expect(tasks.capture.automationRun(taskId)).toEqual(RUN);
     expect(crewmate.promptCalls[0] ?? "").toContain("it lands as one card");
   });
+
+  it("stays the crew's when the captain's Start is refused, or the first mate declared it a step", async () => {
+    const crewmate = fakeCrewmate();
+    const { supervisor, tasks } = setup(crewmate);
+    seedTask(tasks, { id: "round", title: "Outside intake round", status: "running" });
+    const waiting = await supervisor.intake.commission({
+      title: "Post the round's replies",
+      intent: answer("post the round's replies"),
+      origin: RUN,
+      blockedBy: ["round"],
+    });
+    expect(tasks.get(waiting.taskId)?.shape?.internal_step).toBe(true);
+    expect(await supervisor.starts.startQueuedNow(waiting.taskId, { audience: "captain" })).toMatch(
+      /round/i,
+    );
+    expect(tasks.get(waiting.taskId)?.shape?.internal_step).toBe(true);
+
+    const declared = await supervisor.intake.commission({
+      title: "Sort the round's reports",
+      intent: answer("sort the round's reports"),
+      origin: RUN,
+      shape: { internal_step: true },
+      startAfter: { at: Date.now() + 3_600_000 },
+    });
+    await supervisor.starts.startQueuedNow(declared.taskId, { audience: "captain" });
+    await tick();
+    expect(tasks.get(declared.taskId)?.shape?.internal_step).toBe(true);
+    expect(crewmate.promptCalls[0] ?? "").toContain(FLEET_STARTED_ANSWER_WORDS);
+  });
 });

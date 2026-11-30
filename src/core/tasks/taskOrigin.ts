@@ -45,6 +45,18 @@ export const ORIGIN_NOTE_KEY = "origin";
  */
 export const RUN_NOTE_KEY = "run";
 
+/**
+ * Set on the origin note when the host marked the task an internal step
+ * from that origin (INF-7712 part 1), never when the first mate declared it:
+ * a captain's accepted Start clears the host's mark alone.
+ */
+export const HOST_MARK_KEY = "crewStarted";
+
+/** The name the first mate gives one run with `origin`: its rule's id and its number. */
+export function runSelector(run: AutomationOrigin): string {
+  return run.run === undefined ? run.ruleId : `${run.ruleId}#${run.run}`;
+}
+
 /** Whether two automation origins name one run of one rule. */
 export function sameRun(a: AutomationOrigin, b: AutomationOrigin): boolean {
   return a.ruleId === b.ruleId && a.run === b.run;

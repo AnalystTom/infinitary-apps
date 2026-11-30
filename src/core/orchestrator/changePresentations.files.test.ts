@@ -28,7 +28,9 @@ import { homeStoryFileRetake } from "./homeChangeDelivery";
 const TASK = "ab12cd34";
 /** The computer the task runs on, where its crewmate staged the story; the home retakes files itself. */
 const WORK_COMPUTER = "work-mac";
-const BRANCH = `fm/task-${TASK}`;
+/** The task's own branch; its pull request is on another one, the branch its completion selected. */
+const OWN_BRANCH = `fm/task-${TASK}`;
+const BRANCH = "docs/meter-guide";
 const risk = Object.fromEntries(
   RISK_DIMENSIONS.map((dimension) => [
     dimension,
@@ -124,7 +126,7 @@ async function arrange(how: { gitDir?: (worktree: string) => string; homeDir?: s
     id: TASK,
     title: "Fix the meter",
     prompt: "Make the meter read on time",
-    branch: BRANCH,
+    branch: OWN_BRANCH,
     worktreeDir: worktree,
     repoDir: worktree,
     status: "idle",
@@ -195,6 +197,8 @@ async function arrange(how: { gitDir?: (worktree: string) => string; homeDir?: s
     tasks,
     mediaDir: () => cards,
     head: async () => current,
+    // Completion follows the branch checked out on the work computer, not the task's own (presentationBranch).
+    branch: async () => BRANCH,
     // The home's own wiring: the task runs on the work computer, whose branch is brought home.
     retakeFiles: homeStoryFileRetake(
       tasks,
@@ -241,7 +245,7 @@ async function arrange(how: { gitDir?: (worktree: string) => string; homeDir?: s
         forge,
       );
       expect(shown).toBe(2);
-      return service.completion(TASK, shown, version);
+      return service.completion(TASK, shown, version, BRANCH);
     },
   };
 }
@@ -257,7 +261,7 @@ describe("a merge card's files from its saved story", () => {
     ]);
     await at.service.prepare(TASK, staged, at.forge);
     await at.service.publish(TASK, 1, at.forge, BRANCH, at.draft.title, "pending");
-    const card = await at.service.completion(TASK, 1, at.head);
+    const card = await at.service.completion(TASK, 1, at.head, BRANCH);
 
     expect(card.files?.map(({ name, origin, sha256 }) => ({ name, origin, sha256 }))).toEqual([
       { name: "meter-guide.md", origin: "change", sha256: sha256(GUIDE) },

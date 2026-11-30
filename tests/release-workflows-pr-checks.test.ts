@@ -753,12 +753,24 @@ describe("the change's base (ci.yml)", () => {
   type Job = { name: string; conclusion: string };
   let nextRun = 46_190_936_933;
   // A run whose batch job started lists its called workflow's jobs under the
-  // batch job's name; one whose `if` refused it lists that job alone, skipped,
-  // as runs 46190936933 and 46107047379 read.
+  // batch job's name, whatever each one's conclusion; one whose `if` refused
+  // it lists that job alone, skipped, as runs 46190936933 and 46107047379
+  // read.
   const ranJobs: Job[] = [
     { name: "Merge batch · Batch checks / Merge batch · Read the batch", conclusion: "success" },
+    {
+      name: "Merge batch · Batch checks / Merge batch · Watch for a stop",
+      conclusion: "cancelled",
+    },
   ];
   const skippedJobs: Job[] = [{ name: "Merge batch · Batch checks", conclusion: "skipped" }];
+  // A run cancelled before its called workflow's jobs were listed.
+  const wrapperOnlyJobs: Job[] = [{ name: "Merge batch · Batch checks", conclusion: "cancelled" }];
+  /** The step's line when it read the runs, which no failed read writes. */
+  const read = (named: number, started: number) =>
+    new RegExp(
+      `Read \\d+ batch workflow runs since [\\d-]+: ${named} from a batch branch named a commit of this branch, and ${started} of those started`,
+    );
   const batchRun = (
     sha: string,
     { branch = "infinitary-batch/94722bef", from = repository, jobs = ranJobs } = {},
@@ -773,16 +785,26 @@ describe("the change's base (ci.yml)", () => {
   });
 
   /**
-   * GitHub's runs list and each run's jobs, answered from the runs given, or
-   * failing with the status given; it records each path it was asked for.
+   * GitHub's runs list and each run's jobs, answered from the runs given,
+   * failing with the status given, or answering so slowly that a byte
+   * arrives every tenth of a second and the answer never ends; it records
+   * each path it was asked for.
    */
-  async function standIn(answer: { runs: { run: Run; jobs: Job[] }[] } | { status: number }) {
+  async function standIn(
+    answer: { runs: { run: Run; jobs: Job[] }[] } | { status: number } | { slow: true },
+  ) {
     const asked: { path: string; authorization?: string }[] = [];
     const server = createServer((request, response) => {
       const path = request.url ?? "";
       asked.push({ path, authorization: request.headers.authorization });
       if ("status" in answer) {
         response.writeHead(answer.status).end();
+        return;
+      }
+      if ("slow" in answer) {
+        response.writeHead(200, { "content-type": "application/json" });
+        const drip = setInterval(() => response.write(" "), 100);
+        response.on("close", () => clearInterval(drip));
         return;
       }
       const jobsOf = /\/actions\/runs\/(\d+)\/jobs\?/.exec(path);
@@ -794,7 +816,13 @@ describe("the change's base (ci.yml)", () => {
     });
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
     const { port } = server.address() as AddressInfo;
-    onTestFinished(() => new Promise<void>((done) => server.close(() => done())));
+    onTestFinished(
+      () =>
+        new Promise<void>((done) => {
+          server.closeAllConnections();
+          server.close(() => done());
+        }),
+    );
     return { url: `http://127.0.0.1:${port}`, asked };
   }
 
@@ -830,6 +858,7 @@ describe("the change's base (ci.yml)", () => {
     const changeBase = async (
       api: { url: string } = { url: "http://127.0.0.1:9" },
       event = "push",
+      deadlineSeconds = "20",
     ) => {
       git("push", "-q", "--force", "--all", "origin");
       git("fetch", "-q", "--prune", "origin");
@@ -851,6 +880,7 @@ describe("the change's base (ci.yml)", () => {
             GITHUB_API_URL: api.url,
             GITHUB_REPOSITORY: repository,
             GITHUB_ACTION_PATH: join(root, ".github/actions/change-base"),
+            BATCH_RUNS_DEADLINE_SECONDS: deadlineSeconds,
             ...files,
           },
         },
@@ -1022,7 +1052,23 @@ describe("the change's base (ci.yml)", () => {
     // A branch of this repository under the batch prefix whose pull request
     // targets another branch starts the workflow, and its batch job skips.
     const api = await standIn({ runs: [batchRun(refused, { jobs: skippedJobs })] });
-    expect(await changeBase(api)).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
+    const result = await changeBase(api);
+    expect(result).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
+    // The runs and the run's jobs were read, so the refusal is no failed read.
+    expect(result.log).toMatch(read(1, 0));
+    expect(api.asked.some(({ path }) => path.includes("/jobs?"))).toBe(true);
+  });
+
+  it("counts no run cancelled before its batch workflow's jobs were listed", async () => {
+    const { git, commit, changeBase } = scratch();
+    const left = commit("main.txt");
+    git("checkout", "-q", "-b", "inf/built-on-a-wrapper-run");
+    const wrapper = commit("wrapper-version.txt");
+    commit("own.txt");
+    const api = await standIn({ runs: [batchRun(wrapper, { jobs: wrapperOnlyJobs })] });
+    const result = await changeBase(api);
+    expect(result).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
+    expect(result.log).toMatch(read(1, 0));
   });
 
   it("counts no earlier batch version merged in from the side", async () => {
@@ -1038,7 +1084,10 @@ describe("the change's base (ci.yml)", () => {
     // version is its second parent's, never the branch's own line.
     git("merge", "-q", "--no-ff", "-m", "merge", earlier);
     const api = await standIn({ runs: [batchRun(earlier)] });
-    expect(await changeBase(api)).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
+    const result = await changeBase(api);
+    expect(result).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
+    // The runs were read; the version is simply not on the branch's own line.
+    expect(result.log).toMatch(read(0, 0));
   });
 
   it("never asks a pull request's runs, whose commits a fork may carry", async () => {
@@ -1069,6 +1118,23 @@ describe("the change's base (ci.yml)", () => {
     const result = await changeBase(api);
     expect(result).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
     expect(result.log).toContain("::warning title=Batch versions unread::");
+  });
+
+  // INF-7820's addition 5 adds no time, and every job of the check waits on
+  // this step, so a read still arriving at the deadline is abandoned.
+  it("runs every step when GitHub's answer outlasts the deadline", async () => {
+    const { git, commit, changeBase } = scratch();
+    const left = commit("main.txt");
+    git("checkout", "-q", "-b", "inf/slow");
+    commit("own.txt");
+    const api = await standIn({ slow: true });
+    const started = Date.now();
+    const result = await changeBase(api, "push", "1");
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(result).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
+    expect(result.log).toContain(
+      "::warning title=Batch versions unread::Could not read the batch runs (no answer within 1 seconds)",
+    );
   });
 });
 

@@ -1,19 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import * as m from "@shared/i18n/messages.generated";
 import {
   type FreshAuthentication,
   LocalApprovals,
   type LocalProof,
   RemoteApprovals,
 } from "./approvals";
-import {
-  type ApprovalDevice,
-  type Authority,
-  type Evaluation,
-  ProtectedAuthority,
-} from "./authority";
+import { type Authority, type Evaluation, ProtectedAuthority } from "./authority";
 import type { SourceOutput } from "./bringOutput";
 import {
   type BrokeredUse,
@@ -21,7 +15,7 @@ import {
   brokerInputDigest,
   type SecretBroker,
 } from "./brokers";
-import { openApprovers, type StandbyFiles } from "./carriedApprovers";
+import { type MoveSeal, type StandbyFiles, takeoverStart } from "./carriedApprovers";
 import { type CustodyRefusal, canonical, RootKeys, type SecretCustody, sha256 } from "./custody";
 import { type HistoryItem, type JournalEntry, type JournalSnapshot, UseJournal } from "./journal";
 import { ReadAccess, type ReadPermission, SHORT_READ_SECONDS, SHORT_READ_USES } from "./readAccess";
@@ -1543,15 +1537,7 @@ export class ProtectedSecrets implements SecretsBackend {
    * approving devices this home holds now, which the move may carry
    * ("Approving devices in a move"). No file or caller names that lock.
    */
-  sealForMove<T>(
-    move: string,
-    seal: (
-      files: RecoveryFiles,
-      home: string,
-      lock: { device: string; key: string },
-      devices: ApprovalDevice[],
-    ) => T,
-  ): Promise<T | "unavailable"> {
+  sealForMove<T>(move: string, seal: MoveSeal<T>): Promise<T | "unavailable"> {
     const pass = this.movePass;
     this.movePass = undefined;
     if (!pass || pass.move !== move) return Promise.resolve("unavailable");
@@ -1589,19 +1575,8 @@ export class ProtectedSecrets implements SecretsBackend {
         if (this.brokerResults.size > 0) return "busy";
         contents = openRecovery(archive, key);
         if (!contents) return "invalid";
-        const devices = carried
-          ? openApprovers({ archive, key }, carried.approvers, carried.lock)
-          : undefined;
-        return await this.replaceHome(
-          !replaceOwn
-            ? null
-            : devices?.length
-              ? m.secretsMoveReplaceReason()
-              : STANDBY_REPLACE_REASON,
-          contents,
-          pause,
-          devices,
-        );
+        const start = takeoverStart({ archive, key, carried }, replaceOwn, STANDBY_REPLACE_REASON);
+        return await this.replaceHome(start.reason, contents, pause, start.devices);
       } catch {
         return "unavailable";
       } finally {
@@ -1670,7 +1645,7 @@ export class ProtectedSecrets implements SecretsBackend {
     reason: string | null,
     contents: RecoveryContents | undefined,
     pause: () => Promise<(() => void) | undefined>,
-    devices?: ApprovalDevice[],
+    devices?: ReturnType<typeof takeoverStart>["devices"],
   ): Promise<RecoveryRestore> {
     let stage: StagedRecovery | undefined;
     let resume: (() => void) | undefined;

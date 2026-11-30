@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from "node:crypto";
+import * as m from "@shared/i18n/messages.generated";
 import { z } from "zod";
 import type { ApprovalDevice } from "./authority";
 import { canonical } from "./custody";
@@ -24,6 +25,13 @@ const TAG_BYTES = 16;
  * approving devices and the public half of the lock that opened the archive.
  */
 export type StandbyFiles = RecoveryFiles & { carried?: { approvers: string; lock: string } };
+/** A move's seal: the archive under a fresh key, this home, the lock the captain confirmed and the approving devices held now. */
+export type MoveSeal<T> = (
+  files: RecoveryFiles,
+  home: string,
+  lock: { device: string; key: string },
+  devices: ApprovalDevice[],
+) => T;
 
 const carriedSchema = z.strictObject({
   format: z.literal(1),
@@ -108,4 +116,21 @@ export function openApprovers(
   } finally {
     key.fill(0);
   }
+}
+
+/**
+ * What a copy's or a move's takeover starts with: the carried devices only
+ * when they were sealed for the lock that opened `files`, and, when it
+ * replaces values kept here, the confirmation reason, which names the
+ * devices a move brings.
+ */
+export function takeoverStart(
+  files: StandbyFiles,
+  replaceOwn: boolean,
+  standbyReason: string,
+): { reason: string | null; devices: ApprovalDevice[] | undefined } {
+  const carried = files.carried;
+  const devices = carried && openApprovers(files, carried.approvers, carried.lock);
+  if (!replaceOwn) return { reason: null, devices };
+  return { reason: devices?.length ? m.secretsMoveReplaceReason() : standbyReason, devices };
 }

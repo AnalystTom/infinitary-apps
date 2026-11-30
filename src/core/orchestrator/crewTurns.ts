@@ -1679,9 +1679,15 @@ export class CrewTurns {
     );
   }
 
+  /**
+   * `observed` usage is a request no accounting reader had a record for
+   * (`FmEvent` `observed`): it is kept for Observe, takes its wake, and is no
+   * spending a cost limit checks.
+   */
   recordUsage(
     task: TaskRuntime,
     usage: NonNullable<Extract<FmEvent, { type: "turn_end" }>["usage"]>,
+    observed = false,
   ): void {
     const model = task.session?.modelRef();
     const accountId = this.servingAccount(task);
@@ -1695,9 +1701,10 @@ export class CrewTurns {
       ...(model ? { model } : {}),
       usage,
       ...(wokenBy !== undefined ? { wokenBy } : {}),
+      ...(observed ? { observed } : {}),
     });
     // Each recorded response is where a task meets its cost limit.
-    this.core.costLimits.recorded(task.id);
+    if (!observed) this.core.costLimits.recorded(task.id);
   }
 
   /**

@@ -30,14 +30,7 @@
 
 <h3 align="center">Your own AI studio.</h3>
 
-<p align="center">
-  <a href="https://getinfinitary.com"
-    ><img
-      alt="Infinitary at work: an ask is sent to the first mate, eight crewmates arrive, a finished change comes back as a card with its pictures, a recording and a map, and Merge is pressed."
-      src=".github/readme/hero.webp"
-      width="800"
-  /></a>
-</p>
+https://github.com/user-attachments/assets/8e9d9590-8bfc-4252-a956-6d2e5ac9cbd1
 
 Run agents at extreme velocity. The endgame harness for the most ambitious minds.
 

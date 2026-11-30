@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { EMPTY_BATCH_RECORD } from "@shared/batches";
 import type { MergeReview } from "@shared/mergeReview";
 import { describe, expect, it, vi } from "vitest";
 import { BatchHostForge, commitId, standInGit } from "../../../tests/helpers/batchHost";
@@ -1106,6 +1107,37 @@ describe("an approval that ends while its change waits, wired to the task record
     await at.pass();
     expect(notices(at, EXPORT.id).crewmate).toMatchObject([
       { kind: "approval-left-line", place: "batch", head: EXPORT.head, outside: true },
+    ]);
+  });
+
+  // Review finding on this piece: a pull request left out by an older build kept no number, so
+  // the task's one saved review at that version names it, and its review crewmate is told.
+  it("tells an outside pull request's review crewmate when its left-out record was saved without its number", async () => {
+    const at = home();
+    const review = {
+      id: "review-23",
+      kind: "github",
+      host: "github.com",
+      owner: "acme",
+      name: "meter",
+      number: 23,
+      headSha: EXPORT.head,
+      headRepo: "contributor/y",
+      base: "main",
+      branch: "contributor-branch",
+      batch: true,
+    } as MergeReview;
+    const outside = approvalOf(EXPORT, {
+      review,
+      target: { ...approvalOf(EXPORT).target, branch: "contributor-branch", prNumber: 23 },
+    });
+    insertTask(at.tasks, { id: EXPORT.id, repoId: REPO, branch: branchOf(EXPORT) });
+    seedDelivery(at.tasks, EXPORT.id, { mergeAuthorization: outside, mergeReviews: [review] });
+    const left = { taskId: EXPORT.id, head: EXPORT.head, reason: LEFT_OUT_WORDS.conflict, at: 1 };
+    at.repos.recordBatch(REPO, { ...EMPTY_BATCH_RECORD, leftOut: [left] });
+    await stop(removing(at), EXPORT.id);
+    expect(notices(at, EXPORT.id).crewmate).toMatchObject([
+      { kind: "approval-left-line", place: "left-out", head: EXPORT.head, outside: true },
     ]);
   });
 

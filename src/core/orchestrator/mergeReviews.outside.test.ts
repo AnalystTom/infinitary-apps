@@ -343,7 +343,12 @@ describe("an outside pull request a batched project's click puts in line", () =>
         true,
       ],
       ["a change with no pull request", { ...EMPTY_BATCH_RECORD, line: [change] }, false],
-      ["a left-out change with no pull request", { ...EMPTY_BATCH_RECORD, leftOut: [left] }, false],
+      // A left-out record saved before it kept its pull request: the one saved review at its version names it.
+      [
+        "a left-out record saved without its pull request",
+        { ...EMPTY_BATCH_RECORD, leftOut: [left] },
+        true,
+      ],
     ];
     for (const [name, record, ours] of records) {
       const withdrawn = stubWithdraw(batches, record);
@@ -360,6 +365,23 @@ describe("an outside pull request a batched project's click puts in line", () =>
       const once = [repoId, at.task.id];
       expect(withdrawn, name).toEqual(ours ? [once, once] : []);
     }
+  });
+
+  it("leaves a left-out record saved without its pull request when two reviewed pull requests share its version", async () => {
+    const { at, guard, batches } = await batched();
+    await at.service.checkTool.checkForCrew(at.task.id, { pull: 23 });
+    const review = at.reviews().find((item) => !item.skips) as MergeReview;
+    await at.service.checkTool.checkForCrew(at.task.id, { pull: 24 });
+    expect(at.reviews().map((item) => [item.number, item.headSha])).toEqual([
+      [24, HEAD],
+      [23, HEAD],
+    ]);
+    await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+    const left = { taskId: at.task.id, head: HEAD, reason: "it clashes", at: 1 };
+    const withdrawn = stubWithdraw(batches, { ...EMPTY_BATCH_RECORD, leftOut: [left] });
+    await at.service.merges.removeQueuedApproval(at.task.id, removal(at, review, HEAD, 23));
+    await at.service.merges.removeQueuedApproval(at.task.id, removal(at, review, HEAD, 24));
+    expect(withdrawn).toEqual([]);
   });
 
   type Harness = Awaited<ReturnType<typeof batched>>["at"];

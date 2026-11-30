@@ -289,8 +289,9 @@ export function withdraw(record: BatchRecord, taskId: string): BatchRecord {
 
 /**
  * Where a task's change stands before it leaves the line: in the open batch,
- * in line, or left out. `number` and `fork` name an outside pull request in
- * the batch or the line; a left-out record keeps neither.
+ * in line, or left out. `number` and `fork` name its pull request wherever
+ * the record keeps them; a left-out record saved by an older build keeps
+ * neither.
  */
 export type LinePlace = {
   taskId: string;

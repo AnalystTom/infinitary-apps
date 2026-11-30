@@ -16,6 +16,7 @@ import {
   samePresentationDestination,
 } from "@shared/presentationDestination";
 import { deliveryForRecord, opensPullRequest, type RepoView } from "@shared/repos";
+import type { LinePlace } from "../batches/line";
 import {
   BATCH_WAITING_WORDS,
   type Forge,
@@ -1122,15 +1123,15 @@ export class ChangeMerge {
     const number = removal.review?.number ?? removal.target.prNumber;
     const fork = removal.review?.headRepo;
     // Only the place still holding this pull request at this version leaves.
-    await batches.withdraw(
-      outside.id,
-      taskId,
-      (place) =>
+    await batches.withdraw(outside.id, taskId, (found) => {
+      const place = recordedPull(found, record, outside.id);
+      return (
         number !== undefined &&
         place.head === removal.head &&
         place.number === number &&
-        (fork === undefined || place.fork === fork),
-    );
+        (fork === undefined || place.fork === fork)
+      );
+    });
   }
 
   /**
@@ -1768,4 +1769,23 @@ export function readinessStop(
     plain,
     stop,
   };
+}
+
+/**
+ * A left-out record saved before it kept its pull request names it only by
+ * version. The task's saved reviews name it when exactly one pull request of
+ * the project was reviewed at that version; otherwise it stays unnamed, and
+ * no ended approval matches it.
+ */
+function recordedPull(place: LinePlace, record: TaskRecord, repoId: string): LinePlace {
+  if (place.number !== undefined || place.place !== "left-out") return place;
+  const reviewed = (record.delivery?.mergeReviews ?? []).filter(
+    (review) => review.headSha === place.head && (review.repoId ?? record.repoId) === repoId,
+  );
+  const numbers = new Set(reviewed.map((review) => review.number));
+  const forks = new Set(reviewed.map((review) => review.headRepo));
+  if (numbers.size !== 1) return place;
+  const [number] = numbers;
+  const [fork] = forks.size === 1 ? forks : [undefined];
+  return { ...place, number, ...(fork ? { fork } : {}) };
 }

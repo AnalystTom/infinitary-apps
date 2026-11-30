@@ -115,6 +115,11 @@ type Running = {
 type Turn = { kind: "idle"; pushed: Pushed[] } | Starting | Running;
 type Life = "open" | "disposing" | "disposed" | "retired";
 
+type OpeningInstructions = {
+  id: string;
+  kept: Pick<ClaudeProjectResources, "instructions" | "personalInstructions">;
+};
+
 /** What a rolling session runs on, resolved at open. */
 type RollingConfig = {
   accountId: string;
@@ -543,10 +548,13 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
   }
 
   private personalDigests: PersonalResourceDigests | undefined;
-  /** The instructions this session id opened with; a renewal's new id takes fresh ones. */
-  private opening:
-    | { id: string; kept: Pick<ClaudeProjectResources, "instructions" | "personalInstructions"> }
-    | undefined;
+  /**
+   * The instructions this session id opened with; a renewal's new id takes
+   * fresh ones. An attach's reading becomes the opening only once the client
+   * took a prompt with it, so a start that failed leaves a retry reading anew.
+   */
+  private opening: OpeningInstructions | undefined;
+  private candidate: OpeningInstructions | undefined;
   /** This session's own folder for the skills its attaches stage, held until it retires. */
   private staging: StagingFolder | undefined;
 
@@ -571,7 +579,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       return { ...staged, ...opening.kept };
     }
     const { instructions, personalInstructions } = project;
-    this.opening = {
+    this.candidate = {
       id: this.id,
       kept: {
         ...(instructions ? { instructions } : {}),
@@ -1032,6 +1040,8 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       this.served = pushed;
       if (pushed.some((entry) => entry.acked)) {
         this.tookPrompt = true;
+        if (this.candidate?.id === this.id) this.opening = this.candidate;
+        this.candidate = undefined;
         this.record.stampServed(this.sessionId, pushed, this.personalDigests);
       }
       if (caught === undefined) turn.completion.resolve();

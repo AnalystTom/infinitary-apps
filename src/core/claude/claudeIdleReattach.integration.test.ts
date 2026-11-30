@@ -25,7 +25,7 @@ import { codingSpec } from "../../../tests/helpers/codingSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { SessionRecordStore } from "../storage/sessionRecordStore";
 import { resolveClaudeExecutable } from "./claudeCli";
-import { CLAUDE_MODEL_PROVIDER } from "./claudeQueryCore";
+import { CLAUDE_MODEL_PROVIDER, type ClaudeSessionDeps } from "./claudeQueryCore";
 import { hasActiveSession, resetStoreLeasesForTest } from "./claudeStoreLease";
 import { createClaudeSessionFactory } from "./session";
 
@@ -60,7 +60,7 @@ afterEach(async () => {
   await Promise.all(stores.splice(0).map((store) => store.flushed()));
 });
 
-function box() {
+function box(deps: Partial<ClaudeSessionDeps> = {}) {
   const home = scratchDir("infinitary-claude-reattach-");
   const client = resolveClaudeExecutable();
   const stub = writeMockClaudeClient(home, {
@@ -85,6 +85,7 @@ function box() {
       stores.push(store);
       return store;
     },
+    ...deps,
   });
   const spec = codingSpec({
     binding: { backend: "claude", accountId: "acct_claude" },
@@ -331,6 +332,39 @@ describe("a crewmate's Claude client let go while it waits", () => {
         expect(JSON.stringify(messages.slice(history.length))).toContain("second way");
       else expect(JSON.stringify(reattached?.body)).not.toContain("second way");
       expect(session.takeRenewal?.()).toBeUndefined();
+    } finally {
+      session.dispose();
+      await session.closed();
+    }
+  });
+
+  it("reads the personal instructions anew when a start fails before the client takes its first prompt", async () => {
+    // The open reads the settings once; the attach's read, after it has read
+    // the instructions, is the one that fails.
+    let reads = 0;
+    let unreadable = true;
+    const b = box({
+      resolveWorkSettings: async (options) => {
+        if (reads++ > 0 && unreadable)
+          throw new Error("The managed settings file could not be read.");
+        return (await import("@anthropic-ai/claude-agent-sdk")).resolveSettings(options);
+      },
+    });
+    const home = join(b.cwd, "..");
+    writeFileSync(join(home, "AGENTS.md"), "Personal tone: first.");
+    const session = await b.factory.open({ ...b.spec, personalResources: true });
+    try {
+      await expect(session.prompt("Count the port hatch rivets.")).rejects.toThrow(
+        "could not confirm this computer’s Claude settings",
+      );
+      writeFileSync(join(home, "AGENTS.md"), "Personal tone: second.");
+      unreadable = false;
+      script([]);
+      const at = api.requests.length;
+      await session.prompt("Count the port hatch rivets.");
+      const system = JSON.stringify(api.requests[at]?.body.system);
+      expect(system).toContain("Personal tone: second.");
+      expect(system).not.toContain("Personal tone: first.");
     } finally {
       session.dispose();
       await session.closed();

@@ -1171,6 +1171,31 @@ export function builtOnBatch(
 }
 
 /**
+ * The batch versions `taskId`'s change may be rebuilt on that carry
+ * `carried` at its version: each version its crewmate was told to rebuild
+ * on, and the open batch's. A version rebuilt on one of them is built on
+ * `carried` as the batch carries it (INF-6854).
+ */
+export function versionsCarrying(
+  record: BatchRecord,
+  taskId: string,
+  carried: { taskId: string; head: string },
+): string[] {
+  const told = record.rebuilds?.find((entry) => entry.taskId === taskId);
+  const versions = [
+    ...(told ? [{ on: told.on, members: told.members }, ...(told.earlier ?? [])] : []),
+    ...(record.open ? [{ on: record.open.head, members: carriedBy(record.open) }] : []),
+  ];
+  return versions
+    .filter((version) =>
+      version.members.some(
+        (member) => member.taskId === carried.taskId && member.head === carried.head,
+      ),
+    )
+    .map((version) => version.on);
+}
+
+/**
  * The record with `taskId` recorded as the repair of its held batch
  * (`OpenBatch.repair`); the same record when no batch is held or that task
  * is recorded already.

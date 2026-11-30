@@ -614,7 +614,12 @@ export class CrewmateCards {
           // batch carries it (docs/task-graph.md, "Following the part under it").
           const behind = contributing
             ? undefined
-            : await followBase(this.options.tasks, task.id, head);
+            : await followBase(
+                this.options.tasks,
+                task.id,
+                head,
+                this.batchOf(task.id),
+              );
           if (behind) throw new Error(`Card refused: ${behind}.`);
           const { presentationRevision: _revision, selectedRequest: _selected, ...rest } = input;
           return await this.addCrewmateCard(
@@ -1349,6 +1354,12 @@ export class CrewmateCards {
       }
     }
     return undefined;
+  }
+
+  /** The batch record of the task's project, where it keeps one. */
+  private batchOf(taskId: string) {
+    const repoId = this.options.tasks.get(taskId)?.repoId;
+    return repoId ? this.options.repos.get(repoId)?.batch : undefined;
   }
 
   /** Whether the task's change joins the person's own batch (docs/forge.md, "Batches of your own"). */

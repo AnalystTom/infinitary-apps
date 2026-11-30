@@ -509,6 +509,120 @@ describe("a change built on another change's approved version", () => {
   });
 });
 
+// Intent: INF-6854, the follow-up filed from INF-6758 and built as INF-7706's approved piece A: a
+// change built on another task's approved version reaches a batch after that task merged, even
+// when the default branch holds that work as a rewritten commit later commits changed, and a
+// rebuild the batch asked for never contradicts the base check.
+describe("a change built on another change's version once that change merged", () => {
+  function panelOn(at: Host, from: string) {
+    return {
+      ...change(at, {
+        taskId: "task-panel",
+        title: "feat(parser): show parsed dates in the panel",
+        files: { "src/panel.ts": "export const panel = 'dates';\n" },
+        from,
+        approvedAt: 3_000,
+      }),
+      base: "fm/task-parser",
+      after: PARSER.taskId,
+    } satisfies BatchChange;
+  }
+
+  /** The parser change merged as one rewritten commit, then a later commit changed the same line. */
+  function squashedThenChanged(at: Host, parser: BatchChange) {
+    run(at.work, "checkout", "--quiet", "-B", "main", "origin/main");
+    run(at.work, "checkout", parser.head, "--", "src/parser.ts");
+    run(at.work, "commit", "-qm", "fix(parser): read dates with a time zone (#31)");
+    write(at.work, "src/parser.ts", "export const parse = (text: string) => zoned(text);\n");
+    run(at.work, "commit", "-qam", "refactor(parser): read zones through one helper");
+    run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+  }
+
+  const mergedAt = (head: string) => (taskId: string) =>
+    taskId === PARSER.taskId ? head : undefined;
+
+  it("carries only its own difference from the version that merged when later commits changed that work", async () => {
+    const at = host();
+    const parser = change(at, PARSER);
+    const panel = panelOn(at, parser.head);
+    squashedThenChanged(at, parser);
+
+    const result = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [panel],
+      at: AT,
+      merged: mergedAt(parser.head),
+    });
+
+    expect(result.leftOut).toEqual([]);
+    expect(result.members.map((member) => member.taskId)).toEqual([panel.taskId]);
+    expect(run(at.home, "diff", "--name-only", result.base, result.head)).toBe("src/panel.ts");
+    expect(run(at.home, "show", `${result.head}:src/parser.ts`)).toBe(
+      "export const parse = (text: string) => zoned(text);",
+    );
+  });
+
+  it("goes as a change of its own once brought onto the default branch, and stays out while it carries an earlier version", async () => {
+    const at = host();
+    const first = change(at, PARSER);
+    const panel = panelOn(at, first.head);
+    const second = change(at, {
+      ...PARSER,
+      files: { "src/parser.ts": "export const parse = (text: string) => new Date(text + 'Z');\n" },
+      from: first.head,
+    });
+    squashedThenChanged(at, second);
+    const input = {
+      repoDir: at.home,
+      defaultBranch: "main",
+      at: AT,
+      merged: mergedAt(second.head),
+      mergedBase: () => [first.head],
+    };
+
+    const behind = await combine({ ...input, changes: [panel] });
+    expect(behind.members).toEqual([]);
+    expect(behind.leftOut).toEqual([
+      { change: panel, reason: LEFT_OUT_WORDS.behindBase(second.head) },
+    ]);
+
+    // Its crewmate replays only its own commit onto the default branch, as a rebuild asks.
+    const onMain = panelOn(at, "origin/main");
+    const own = await combine({ ...input, changes: [onMain] });
+    expect(own.leftOut).toEqual([]);
+    expect(run(at.home, "diff", "--name-only", own.base, own.head)).toBe("src/panel.ts");
+  });
+
+  it("holds a version rebuilt on a batch that did not carry its base to that base", async () => {
+    const at = host();
+    const parser = change(at, PARSER);
+    const report = change(at, {
+      taskId: "task-report",
+      title: "feat(report): add a zone row",
+      files: { "src/report.ts": "export const rows = ['date', 'total', 'zone'];\n" },
+      approvedAt: 500,
+    });
+    // Rebuilt on a batch of the report change alone, without the parser change under it.
+    const batch = await combine({ repoDir: at.home, defaultBranch: "main", changes: [report], at: AT });
+    run(at.work, "fetch", "--quiet", at.home, `${batch.head}:refs/heads/batch`);
+    const rebuilt: BatchChange = {
+      ...panelOn(at, batch.head),
+      onBatch: { head: batch.head, members: [{ taskId: report.taskId, head: report.head }] },
+    };
+    const result = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [report, parser, rebuilt],
+      at: AT,
+    });
+    expect(result.members.map((member) => member.taskId)).toEqual([report.taskId, PARSER.taskId]);
+    expect(result.leftOut).toEqual([
+      { change: rebuilt, reason: LEFT_OUT_WORDS.behindBase(parser.head) },
+    ]);
+  });
+});
+
 describe("a change rebuilt on an open batch's version", () => {
   // Intent: INF-6147's accepted plan, piece 1, from the captain's ask that batches stop paying
   // again and again to bring a large change up to date that never gets in: a change that

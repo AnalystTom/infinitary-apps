@@ -22,7 +22,15 @@ const PRACTICE_HEAD_REF = "refs/infinitary/practice/head";
 export type PracticeOwner = {
   options: Pick<
     BatchesOptions,
-    "combine" | "forgeFor" | "live" | "merged" | "now" | "rebuild" | "taskNote" | "unmergedBase"
+    "combine"
+    | "forgeFor"
+    | "live"
+    | "merged"
+    | "mergedBase"
+    | "now"
+    | "rebuild"
+    | "taskNote"
+    | "unmergedBase"
   >;
   record: (repoId: string) => BatchRecord;
   save: (repoId: string, record: BatchRecord) => BatchRecord;
@@ -99,8 +107,10 @@ export class BatchPractice {
       keep: PRACTICE_HEAD_REF,
       merged: mergedWith,
       ...(this.host.options.unmergedBase ? { unmergedBase: this.host.options.unmergedBase } : {}),
+      ...(this.host.options.mergedBase ? { mergedBase: this.host.options.mergedBase } : {}),
       mergedWith,
     });
+    const baseMerged = (taskId: string) => !inOpen(taskId) && merged?.(taskId) !== undefined;
     const openMembers = (open?.members ?? []).map(({ taskId, head, title }) => ({
       taskId,
       head,
@@ -111,8 +121,9 @@ export class BatchPractice {
     for (const [index, change] of line.entries()) {
       const left = result.leftOut.find((entry) => entry.change.taskId === change.taskId);
       if (!left?.clash) continue;
-      // A part built on another's version and a stacked change keep their own place.
-      if (change.after || change.base) continue;
+      // A stacked change and a part built on another's version keep their own place, until
+      // that part merged: then it is a change of its own (INF-6854).
+      if (change.after ? !baseMerged(change.after) : change.base) continue;
       const earlier = [...clashing];
       clashing.push(change);
       const current = this.host.record(repo.id);

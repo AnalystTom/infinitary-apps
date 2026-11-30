@@ -817,12 +817,57 @@ describe("a change told to rebuild while it waits, wired to the task record", ()
   });
 });
 
+// Intent: INF-7706's approved plan, piece A (INF-6854): a change still at the version a merged
+// batch told it to rebuild has its crewmate told even when no approval covers that version,
+// saying a new merge card is needed; any other tell still needs the kept approval.
+describe("a change whose batch merged before its rebuild, wired to the task record", () => {
+  it("wakes its crewmate with no approval and names the new merge card, only for that tell", async () => {
+    const at = home();
+    at.approve(PARSER);
+    await at.pass();
+    const { rebuild } = (at.batches() as unknown as { options: BatchesOptions }).options;
+    const change = { taskId: LEGEND.id, head: LEGEND.head };
+    const told = {
+      taskId: LEGEND.id,
+      head: LEGEND.head,
+      on: commitId("main"),
+      branch: "main",
+      members: [],
+      at: 3,
+      practice: true as const,
+    };
+    rebuild?.({ change, reason: LEFT_OUT_WORDS.conflict, told, carries: [] });
+    const reason = LEFT_OUT_WORDS.rebuildOverdue(commitId("the merged batch"));
+    rebuild?.({ change, reason, told, carries: [], merged: true });
+    const facts = at.heard.steered
+      .filter((entry) => entry.taskId === LEGEND.id)
+      .map((entry) => entry.wake.facts);
+    expect(facts).toEqual([
+      {
+        kind: "batch-rebuild",
+        head: LEGEND.head,
+        reason,
+        waiting: "main",
+        branch: "main",
+        on: commitId("main"),
+        members: [],
+        approval:
+          "No merge approval of the captain's covers this version any more: once the new version's own checks pass, show a new merge card.",
+      },
+    ]);
+  });
+});
+
 // Intent: INF-4517 piece 3 with the captain's choice on the review's question ("Follow the next
 // part's commits; tell its crewmate to rebuild without it"): the wiring answers the batch, from
 // the task record, which earlier part merged and which closed without merging.
 describe("a later part built on an earlier part's approved version, wired to the task record", () => {
   it("names the version an earlier part merged at, and the version a later part was built on once its earlier part closed unmerged", async () => {
-    const seen: { merged?: string; unmergedBase?: readonly string[] }[] = [];
+    const seen: {
+      merged?: string;
+      unmergedBase?: readonly string[];
+      mergedBase?: readonly string[];
+    }[] = [];
     const forge = new BatchHostForge();
     const git = standInGit(forge);
     const at = home({
@@ -833,6 +878,7 @@ describe("a later part built on an earlier part's approved version, wired to the
             seen.push({
               ...(input.merged?.(change.after) ? { merged: input.merged(change.after) } : {}),
               ...(input.unmergedBase?.(change) ? { unmergedBase: input.unmergedBase(change) } : {}),
+              ...(input.mergedBase?.(change) ? { mergedBase: input.mergedBase(change) } : {}),
             });
         return git.combine({ ...input, changes: input.changes.filter((change) => !change.after) });
       },
@@ -896,7 +942,8 @@ describe("a later part built on an earlier part's approved version, wired to the
     expect(new Set(seen.map((answer) => JSON.stringify(answer)))).toEqual(
       new Set([
         JSON.stringify({ unmergedBase: [EXPORT.head, repaired] }),
-        JSON.stringify({ merged: PARSER.head }),
+        // The version it was built on merged: no other version of it may be carried.
+        JSON.stringify({ merged: PARSER.head, mergedBase: [] }),
       ]),
     );
   });

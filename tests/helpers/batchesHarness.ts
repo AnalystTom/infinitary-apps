@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { Batches, type BatchHeld } from "../../src/core/batches/batches";
-import { type Combined, type CombineInput, LEFT_OUT_WORDS } from "../../src/core/batches/combine";
+import {
+  type Combined,
+  type CombineInput,
+  LEFT_OUT_WORDS,
+} from "../../src/core/batches/combine";
 import type {
   Forge,
   ForgeChange,
@@ -44,10 +48,20 @@ export const MAIN_AT_START = "9d1c7e2a4b6f8091a3c5e7d9f1b3a5c7e9d1f3b5";
 /** The merges a GitHub project allows by default, as its settings read answers them. */
 export const EVERY_WAY: MergeWays = { squash: true, rebase: true, merge: true };
 
-export const id = (words: string) => createHash("sha1").update(words).digest("hex");
-export const passed = (name: string): ForgeCheck => ({ name, state: "success" });
-export const failed = (name: string): ForgeCheck => ({ name, state: "failure" });
-export const running = (name: string): ForgeCheck => ({ name, state: "pending" });
+export const id = (words: string) =>
+  createHash("sha1").update(words).digest("hex");
+export const passed = (name: string): ForgeCheck => ({
+  name,
+  state: "success",
+});
+export const failed = (name: string): ForgeCheck => ({
+  name,
+  state: "failure",
+});
+export const running = (name: string): ForgeCheck => ({
+  name,
+  state: "pending",
+});
 
 export type StandInPull = {
   number: number;
@@ -111,7 +125,13 @@ function standInHost(ways: MergeWays) {
     checks: new Map<string, ForgeCheck[]>(),
     /** The host's words when it could not list every check, as a partial reading carries them. */
     checksProblem: undefined as string | undefined,
-    merges: [] as { number: number; head: string; way?: MergeWay; title?: string; body?: string }[],
+    merges: [] as {
+      number: number;
+      head: string;
+      way?: MergeWay;
+      title?: string;
+      body?: string;
+    }[],
     notes: [] as { number: number; note: string }[],
     /** The host's own words for refusing the next merges. */
     refusal: undefined as string | undefined,
@@ -177,7 +197,10 @@ function standInHost(ways: MergeWays) {
       } else if (way === "rebase") {
         // A rebase merge writes each commit again, so none keeps the id the batch gave it.
         for (const commit of commits)
-          host.main.push({ sha: id(`rebased ${commit.sha}`), title: commit.title });
+          host.main.push({
+            sha: id(`rebased ${commit.sha}`),
+            title: commit.title,
+          });
         mergedSha = (host.main.at(-1) as Commit).sha;
       } else {
         host.main.push(...commits);
@@ -192,11 +215,14 @@ function standInHost(ways: MergeWays) {
       host.checks.set(host.batchHead(), checks);
     },
     batchHead(): string {
-      const open = [...host.pulls.values()].find((pull) => pull.state === "open");
+      const open = [...host.pulls.values()].find(
+        (pull) => pull.state === "open",
+      );
       return (open && host.branches.get(open.branch)) ?? "";
     },
     ready(readiness: ForgeReadiness): void {
-      for (const pull of host.pulls.values()) if (pull.state === "open") pull.readiness = readiness;
+      for (const pull of host.pulls.values())
+        if (pull.state === "open") pull.readiness = readiness;
     },
   };
   /** The pull request's version: its branch's, unless it has yet to follow a push. */
@@ -226,14 +252,23 @@ function standInHost(ways: MergeWays) {
     },
     defaultBranch: async () => "main",
     changeFor: async (branch: string) => {
-      if (host.offline) throw new ForgeError("transient", "GitHub could not be reached.");
+      if (host.offline)
+        throw new ForgeError("transient", "GitHub could not be reached.");
       const pull = [...host.pulls.values()].find(
         (entry) => entry.branch === branch && entry.state === "open",
       );
       return pull ? asChange(pull) : null;
     },
-    openChange: async (input: { branch: string; title: string; body: string }) => {
-      refuseTooLong(input.body, presentationBodyLimit("github.com"), "opening the pull request");
+    openChange: async (input: {
+      branch: string;
+      title: string;
+      body: string;
+    }) => {
+      refuseTooLong(
+        input.body,
+        presentationBodyLimit("github.com"),
+        "opening the pull request",
+      );
       const pull: StandInPull = {
         number: 31 + host.pulls.size,
         branch: input.branch,
@@ -257,11 +292,18 @@ function standInHost(ways: MergeWays) {
       host.duringBranchRead = undefined;
       during?.();
       const head = host.branches.get(branch);
-      if (!head) throw new ForgeError("refused", `GitHub has no branch ${branch}.`);
+      if (!head)
+        throw new ForgeError("refused", `GitHub has no branch ${branch}.`);
       return head;
     },
-    updateChangeBody: async (change: ForgeChange, body: string, title?: string) => {
-      const pull = synced(host.pulls.get(change.number as number) as StandInPull);
+    updateChangeBody: async (
+      change: ForgeChange,
+      body: string,
+      title?: string,
+    ) => {
+      const pull = synced(
+        host.pulls.get(change.number as number) as StandInPull,
+      );
       if (host.editBeforeRewrite !== undefined) {
         pull.body = host.editBeforeRewrite;
         host.editBeforeRewrite = undefined;
@@ -278,7 +320,11 @@ function standInHost(ways: MergeWays) {
           "refused",
           "The pull request changed after it was read, so its description was not replaced. Read it again before updating.",
         );
-      refuseTooLong(body, presentationBodyLimit("github.com"), "replacing the description");
+      refuseTooLong(
+        body,
+        presentationBodyLimit("github.com"),
+        "replacing the description",
+      );
       Object.assign(pull, { body, ...(title ? { title } : {}) });
       host.rewrites.push({ number: pull.number, ...(title ? { title } : {}) });
     },
@@ -325,15 +371,19 @@ function standInHost(ways: MergeWays) {
         host.queued.add(number);
         return { queued: true as const };
       }
-      return { sha: host.land(number, way ?? "squash", { title: change.title }) };
+      return {
+        sha: host.land(number, way ?? "squash", { title: change.title }),
+      };
     },
-    mergeTaskRefused: async (_number: number, task: string) => host.refusedTasks.has(task),
+    mergeTaskRefused: async (_number: number, task: string) =>
+      host.refusedTasks.has(task),
     inHostQueue: async (number: number) => {
       host.queueReads += 1;
       return host.queued.has(number);
     },
     mergeWays: async () => {
-      if (host.waysUnreadable) throw new ForgeError("transient", "GitHub could not be reached.");
+      if (host.waysUnreadable)
+        throw new ForgeError("transient", "GitHub could not be reached.");
       return host.ways;
     },
     deleteBranch: async (branch: string) => {
@@ -341,7 +391,10 @@ function standInHost(ways: MergeWays) {
     },
     ownComments: async (number: number, marker: string) =>
       (host.comments.get(number) ?? [])
-        .filter((comment) => comment.author === APP_ACCOUNT && comment.body.startsWith(marker))
+        .filter(
+          (comment) =>
+            comment.author === APP_ACCOUNT && comment.body.startsWith(marker),
+        )
         .map(({ id, body }) => ({ id, body })),
     writeComment: async (number: number, body: string, id?: number) => {
       refuseTooLong(
@@ -367,7 +420,9 @@ function standInHost(ways: MergeWays) {
     deleteComment: async (number: number, id: number) => {
       host.comments.set(
         number,
-        (host.comments.get(number) ?? []).filter((comment) => comment.id !== id),
+        (host.comments.get(number) ?? []).filter(
+          (comment) => comment.id !== id,
+        ),
       );
     },
     closeWithNote: async (change: ForgeChange, note: string) => {
@@ -382,7 +437,8 @@ function standInHost(ways: MergeWays) {
       close(change.number);
     },
     label: (change: ForgeChange) => `#${change.number}`,
-    url: (change: ForgeChange) => `https://github.com/acme/meter/pull/${change.number}`,
+    url: (change: ForgeChange) =>
+      `https://github.com/acme/meter/pull/${change.number}`,
   };
   return { host, forge: forge as unknown as Forge };
 }
@@ -390,7 +446,11 @@ function standInHost(ways: MergeWays) {
 export function setup(
   ways: MergeWays = EVERY_WAY,
   /** Whether a crewmate is told to rebuild a change that clashes with the open batch, as the app does. */
-  opts: { rebuilding?: boolean } = {},
+  opts: {
+    rebuilding?: boolean;
+    /** Batch branch names after the first two, for a test whose batches open more than twice. */
+    moreBranchNames?: readonly string[];
+  } = {},
 ) {
   const db = openInMemoryDatabase();
   const repos = new RepoRegistry(db, "/fleet");
@@ -450,11 +510,20 @@ export function setup(
     /** Each time the open batch's checks reading changed (`BatchesOptions.checksRead`). */
     checksRead: [] as string[],
     /** Each crewmate told to rebuild on the open batch: its task, version and the batch version. */
-    rebuilds: [] as { taskId: string; head: string; on: string; reason: string }[],
+    rebuilds: [] as {
+      taskId: string;
+      head: string;
+      on: string;
+      reason: string;
+    }[],
     /** Each change tried against the open batch's version. */
     tried: [] as { head: string; batch: string }[],
   };
-  const names = ["infinitary-batch/3fa9c1d2", "infinitary-batch/8be04a67"];
+  const names = [
+    "infinitary-batch/3fa9c1d2",
+    "infinitary-batch/8be04a67",
+    ...(opts.moreBranchNames ?? []),
+  ];
   let clock = 10_000;
   /** Something that happens while the app combines a batch at home. */
   let duringCombine: (() => void) | undefined;
@@ -480,7 +549,8 @@ export function setup(
       approved: (taskId, head, repo) =>
         approvals.get(taskId) !== head
           ? false
-          : approvedOrigins.has(taskId) && approvedOrigins.get(taskId) !== repo.origin
+          : approvedOrigins.has(taskId) &&
+              approvedOrigins.get(taskId) !== repo.origin
             ? "former-address"
             : true,
       runsNoChecks: (taskId) => declaredNoChecks.has(taskId),
@@ -495,7 +565,8 @@ export function setup(
       sentBack: (change, sent) =>
         heard.sentBack.push({ taskId: change.taskId, reason: sent.reason }),
       // A former address's change leaves the line with its approval ended, and no send-back.
-      addressMoved: (change, reason) => heard.addressMoved.push({ taskId: change.taskId, reason }),
+      addressMoved: (change, reason) =>
+        heard.addressMoved.push({ taskId: change.taskId, reason }),
       held: (held) => heard.held.push(held),
       trialFailed: ({ trial }) =>
         heard.trialFailed.push({ task: trial.task, failed: trial.failed }),
@@ -533,27 +604,43 @@ export function setup(
         const waiting: BatchChange[] = [];
         for (let change of input.changes) {
           // As git answers it (combine.test.ts): a change built on another's approved version.
-          if (change.after && !members.some((member) => member.taskId === change.after)) {
+          if (
+            change.after &&
+            !members.some((member) => member.taskId === change.after)
+          ) {
             const unmerged = input.unmergedBase?.(change)?.[0];
             if (!unmerged && !input.merged?.(change.after)) {
               waiting.push(change);
               continue;
             }
             if (unmerged && carryingBase.has(change.head)) {
-              leftOut.push({ change, reason: LEFT_OUT_WORDS.baseClosed(unmerged) });
+              leftOut.push({
+                change,
+                reason: LEFT_OUT_WORDS.baseClosed(unmerged),
+              });
               continue;
             }
           }
           if (conflicting.has(change.taskId)) {
-            leftOut.push({ change, reason: LEFT_OUT_WORDS.conflict, clash: true });
+            leftOut.push({
+              change,
+              reason: LEFT_OUT_WORDS.conflict,
+              clash: true,
+            });
             continue;
           }
           // As git answers it (combine.outside.test.ts): an outside pull request goes in only as a merge commit.
           if (change.fork !== undefined && input.mergeCommits === false) {
-            leftOut.push({ change, reason: LEFT_OUT_WORDS.outsideNoMergeCommit, alone: true });
+            leftOut.push({
+              change,
+              reason: LEFT_OUT_WORDS.outsideNoMergeCommit,
+              alone: true,
+            });
             continue;
           }
-          const ahead = members.find((member) => member.taskId === clashing.get(change.taskId));
+          const ahead = members.find(
+            (member) => member.taskId === clashing.get(change.taskId),
+          );
           if (ahead) {
             leftOut.push({
               change,
@@ -568,27 +655,47 @@ export function setup(
           if (change.fix || change.heldBase) {
             const on = builtOn.get(change.head);
             if (change.heldBase && on !== change.heldBase) {
-              leftOut.push({ change, reason: LEFT_OUT_WORDS.fixBaseLost(change.heldBase) });
+              leftOut.push({
+                change,
+                reason: LEFT_OUT_WORDS.fixBaseLost(change.heldBase),
+              });
               continue;
             }
-            if (on && input.held?.includes(on)) change = { ...change, heldBase: on };
+            if (on && input.held?.includes(on))
+              change = { ...change, heldBase: on };
           }
           // The commit's date is the combine's, so each combine writes new commits.
           head = id(`${head} ${change.head} ${input.at}`);
           commits.push({ sha: head, title: change.title });
           const credit = credits.get(change.taskId);
-          members.push({ ...change, commit: head, ...(credit ? { credit } : {}) });
+          members.push({
+            ...change,
+            commit: head,
+            ...(credit ? { credit } : {}),
+          });
         }
         host.carried.set(head, commits);
-        return { base, head, members, leftOut, ...(waiting.length ? { waiting } : {}) };
+        return {
+          base,
+          head,
+          members,
+          leftOut,
+          ...(waiting.length ? { waiting } : {}),
+        };
       },
       push: async (input) => {
         if (pushesStop) throw new Error("the push did not come back");
         // The lease: a branch that is not where the app last pushed it is refused.
         if ((host.branches.get(input.branch) ?? null) !== input.expected)
-          throw new Error(`stale info: ${input.branch} is not at ${input.expected}`);
+          throw new Error(
+            `stale info: ${input.branch} is not at ${input.expected}`,
+          );
         host.branches.set(input.branch, input.head);
-        heard.pushes.push({ branch: input.branch, head: input.head, expected: input.expected });
+        heard.pushes.push({
+          branch: input.branch,
+          head: input.head,
+          expected: input.expected,
+        });
       },
       // As git answers it (combine.test.ts): the generated commit written again on the
       // batch's version, carrying the batch's commits and then its own.
@@ -607,7 +714,9 @@ export function setup(
         return new Map(
           input.members.map((member) => [
             member.taskId,
-            [...host.main].reverse().find((commit) => commit.title === member.title)?.sha,
+            [...host.main]
+              .reverse()
+              .find((commit) => commit.title === member.title)?.sha,
           ]),
         );
       },
@@ -681,7 +790,9 @@ export function setup(
       if (!open) throw new Error("no batch is open");
       return open;
     },
-    members: () => (batches.record(REPO).open?.members ?? []).map((member) => member.taskId),
-    place: (change: BatchChange) => batches.standing(REPO, change.taskId, change.head),
+    members: () =>
+      (batches.record(REPO).open?.members ?? []).map((member) => member.taskId),
+    place: (change: BatchChange) =>
+      batches.standing(REPO, change.taskId, change.head),
   };
 }

@@ -1,5 +1,5 @@
 import { type Card, onStage } from "@shared/cards";
-import { nowGroupOf } from "@shared/nowPanel";
+import { countsAsWorking, nowGroupOf } from "@shared/nowPanel";
 import { GLANCE_CARD_LIMIT, GLANCE_TASK_LIMIT, type PhonePushGlance } from "@shared/phonePush";
 import type { TaskBoard } from "@shared/tasks";
 import { cutText } from "@shared/textCut";
@@ -26,11 +26,13 @@ export const GLANCE_TITLE_CUT = 100;
 
 /**
  * The glance for `board` and the cards broadcast, as of `now`. The counts are
- * every task the board's grouping (`nowGroupOf`) calls waiting or working,
- * the phone's `PhoneProjectFocus.pills` totals; the cards are the open stack
- * in the broadcast's order, minimized, ended and author-awaited ones left
- * out; the working tasks the most recently written first, the board's order
- * breaking a tie.
+ * the phone's `PhoneProjectFocus.pills` totals: every task the board's
+ * grouping (`nowGroupOf`) calls waiting, and every one that counts as working
+ * (`countsAsWorking`), so a task resting at Working's end is left out; the
+ * cards are the open stack in the broadcast's order, minimized, ended and
+ * author-awaited ones left out; the working tasks, resting ones included as
+ * the phone's `PhoneGlance.of` lists them, the most recently written first,
+ * the board's order breaking a tie.
  */
 export function glanceOf(
   board: Pick<TaskBoard, "tasks" | "projects">,
@@ -44,7 +46,7 @@ export function glanceOf(
     const group = nowGroupOf(task);
     groups.set(task.id, group);
     if (group === "waiting") waiting += 1;
-    else if (group === "working") working += 1;
+    else if (countsAsWorking(task)) working += 1;
   }
   const tasks = new Map(board.tasks.map((task) => [task.id, task]));
   const projects = new Map(board.projects.map((project) => [project.id, project.name]));

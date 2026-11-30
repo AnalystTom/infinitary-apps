@@ -276,6 +276,7 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
           head: "3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c",
           place: "left-out",
           why: "the first mate interrupted the crewmate",
+          ended: "ma-7c1e:2",
         },
       },
       words:
@@ -292,6 +293,7 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
           head: "3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c",
           place: "left-out",
           why: "the first mate interrupted the crewmate",
+          ended: "ma-7c1e:2",
         },
       },
       words:
@@ -309,10 +311,30 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
           place: "line",
           why: "this task no longer merges on its own",
           app: true,
+          ended: "ma-7c1e:3",
         },
       },
       words:
         "The app's merge approval of your change ended: this task no longer merges on its own. Your change at 3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c was in line for the next batch, and it left the line: no batch carries it, and nothing puts it back on its own. The ended approval does not carry on, even once your checks pass, and a repair declared with check_change conflictRepair keeps nothing. Finish your work, drive the checks green and put up a new merge card with show_merge_card: the captain's click puts the version it approves back in line for the next batch.",
+    },
+    {
+      // Review finding on INF-7706 piece B: an outside pull request's review crewmate reads it
+      // again and names the review; the branch is its author's, not the crew's.
+      name: "the review crewmate of a left-out outside pull request the first mate stopped",
+      wake: {
+        facts: {
+          kind: "approval-left-line",
+          lane: "crewmate",
+          task: { id: "t-4f2a", key: "MTR-14", title: "feat(report): add a total row" },
+          head: "3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c",
+          place: "left-out",
+          why: "the first mate interrupted the crewmate",
+          ended: "ma-7c1e:2",
+          outside: true,
+        },
+      },
+      words:
+        "The captain's merge approval of the outside pull request you review ended: the first mate interrupted the crewmate. Its version at 3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c was left out of its batch, and it left the line: no batch carries it, and nothing puts it back on its own. The ended approval does not carry on, even once its checks pass, and an update declared with check_change conflictRepair keeps nothing. Read the pull request again with check_change pull and put up a new merge card naming that review: the captain's click puts the version it approves back in line for the next batch.",
     },
   ],
   "batch-clash-merged": [
@@ -328,6 +350,21 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
       },
       words:
         'MTR-12 "feat(meter): show the weekly window", the approved change your change at 3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c clashed with in its batch, merged into the default branch, so your change can be brought up to date now. No merge approval covers your change, so nothing puts it back in line on its own: bring only your own commits onto the default branch, resolve the clash, run your validation again, push and confirm its story, then put up a new merge card with show_merge_card. The captain\'s click puts it in line for the next batch.',
+    },
+    {
+      // Review finding on INF-7706 piece B: the outside pull request is brought up to date on its
+      // author's branch, never with the crew's own commits.
+      name: "a left-out outside pull request with no approval whose clash merged",
+      wake: {
+        facts: {
+          kind: "batch-clash-merged",
+          head: "3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c",
+          ahead: { task: "MTR-12", title: "feat(meter): show the weekly window" },
+          outside: true,
+        },
+      },
+      words:
+        "MTR-12 \"feat(meter): show the weekly window\", the approved change the outside pull request you review clashed with at 3c7e9a1f5b2d8c4a0e6f1b9d3a7c5e2f8b4d0a6c in its batch, merged into the default branch, so that pull request can be brought up to date now. No merge approval covers it, so nothing puts it back in line on its own: bring it up to date on its author's branch where they allow edits, or ask its author to, then read it again with check_change pull and put up a new merge card naming that review. The captain's click puts it in line for the next batch.",
     },
   ],
   "merge-line": [

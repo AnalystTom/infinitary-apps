@@ -51,7 +51,7 @@ describe("an outside pull request a batched project's click puts in line", () =>
       unattended: false,
       beforeDispatch: () => undefined,
     };
-    return { at, place, enqueue, approveChange, guard };
+    return { at, place, enqueue, approveChange, guard, batches };
   }
 
   it("puts the clicked version in line, approving it once, and merges nothing alone", async () => {
@@ -286,6 +286,31 @@ describe("an outside pull request a batched project's click puts in line", () =>
     expect(merged.text).toContain(
       `still reads open at ${pushed}: its author pushed after the batch took the approved version ${HEAD}, so that newer version needs a new review`,
     );
+  });
+
+  // Intent: INF-7706's approved plan, piece B: an approval that ends while its change waits takes
+  // that change out of line, outside pull requests included, so its crewmate and the first mate
+  // hear it. The contributor's branch is not the review task's, so the version is what finds it.
+  it("takes a left-out outside pull request out of its batch's record when its approval ends", async () => {
+    const { at, guard, batches } = await batched();
+    await at.service.checkTool.checkForCrew(at.task.id, { pull: 23 });
+    const review = at.reviews().find((item) => !item.skips) as MergeReview;
+    await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+    const withdraw = vi.fn(async (_repoId: string, _taskId: string) => {});
+    const leftOut = { taskId: at.task.id, head: HEAD, reason: "it clashes", at: 1, ahead: "t9" };
+    const repoId = at.task.repoId as string;
+    Object.assign(batches, {
+      withdraw,
+      record: () => ({ ...EMPTY_BATCH_RECORD, leftOut: [leftOut] }),
+    });
+    type Removal = Parameters<typeof at.service.merges.removeQueuedApproval>[1];
+    // The ended approval's target names the contributor's branch and the pull request.
+    const removal = (head: string) =>
+      ({ head, target: { repoId, branch: review.branch, prNumber: 23 }, review }) as Removal;
+    await at.service.merges.removeQueuedApproval(at.task.id, removal(MERGED));
+    expect(withdraw).not.toHaveBeenCalled();
+    await at.service.merges.removeQueuedApproval(at.task.id, removal(HEAD));
+    expect(withdraw.mock.calls).toEqual([[repoId, at.task.id]]);
   });
 
   it("merges alone on its kept approval once its batch left it out because the project stopped allowing merge commits", async () => {

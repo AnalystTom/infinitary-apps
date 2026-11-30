@@ -16,6 +16,7 @@ import {
   samePresentationDestination,
 } from "@shared/presentationDestination";
 import { deliveryForRecord, opensPullRequest, type RepoView } from "@shared/repos";
+import { placeOf } from "../batches/line";
 import {
   BATCH_WAITING_WORDS,
   type Forge,
@@ -1106,12 +1107,19 @@ export class ChangeMerge {
    * and open batch, which combines again without it (docs/forge.md,
    * "Batches of your own"). A change that merges as its own pull request
    * holds no place to remove, and a merge already sent cannot be undone.
+   * An outside pull request in line is the contributor's branch, not the
+   * task's, so it is found by the reviewed version it holds there
+   * (docs/forge.md, "An outside pull request in a batch").
    */
   async removeQueuedApproval(taskId: string, removal: QueueApprovalRemoval): Promise<void> {
     const record = this.options.tasks.get(taskId);
-    const own = record ? this.context.ownBatch(taskId) : undefined;
-    if (own && removal.target.branch === record?.branch)
-      await this.context.batches?.withdraw(own.id, taskId);
+    const batches = this.context.batches;
+    if (!record || !batches) return;
+    const own = this.context.ownBatch(taskId);
+    if (own && removal.target.branch === record.branch) return batches.withdraw(own.id, taskId);
+    const outside = this.context.ownBatch(taskId, "own");
+    if (outside && placeOf(batches.record(outside.id), taskId)?.head === removal.head)
+      await batches.withdraw(outside.id, taskId);
   }
 
   /**

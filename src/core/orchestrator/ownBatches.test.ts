@@ -10,10 +10,13 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { Batches, BatchesOptions } from "../batches/batches";
 import { type CombineInput, LEFT_OUT_WORDS } from "../batches/combine";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
-import type { MergeAuthorization } from "../storage/taskRecordTypes";
+import type { MergeAuthorization, QueueApprovalRemoval } from "../storage/taskRecordTypes";
 import { TaskService } from "../tasks/taskService";
 import { RepoRegistry } from "../workspace/repoRegistry";
 import { seedProject } from "../workspace/seedProject";
+import type { ChangeChecks } from "./changeChecks";
+import { ChangeContext, type ChangeDeliveryOptions } from "./changeContext";
+import { ChangeMerge } from "./changeMerge";
 import { BATCH_SENT_BACK_WORDS } from "./deliveryWakes";
 import { KeptApproval } from "./keptApproval";
 import { coveredNextStep } from "./mergeAuthorization";
@@ -907,17 +910,35 @@ describe("a later part built on an earlier part's approved version, wired to the
 describe("an approval that ends while its change waits, wired to the task record", () => {
   const STOP = "the first mate interrupted the crewmate";
 
-  /** The app's kept approval whose end takes the change out of the line, as the merge wiring does. */
+  /**
+   * The app's kept approval whose end takes the change out of the line through the merge's own
+   * removal (`ChangeMerge.removeQueuedApproval`), as the delivery wiring hands it over.
+   */
   function removing(at: ReturnType<typeof home>) {
+    const merges = new ChangeMerge(
+      new ChangeContext({
+        tasks: at.tasks,
+        repos: at.repos,
+        batches: () => at.batches(),
+      } as unknown as ChangeDeliveryOptions),
+      {} as ChangeChecks,
+    );
     return new KeptApproval(
       {
         tasks: at.tasks,
         now: () => 30_000,
         broadcastEvent: () => {},
-        removeQueuedApproval: async (taskId: string) => at.batches().withdraw(REPO, taskId),
+        removeQueuedApproval: (taskId: string, removal: QueueApprovalRemoval) =>
+          merges.removeQueuedApproval(taskId, removal),
       } as unknown as SettleServiceHost,
       new SettleLocks({} as never),
     );
+  }
+
+  /** A stop of the task's crewmate, as `recordInterrupt` ends its approval, once the removal ran. */
+  async function stop(approvals: KeptApproval, taskId: string) {
+    expect(approvals.revokeMergeAuthorization(taskId, STOP)).toBe(true);
+    await approvals.queueMarksSettled(taskId);
   }
 
   /** The kinds a task's own lane heard, and the first mate's, of the notices this piece adds. */
@@ -938,9 +959,7 @@ describe("an approval that ends while its change waits, wired to the task record
     at.approve(PARSER);
     await at.pass();
     expect(at.members()).toEqual([PARSER.id]);
-    const approvals = removing(at);
-    approvals.revokeMergeAuthorization(PARSER.id, STOP);
-    await approvals.queueMarksSettled(PARSER.id);
+    await stop(removing(at), PARSER.id);
     await at.pass();
     await at.pass();
     // Its batch had no other change, so it ended.
@@ -956,6 +975,8 @@ describe("an approval that ends while its change waits, wired to the task record
       head: PARSER.head,
       place: "batch",
       why: STOP,
+      // The approval the stop ended, as the task record keeps it.
+      ended: `approval-${PARSER.id}:${at.tasks.get(PARSER.id)?.delivery?.mergeAuthorization?.generation}`,
     };
     expect(notices(at, PARSER.id)).toEqual({
       crewmate: [{ ...facts, lane: "crewmate" }],
@@ -990,8 +1011,7 @@ describe("an approval that ends while its change waits, wired to the task record
     at.approve(PARSER);
     await at.pass();
     const approvals = removing(at);
-    approvals.revokeMergeAuthorization(EXPORT.id, STOP);
-    await approvals.queueMarksSettled(EXPORT.id);
+    await stop(approvals, EXPORT.id);
     approvals.holdForGuidance(PARSER.id);
     await approvals.queueMarksSettled(PARSER.id);
     await at.pass();
@@ -1010,22 +1030,132 @@ describe("an approval that ends while its change waits, wired to the task record
         const done = await git.combine({ ...input, changes: rest });
         if (!left || !rest.some((change) => change.taskId === PARSER.id)) return done;
         const reason = LEFT_OUT_WORDS.ahead(PARSER.title);
-        return { ...done, leftOut: [...done.leftOut, { change: left, reason, ahead: PARSER.id }] };
+        const clash = { change: left, reason, ahead: PARSER.id, clash: true as const };
+        return { ...done, leftOut: [...done.leftOut, clash] };
       },
     };
   };
 
-  it("replays INF-7453: the stop tells the left-out change's crewmate, and the merge of the change ahead wakes it to rebuild with no approval", async () => {
-    const at = home(clashAhead);
+  // Review finding on this piece: the inbox dedupes identical facts, so a second approval ending
+  // at the same version and place must still be told, once per approval.
+  it("tells each approval's end once, even when a second approval ends at the same version and place", async () => {
+    const at = home();
     at.approve(PARSER);
-    at.approve(EXPORT);
+    await at.pass();
+    const approvals = removing(at);
+    const endedOf = () => {
+      const ended = at.tasks.get(PARSER.id)?.delivery?.mergeAuthorization;
+      return `${ended?.id}:${ended?.generation}`;
+    };
+    await stop(approvals, PARSER.id);
+    const first = endedOf();
+    await at.pass();
+    // The captain clicks a new merge card at the same version, and it goes back in its batch.
+    seedDelivery(at.tasks, PARSER.id, {
+      mergeAuthorization: approvalOf(PARSER, { id: "approval-parser01-again" }),
+    });
+    await at.enqueue({
+      taskId: PARSER.id,
+      branch: branchOf(PARSER),
+      head: PARSER.head,
+      title: PARSER.title,
+      body: "",
+      at: 20_000,
+    });
     await at.pass();
     expect(at.members()).toEqual([PARSER.id]);
-    expect(at.record().leftOut).toMatchObject([{ taskId: EXPORT.id, ahead: PARSER.id }]);
-    const approvals = removing(at);
-    approvals.revokeMergeAuthorization(EXPORT.id, STOP);
-    await approvals.queueMarksSettled(EXPORT.id);
-    // The batch carrying the change ahead merges.
+    await stop(approvals, PARSER.id);
+    const second = endedOf();
+    await at.pass();
+    const ends = (lane: "crewmate" | "firstmate") =>
+      notices(at, PARSER.id)[lane].map((facts) => [facts.kind, "ended" in facts && facts.ended]);
+    expect(first).not.toBe(second);
+    const expected = [
+      ["approval-left-line", first],
+      ["approval-left-line", second],
+    ];
+    expect(ends("crewmate")).toEqual(expected);
+    expect(ends("firstmate")).toEqual(expected);
+  });
+
+  // Review finding on this piece: an outside pull request in line is its author's branch, so the
+  // merge's removal finds it by its version, and its review crewmate hears it as an outside one.
+  it("tells an outside pull request's review crewmate, by the version the removal finds", async () => {
+    const at = home();
+    const review = {
+      id: "review-23",
+      kind: "github",
+      host: "github.com",
+      owner: "acme",
+      name: "meter",
+      number: 23,
+      headSha: EXPORT.head,
+      headRepo: "contributor/y",
+      base: "main",
+      branch: "contributor-branch",
+      batch: true,
+    } as MergeReview;
+    const outside = approvalOf(EXPORT, {
+      review,
+      target: { ...approvalOf(EXPORT).target, branch: "contributor-branch", prNumber: 23 },
+    });
+    at.approve(EXPORT, outside);
+    await at.pass();
+    expect(at.members()).toEqual([EXPORT.id]);
+    await stop(removing(at), EXPORT.id);
+    await at.pass();
+    expect(notices(at, EXPORT.id).crewmate).toMatchObject([
+      { kind: "approval-left-line", place: "batch", head: EXPORT.head, outside: true },
+    ]);
+  });
+
+  /**
+   * INF-7453's state when the first mate stopped it: left out of the open batch for a clash with
+   * PARSER ahead of it and told to rebuild on that batch's version; its rebuilt version accepted
+   * under the kept approval, as a repair declared with impact none keeps it, while its checks
+   * still read, so the kept merge has not yet put it in line.
+   */
+  async function rebuiltAfterClash(at: ReturnType<typeof home>) {
+    at.approve(PARSER);
+    at.approve(LEGEND);
+    at.approve(EXPORT);
+    await at.pass();
+    const open = at.record().open as NonNullable<ReturnType<typeof at.record>["open"]>;
+    expect(open.members.map((member) => member.taskId)).toEqual([PARSER.id, LEGEND.id]);
+    expect(at.record().leftOut).toMatchObject([
+      { taskId: EXPORT.id, ahead: PARSER.id, rebuild: { head: open.head, branch: open.branch } },
+    ]);
+    const rebuilt = commitId("EXPORT rebuilt on the open batch");
+    seedDelivery(at.tasks, EXPORT.id, {
+      mergeAuthorization: approvalOf(EXPORT, { approvedHead: rebuilt }),
+    });
+    await at.pass();
+    expect(at.record().leftOut).toMatchObject([{ taskId: EXPORT.id, head: EXPORT.head }]);
+    return rebuilt;
+  }
+
+  it("replays INF-7453: the stop tells the left-out change's crewmate, and the merge of the change ahead wakes it to rebuild with no approval", async () => {
+    const at = home(clashAhead);
+    const rebuilt = await rebuiltAfterClash(at);
+    // 4:36 PM: the first mate's stop ends the approval of the rebuilt version through the
+    // merge's own removal; the change it took out was left out at its earlier version.
+    await stop(removing(at), EXPORT.id);
+    expect(at.tasks.get(EXPORT.id)?.delivery?.mergeAuthorization).toMatchObject({
+      status: "revoked",
+      approvedHead: rebuilt,
+    });
+    await at.pass();
+    expect(notices(at, EXPORT.id).crewmate).toMatchObject([
+      { kind: "approval-left-line", lane: "crewmate", place: "left-out", head: EXPORT.head },
+    ]);
+    // A change in the batch moves to a new card, so the batch EXPORT was told to rebuild on
+    // merges without it: that rebuild ask no longer stands, as one of #162's members changed.
+    seedDelivery(at.tasks, LEGEND.id, {
+      mergeAuthorization: approvalOf(LEGEND, { status: "superseded", reason: "a new card" }),
+    });
+    await at.pass();
+    expect(at.members()).toEqual([PARSER.id]);
+    // 6:13 PM: the batch carrying the change ahead merges.
     at.forge.report([{ name: "unit-tests", state: "success" }], "clean");
     await at.pass();
     expect(at.record().receipts.map((receipt) => receipt.taskId)).toEqual([PARSER.id]);
@@ -1039,7 +1169,7 @@ describe("an approval that ends while its change waits, wired to the task record
       },
     ]);
     expect(notices(at, EXPORT.id).firstmate).toMatchObject([
-      { kind: "approval-left-line", lane: "firstmate", place: "left-out" },
+      { kind: "approval-left-line", lane: "firstmate", place: "left-out", head: EXPORT.head },
     ]);
   });
 

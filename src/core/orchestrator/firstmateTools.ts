@@ -57,7 +57,6 @@ import { escapeCardText } from "./cardText";
 import type { DecisionCapture } from "./decisionCapture";
 import { premiumCanServe } from "./firstmateModelPick";
 import { type FirstmateTaskToolsHost, firstmateTaskTools } from "./firstmateTaskTools";
-import { standingAuthorization } from "./mergeAuthorization";
 import { readOpenWork } from "./openWork";
 import { startedReply } from "./replyLine";
 import { writeStartedLine } from "./startedFromCard";
@@ -234,9 +233,7 @@ export function buildFirstmateTools(host: FirstmateToolHost) {
     interruptCrewmate: async (taskId, mode, closingSentence) => {
       // About the task even when refused; its work once it takes effect.
       host.asks.attach(taskId, "interrupt_crewmate", undefined, "tie");
-      const id = host.options.tasks.resolve(taskId)?.id ?? taskId;
-      const stood = standingAuthorization(host.options.tasks.get(id)?.delivery) !== undefined;
-      await supervisor.sessions.interruptCrewmate(
+      const done = await supervisor.sessions.interruptCrewmate(
         taskId,
         mode,
         {
@@ -254,8 +251,7 @@ export function buildFirstmateTools(host: FirstmateToolHost) {
         tool: "interrupt_crewmate",
         ref: taskId,
       });
-      const ended = stood && !standingAuthorization(host.options.tasks.get(id)?.delivery);
-      return ended ? { approvalEnded: true as const } : undefined;
+      return done;
     },
     crewStatus: (taskId) => supervisor.facts.crewStatus(taskId),
     moveTask: async (taskId, computer, keep, leaveBehind) => {

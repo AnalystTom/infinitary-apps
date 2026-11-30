@@ -83615,25 +83615,48 @@
                       ]
                     },
                     "request": {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "turn",
-                            "summary",
-                            "warm"
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "turn"
+                            },
+                            "pauseMs": {
+                              "type": "number"
+                            },
+                            "reread": {
+                              "type": "boolean"
+                            },
+                            "assumedLifetime": {
+                              "type": "boolean",
+                              "const": true
+                            },
+                            "dropped": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "kind"
                           ]
                         },
-                        "pauseMs": {
-                          "type": "number"
-                        },
-                        "reread": {
-                          "type": "boolean"
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "summary",
+                                "warm"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
                         }
-                      },
-                      "required": [
-                        "kind"
                       ]
                     },
                     "models": {
@@ -84302,10 +84325,10 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "records": {
+                    "input": {
                       "type": "number"
                     },
-                    "input": {
+                    "output": {
                       "type": "number"
                     },
                     "cacheRead": {
@@ -84315,6 +84338,35 @@
                       "type": "number"
                     },
                     "cost": {
+                      "type": "number"
+                    },
+                    "records": {
+                      "type": "number"
+                    },
+                    "reported": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "type": "number"
+                        },
+                        "output": {
+                          "type": "number"
+                        },
+                        "cacheRead": {
+                          "type": "number"
+                        },
+                        "cacheWrite": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "input",
+                        "output",
+                        "cacheRead",
+                        "cacheWrite"
+                      ]
+                    },
+                    "priced": {
                       "type": "number"
                     },
                     "kind": {
@@ -84328,10 +84380,13 @@
                     }
                   },
                   "required": [
-                    "records",
                     "input",
+                    "output",
                     "cacheRead",
                     "cacheWrite",
+                    "records",
+                    "reported",
+                    "priced",
                     "kind"
                   ]
                 }
@@ -84341,10 +84396,10 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "records": {
+                    "input": {
                       "type": "number"
                     },
-                    "input": {
+                    "output": {
                       "type": "number"
                     },
                     "cacheRead": {
@@ -84354,6 +84409,35 @@
                       "type": "number"
                     },
                     "cost": {
+                      "type": "number"
+                    },
+                    "records": {
+                      "type": "number"
+                    },
+                    "reported": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "type": "number"
+                        },
+                        "output": {
+                          "type": "number"
+                        },
+                        "cacheRead": {
+                          "type": "number"
+                        },
+                        "cacheWrite": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "input",
+                        "output",
+                        "cacheRead",
+                        "cacheWrite"
+                      ]
+                    },
+                    "priced": {
                       "type": "number"
                     },
                     "wokenBy": {
@@ -84365,14 +84449,21 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "possible": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "records",
                     "input",
+                    "output",
                     "cacheRead",
                     "cacheWrite",
-                    "wokenBy"
+                    "records",
+                    "reported",
+                    "priced",
+                    "wokenBy",
+                    "possible"
                   ]
                 }
               },
@@ -84384,6 +84475,9 @@
                     "input": {
                       "type": "number"
                     },
+                    "output": {
+                      "type": "number"
+                    },
                     "cacheRead": {
                       "type": "number"
                     },
@@ -84391,6 +84485,35 @@
                       "type": "number"
                     },
                     "cost": {
+                      "type": "number"
+                    },
+                    "records": {
+                      "type": "number"
+                    },
+                    "reported": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "type": "number"
+                        },
+                        "output": {
+                          "type": "number"
+                        },
+                        "cacheRead": {
+                          "type": "number"
+                        },
+                        "cacheWrite": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "input",
+                        "output",
+                        "cacheRead",
+                        "cacheWrite"
+                      ]
+                    },
+                    "priced": {
                       "type": "number"
                     },
                     "at": {
@@ -84408,15 +84531,23 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "possible": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "input",
+                    "output",
                     "cacheRead",
                     "cacheWrite",
+                    "records",
+                    "reported",
+                    "priced",
                     "at",
                     "pauseMs",
-                    "wokenBy"
+                    "wokenBy",
+                    "possible"
                   ]
                 }
               }
@@ -102333,25 +102464,48 @@
                                       ]
                                     },
                                     "request": {
-                                      "type": "object",
-                                      "properties": {
-                                        "kind": {
-                                          "type": "string",
-                                          "enum": [
-                                            "turn",
-                                            "summary",
-                                            "warm"
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "turn"
+                                            },
+                                            "pauseMs": {
+                                              "type": "number"
+                                            },
+                                            "reread": {
+                                              "type": "boolean"
+                                            },
+                                            "assumedLifetime": {
+                                              "type": "boolean",
+                                              "const": true
+                                            },
+                                            "dropped": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "kind"
                                           ]
                                         },
-                                        "pauseMs": {
-                                          "type": "number"
-                                        },
-                                        "reread": {
-                                          "type": "boolean"
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "summary",
+                                                "warm"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "kind"
+                                          ]
                                         }
-                                      },
-                                      "required": [
-                                        "kind"
                                       ]
                                     },
                                     "models": {
@@ -102480,25 +102634,48 @@
                                       ]
                                     },
                                     "request": {
-                                      "type": "object",
-                                      "properties": {
-                                        "kind": {
-                                          "type": "string",
-                                          "enum": [
-                                            "turn",
-                                            "summary",
-                                            "warm"
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "turn"
+                                            },
+                                            "pauseMs": {
+                                              "type": "number"
+                                            },
+                                            "reread": {
+                                              "type": "boolean"
+                                            },
+                                            "assumedLifetime": {
+                                              "type": "boolean",
+                                              "const": true
+                                            },
+                                            "dropped": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "kind"
                                           ]
                                         },
-                                        "pauseMs": {
-                                          "type": "number"
-                                        },
-                                        "reread": {
-                                          "type": "boolean"
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "summary",
+                                                "warm"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "kind"
+                                          ]
                                         }
-                                      },
-                                      "required": [
-                                        "kind"
                                       ]
                                     },
                                     "models": {
@@ -107099,25 +107276,48 @@
                     ]
                   },
                   "request": {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "turn",
-                          "summary",
-                          "warm"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "turn"
+                          },
+                          "pauseMs": {
+                            "type": "number"
+                          },
+                          "reread": {
+                            "type": "boolean"
+                          },
+                          "assumedLifetime": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "dropped": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "kind"
                         ]
                       },
-                      "pauseMs": {
-                        "type": "number"
-                      },
-                      "reread": {
-                        "type": "boolean"
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "summary",
+                              "warm"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
                       }
-                    },
-                    "required": [
-                      "kind"
                     ]
                   },
                   "models": {
@@ -107246,25 +107446,48 @@
                     ]
                   },
                   "request": {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "turn",
-                          "summary",
-                          "warm"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "turn"
+                          },
+                          "pauseMs": {
+                            "type": "number"
+                          },
+                          "reread": {
+                            "type": "boolean"
+                          },
+                          "assumedLifetime": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "dropped": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "kind"
                         ]
                       },
-                      "pauseMs": {
-                        "type": "number"
-                      },
-                      "reread": {
-                        "type": "boolean"
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "summary",
+                              "warm"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
                       }
-                    },
-                    "required": [
-                      "kind"
                     ]
                   },
                   "models": {

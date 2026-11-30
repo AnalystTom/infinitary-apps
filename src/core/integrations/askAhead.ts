@@ -146,7 +146,7 @@ export async function askAhead(
   // i18n-exempt: words served to the crew, which stay English
   const text =
     asking > 0
-      ? `Nothing ran. The app put ${asking} ${asking === 1 ? "row" : "rows"} on its approval card for this task. Do not emit another card. You hear once through write-answered which rows the captain allowed; then run those calls with \`${INTEGRATIONS_COMMAND} call\`.`
+      ? `Nothing ran. The app put ${asking} ${asking === 1 ? "row" : "rows"} on its approval card for this task; rows past eight on that card wait on the next one, which comes up once the captain answers it. Do not emit another card. You hear once through write-answered which rows the captain allowed; then run those calls with \`${INTEGRATIONS_COMMAND} call\`.`
       : "Nothing ran and nothing waits for the captain: each row is answered below.";
   return { text, data: { note: text, rows: answered } };
 }

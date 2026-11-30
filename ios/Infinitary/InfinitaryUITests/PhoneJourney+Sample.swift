@@ -93,13 +93,17 @@ extension PhoneJourney {
             XCTAssertTrue(addressBar.waitForPresence(timeout: 20), "Safari shows its address field: \(safari.debugDescription)")
             XCTAssertTrue(waitForPhonePredicate(NSPredicate(format: "value CONTAINS 'getinfinitary.com'"), object: addressBar,
                                                 timeout: 20) == .completed, "The address field shows Infinitary's site: \(safari.debugDescription)")
-            let heading = safari.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == 'Privacy policy'")).firstMatch
+            // WebKit gives a heading its level as its value, so this is the page's first-level heading, not any matching text.
+            let heading = safari.webViews.firstMatch.otherElements
+                .matching(NSPredicate(format: "label == 'Privacy policy' AND (value == '1' OR value == 1)")).firstMatch
             XCTAssertTrue(heading.waitForPresence(timeout: 30), "The page's heading is the privacy policy: \(safari.debugDescription)")
             XCTAssertFalse(safari.webViews.firstMatch.staticTexts["Page not found"].exists, safari.debugDescription)
             tapOnPhone(addressBar)
             let field = safari.textFields.matching(NSPredicate(format: "identifier == 'URL' OR label == 'Address'")).firstMatch
             XCTAssertTrue(field.waitForPresence(timeout: 10), "Pressing the address field shows the whole address: \(safari.debugDescription)")
-            XCTAssertEqual(field.value as? String, policyPage, safari.debugDescription)
+            // Safari swaps the site for the whole address a moment after the press, so the value is waited for.
+            XCTAssertTrue(waitForPhonePredicate(NSPredicate(format: "value == %@", policyPage), object: field, timeout: 10) == .completed,
+                          "The address field shows \(policyPage): \(safari.debugDescription)")
             app.activate()
             XCTAssertTrue(app.links["privacy-policy"].waitForPresence(timeout: 10), app.debugDescription)
         }

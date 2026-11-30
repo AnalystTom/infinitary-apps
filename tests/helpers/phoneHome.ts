@@ -91,7 +91,7 @@ import { CARD_RECORDINGS } from "./phoneRecordings";
 import { removeEveryDevice } from "./phoneRemove";
 import { raiseRevisedCard, reviseRevisedCard } from "./phoneRevisedCard";
 import { seedRowMoves, seedTalkTags, seedTalkWork } from "./phoneRowMoves";
-import { phoneRunCardControls } from "./phoneRunCard";
+import { phoneRunCardControls, phoneRunCardCrew } from "./phoneRunCard";
 import { phoneSceneFixture } from "./phoneScene";
 import { phoneSceneDrift } from "./phoneSceneDrift";
 import { phoneSecondHome } from "./phoneSecondHome";
@@ -190,7 +190,7 @@ export async function startPhoneHome(
   const port = await claimedPort();
   process.env.INFINITARY_CONNECTION_LOOPBACK_PORT = String(port);
   process.env.INFINITARY_DNS_SD = standInDnsSd([]);
-  const provider = await startMockProvider();
+  const provider = await startMockProvider({ scenarios: [phoneRunCardCrew] });
   const googleStandIn = await startPhoneGoogle();
   // INF-4794: the home's phone sender posts to a stand-in relay, which pushes to the part's simulator.
   const pushRelay = await startPhonePushRelay(controls?.push?.bind(controls));
@@ -327,7 +327,7 @@ export async function startPhoneHome(
     });
   };
   const talk = phoneTalkControls(core, writes, until, (seen) => observations.push(seen));
-  const runCard = phoneRunCardControls(core, until);
+  const runCard = phoneRunCardControls(core, until, () => provider.requestBodies());
   const within = async (promise: Promise<void>, failure: string) => {
     let timer: DeadlineTimer | undefined;
     try {

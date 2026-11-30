@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Core } from "@core/index";
 import { seedTask } from "@core/tasks/seedTask";
 import * as m from "@shared/i18n/messages.generated";
+import type { Scenario } from "../e2e/mockProvider";
 import { clearPhoneCards } from "./phoneCrewCards";
 
 /**
@@ -10,9 +11,8 @@ import { clearPhoneCards } from "./phoneCrewCards";
  * asking the captain one question, which the test home's real core gathers
  * on the rule's one run card. Each row asks whether to close an issue as
  * a duplicate, keep it open or ask its reporter, the crew's pick closing it.
- * The tasks wait to start behind one the captain starts on request, so a
- * choice the phone sends is kept on each task's lane as the captain's words
- * at once, with no crewmate turn to wait on.
+ * Each task runs a scripted crewmate (`phoneRunCardCrew`) that asks its row's
+ * question and ends its turn, then reports once it hears the captain's choice.
  */
 const RULE = "phone-harbour-intake";
 const RUN_CARD = `card-run-${RULE}`;
@@ -20,6 +20,23 @@ const ISSUES = [501, 502, 503] as const;
 const KEEP = "Keep it open";
 const ASK = "Ask the reporter";
 const REVISED = "I checked again: the reporter runs the current release.";
+/** The words in a run task's prompt that `phoneRunCardCrew` answers. */
+const CREW_MARKER = "as the harbour intake run asked";
+const HEARD = "Heard the captain's pick.";
+
+/**
+ * The run tasks' scripted crewmate: its first turn asks its issue's question on
+ * a card and ends; the turn that carries the captain's choice reports.
+ */
+export const phoneRunCardCrew: Scenario = () => (request) => {
+  if (request.isFirstmate || !request.wantsStream || !request.body.includes(CREW_MARKER))
+    return undefined;
+  if (request.hasToolResults) return { text: "Waiting on the captain." };
+  if (request.latestUserTail.includes("the user chose"))
+    return { calls: [{ name: "report", args: { text: HEARD } }] };
+  const issue = Number(/Triage issue #(\d+)/.exec(request.body)?.[1]);
+  return { calls: [{ name: "emit_card", args: ask(issue) }] };
+};
 
 type Until = (predicate: () => boolean) => Promise<void>;
 
@@ -40,44 +57,40 @@ function question(issue: number): string {
   return `Issue #${issue} repeats issue #120, which the current release fixes.`;
 }
 
-export function phoneRunCardControls(core: Core, until: Until) {
+/**
+ * The phone part's controls. `bodies` reads every request the stand-in model has taken, where each crewmate's input
+ * shows what it was told.
+ */
+export function phoneRunCardControls(core: Core, until: Until, bodies: () => readonly string[]) {
   const cards = core.services.supervisor.cards;
   let rows: { task: string; card: string; issue: number }[] = [];
   const runCard = () => cards.snapshot().find((card) => card.id === RUN_CARD);
   const drawn = (cardId: string) =>
     (runCard()?.body ?? "").includes(`data-inf-run-row="${cardId}"`);
-  const emit = (row: { task: string; issue: number }, extra = "") => {
-    const id = cards.emitCrewmateCard(
-      row.task,
-      ask(row.issue, extra),
-      "Scripted model",
-      undefined,
-      undefined,
-      false,
-    );
-    // The author's turn ends, which brings its card to the stage, as a crewmate's report or idle does.
-    cards.closeOut({ kind: "crewmate", taskId: row.task }, "idle");
-    return id;
-  };
+  const cardOf = (task: string) =>
+    cards.snapshot().find((card) => card.taskId === task && card.title.startsWith("Close issue"))
+      ?.id;
   const steps = {
     /** Raises the run card with its three rows, alone on the phone, and answers its words. */
     async raise() {
       await clearPhoneCards(core);
       const tasks = core.services.tasks;
       const suffix = randomBytes(4).toString("hex");
-      const gate = seedTask(tasks, {
-        id: `phone-run-gate-${suffix}`,
-        title: "Sync the harbour tracker",
-        status: "queued",
-        startPolicy: "on-request",
-      });
-      const seeded = ISSUES.map((issue) => {
+      const started = ISSUES.map((issue) => {
+        const words = `Triage issue #${issue} ${CREW_MARKER}.`;
         const task = seedTask(tasks, {
           id: `phone-run-${issue}-${suffix}`,
           title: `Triage issue #${issue}`,
           status: "queued",
-          blockedBy: [gate.id],
-          shape: { kind: "unclear", kind_source: "none", internal_step: true },
+          startPolicy: "on-request",
+          prompt: words,
+          intent: { goal: `Triage issue #${issue}`, userWords: words },
+          shape: {
+            kind: "unclear",
+            kind_source: "none",
+            internal_step: true,
+            deliverable: "change",
+          },
         });
         tasks.capture.saveOrigin(task.id, {
           kind: "automation",
@@ -87,7 +100,11 @@ export function phoneRunCardControls(core: Core, until: Until) {
         });
         return { task: task.id, issue };
       });
-      rows = seeded.map((row) => ({ ...row, card: emit(row) }));
+      for (const row of started)
+        await core.services.supervisor.starts.startQueuedNow(row.task, { audience: "captain" });
+      // Each crewmate asks its question and ends its turn, which brings its card to the stage.
+      await until(() => started.every((row) => cardOf(row.task) && drawn(cardOf(row.task) ?? "")));
+      rows = started.map((row) => ({ ...row, card: cardOf(row.task) ?? "" }));
       await until(() => rows.every((row) => drawn(row.card)));
       cards.flushBroadcast();
       return {
@@ -141,14 +158,23 @@ export function phoneRunCardControls(core: Core, until: Until) {
     async revise() {
       const last = rows.at(-1);
       if (!last) throw new Error("Raise the run card first");
-      emit(last, REVISED);
+      cards.emitCrewmateCard(
+        last.task,
+        ask(last.issue, REVISED),
+        "Scripted model",
+        undefined,
+        undefined,
+        false,
+      );
+      cards.closeOut({ kind: "crewmate", taskId: last.task }, "idle");
       await until(() => (runCard()?.body ?? "").includes(REVISED));
       cards.flushBroadcast();
       return {};
     },
     /**
-     * Waits for the run card to go and for each row still open when it went to hear its choice, then answers each
-     * row's choice as its own card's record kept it and the captain's words its task heard.
+     * Waits for the run card to go and for each row still open when it went to have its crewmate report, then
+     * answers each row's choice as its own card's record kept it, the captain's words its task's lane kept, and the
+     * choices its crewmate's input carried.
      */
     async sent() {
       await until(() => !runCard());
@@ -157,9 +183,18 @@ export function phoneRunCardControls(core: Core, until: Until) {
           .timeline(task)
           .filter((event) => event.kind === "steered" && event.actor === "captain")
           .map((event) => event.text);
-      await until(() => rows.slice(1).every((row) => heard(row.task).length > 0)).catch(() => {
+      // A request carries its words JSON-escaped, so a quoted label reads \"label\" there.
+      const input = (issue: number) =>
+        bodies()
+          .filter((body) => body.includes(`Triage issue #${issue} ${CREW_MARKER}`))
+          .flatMap((body) =>
+            [...body.matchAll(/the user chose \\"([^"\\]+)\\" \((\w+)\)/g)].map((m) => m[2]),
+          )
+          .filter((choice, index, all) => all.indexOf(choice) === index);
+      const reported = (task: string) => core.services.tasks.get(task)?.outcome === HEARD;
+      await until(() => rows.slice(1).every((row) => reported(row.task))).catch(() => {
         throw new Error(
-          `The rows' tasks heard ${JSON.stringify(rows.map((row) => heard(row.task)))}`,
+          `The rows' crewmates did not all report: ${JSON.stringify(rows.map((row) => ({ status: core.services.tasks.get(row.task)?.status, events: core.services.tasks.timeline(row.task).map((event) => `${event.kind}: ${String(event.text ?? "").slice(0, 160)}`), heard: heard(row.task), input: input(row.issue) })))}`,
         );
       });
       return {
@@ -168,6 +203,7 @@ export function phoneRunCardControls(core: Core, until: Until) {
             issue: row.issue,
             chosen: (await core.dispatch("inf:cards:past", [row.card]))?.ending.actionId ?? null,
             heard: heard(row.task),
+            input: input(row.issue),
           })),
         ),
       };

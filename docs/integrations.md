@@ -502,7 +502,7 @@ Nothing runs.
 Each row is checked as its call would be (`IntegrationsService.checked`): a paused integration, an Off action, an input that does not fit, a file-saving action the task cannot take and a call with no scope are refused on their row, and a row an existing yes covers - Always allowed, a place Always allow here kept, or this task's own - is answered at once with what covers it.
 A row whose connection, action and scope an earlier row of the same request already names is answered as the same.
 Every other row is kept as an ask marked `ahead`, its scope derived from the example input by the action's own scope function, and raises one card per task and connection at a time; a later ask ahead joins that card while it has room, while a call joins only a card of calls.
-A card holds `WRITE_ASK_CAP` rows, as a card of calls does: a later row that finds it full waits on the next card, counted in the card's fold, and that card comes up once the captain answers this one, so one request can span two cards, each click sending its own `write-answered` for its own rows, and the tool's reply tells the crewmate to treat a row no `write-answered` named yet as still waiting.
+A card holds `WRITE_ASK_CAP` rows, as a card of calls does: a later row that finds it full waits on the next card, counted in the card's fold, and that card comes up once the captain answers this one, so one request can span two cards, each click sending its own `write-answered`; the tool's reply tells the crewmate to make only the calls inside a row named allowed, never to ask again for a refused row, and to treat a row no `write-answered` named yet as still waiting.
 The rows of one request share `ahead.request`, the `at` of its first kept row: every row of a later request is tagged as joined while the card waited, and no row of the request that raised the card is.
 An unsafe data reader cannot ask ahead: its calls wait one at a time ("A reader's integrations").
 
@@ -512,7 +512,7 @@ Its muted line says Your yes covers the ticked lines until this task closes.
 Anything else still asks.
 Its buttons are Not now and Allow for this task, the default; a view older than major 15 drops Allow for this task, as it does on every card ("The rules"), so it offers only Not now.
 The click keeps one task allowance per ticked row (`IntegrationsService.sendTaken`), after checking again that the connection, the action's signature and Off state, and the scope the example input names are unchanged; an unticked row is refused with `NOT_ALLOWED_WHY`, and no row ever runs.
-An allowance kept this way also runs the task's ordinary asks already waiting inside it, as any Allow for this task does, and one `write-answered` steer names each row allowed or not (outcome `allowed`).
+An allowance kept this way also runs the task's ordinary asks already waiting inside it, as any Allow for this task does, and the click's one `write-answered` steer names every outcome of the click, the first at its top and the rest in `also`: each of the card's rows, allowed (outcome `allowed`) or refused, and each of those ordinary asks with what it returned; rows still waiting on a later card wait for that card's own steer.
 The crewmate then makes the calls, and each one inside a kept row runs at once; one outside every kept row asks as usual.
 An ask kept ahead carries its action's signature under `ahead` and none at the top, so a build that predates asking ahead refuses its click as a changed action and never runs the example.
 

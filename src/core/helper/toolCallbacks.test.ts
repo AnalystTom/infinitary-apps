@@ -100,6 +100,43 @@ describe("toolCallbacks", () => {
     ])[0];
     expect(sent.input).toEqual(input);
   });
+
+  // The review of INF-7712's part 5: a reword sent to a home that cannot
+  // read it would be kept there as a second write beside the one it rewords.
+  it("sends a reword's replaces home only to a home that lists the change, and refuses it otherwise", async () => {
+    const tasks = new PlacedTasks(scratchDir("infinitary-tool-callbacks-"));
+    const folders = tasks.ensure(TASK);
+    const asked: Record<string, unknown>[] = [];
+    const asks: TaskAsks = {
+      task: TASK,
+      call: async (_channel, fields) => {
+        asked.push(fields as Record<string, unknown>);
+        return { text: "Kept." };
+      },
+      withDeadline: (_channel, run, toolSignal) => run(toolSignal ?? new AbortController().signal),
+      log: () => {},
+    };
+    const reword = {
+      method: "POST" as const,
+      path: "/repos/octo/meter/issues/147/comments",
+      body: JSON.stringify({ body: "We will not add this." }),
+      replaces: "wa-147",
+    };
+
+    const older = toolCallbacks(asks, folders, { tasks, homeChanges: () => [] });
+    expect(await older.onGithubWrite?.(reword)).toContain("Refused: the home app is too old");
+    expect(asked).toEqual([]);
+
+    const newer = toolCallbacks(asks, folders, {
+      tasks,
+      homeChanges: () => ["github-write-replaces"],
+    });
+    expect(await newer.onGithubWrite?.(reword)).toBe("Kept.");
+    const [request] = workRequests["inf:work:github-write"].request.parse([
+      { task: TASK, ...asked[0] },
+    ]);
+    expect(request.input.replaces).toBe("wa-147");
+  });
 });
 
 // docs/integrations.md, "On a computer that runs work": an ask ahead goes to

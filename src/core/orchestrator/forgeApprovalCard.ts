@@ -36,6 +36,21 @@ import { APPROVAL_CARD_META, inputLines, moreWaitingFold } from "./integrationAp
  * how it starts, its goal and why whole, and one choice that arrives on Start
  * now. It has no tick, so it is drawn outside the tally's rows.
  */
+/**
+ * The asks an approval card drew, by the row marks it carries; undefined on
+ * a card of one ask, whose action names it.
+ */
+export function offeredAsks(body: string): string[] | undefined {
+  const ids = [...body.matchAll(/data-inf-(?:ask|build)-row="([^"]*)"/g)].map((match) =>
+    (match[1] ?? "")
+      .replace(/&quot;/g, '"')
+      .replace(/&gt;/g, ">")
+      .replace(/&lt;/g, "<")
+      .replace(/&amp;/g, "&"),
+  );
+  return ids.length > 0 ? ids : undefined;
+}
+
 export function readerApprovalCard(
   listed: readonly WriteAsk[],
   task: { id: string; title: string },
@@ -60,7 +75,7 @@ export function readerApprovalCard(
       options.joined?.has(ask.id)
         ? `<span class="inf-ask-joined">${ASK_ROW_WORDS.joined}</span>`
         : "",
-      `<label class="inf-ask-out"><input type="checkbox" name="${text(allowFieldOf(ask.id))}" value="allow" checked> ${ASK_ROW_WORDS.allow}</label>`,
+      `<label class="inf-ask-out"><input type="checkbox" name="${text(allowFieldOf(ask.kind !== "integration" && ask.kind !== "web" ? (ask.row ?? ask.id) : ask.id))}" value="allow" checked> ${ASK_ROW_WORDS.allow}</label>`,
       "</div>",
       ask.kind === "integration" ? `<p class="inf-ask-why">${text(callEffect(ask))}</p>` : "",
       ask.kind === "integration"

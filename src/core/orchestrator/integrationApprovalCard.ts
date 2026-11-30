@@ -123,9 +123,9 @@ function alwaysParagraph(ask: IntegrationAsk): string {
 }
 
 /**
- * The fold under a card's rows naming the asks still waiting past the rows
- * it shows (`WRITE_ASK_CAP`), which come up on a card of their own once the
- * captain answers it (`IntegrationAsks.showRest`); empty when none waits.
+ * The fold under a card's rows counting the asks on the cards waiting their
+ * turn behind it, which come up once the captain answers it
+ * (`IntegrationAsks.showNext`); empty when none waits.
  */
 export function moreWaitingFold(more: number | undefined): string {
   if (!more) return "";

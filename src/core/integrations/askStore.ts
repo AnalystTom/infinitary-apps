@@ -11,7 +11,6 @@ import type {
  * writes the store over its task records; the service only calls it.
  */
 export type IntegrationAskStore = {
-  /** Keep the ask on its task. */
   keep: (taskId: string, ask: IntegrationAsk) => void;
   /**
    * Put the ask on its task's approval card: the card already waiting for

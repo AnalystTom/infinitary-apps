@@ -96426,6 +96426,9 @@
                   },
                   "allowance": {
                     "type": "string"
+                  },
+                  "replaces": {
+                    "type": "string"
                   }
                 },
                 "required": [

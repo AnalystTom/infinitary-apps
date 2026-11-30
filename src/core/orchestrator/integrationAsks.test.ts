@@ -461,10 +461,9 @@ describe("the approval card's Always allow here (INF-7339 piece 2)", () => {
 });
 
 // INF-2993 piece 2, the captain's pick "Every ask that arrives while the card
-// waits": a crewmate's asks to one connection share its waiting card. On the
-// run that prompted it eight asks waited at once, exactly the cap. INF-7712's
-// approved plan, part 5: "The cap never drops an unanswered ask. A ninth
-// waits in a fold and shows after an answer."
+// waits": a crewmate's asks to one connection share its waiting card.
+// INF-7712's approved plan, part 5: "A ninth waits in a fold and shows after
+// an answer."
 describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", () => {
   const ask = (n: number): IntegrationAsk => ({
     id: `pr-${n}`,
@@ -516,9 +515,13 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     expect(still([ask(1), removal])).toBe("Anything else still asks.");
   });
 
-  it("keeps a ninth waiting ask under the card's fold, refuses none, and shows it on a card of its own after the click", async () => {
+  it("keeps a ninth waiting ask on a card of its own behind the fold, and brings that card up before the click's writes finish", async () => {
     const crewmate = fakeCrewmate();
     const sent: string[] = [];
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const h = setup(crewmate, {
       sendTakenIntegrationAsk: async (_taskId, taken) => {
         if (!("ask" in taken))
@@ -528,6 +531,7 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
             place: "",
             outcome: { kind: "refused", why: taken.refused },
           };
+        await held;
         sent.push(taken.ask.id);
         return {
           ok: true,
@@ -543,35 +547,53 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
       intent: intentOf("ship the queue's GitHub part"),
     });
     await tick();
-    for (let n = 1; n <= WRITE_ASK_CAP; n++) {
-      const kept = ask(n);
+    // Every ask arrives in the same millisecond, so only arrival orders them.
+    const arrive = (n: number) => {
+      const kept = { ...ask(n), at: 1 };
       h.tasks.delivery.keepWriteAsk(taskId, kept);
-      h.supervisor.integrationAsks.askIntegration(taskId, kept);
-    }
+      return h.supervisor.integrationAsks.askIntegration(taskId, kept);
+    };
+    for (let n = 1; n <= WRITE_ASK_CAP; n++) arrive(n);
     await endTurn(crewmate, taskId, "The pull requests wait on the captain's click.");
     const prompts = crewmate.promptCalls.length;
     const card = () => h.supervisor.cards.get("integration-ask-pr-1");
-    expect(card()?.body).toContain('data-inf-ask-row="pr-1"');
+    const rows = (id: string) =>
+      [...(h.supervisor.cards.get(id)?.body ?? "").matchAll(/data-inf-ask-row="([^"]+)"/g)].map(
+        (match) => match[1],
+      );
+    const firstPage = Array.from({ length: WRITE_ASK_CAP }, (_, n) => `pr-${n + 1}`);
+    const ninth = `pr-${WRITE_ASK_CAP + 1}`;
+    const keptCard = (id: string) =>
+      h.tasks.get(taskId)?.delivery?.writeAsks?.find((kept) => kept.id === id)?.card;
 
-    const ninth = ask(WRITE_ASK_CAP + 1);
-    h.tasks.delivery.keepWriteAsk(taskId, ninth);
-    expect(h.supervisor.integrationAsks.askIntegration(taskId, ninth)).toBe(true);
+    expect(arrive(WRITE_ASK_CAP + 1)).toBe(true);
     await tick();
 
     expect(card()?.title).toBe(integrationApprovalsTitle(WRITE_ASK_CAP, "GitHub"));
-    expect(card()?.body).toContain('data-inf-ask-row="pr-1"');
-    expect(card()?.body).not.toContain(`data-inf-ask-row="pr-${WRITE_ASK_CAP + 1}"`);
+    expect(rows("integration-ask-pr-1")).toEqual(firstPage);
     expect(card()?.body).toContain('data-inf-asks-more="1"');
+    // The ninth names its own card, so no click on the first card covers it.
+    expect(keptCard(ninth)).toBe(`integration-ask-${ninth}`);
+    expect(h.supervisor.cards.get(`integration-ask-${ninth}`)).toBeUndefined();
     expect(crewmate.promptCalls.slice(prompts).join("\n")).not.toContain("ask pr-1");
 
     h.supervisor.cardActions.act("integration-ask-pr-1", "once", "chrome", { answers: [] });
     await tick();
-    await tick();
 
-    expect(sent).toEqual(Array.from({ length: WRITE_ASK_CAP }, (_, n) => `pr-${n + 1}`));
-    const rest = h.supervisor.cards.get(`integration-ask-pr-${WRITE_ASK_CAP + 1}`);
-    expect(rest?.body).toContain(`throwaway pull request ${WRITE_ASK_CAP + 1} for`);
-    expect(rest?.body).not.toContain("data-inf-asks-more");
+    expect(sent).toEqual([]);
+    expect(h.supervisor.cards.get(`integration-ask-${ninth}`)?.body).toContain(
+      `throwaway pull request ${WRITE_ASK_CAP + 1} for`,
+    );
+    expect(arrive(WRITE_ASK_CAP + 2)).toBe(true);
+    await tick();
+    expect(rows(`integration-ask-${ninth}`)).toEqual([ninth, `pr-${WRITE_ASK_CAP + 2}`]);
+    expect(h.supervisor.cards.get(`integration-ask-pr-${WRITE_ASK_CAP + 2}`)).toBeUndefined();
+
+    release();
+    await tick();
+    await tick();
+    expect(sent).toEqual(firstPage);
+    expect(rows(`integration-ask-${ninth}`)).toEqual([ninth, `pr-${WRITE_ASK_CAP + 2}`]);
   });
 });
 

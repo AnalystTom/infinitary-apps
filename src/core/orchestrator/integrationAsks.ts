@@ -10,6 +10,7 @@ import {
 } from "@shared/writeAsk";
 import type { IntegrationAskTaken } from "../integrations";
 import { TaskService } from "../tasks/taskService";
+import { addressesRowIssue } from "./buildRows";
 import type { CardService } from "./cardService";
 import type { CrewSupervisorOptions, FirstmateHooks } from "./crewSupervisorOptions";
 import type { WriteAnswered } from "./deliveryWakes";
@@ -44,38 +45,31 @@ export class IntegrationAsks {
 
   /**
    * The held integration call is presented immediately by its owner, not
-   * the agent. A crewmate's ask joins the card of its task already waiting
-   * for the same connection, revised in place to list it, or raises its own
-   * (INF-2993 piece 2); it answers whether it joined one. A place's question
-   * (`IntegrationAsk.confirm`) always raises its own card, which no later
-   * ask joins, a reader's too.
+   * the agent. A crewmate's ask joins the cards of its task already waiting
+   * for the same connection (INF-2993 piece 2) and answers whether it
+   * joined them (`joinPage`). A place's question (`IntegrationAsk.confirm`)
+   * always raises its own card, which no later ask joins, a reader's too.
    */
   askIntegration(taskId: string, ask: IntegrationAsk): boolean {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return false;
     if (task.shape?.unsafe_data_reader === true && !ask.confirm) return this.askReader(taskId, ask);
-    const open = ask.confirm
-      ? undefined
-      : waitingIntegrationAsks(task.delivery?.writeAsks).find(
-          (kept) =>
-            kept.id !== ask.id &&
-            !kept.confirm &&
-            kept.connection === ask.connection &&
-            // Rows asked ahead keep a yes and run nothing, so they never share a card with calls.
-            (kept.ahead === undefined) === (ask.ahead === undefined) &&
-            kept.card !== undefined &&
-            this.host.cards.get(kept.card) !== undefined,
-        )?.card;
-    const card = open ?? `integration-ask-${ask.id}`;
-    this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
-    this.showAsks(taskId, card, open ? this.joinedWith(taskId, card, ask) : undefined);
-    return open !== undefined;
+    if (ask.confirm) {
+      const card = `integration-ask-${ask.id}`;
+      this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
+      this.showAsks(taskId, card);
+      return false;
+    }
+    const chain = connectionChain(task.delivery?.writeAsks, ask.connection).filter(
+      (kept) => kept.id !== ask.id,
+    );
+    return this.joinPage(taskId, ask, chain, `integration-ask-${ask.id}`);
   }
 
   /**
    * An unsafe data reader's kept write where its project lives, a web page it
    * waits to open, or a Build row (docs/agents-reach.md, "A reader's Build
-   * rows"): each joins the reader's one approval card (`askReader`).
+   * rows"): each joins the reader's approval cards (`askReader`).
    */
   askForge(taskId: string, ask: ForgeWriteAsk | WebReadAsk | BuildRowAsk): boolean {
     return this.askReader(taskId, ask);
@@ -83,34 +77,64 @@ export class IntegrationAsks {
 
   /**
    * An unsafe data reader's kept call - a write where its project lives, an
-   * integration call or a web page it waits to open - joins the one approval
-   * card of its task still waiting, whatever it reaches, revised in place to
-   * list it, or raises its own (docs/agents-reach.md, "An unsafe data
-   * reader"). A reword keeps the card of the row it replaced
-   * (`TaskDeliveries.keepWriteAsk`), so it is drawn in that row, not as one
-   * that joined.
+   * integration call or a web page it waits to open - joins the approval
+   * cards of its task still waiting, whatever it reaches (docs/agents-reach.md,
+   * "An unsafe data reader"; `joinPage`). A reword already holds the card of
+   * the row it replaced (`withWriteAsk`), so that card is redrawn with it in
+   * that row, not as one that joined.
    */
   private askReader(taskId: string, ask: WriteAsk): boolean {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return false;
-    const kept = task.delivery?.writeAsks?.find((one) => one.id === ask.id)?.card;
-    if (kept !== undefined && this.host.cards.get(kept) !== undefined) {
-      this.showAsks(taskId, kept);
+    const chain = readerChain(task.delivery?.writeAsks);
+    if (chain.some((kept) => kept.id === ask.id)) {
+      const shown = shownPage(chain, (card) => this.host.cards.get(card) !== undefined);
+      if (shown !== undefined) this.showAsks(taskId, shown);
       return true;
     }
-    const open = [
-      ...waitingForgeCardAsks(task.delivery?.writeAsks),
-      ...waitingIntegrationAsks(task.delivery?.writeAsks).filter((kept) => !kept.confirm),
-    ].find(
-      (kept) =>
-        kept.id !== ask.id &&
-        kept.card !== undefined &&
-        this.host.cards.get(kept.card) !== undefined,
-    )?.card;
-    const card = open ?? `write-ask-${ask.id}`;
+    return this.joinPage(
+      taskId,
+      ask,
+      chain.filter((kept) => kept.id !== ask.id),
+      `write-ask-${ask.id}`,
+    );
+  }
+
+  /**
+   * Put a new ask on one of the cards its waiting `chain` names, oldest
+   * first, of which only the oldest is up and the rest wait their turn:
+   * beside a reply or Build row for the same issue, so the reply is never
+   * sent before the captain picks for its row; else on the newest card while
+   * it has fewer than `WRITE_ASK_CAP` rows; else on a card of its own
+   * (`fresh`), which comes up when no card of the chain is. Every card is
+   * fixed when its ask arrives, so a click answers only the rows its card
+   * showed. Answers whether the ask joined cards already waiting, the one up
+   * or one behind it.
+   */
+  private joinPage(taskId: string, ask: WriteAsk, chain: WriteAsk[], fresh: string): boolean {
+    const up = (card: string) => this.host.cards.get(card) !== undefined;
+    const shown = shownPage(chain, up);
+    const partner =
+      shown === undefined
+        ? undefined
+        : chain.findLast((kept) =>
+            ask.kind === "build"
+              ? addressesRowIssue(ask, kept)
+              : kept.kind === "build" && addressesRowIssue(kept, ask),
+          );
+    const pages = pagesOf(chain);
+    const newest = [...pages].at(-1);
+    const card =
+      shown === undefined
+        ? fresh
+        : partner
+          ? cardOf(partner)
+          : newest && newest[1].length < WRITE_ASK_CAP
+            ? newest[0]
+            : fresh;
     this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
-    this.showAsks(taskId, card, open ? new Set([ask.id]) : undefined);
-    return open !== undefined;
+    this.showAsks(taskId, shown ?? card, card === shown ? new Set([ask.id]) : undefined);
+    return shown !== undefined;
   }
 
   /**
@@ -134,20 +158,33 @@ export class IntegrationAsks {
 
   /**
    * Draw a crewmate's approval card from the asks of its task still waiting
-   * on it: revised in place while one is left, taken down once none is.
-   * `joined` names the asks that joined in this revision.
+   * on it, with a fold counting the asks on the cards waiting their turn
+   * after it: revised in place while one is left, taken down once none is,
+   * when the next card comes up (`showNext`). `joined` names the asks that
+   * joined in this revision.
    */
   showAsks(taskId: string, cardId: string, joined?: ReadonlySet<string>): void {
     const task = this.options.tasks.get(taskId);
-    const waiting = task ? waitingOn(task.delivery?.writeAsks, cardId) : [];
-    const listed = waiting.slice(0, WRITE_ASK_CAP);
+    const listed = task ? waitingOn(task.delivery?.writeAsks, cardId) : [];
     if (!task || TaskService.isClosed(task) || listed.length === 0) {
       this.host.cards.takeDown(cardId, "no-asks-left");
+      this.showNext(taskId, cardId);
       return;
     }
     const revise = this.host.cards.get(cardId) !== undefined;
     const owner = { id: taskId, title: task.title };
-    const more = waiting.length - listed.length;
+    const reader = task.shape?.unsafe_data_reader === true;
+    const first = listed[0];
+    const chain = !first
+      ? []
+      : reader
+        ? readerChain(task.delivery?.writeAsks)
+        : first.kind === "integration" && !first.confirm
+          ? connectionChain(task.delivery?.writeAsks, first.connection)
+          : [];
+    const more = chain.filter(
+      (ask) => cardOf(ask) !== cardId && this.host.cards.get(cardOf(ask)) === undefined,
+    ).length;
     const options = { id: cardId, ...(joined ? { joined } : {}), ...(more > 0 ? { more } : {}) };
     // A reader's one card lists every kind of call it makes; any other
     // crewmate's card lists asks of one kind, each joining only its own.
@@ -155,7 +192,7 @@ export class IntegrationAsks {
     const confirm = integration.length === 1 && integration[0]?.confirm !== undefined;
     const ahead = integration.length > 0 && integration.every((ask) => ask.ahead !== undefined);
     this.host.cards.put(
-      !confirm && (task.shape?.unsafe_data_reader === true || integration.length === 0)
+      !confirm && (reader || integration.length === 0)
         ? readerApprovalCard(listed, owner, options)
         : ahead
           ? integrationAheadCard(integration, owner, options)
@@ -165,22 +202,26 @@ export class IntegrationAsks {
   }
 
   /**
-   * After the captain's click answered a card, the asks still waiting on it -
-   * those past the rows it showed (`WRITE_ASK_CAP`) - come up on a card of
-   * their own, named after the oldest, as a first ask's card is.
+   * Once a card's asks are answered or gone, the next card of its chain
+   * comes up: the oldest waiting ask that arrived after the card's last one
+   * names it. Nothing comes up while another card of the chain is up.
    */
-  showRest(taskId: string, cardId: string): void {
+  showNext(taskId: string, cardId: string): void {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return;
-    const rest = waitingOn(task.delivery?.writeAsks, cardId);
-    const first = rest[0];
-    if (!first) return;
-    const card =
-      first.kind === "integration" && task.shape?.unsafe_data_reader !== true
-        ? `integration-ask-${first.id}`
-        : `write-ask-${first.id}`;
-    for (const ask of rest) this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
-    this.showAsks(taskId, card);
+    const arrived = inArrival(task.delivery?.writeAsks);
+    const last = arrived.findLastIndex((ask) => ask.card === cardId);
+    const answered = arrived[last];
+    if (!answered) return;
+    const chain =
+      task.shape?.unsafe_data_reader === true
+        ? readerChain(task.delivery?.writeAsks)
+        : answered.kind === "integration"
+          ? connectionChain(task.delivery?.writeAsks, answered.connection)
+          : [];
+    if (shownPage(chain, (card) => this.host.cards.get(card) !== undefined) !== undefined) return;
+    const next = chain.find((ask) => arrived.indexOf(ask) > last);
+    if (next) this.showAsks(taskId, cardOf(next));
   }
 
   /**
@@ -315,37 +356,72 @@ export function waitingIntegrationAsks(asks: readonly WriteAsk[] | undefined): I
     .sort((a, b) => a.at - b.at);
 }
 
-/** An unsafe data reader's writes and pages still waiting on the host's approval card, oldest first. */
-export function waitingForgeCardAsks(
-  asks: readonly WriteAsk[] | undefined,
-): ((ForgeWriteAsk | WebReadAsk | BuildRowAsk) & { card: string })[] {
-  return (asks ?? [])
-    .filter(
-      (ask): ask is (ForgeWriteAsk | WebReadAsk | BuildRowAsk) & { card: string } =>
-        ask.kind !== "integration" && ask.card !== undefined && ask.sentAt === undefined,
-    )
-    .sort((a, b) => a.at - b.at);
-}
-
-/**
- * The waiting asks a crewmate's approval card lists as rows, and its click
- * answers: the oldest `WRITE_ASK_CAP` of those waiting on it (`waitingOn`).
- */
+/** The waiting asks a crewmate's approval card lists as rows, and its click answers, in arrival order. */
 export function listedOn(asks: readonly WriteAsk[] | undefined, cardId: string): WriteAsk[] {
-  return waitingOn(asks, cardId).slice(0, WRITE_ASK_CAP);
+  return waitingOn(asks, cardId);
 }
 
 /**
- * Every ask still waiting on a crewmate's approval card, oldest first: those
- * naming it, or, on a card raised before cards listed several, its one ask.
+ * Every ask still waiting on a crewmate's approval card: those naming it,
+ * or, on a card raised before cards listed several, its one ask.
  */
 function waitingOn(asks: readonly WriteAsk[] | undefined, cardId: string): WriteAsk[] {
-  return [
-    ...waitingIntegrationAsks(asks).filter(
-      (ask) => (ask.card ?? `integration-ask-${ask.id}`) === cardId,
-    ),
-    ...waitingForgeCardAsks(asks).filter((ask) => ask.card === cardId),
-  ].sort((a, b) => a.at - b.at);
+  return inArrival(asks).filter(
+    (ask) =>
+      ask.sentAt === undefined &&
+      ((ask.kind === "integration" && ask.by === undefined) || ask.card !== undefined) &&
+      cardOf(ask) === cardId,
+  );
+}
+
+/**
+ * A task's kept asks in the order they arrived: the store keeps them newest
+ * first, and a reword holds the place of the ask it replaced. Their times
+ * can tie, so the order is the store's, never a sort by time.
+ */
+function inArrival(asks: readonly WriteAsk[] | undefined): WriteAsk[] {
+  return [...(asks ?? [])].reverse();
+}
+
+function cardOf(ask: WriteAsk): string {
+  return ask.card ?? `integration-ask-${ask.id}`;
+}
+
+/** An unsafe data reader's waiting asks on its approval cards, in arrival order. */
+function readerChain(asks: readonly WriteAsk[] | undefined): WriteAsk[] {
+  return inArrival(asks).filter(
+    (ask) =>
+      ask.sentAt === undefined &&
+      ask.card !== undefined &&
+      (ask.kind !== "integration" || (ask.by === undefined && !ask.confirm)),
+  );
+}
+
+/** A crewmate's waiting asks for one connection that cards join, in arrival order. */
+function connectionChain(
+  asks: readonly WriteAsk[] | undefined,
+  connection: string | undefined,
+): IntegrationAsk[] {
+  return inArrival(asks).filter(
+    (ask): ask is IntegrationAsk =>
+      ask.kind === "integration" &&
+      ask.by === undefined &&
+      ask.sentAt === undefined &&
+      !ask.confirm &&
+      ask.connection === connection,
+  );
+}
+
+/** The cards a chain of waiting asks names, in the order their first ask arrived, with their asks. */
+function pagesOf(chain: readonly WriteAsk[]): Map<string, WriteAsk[]> {
+  const pages = new Map<string, WriteAsk[]>();
+  for (const ask of chain) pages.set(cardOf(ask), [...(pages.get(cardOf(ask)) ?? []), ask]);
+  return pages;
+}
+
+/** The card of a chain that is up, if any: the one its newer cards wait behind. */
+function shownPage(chain: readonly WriteAsk[], up: (card: string) => boolean): string | undefined {
+  return [...pagesOf(chain).keys()].find(up);
 }
 
 /** How a kept ask's call is named on the task's timeline and to its crewmate. */

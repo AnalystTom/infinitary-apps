@@ -161,9 +161,7 @@ describe("a task's Allow for the rest of this task (INF-2993)", () => {
   });
 });
 
-// INF-2993 piece 2 kept answered asks dropping first; INF-7712's approved
-// plan, part 5, then ruled "The cap never drops an unanswered ask": on the
-// 8 PM intake round a ninth ask dropped the waiting offer for issue #152.
+// INF-7712's approved plan, part 5: "The cap never drops an unanswered ask."
 describe("a task's kept write asks past the cap (INF-7712 part 5)", () => {
   const ask = (id: string, at: number, sentAt?: number): WriteAsk => ({
     id,

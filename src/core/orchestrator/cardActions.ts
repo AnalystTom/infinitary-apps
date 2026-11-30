@@ -59,6 +59,7 @@ import {
 import { CardWriteAsks } from "./cardWriteAsks";
 import type { CrewCore } from "./crewCore";
 import { SUPERVISOR_STEER } from "./crewRuntime";
+import { offeredAsks } from "./forgeApprovalCard";
 import { standingAuthorization } from "./mergeAuthorization";
 import { MergeCardActions } from "./mergeCardActions";
 import type { ProjectFilter } from "./projectFilter";
@@ -907,6 +908,7 @@ export class CardActions {
             refused,
             answers,
             effect.pick,
+            offeredAsks(card.body),
           );
           return {};
         }

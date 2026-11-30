@@ -166,14 +166,37 @@ describe("an unsafe data reader's one approval card", () => {
   });
 });
 
-// INF-7712's approved plan, part 5: on the 8 PM intake round the captain's
-// reword of the reply on #147 became a ninth ask on an 8-row card, so the app
-// dropped the oldest row, #152's offer. "Accepted when rewording #147 on an
+// INF-7712's approved plan, part 5: "Accepted when rewording #147 on an
 // 8-row card keeps #152's row and removes the old #147 reply."
 describe("a reword on a reader's full approval card", () => {
-  it("keeps #152's row and shows the reworded #147 reply in the old one's row", async () => {
-    const crewmate = fakeCrewmate();
-    const h = setup(crewmate);
+  const cardId = "write-ask-offer-152";
+  const offer: BuildRowAsk = {
+    id: "offer-152",
+    kind: "build",
+    place: "GitHub",
+    issue: 152,
+    issueUrl: "https://github.com/octo/meter/issues/152",
+    start: "reproduce",
+    title: "Reproduce the stuck sync on issue 152",
+    goal: "Issue 152's stuck sync is reproduced or ruled out.",
+    why: "The reporter says sync stops after sleep.",
+    at: 1,
+  };
+  const reply = (id: string, issue: number, words: string, at: number): ForgeWriteAsk => ({
+    ...comment,
+    id,
+    path: `/repos/octo/meter/issues/${issue}/comments`,
+    body: JSON.stringify({ body: words }),
+    at,
+  });
+  const fullCard = async () => {
+    const sent = vi.fn(
+      async (_taskId: string, taken: IntegrationAskTaken): Promise<WriteAskSent> =>
+        "ask" in taken
+          ? { ok: true, ask: taken.ask, call: "", place: "", outcome: { kind: "ran" } }
+          : { ok: false, call: "", place: "", outcome: { kind: "refused", why: taken.refused } },
+    );
+    const h = setup(fakeCrewmate(), { sendTakenIntegrationAsk: sent });
     const folder = join(h.paths.fleetDir, "meter");
     mkdirSync(join(folder, ".git"), { recursive: true });
     const repo = seedProject(h.db, { id: "meter", name: "meter", path: folder, setupKind: "init" });
@@ -188,25 +211,6 @@ describe("a reword on a reader's full approval card", () => {
       shape: { unsafe_data_reader: true },
     });
     await tick();
-    const offer: BuildRowAsk = {
-      id: "offer-152",
-      kind: "build",
-      place: "GitHub",
-      issue: 152,
-      issueUrl: "https://github.com/octo/meter/issues/152",
-      start: "reproduce",
-      title: "Reproduce the stuck sync on issue 152",
-      goal: "Issue 152's stuck sync is reproduced or ruled out.",
-      why: "The reporter says sync stops after sleep.",
-      at: 1,
-    };
-    const reply = (id: string, issue: number, words: string, at: number): ForgeWriteAsk => ({
-      ...comment,
-      id,
-      path: `/repos/octo/meter/issues/${issue}/comments`,
-      body: JSON.stringify({ body: words }),
-      at,
-    });
     const rows: (BuildRowAsk | ForgeWriteAsk)[] = [
       offer,
       reply("reply-147", 147, "We will add this soon.", 2),
@@ -214,29 +218,32 @@ describe("a reword on a reader's full approval card", () => {
         reply(`reply-${issue}`, issue, `Thanks for issue ${issue}.`, n + 3),
       ),
     ];
-    for (const ask of rows) {
-      h.tasks.delivery.keepWriteAsk(taskId, ask);
-      h.supervisor.integrationAsks.askForge(taskId, ask);
-    }
+    const arrive = (ask: BuildRowAsk | ForgeWriteAsk, replaces?: string) => {
+      h.tasks.delivery.keepWriteAsk(taskId, ask, replaces);
+      return h.supervisor.integrationAsks.askForge(taskId, ask);
+    };
+    for (const ask of rows) arrive(ask);
     await tick();
-    const cardId = "write-ask-offer-152";
-    expect(h.supervisor.cards.get(cardId)?.body.match(/data-inf-(ask|build)-row=/g)).toHaveLength(
-      8,
-    );
+    const body = () => h.supervisor.cards.get(cardId)?.body ?? "";
+    const shown = () =>
+      [...body().matchAll(/data-inf-(?:ask|build)-row="([^"]+)"/g)].map((m) => m[1]);
+    expect(shown()).toHaveLength(8);
+    return { h, taskId, sent, arrive, body, shown };
+  };
 
+  it("keeps #152's row and shows the reworded #147 reply in the old one's row", async () => {
+    const { arrive, body, shown } = await fullCard();
     const reworded = reply(
       "reworded-147",
       147,
       "We will not add this, because it duplicates #120.",
       40,
     );
-    h.tasks.delivery.keepWriteAsk(taskId, reworded, "reply-147");
-    expect(h.supervisor.integrationAsks.askForge(taskId, reworded)).toBe(true);
+
+    expect(arrive(reworded, "reply-147")).toBe(true);
     await tick();
 
-    const body = h.supervisor.cards.get(cardId)?.body ?? "";
-    const shown = [...body.matchAll(/data-inf-(?:ask|build)-row="([^"]+)"/g)].map((m) => m[1]);
-    expect(shown).toEqual([
+    expect(shown()).toEqual([
       "reworded-147",
       "reply-148",
       "reply-149",
@@ -246,10 +253,97 @@ describe("a reword on a reader's full approval card", () => {
       "reply-154",
       "offer-152",
     ]);
-    expect(body).toContain("because it duplicates #120.");
-    expect(body).not.toContain("We will add this soon.");
-    expect(body).not.toContain("data-inf-asks-more");
-    expect(body).not.toContain("Joined while this card waited");
+    expect(body()).toContain("because it duplicates #120.");
+    expect(body()).not.toContain("We will add this soon.");
+    expect(body()).not.toContain("data-inf-asks-more");
+    expect(body()).not.toContain("Joined while this card waited");
+  });
+
+  // The review of part 5: a row the captain unticked stays unticked when its
+  // words change, and a click answers only the rows its card drew.
+  it("keeps a row's untick through its reword, and sends nothing when the card drew other rows", async () => {
+    const { h, taskId, sent, arrive, body, shown } = await fullCard();
+    arrive(reply("reworded-147", 147, "We will not add this.", 40), "reply-147");
+    await tick();
+    expect(body()).toContain(`name="${allowFieldOf("reply-147")}"`);
+    expect(body()).not.toContain(allowFieldOf("reworded-147"));
+    // A reword kept but never drawn, as when the app stops between the two.
+    h.tasks.delivery.keepWriteAsk(
+      taskId,
+      reply("reworded-148", 148, "Fixed in the next version.", 41),
+      "reply-148",
+    );
+    const click = (gesture: string) => {
+      const card = h.supervisor.cards.get(cardId);
+      h.supervisor.cardActions.act(
+        cardId,
+        "once",
+        "chrome",
+        {
+          answers: [
+            { name: allowFieldOf("reply-147"), values: [], changed: true },
+            { name: buildRowFieldOf("offer-152"), values: ["skip"], changed: true },
+          ],
+        },
+        {
+          id: gesture,
+          lifecycleId: card?.lifecycleId,
+          offerId: card?.offerId,
+        },
+      );
+    };
+
+    click("gesture-0001");
+    await tick();
+    await tick();
+
+    expect(sent).not.toHaveBeenCalled();
+    expect(shown()).toContain("reworded-148");
+    expect(body()).toContain("Fixed in the next version.");
+
+    click("gesture-0002");
+    await tick();
+    await tick();
+
+    expect(sent.mock.calls.map(([, taken]) => ("ask" in taken ? taken.ask.id : "-"))).toEqual([
+      "reworded-148",
+      "reply-149",
+      "reply-150",
+      "reply-151",
+      "reply-153",
+      "reply-154",
+    ]);
+    const outcome = h.tasks
+      .get(taskId)
+      ?.delivery?.writeAsks?.find((ask) => ask.id === "reworded-147")?.outcome;
+    expect(outcome).toEqual({ kind: "refused", why: NOT_ALLOWED_WHY });
+  });
+
+  // The review of part 5: a reply waits beside its issue's Build row, so a
+  // full card never sends a reply before the captain picks for that row.
+  it("puts a Build row beside its issue's waiting reply even on a full card", async () => {
+    const { h, taskId, arrive, body, shown } = await fullCard();
+    const offer154: BuildRowAsk = {
+      ...offer,
+      id: "offer-154",
+      issue: 154,
+      issueUrl: "https://github.com/octo/meter/issues/154",
+      title: "Reproduce the crash on issue 154",
+      at: 50,
+    };
+    const other = reply("reply-160", 160, "Thanks for issue 160.", 51);
+
+    expect(arrive(offer154)).toBe(true);
+    expect(arrive(other)).toBe(true);
+    await tick();
+
+    expect(shown()).toHaveLength(9);
+    expect(shown()).toContain("offer-154");
+    expect(shown()).not.toContain("reply-160");
+    expect(body()).toContain('data-inf-asks-more="1"');
+    expect(
+      h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "reply-160")?.card,
+    ).toBe("write-ask-reply-160");
   });
 });
 

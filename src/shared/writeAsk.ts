@@ -45,6 +45,12 @@ export type ForgeWriteAsk = {
    */
   card?: string;
   /**
+   * The id of the ask that first held this row, on a reword
+   * (`withWriteAsk`): the row's Allow box keeps that name, so a row the
+   * captain unticked stays unticked when its words change.
+   */
+  row?: string;
+  /**
    * The captain's yes the crewmate named as its allowance, which still stood
    * when it was sent without a click (`docs/forge.md`, "A write that asks"):
    * a heard project direction's `d:` id, a card on Already allowed, or
@@ -340,25 +346,42 @@ export type WriteAskOutcome =
     };
 
 /**
- * How many rows one approval card shows, its oldest waiting asks; the rest
- * wait under the card's fold and come up on a card of their own once the
- * captain answers it. A task keeps every waiting ask: past this many kept
- * asks only the oldest answered ones drop, so no ask the captain has not
- * answered is ever dropped.
+ * How many rows one approval card shows. An ask that finds its task's newest
+ * card full starts the next card, which comes up once the captain answers
+ * the one before (`IntegrationAsks`). A task keeps every waiting ask: past
+ * this many kept asks only the oldest answered ones drop.
  */
 export const WRITE_ASK_CAP = 8;
 
 /**
- * Whether a kept ask is one a reword may replace (`GithubWriteInput.replaces`):
- * a write where a project lives that the captain has not answered.
+ * Whether `old` is a kept ask the reword `ask` may replace
+ * (`GithubWriteInput.replaces`): an unsafe data reader's write still waiting
+ * on its approval card, and the same call to the same place - only its words
+ * change. A release file, a /feedback report or a validation effect is
+ * never reworded.
  */
-export function replaceableAsk(ask: WriteAsk): ask is ForgeWriteAsk {
+export function replaceableAsk(old: WriteAsk, ask: WriteAsk): old is ForgeWriteAsk {
+  if (!isForgeWrite(old) || !isForgeWrite(ask)) return false;
   return (
-    ask.kind !== "integration" &&
-    ask.kind !== "web" &&
-    ask.kind !== "build" &&
-    ask.sentAt === undefined
+    old.sentAt === undefined &&
+    old.card !== undefined &&
+    old.file === undefined &&
+    old.feedback === undefined &&
+    old.validationEffect === undefined &&
+    old.kind === ask.kind &&
+    old.host === ask.host &&
+    old.via === ask.via &&
+    old.method === ask.method &&
+    callPath(old.path) === callPath(ask.path)
   );
+}
+
+function isForgeWrite(ask: WriteAsk): ask is ForgeWriteAsk {
+  return ask.kind !== "integration" && ask.kind !== "web" && ask.kind !== "build";
+}
+
+function callPath(path: string): string {
+  return path.replace(/^\/+/, "").replace(/\/+(?=\?|$)/, "");
 }
 
 /**
@@ -366,8 +389,8 @@ export function replaceableAsk(ask: WriteAsk): ask is ForgeWriteAsk {
  * asks the oldest answered ones drop; a waiting ask never drops, since the
  * captain has not answered it. With `replaces`, the captain asked to reword
  * that waiting write: the new ask takes its place - its spot in the list,
- * its time and its card, so it holds the same row - and the old one is gone,
- * never sent. Undefined when `replaces` names no waiting write.
+ * its time, its card and its row's tick - and the old one is gone, never
+ * sent. Undefined when `replaces` names no write it may replace.
  */
 export function withWriteAsk(
   asks: readonly WriteAsk[],
@@ -376,11 +399,16 @@ export function withWriteAsk(
 ): WriteAsk[] | undefined {
   const kept = asks.filter((one) => one.id !== ask.id);
   const old = kept.find((one) => one.id === replaces);
-  if (replaces !== undefined && (!old || !replaceableAsk(old))) return undefined;
+  if (replaces !== undefined && (!old || !replaceableAsk(old, ask))) return undefined;
   const next = old
     ? kept.map((one) =>
         one === old
-          ? ({ ...ask, at: old.at, ...(old.card ? { card: old.card } : {}) } as WriteAsk)
+          ? ({
+              ...ask,
+              at: old.at,
+              card: old.card,
+              row: (old as ForgeWriteAsk).row ?? old.id,
+            } as WriteAsk)
           : one,
       )
     : [ask, ...kept];
@@ -393,7 +421,7 @@ export function withWriteAsk(
 /** What the crewmate hears when `replaces` names no waiting write of its task. */
 export function replacesRefusal(askId: string): string {
   // i18n-exempt: served to the crewmate as a tool answer
-  return `replaces names ask ${askId}, which is no write of this task still waiting for the captain, so nothing was kept or sent.`;
+  return `replaces names ask ${askId}, which is no write of this task still waiting on its approval card with the same method, path and place, so nothing was kept or sent.`;
 }
 
 /** What a refusal says about a send the captain's click already took: it is never sent again. */

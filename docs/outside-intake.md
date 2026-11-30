@@ -104,7 +104,7 @@ Never listed:
 
 Whether an account can write is GitHub's collaborator permission (`/repos/{owner}/{repo}/collaborators/{login}/permission`, `admin` or `write`), never a comment's author relation, as the triage mark judges it.
 
-A round's card holds at most 8 places, this method's number, set to the rows the app shows on one approval card (`WRITE_ASK_CAP`, `src/shared/writeAsk.ts`); any more wait in a fold and come up on a card of their own after the captain answers it.
+A round's card holds at most 8 places, this method's number, set to the rows the app shows on one approval card (`WRITE_ASK_CAP`, `src/shared/writeAsk.ts`); any more wait on the next card, counted in a fold, which comes up once the captain answers the one before; a reply and its issue's Build row always share a card, even past the cap.
 When the captain asks under the card to reword a reply, the round sends the new reply with `replaces` naming the old one, so it takes that reply's row instead of a new place.
 Only what waits on the round's own card takes a place there: a kept reply, a kept run or rerun row, and a Build row, which counts toward the same cap (`docs/agents-reach.md`, "A reader's Build rows").
 The follow-up for the send task holds at most 8 drafts of its own, since every draft that waits for a tick waits on the send task's card ("The send task"), and a draft there takes no place on the round's card.

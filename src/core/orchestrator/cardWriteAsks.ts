@@ -47,8 +47,11 @@ export class CardWriteAsks {
    * picked on its row (`BuildRows.answer`). A write to an issue whose row
    * the captain marked Don't file on this click is held back, never sent.
    * `pick` is the place's own choice the clicked button carries, for the
-   * question `askId` names (Google's confirmation). The asks waiting past
-   * the rows the card showed then come up on a card of their own.
+   * question `askId` names (Google's confirmation). `offered` names the
+   * asks the card drew; when the task's asks on it differ, as after a
+   * restart between keeping an ask and drawing it, nothing is taken and the
+   * card is drawn again. Once the card's asks are taken, before any runs,
+   * the next card of its task comes up (`IntegrationAsks.showNext`).
    */
   async answerIntegrationCard(
     cardId: string,
@@ -58,17 +61,25 @@ export class CardWriteAsks {
     notAllowed: readonly string[],
     answers?: readonly { name: string; values: readonly string[] }[],
     pick?: string,
+    offered?: readonly string[],
   ): Promise<void> {
     const delivery = this.core.options.tasks.delivery;
     const send = this.core.options.sendTakenIntegrationAsk;
     if (!send) return;
-    const listed = listedOn(this.core.options.tasks.get(taskId)?.delivery?.writeAsks, cardId);
+    const asks = this.core.options.tasks.get(taskId)?.delivery?.writeAsks;
+    const listed = listedOn(asks, cardId);
     const ids = listed.length > 0 ? listed.map((ask) => ask.id) : [askId];
+    const drawn = offered ?? [askId];
+    if (ids.length !== drawn.length || ids.some((id) => !drawn.includes(id))) {
+      this.core.integrationAsks.showAsks(taskId, cardId);
+      return;
+    }
     const outcomes: { id: string; sent: WriteAskSent }[] = [];
     const taken: { id: string; taken: IntegrationAskTaken }[] = [];
     for (const id of ids) {
       const took = delivery.takeWriteAsk(taskId, id);
-      if (notAllowed.includes(id) && "ask" in took) {
+      const row = "ask" in took && "row" in took.ask && took.ask.row ? took.ask.row : id;
+      if (notAllowed.includes(row) && "ask" in took) {
         const outcome = { kind: "refused" as const, why: NOT_ALLOWED_WHY };
         delivery.recordWriteAskOutcome(taskId, id, outcome);
         const ask = took.ask;
@@ -88,6 +99,7 @@ export class CardWriteAsks {
         ? [took.ask]
         : [],
     );
+    this.core.integrationAsks.showNext(taskId, cardId);
     const allowances: IntegrationAllowance[] = [];
     const run = async (id: string, took: IntegrationAskTaken, as: IntegrationApprovalChoice) => {
       const build = "ask" in took && took.ask.kind === "build" ? took.ask : undefined;
@@ -140,7 +152,6 @@ export class CardWriteAsks {
     for (const card of new Set(covered.map((ask) => ask.card ?? `integration-ask-${ask.id}`)))
       this.core.integrationAsks.showAsks(taskId, card);
     for (const one of more) await run(one.id, one.taken, "once");
-    this.core.integrationAsks.showRest(taskId, cardId);
     const still = this.core.options.tasks.get(taskId);
     if (!still || TaskService.isClosed(still)) return;
     // One line per allowance, however many of the card's asks it covered.

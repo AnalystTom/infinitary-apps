@@ -121,10 +121,7 @@ const BUILD_ROW_GITHUB_ONLY =
   "A Build row names an issue of an unsafe data reader's own project on GitHub, read through its own sign-in.";
 const REPLACES_KEPT_REFUSAL =
   // i18n-exempt: served to the crewmate as a tool answer
-  "Refused: replaces rewords a kept write for the captain's click, a JSON request with no allowance or file, so nothing was kept or sent.";
-const REPLACES_SENT_REFUSAL =
-  // i18n-exempt: served to the crewmate as a tool answer
-  "Refused: replaces rewords a write that waits for the captain, and this one would go at once, so nothing was sent.";
+  "Refused: replaces rewords an unsafe data reader's write waiting on its approval card, a JSON request with no allowance or file, so nothing was kept or sent.";
 const READER_VALIDATION_REFUSAL =
   // i18n-exempt: served to the crewmate as a tool answer or write-answered outcome
   "Refused: an unsafe data reader's writes carry no validation effect. Nothing was kept or sent.";
@@ -550,7 +547,6 @@ export class GithubGatewayService {
             validationEffect: input.validationEffect,
             replaces: input.replaces,
           });
-        if (input.replaces !== undefined) throw new ForgeError("refused", REPLACES_SENT_REFUSAL);
         const dispatched = await this.dispatchBaseline(taskId, target, route, parsed);
         const response = await this.send(
           taskId,
@@ -926,18 +922,13 @@ export class GithubGatewayService {
   }
 
   /**
-   * A reword (`GithubWriteInput.replaces`) names a write of this task still
-   * waiting for the captain, and is itself a JSON write kept for their click.
+   * A reword (`GithubWriteInput.replaces`) is an unsafe data reader's JSON
+   * write kept for the captain's click; which waiting write it may replace
+   * `keepAsk` checks once the call is built (`replaceableAsk`).
    */
   private guardReplaces(taskId: string, input: GithubWriteInput): void {
-    const replaces = input.replaces ?? "";
-    if (input.file !== undefined || input.allowance !== undefined)
+    if (input.file !== undefined || input.allowance !== undefined || !this.isReader(taskId))
       throw new ForgeError("refused", REPLACES_KEPT_REFUSAL);
-    const old = this.options.tasks
-      .get(taskId)
-      ?.delivery?.writeAsks?.find((ask) => ask.id === replaces);
-    if (!old || !replaceableAsk(old))
-      throw new ForgeError("refused", `Refused: ${replacesRefusal(replaces)}`);
   }
 
   /**
@@ -1050,6 +1041,13 @@ export class GithubGatewayService {
   ): string {
     const { why } = keep;
     const ask = this.askOf(target, route, call);
+    if (call.replaces !== undefined) {
+      const old = this.options.tasks
+        .get(taskId)
+        ?.delivery?.writeAsks?.find((one) => one.id === call.replaces);
+      if (!old || !replaceableAsk(old, ask))
+        throw new ForgeError("refused", `Refused: ${replacesRefusal(call.replaces)}`);
+    }
     this.options.tasks.delivery.keepWriteAsk(taskId, ask, call.replaces);
     const replaced =
       call.replaces === undefined
@@ -1073,13 +1071,8 @@ export class GithubGatewayService {
       numbered && target.via === "project" && numbered.path.test(ask.path)
         ? ` If it is your own project, ${numbered.hint}, and the write goes at once.`
         : "";
-    const revise =
-      call.replaces === undefined
-        ? ""
-        : // i18n-exempt: served to the crewmate as a tool answer
-          ` Revise the card that named ${call.replaces} to name this ask instead.`;
     return [
-      `Not sent: ${why}. Kept as ask ${ask.id}: ${ask.method} ${ask.path} on ${ask.place}.${replaced}${revise}${byNumber}`,
+      `Not sent: ${why}. Kept as ask ${ask.id}: ${ask.method} ${ask.path} on ${ask.place}.${byNumber}`,
       `To ask, emit_card with one action whose effect is {"kind":"request_write","ask":"${ask.id}"} and no label - the app adds the exact call and names the button - beside your own Not now, and say in the body why it is needed.`,
       // i18n-exempt: served to the crewmate as a tool answer
       keep.soft

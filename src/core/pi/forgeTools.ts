@@ -584,7 +584,7 @@ export const GITHUB_WRITE_TOOL = crewmateTool({
     replaces: Type.Optional(
       Type.String({
         description:
-          "The id of your kept write still waiting for the captain that this one rewords, when they asked to change it: the new write takes its row and the old one is never sent. Only for a write that is kept, with no allowance or file.",
+          "Unsafe data reader only: the id of your write waiting on the app's approval card that this one rewords, when the captain asked to change it. Same method and path; the new write takes its row and the old one is never sent. No allowance or file.",
       }),
     ),
     file: Type.Optional(

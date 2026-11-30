@@ -90,31 +90,75 @@ describe("the GitHub gateway for an unsafe data reader", () => {
     ]);
   });
 
-  // INF-7712's approved plan, part 5: "When the captain asks to reword a
-  // waiting row, the new ask names the row it replaces and takes its place."
-  it("keeps a reword in the place of the waiting write it names, and refuses one naming no waiting write", async () => {
+  // INF-7712's approved plan, part 5: a reword takes the place of the
+  // waiting row it names, and is refused for anything but that row's call.
+  it("keeps a reword in the place of the waiting write it names, and refuses any other", async () => {
     const { writeAs, seen, presentReaderAsk, tasks } = await fixture();
+    presentReaderAsk.mockImplementation((taskId, ask) =>
+      tasks.delivery.listWriteAsk(taskId, ask.id, "write-ask-card"),
+    );
     const reader = writeAs("task-reader");
-    const reply = (words: string) => ({
+    const reply = (words: string, issue = 147) => ({
       method: "POST" as const,
-      path: "/repos/octo/meter/issues/147/comments",
+      path: `/repos/octo/meter/issues/${issue}/comments`,
       body: JSON.stringify({ body: words }),
     });
     await reader.run(reply("We will add this."));
     const old = presentReaderAsk.mock.calls[0]?.[1].id ?? "";
+    const bodies = () =>
+      (tasks.get("task-reader")?.delivery?.writeAsks ?? []).map((ask) =>
+        ask.kind === "github" ? ask.body : "",
+      );
+    const keptOnly =
+      "Refused: replaces rewords an unsafe data reader's write waiting on its approval card";
+    const notThat = `Refused: replaces names ask ${old}, which is no write of this task still waiting`;
+    for (const [call, refusal] of [
+      [{ ...reply("Closing."), method: "PATCH" as const, replaces: old }, notThat],
+      [{ ...reply("Wrong issue.", 148), replaces: old }, notThat],
+      [{ ...reply("With a yes."), replaces: old, allowance: "standing" }, keptOnly],
+      [
+        {
+          method: "POST" as const,
+          path: "/repos/octo/meter/releases/1/assets",
+          file: "notes.txt",
+          replaces: old,
+        },
+        "Refused: an unsafe data reader",
+      ],
+    ] as const) {
+      expect((await reader.run(call)).text).toContain(refusal);
+      expect(bodies()).toEqual([JSON.stringify({ body: "We will add this." })]);
+    }
 
     const kept = (await reader.run({ ...reply("We will not add this."), replaces: old })).text;
 
     expect(kept).toContain(`It replaces ask ${old}, which is never sent.`);
     const asks = tasks.get("task-reader")?.delivery?.writeAsks ?? [];
-    expect(asks.map((ask) => (ask.kind === "github" ? ask.body : ""))).toEqual([
-      JSON.stringify({ body: "We will not add this." }),
-    ]);
+    expect(bodies()).toEqual([JSON.stringify({ body: "We will not add this." })]);
     expect(asks[0]?.id).not.toBe(old);
+    expect(asks[0]?.card).toBe("write-ask-card");
 
     const refused = (await reader.run({ ...reply("Maybe later."), replaces: old })).text;
-    expect(refused).toContain(`Refused: replaces names ask ${old}, which is no write of this task`);
+    expect(refused).toContain(notThat);
     expect(tasks.get("task-reader")?.delivery?.writeAsks).toHaveLength(1);
+    expect(seen).toEqual([]);
+  });
+
+  // INF-7712's approved plan, part 5: only a reader's card has rows to
+  // reword, so an ordinary task's write that would go at once is refused.
+  it("refuses a reword from a task that is no unsafe data reader, sending nothing", async () => {
+    const { writeAs, seen } = await fixture();
+    const refused = (
+      await writeAs("task-1").run({
+        method: "POST" as const,
+        path: "/repos/octo/meter/actions/workflows/verify.yml/dispatches",
+        body: '{"ref":"main"}',
+        replaces: "wa-any",
+      })
+    ).text;
+    expect(refused).toContain(
+      "Refused: replaces rewords an unsafe data reader's write waiting on its approval card",
+    );
     expect(seen).toEqual([]);
   });
 

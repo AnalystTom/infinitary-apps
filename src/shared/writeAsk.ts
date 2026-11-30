@@ -24,6 +24,12 @@ export type ForgeWriteAsk = {
   place: string;
   /** Whose sign-in sends it: the project's own host, or the github.com sign-in. */
   via: "project" | "account";
+  /**
+   * It addresses the task's own repository where the project lives, as the
+   * host's route reads its path, not merely through its sign-in: only such a
+   * write may offer a standing yes (docs/forge.md, "A yes that still stands").
+   */
+  own?: true;
   method: "POST" | "PATCH" | "PUT" | "DELETE";
   /** The relative path as the host's policy spelled it, with its query. */
   path: string;

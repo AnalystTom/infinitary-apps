@@ -1,6 +1,7 @@
 import { requestWriteEffectOf } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import type { WriteAsk } from "@shared/writeAsk";
+import { clean, KnowledgeRefusal, MAX } from "../knowledge/access";
 import { CardRefusedError, type DeclaredCardInput, type EmittedAction } from "../session/tools";
 import type { TaskRecord } from "../storage/taskRecords";
 import { escapeCardText } from "./cardText";
@@ -59,18 +60,36 @@ export function standingRefusal(
     ? STANDING_WITHOUT_WRITE
     : ask.kind === "integration" || ask.kind === "web" || ask.kind === "build" || ask.feedback
       ? "standing rides only a write github_write kept on your project, never an integration's, a page read, a Build row or a feedback report."
-      : ask.via !== "project" || !record?.repoId
-        ? "standing rides only a write on your task's own project; a project direction cannot cover another place."
+      : ask.via !== "project" || ask.own !== true || !record?.repoId
+        ? "standing rides only a write on your task's own repository; a project direction cannot cover another place."
         : record.shape?.unsafe_data_reader === true
           ? "an unsafe data reader's writes always wait for the captain's tick; leave standing out."
           : input.actions.some((action) => action.id === STANDING_YES_ACTION_ID)
             ? `${STANDING_YES_ACTION_ID} is the host's own button's id; give your actions other ids.`
             : input.actions.length > 2
               ? "the host adds Yes, and make it standing as a third button, so the card declares at most its send and one other action."
-              : !input.standing?.covers.trim()
-                ? "standing needs covers, the project direction's words in the captain's voice."
-                : undefined;
+              : coversRefusal(input.standing?.covers ?? "");
   if (why) throw new CardRefusedError(`Card refused: ${why}`, "shape", why);
+}
+
+/**
+ * Why the direction's words cannot be saved as they stand, by the direction
+ * writer's own bounds and checks, or undefined: the click approves exactly
+ * the words the card showed, so none are trimmed or cut afterwards.
+ */
+function coversRefusal(covers: string): string | undefined {
+  // i18n-exempt: refusals served to the crewmate, never shown to a person
+  if (!covers.trim())
+    return "standing needs covers, the project direction's words in the captain's voice.";
+  try {
+    if (clean(covers, "covers", MAX.explanation, true) !== covers)
+      // i18n-exempt: a refusal served to the crewmate, never shown to a person
+      return "covers must be the direction's exact words, with no space before or after them.";
+  } catch (refused) {
+    if (refused instanceof KnowledgeRefusal) return refused.message;
+    throw refused;
+  }
+  return undefined;
 }
 
 /** The host's standing yes: the same send, carrying the words its click asks the first mate to keep. */
@@ -84,7 +103,7 @@ export function standingAction(
     {
       id: STANDING_YES_ACTION_ID,
       label: m.cardStandingYes(),
-      effect: { ...sendEffect, standing: input.standing.covers.trim() },
+      effect: { ...sendEffect, standing: input.standing.covers },
     },
   ];
 }

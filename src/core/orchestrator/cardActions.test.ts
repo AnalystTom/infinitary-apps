@@ -556,6 +556,7 @@ describe('Yes, and make it standing on a crewmate\'s kept write (docs/forge.md, 
   const COVERS = "Post replies to reporters on this project's issues";
   const REPLY: WriteAsk = {
     ...ASK,
+    own: true,
     id: "ask-reply",
     path: "/repos/meter-co/meter/issues/141/comments",
     body: '{"body":"Thanks for the report. The fix is in the next alpha."}',
@@ -588,7 +589,7 @@ describe('Yes, and make it standing on a crewmate\'s kept write (docs/forge.md, 
         { id: "", label: "", effect: { kind: "request_write", ask: REPLY.id } },
         { id: "not-now", label: "Not now" },
       ],
-      standing: { covers: ` ${COVERS} ` },
+      standing: { covers: COVERS },
     });
     await endTurn(crewmate, taskId, "The reply waits on your click.");
     const card = h.supervisor.cards.snapshot().find((entry) => entry.taskId === taskId);
@@ -787,6 +788,57 @@ describe('Yes, and make it standing on a crewmate\'s kept write (docs/forge.md, 
         standing: { covers: COVERS },
       });
     expect(emit).toThrow(`${STANDING_YES_ACTION_ID} is the host's own button's id`);
+  });
+
+  it("refuses to offer a standing yes on a write that is not to the task's own repository, an integration's ask, or words the direction could not keep as shown", async () => {
+    const crewmate: FakeCrewmate = fakeCrewmate();
+    const h = setup(crewmate, { sendWriteAsk: vi.fn(async () => sent()) });
+    seedProject(h.db, {
+      id: "meter",
+      name: "meter",
+      path: scratchDir("infinitary-meter-"),
+      origin: "https://github.com/meter-co/meter.git",
+      delivery: "direct-pr",
+    });
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Answer the reporter on issue 141",
+      intent: intentOf("answer the reporter on issue 141"),
+      repoId: "meter",
+    });
+    await tick();
+    // Another repository through the project's sign-in: the host reads it as not its own.
+    const elsewhere: WriteAsk = {
+      ...REPLY,
+      id: "ask-elsewhere",
+      own: undefined,
+      path: "/repos/meter-co/other/issues/3/comments",
+    };
+    const integration: WriteAsk = {
+      kind: "integration",
+      id: "ask-integration",
+      integration: "Linear",
+      place: "Linear",
+      action: "create_comment",
+      input: '{"body":"Thanks"}',
+      at: 1,
+    } as unknown as WriteAsk;
+    for (const ask of [REPLY, elsewhere, integration]) h.tasks.delivery.keepWriteAsk(taskId, ask);
+    const offer = (ask: string, covers: string) => () =>
+      h.specs[0]?.onCard?.({
+        title: "Post the reply on issue 141?",
+        body: "<p>You approved the last reply to a reporter, so I offer to make this kind standing.</p>",
+        actions: [
+          { id: "", label: "", effect: { kind: "request_write", ask } },
+          { id: "not-now", label: "Not now" },
+        ],
+        standing: { covers },
+      });
+    expect(offer(elsewhere.id, COVERS)).toThrow(
+      "standing rides only a write on your task's own repository",
+    );
+    expect(offer(integration.id, COVERS)).toThrow();
+    expect(offer(REPLY.id, ` ${COVERS} `)).toThrow("covers must be the direction's exact words");
+    expect(offer(REPLY.id, "x".repeat(4001))).toThrow("covers is at most 4000 characters");
   });
 
   it("sends the write with no word to the first mate on the plain send", async () => {

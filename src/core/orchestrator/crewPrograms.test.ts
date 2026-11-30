@@ -335,6 +335,51 @@ describe("programs (INF-799 piece 2)", () => {
       expect(h.sessionSpecs.find((spec) => spec.owner === part.id)?.model).toEqual(named);
     });
 
+    it("keeps a part's context restart waiting on its lane while its model sits at premium without the program's premium ask", async () => {
+      const levels = new Map<string, readonly ("premium" | "high" | "medium" | "low")[]>([
+        [named.id, ["low"]],
+      ]);
+      const h = await programHarness(
+        `await task("Read the meter.", { model: "openrouter/meter-1" }); return "read";`,
+        1,
+        {
+          extras: {
+            realRouter: (db) =>
+              catalogLessRouter(db, [usual, named], {
+                slotsFor: (model) => levels.get(model.id) ?? slotsFor(model),
+              }),
+          },
+          model: named,
+        },
+      );
+      const part = await h.part(0);
+      expect(h.sessionSpecs.filter((spec) => spec.owner === part.id)).toHaveLength(1);
+      // The captain places the running part's model at premium; then its
+      // conversation reaches the context limit and asks for a fresh one.
+      levels.set(named.id, ["premium"]);
+      h.sessions[0]?.emit({
+        type: "turn_failed",
+        taskId: part.id,
+        error: "This request exceeds the context window.",
+        contextOverflow: true,
+      });
+      h.sessions[0]?.emit({ type: "turn_end", taskId: part.id });
+      h.sessions[0]?.finishPrompt();
+      await tick();
+      expect(h.sessionSpecs.filter((spec) => spec.owner === part.id)).toHaveLength(1);
+      expect(h.tasks.get(part.id)?.status).toBe("active");
+      // Back below premium, the lane's next pass opens the waiting restart fresh.
+      levels.set(named.id, ["low"]);
+      await h.supervisor.watch.sweepInbox(Date.now());
+      await vi.waitFor(() => {
+        const opened = h.sessionSpecs.filter((spec) => spec.owner === part.id);
+        expect(opened).toHaveLength(2);
+        expect(opened[1]?.model).toEqual(named);
+        const shape = opened[1]?.shape;
+        expect(shape?.turns === "rolling" && shape.record.resume).toBeUndefined();
+      }, PROGRAM_WAIT);
+    });
+
     it("holds a part on Automatic whose model reaches premium, before a computer is chosen and while its session is set up", async () => {
       const served: { provider: string; id: string }[] = [usual];
       const levels = new Map<string, readonly ("premium" | "high" | "medium" | "low")[]>([
@@ -344,9 +389,8 @@ describe("programs (INF-799 piece 2)", () => {
       // computer, on the model the part's script named.
       let places = false;
       let order = 0;
-      const choose = vi.fn(async (record: TaskRecord) => {
-        if (!places) return undefined;
-        h.tasks.placement.commitPlacement(record.id, () =>
+      const reserve = (taskId: string) =>
+        h.tasks.placement.commitPlacement(taskId, () =>
           placementSnapshotSchema.parse({
             version: 1,
             at: Date.parse("2026-11-29T18:00:00Z"),
@@ -362,6 +406,9 @@ describe("programs (INF-799 piece 2)", () => {
             candidates: [],
           }),
         );
+      const choose = vi.fn(async (record: TaskRecord) => {
+        if (!places) return undefined;
+        reserve(record.id);
         return {
           computerId: null,
           routed: { choice: named, bucket: "low" as const, rule: "R0" as const },
@@ -451,9 +498,9 @@ describe("programs (INF-799 piece 2)", () => {
         "Wartet: openrouter/meter-1, das für diese Aufgabe genannte Modell, liegt jetzt auf Premium, und Premium wurde nicht angefragt. Bestehende Arbeit bleibt, wo sie begonnen hat.";
       const held = h.tasks.get(part.id) as TaskRecord;
       expect(held.shape?.placement_wait?.said).toEqual(fact);
-      expect(inLanguage("de", () => queueWaitOf(held, [], [])?.line)).toMatch(
-        new RegExp(`^${german.replace(/[.]/g, "\\.")} · `),
-      );
+      const tile = inLanguage("de", () => queueWaitOf(held, [], []));
+      expect(tile?.line).toMatch(new RegExp(`^${german.replace(/[.]/g, "\\.")} · seit `));
+      expect(tile?.said).toEqual(fact);
       const note = h.events.findLast(
         (event) => event.type === "firstmate_note" && event.taskId === part.id,
       );
@@ -475,6 +522,22 @@ describe("programs (INF-799 piece 2)", () => {
       expect(h.workspace.removeTaskWorktree).toHaveBeenCalledWith(
         expect.objectContaining({ taskId: part.id }),
       );
+      // A reservation Automatic committed before a quit, whose preparation
+      // never began, ends at the next start's hold and keeps its computer.
+      const recovered = reserve(part.id);
+      expect(recovered?.reservation).toBe("pending");
+      await h.supervisor.starts.startQueuedNow(part.key);
+      await tick();
+      expect(choose).toHaveBeenCalledTimes(asked + 1);
+      expect(h.tasks.get(part.id)).toMatchObject({
+        status: "open",
+        deviceId: null,
+        placement: {
+          reservation: "ended",
+          snapshot: { orderId: recovered?.snapshot.orderId, computerName: "This Mac" },
+        },
+      });
+      expect(h.tasks.placement.pendingPlacements()).toEqual([]);
       // Back below premium, the same part starts on its model.
       levels.set(named.id, ["low"]);
       await h.supervisor.starts.startQueuedNow(part.key);

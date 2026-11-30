@@ -4,9 +4,13 @@ import type { AttachmentRef } from "@shared/attachments";
 import { isClientIssueReason } from "@shared/claudeClient";
 import { preparedPublicationRemote } from "@shared/contributions";
 import { COMPUTER, HERE } from "@shared/deviceNames";
-import { englishOf, saidPart } from "@shared/i18n/said";
 import { levelModel, levelModels, levelName } from "@shared/levelWords";
-import { type PlacementWait, placementNamedModelWait, UNCOMPARED_WAIT } from "@shared/placement";
+import {
+  type PlacementWait,
+  placementNamedModelWait,
+  placementPremiumModelWait,
+  UNCOMPARED_WAIT,
+} from "@shared/placement";
 import { TASK_CARD_VIA } from "@shared/provenance";
 import { catalogEntry } from "@shared/providers";
 import { opensPullRequest } from "@shared/repos";
@@ -23,7 +27,6 @@ import { DeviceOutOfReachError } from "../connection/connection";
 import { capWithOverflow, type MessageFile } from "../overflow";
 import { crewmateReaderDir } from "../paths";
 import { type PlacedCopy, PreparationUnknown } from "../placed/placedCopies";
-import { namedPremiumUnasked } from "../program/programScript";
 import { KIND_SOURCE, kindEstablished } from "../routing/kindClassifier";
 import { legacyShapeFromDifficulty, tierFor } from "../routing/policy";
 import { type RouteResult, requiresReasoningWait } from "../routing/router";
@@ -168,12 +171,6 @@ class PremiumUnasked extends Error {
   constructor(readonly wait: PlacementWait) {
     super(wait.words);
   }
-}
-
-/** The premium-model wait, saved as a fact beside its English (docs/i18n.md, "Saved facts"). */
-function premiumWait(model: string): PlacementWait {
-  const fact = saidPart("placePremiumModelWait", { model });
-  return { kind: "model", words: englishOf(fact), said: fact };
 }
 
 export class CrewStarts {
@@ -1167,26 +1164,10 @@ export class CrewStarts {
     );
   }
 
-  /** The model a part's script named that now sits at premium without its program's ask (`namedPremiumUnasked`). */
-  private premiumUnasked(taskId: string): string | undefined {
-    const record = this.core.options.tasks.get(taskId);
-    const shape = record?.shape;
-    return namedPremiumUnasked(
-      this.core.options.router,
-      { model: shape?.program_part?.model, override_model_id: shape?.override_model_id?.trim() },
-      record?.parentId ? this.core.options.tasks.get(record.parentId) : undefined,
-    );
-  }
-
   /** Throws `PremiumUnasked` when the model about to open is a part's named model now at premium without its program's ask. */
   private stopUnaskedPremium(taskId: string, model: PiModelRef | undefined): void {
-    const premium = this.premiumUnasked(taskId);
-    if (!premium) return;
-    // Without a model in the spec its backend picks one, so the name decides.
-    const at = model
-      ? this.core.options.router?.namedSlots(`${model.provider}/${model.id}`)
-      : ["premium"];
-    if (at?.includes("premium")) throw new PremiumUnasked(premiumWait(premium));
+    const wait = this.core.sessions.premiumWaitAt(taskId, model);
+    if (wait) throw new PremiumUnasked(wait);
   }
 
   /**
@@ -1197,9 +1178,20 @@ export class CrewStarts {
    * whether this wait was already said.
    */
   private heldForPremium(taskId: string, before: TaskRecord, ignoreAsk: boolean): boolean {
-    const premium = this.premiumUnasked(taskId);
+    const premium = this.core.sessions.premiumUnasked(taskId);
     if (!premium) return false;
-    const wait = premiumWait(premium);
+    // A reservation Automatic committed before a quit, whose preparation
+    // never began, holds no room for a start that cannot happen: it ends,
+    // and the computer it chose stays. One whose preparation may have begun
+    // is left for the start that reconciles it.
+    const placement = before.placement;
+    if (placement?.reservation === "pending" && !placement.preparationStarted)
+      this.core.options.tasks.placement.releasePlacement(
+        taskId,
+        placement.snapshot.orderId,
+        "ended",
+      );
+    const wait = placementPremiumModelWait(premium);
     this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words, wait.said);
     if (before.shape?.placement_wait?.words === wait.words)
       this.core.options.tasks.placement.setPlacementWait(taskId, before.shape.placement_wait);

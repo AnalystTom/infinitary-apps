@@ -8,6 +8,7 @@ import { isCustomApiProvider } from "@shared/customApi";
 import { COMPUTER, HERE, HOME } from "@shared/deviceNames";
 import { parseOfferingKey } from "@shared/modelSlots";
 import { PERSONAL_READ_FIELD, type PersonalRead, personalReadOf } from "@shared/personalSet";
+import { type PlacementWait, placementPremiumModelWait } from "@shared/placement";
 import type { InterruptEventData, TASK_CARD_VIA } from "@shared/provenance";
 import { isRetiredProvider } from "@shared/providers";
 import { isFolderRepair, levelDefaultReasoning } from "@shared/routingPolicy";
@@ -15,6 +16,8 @@ import { capWithOverflow } from "../overflow";
 import { crewmateHandoverDir, crewmateSessionsDir, crewmateTempDir } from "../paths";
 import { NeedsNewConversation, NothingOpenedThere } from "../placed/crewMachines";
 import { sameModel } from "../placed/placedSpecs";
+import { namedPremiumUnasked } from "../program/programScript";
+import type { PiModelRef } from "../routing/routingEngine";
 import { crewRunbookText } from "../runbooks/runbooks";
 import { summaryCompaction } from "../session/compaction";
 import { OpenReads } from "../session/openReads";
@@ -97,6 +100,32 @@ export class CrewSessions {
    * `movedTo` names the provider a moved task now runs on (INF-849): a
    * conversation that provider's client cannot reopen restarts as moved.
    */
+  /** The model a part's script named that now sits at premium without its program's ask (`namedPremiumUnasked`). */
+  premiumUnasked(taskId: string): string | undefined {
+    const record = this.core.options.tasks.get(taskId);
+    const shape = record?.shape;
+    return namedPremiumUnasked(
+      this.core.options.router,
+      { model: shape?.program_part?.model, override_model_id: shape?.override_model_id?.trim() },
+      record?.parentId ? this.core.options.tasks.get(record.parentId) : undefined,
+    );
+  }
+
+  /**
+   * The wait a new conversation on `model` takes instead of opening, when
+   * it is a part's named model now at premium without its program's ask
+   * (INF-7694). Read at the factory's open, by a start and a fresh reopen.
+   */
+  premiumWaitAt(taskId: string, model: PiModelRef | undefined): PlacementWait | undefined {
+    const premium = this.premiumUnasked(taskId);
+    if (!premium) return undefined;
+    // Without a model in the spec its backend picks one, so the name decides.
+    const at = model
+      ? this.core.options.router?.namedSlots(`${model.provider}/${model.id}`)
+      : ["premium"];
+    return at?.includes("premium") ? placementPremiumModelWait(premium) : undefined;
+  }
+
   async openCrewmate(
     task: TaskRuntime,
     crewmate: CrewmateSpec,
@@ -853,9 +882,18 @@ export class CrewSessions {
         rerouted?.binding ?? attachment.accountId,
         record.model ?? undefined,
         target?.providerName,
+        // A new conversation is a start of its own: one on a part's named
+        // model now at premium without the ask waits on its lane instead.
+        fresh
+          ? (model) => {
+              const wait = this.premiumWaitAt(record.id, model);
+              if (wait) throw new ModelWaitError(wait.words);
+            }
+          : undefined,
       );
     } catch (caught) {
       if (this.core.tasks.get(record.id) === task) this.core.tasks.delete(record.id);
+      if (caught instanceof ModelWaitError) throw caught;
       // Nothing is held there: a new conversation opens, routed first.
       if (reattaching && caught instanceof NeedsNewConversation)
         return this.openResumed(taskId, move, restart, true);

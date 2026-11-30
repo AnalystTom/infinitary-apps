@@ -52,7 +52,7 @@ export const cardFileSchema = z.strictObject({
   /**
    * Only on a merge card's file from its saved story (docs/forge.md, "Files
    * on a merge card"): what the row says the file is beside the version the
-   * card offers. A view whose hello lacks `card-file-origins` gets the file
+   * card offers. A view whose hello lacks `merge-card-files` gets the file
    * without it (`legacyCardSnapshot`).
    */
   origin: z.enum(["change", "made", "earlier"]).optional(),

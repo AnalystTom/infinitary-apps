@@ -93,15 +93,15 @@ export function startHomeChangeDelivery({
     branch: (taskId) => changeDelivery.publication.presentationBranch(taskId),
     mapPart: () => runbooks.mapPart(),
     // A pushed version's files are read where its commits are here: the
-    // working copy, or the branch brought home from the computer it runs on.
-    retakeFiles: (taskId, files, toHead) =>
+    // working copy, or the change's branch brought home from the computer it runs on.
+    retakeFiles: (taskId, files, toHead, branch) =>
       retakeStoryFiles(
         files,
         toHead,
         async () => {
           const record = tasks.get(taskId);
           return record?.deviceId
-            ? placed.bringBranchHome(taskId, true)
+            ? placed.bringBranchHome(taskId, true, branch)
             : (record?.worktreeDir ?? undefined);
         },
         { dir: crewmateCardPicturesDir(paths, taskId), taskId },

@@ -1917,7 +1917,9 @@ It must be a regular file there that the change touches between `base` and `head
 Each is kept as a card file is, in the task's `cards` folder, and the saved story records the copy with `project` for a file in the change and `from`, the version it was read or made from (`presentationFileSchema`).
 The merge card's files come only from the story: emit_card still refuses `files` on a saved-story card.
 Each row says where its file came from by comparing `from` with the version the card offers: in the change, made from this version, or made from an earlier version (`presentationCardFiles`, the card file's `origin`).
-When the host republishes the story at a pushed version, it takes each file in the change again from that version, drops one the version no longer holds, and leaves made files as they were, now marked as made from an earlier version (`retakeStoryFiles`, `ChangePresentations.withFilesAt`); a file it cannot read again stays as it was, and the republish refuses nothing.
+When the host republishes the story at a pushed version, or confirms an accepted repair, it takes each file in the change again from that version of the change's branch, drops one the version is read to hold no longer, and leaves made files as they were, now marked as made from an earlier version (`retakeStoryFiles`, `ChangePresentations.withFilesAt`).
+A file it cannot read again, or cannot keep, stays as it was, as does one whose new bytes another row already offers, so each row keeps its own file; the republish refuses nothing.
+A project path is matched literally, never as a git pattern.
 A retaken file is kept in the home's own copy of the task's cards folder.
 Nothing about the files reaches where the project lives: the description, the squash message and the uploads name none of them, and the bytes move only when the captain clicks Save.
 A home without the `merge-card-files` change refuses a story with files, and a view without it draws the rows without the origin words (`src/shared/contract-changes/merge-card-files.md`).

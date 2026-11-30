@@ -203,6 +203,7 @@ export class ChangePresentations {
         taskId: string,
         files: readonly PresentationFile[],
         toHead: string,
+        branch: string,
       ) => Promise<PresentationFile[]>;
     },
   ) {}
@@ -1404,6 +1405,7 @@ export class ChangePresentations {
             toHead,
             `The accepted repair from ${ready.head} to ${toHead} leaves this view unchanged.`,
           ),
+          branch,
         ),
         forge,
       );
@@ -1523,7 +1525,7 @@ export class ChangePresentations {
       how.fromHead !== undefined
         ? `The accepted repair from ${how.fromHead} to ${toHead} leaves this view unchanged.`
         : "Captured on an earlier version of this pull request; the story's words did not change.";
-    const refreshed = await this.withFilesAt(atVersion(published, toHead, applicability));
+    const refreshed = await this.withFilesAt(atVersion(published, toHead, applicability), branch);
     if (
       latest.revision !== published.revision &&
       JSON.stringify(latest) !== JSON.stringify(refreshed)
@@ -1553,10 +1555,13 @@ export class ChangePresentations {
     return refreshed.revision;
   }
 
-  /** A story moved to a later version, its files taken again there (`retakeFiles`). */
-  private async withFilesAt(story: ChangePresentation): Promise<ChangePresentation> {
+  /** A story moved to a later version of `branch`, its files taken again there (`retakeFiles`). */
+  private async withFilesAt(
+    story: ChangePresentation,
+    branch: string,
+  ): Promise<ChangePresentation> {
     if (!story.files?.length || !this.options.retakeFiles) return story;
-    const files = await this.options.retakeFiles(story.taskId, story.files, story.head);
+    const files = await this.options.retakeFiles(story.taskId, story.files, story.head, branch);
     const { files: _files, ...rest } = story;
     return changePresentationSchema.parse({ ...rest, ...(files.length ? { files } : {}) });
   }

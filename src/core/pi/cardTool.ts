@@ -612,6 +612,8 @@ export const CARD_FILES_PARAM = [
   "Files for the captain to open, edit, attach or send: absolute or working-copy-relative paths, at most 1 GB each.",
   "The app keeps copies; the captain's Save moves each to Downloads.",
   "Never give a path instead, least of all one on another computer or in temporary or evidence folders. A revision passes files again; the list replaces the card's.",
+  // i18n-exempt: a parameter description served only to the crewmate's model
+  "A merge card's files go in its story's files instead.",
 ].join(" ");
 
 function cardReadsRefusal(what: string): CardRefusedError {

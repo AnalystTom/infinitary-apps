@@ -159,8 +159,8 @@ try {
   // The phone asks the own themes' read only of a home that lists this change, and keeps the last list it read.
   const ownThemesChange = "own-themes-worked";
   if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${ownThemesChange}.md`))) throw new Error(`No contract change ${ownThemesChange}`);
-  // The phone lists both, so its home sends what the captain sent beside his words: each picture by its record, and
-  // each text file by name and size with his typed words apart (docs/composer.md, "Pictures you sent", "Files you sent").
+  // The phone lists both, so its home sends what the captain sent beside their words: each picture by its record, and
+  // each text file by name and size with their typed words apart (docs/composer.md, "Pictures you sent", "Files you sent").
   const sentPicturesChange = "sent-pictures";
   if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${sentPicturesChange}.md`))) throw new Error(`No contract change ${sentPicturesChange}`);
   const sentFilesChange = "sent-files";

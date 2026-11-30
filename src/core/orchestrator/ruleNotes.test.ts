@@ -407,22 +407,10 @@ describe("a rule's run's round", () => {
     const late = filed("run-1-late-reader", 1);
     const other = filed("run-1-other-reader", 1);
     const unnamed = filed("unnamed-reader");
-    const notes = new RuleNotes(
-      f.tasks,
-      {
-        rule: (id) => f.scheduler.rule(id),
-        notes: (id) => f.scheduler.notes(id),
-        saveNotes: () => undefined,
-        history: (id) =>
-          id === f.rule.id
-            ? [
-                { id: 2, firedAt: 0 },
-                { id: 1, firedAt: 0 },
-              ]
-            : [],
-      },
-      async () => ({ file: "", path: "" }),
-    );
+    // The rule's run history holds neither run, as after its settled history
+    // is trimmed: the round still rests on the runs the origins saved.
+    expect(f.scheduler.history(f.rule.id).map((one) => one.id)).not.toContain(1);
+    const notes = f.notes;
     expect(notes.roundOf(late)).toEqual([late, other]);
     expect(notes.roundOf(newer)).toEqual([newer]);
     expect(notes.roundOf(unnamed)).toEqual([unnamed]);

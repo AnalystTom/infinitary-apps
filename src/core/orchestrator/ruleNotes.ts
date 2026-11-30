@@ -49,8 +49,6 @@ export type RuleNotesRules = {
     source: { by: "crewmate"; taskId: string },
     options: { expected?: number },
   ): RuleNotesVersion | undefined;
-  /** Its runs, newest first. */
-  history(id: string): readonly { id: number; firedAt: number }[];
 };
 
 /** Delivers one file into a task's hand-over folder where it runs, answering its path there. */
@@ -103,21 +101,18 @@ export class RuleNotes {
    * The tasks of the run that started this one, itself among them: every
    * task the turn answering that run's wake filed or started, by the run its
    * origin saved, so a delivery handled after a newer run still counts as
-   * its own round. A task whose origin names no run is a round of its own.
+   * its own round, and trimming the rule's run history never starts a new
+   * one. A task whose origin names no run is a round of its own.
    */
   roundOf(taskId: string): string[] {
     const started = this.tasks.capture.automationStart(taskId);
-    const run =
-      started?.run === undefined
-        ? undefined
-        : this.rules.history(started.ruleId).find((one) => one.id === started.run);
-    if (!started || !run) return [taskId];
+    if (started?.run === undefined) return [taskId];
     const sameRun = this.tasks
       .list()
-      .filter((task) => task.createdAt >= run.firedAt && task.id !== taskId)
+      .filter((task) => task.id !== taskId)
       .filter((task) => {
         const by = this.tasks.capture.automationStart(task.id);
-        return by?.ruleId === started.ruleId && by.run === run.id;
+        return by?.ruleId === started.ruleId && by.run === started.run;
       })
       .map((task) => task.id);
     return [taskId, ...sameRun];

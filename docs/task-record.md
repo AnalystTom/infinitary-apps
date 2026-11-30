@@ -866,7 +866,7 @@ An expression runs over the tag names on a thread of its own with a one-second l
 A rule looks every five minutes (`TAG_LOOK_MINUTES`), and the host looks at the open tag-moment tasks whose waits all finished on the same cadence; only those rules' and tasks' projects are read.
 Each look of the tag-moment tasks replaces the graph's last answer (`TaskGraph.holdTagged`), which lives only in memory, so after a restart such a task waits for the first look.
 Each answer is bound to the expression and the exact merges the look read (`TaskGraph.tagInputs`), so a task whose expression or waits changed meanwhile keeps waiting for the next look.
-A tag-moment task with nothing merged never qualifies, the captain's Start and the first mate's `start_now` are refused on the same condition the automatic start reads (`TaskGraph.tagStartable`), and every start checks it again as the record stands just before it is dispatched (`Starts.dispatchOnce`), whichever path brought it there.
+A tag-moment task with nothing merged, or with a wait still open or dropped, a wait added after the match included, never qualifies, the captain's Start and the first mate's `start_now` are refused on the same condition the automatic start reads (`TaskGraph.tagStartable`), and every start, a program's included, checks it on entering dispatch and again as the record stands just before a crewmate starts (`Starts.dispatchOnce`), whichever path brought it there.
 
 ## A task waiting to start
 

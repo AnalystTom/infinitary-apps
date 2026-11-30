@@ -1136,11 +1136,15 @@ export class TaskGraph {
 
   /**
    * Whether a task may start as far as its tag moment goes: any task that is
-   * not tag-moment work, or one whose merged waits a matching tag was found
-   * to hold. Work with nothing merged never qualifies, since no tag can hold it.
+   * not tag-moment work, or one whose waits all cleared and whose merged
+   * waits a matching tag was found to hold. Work with nothing merged never
+   * qualifies, since no tag can hold it.
    */
   tagStartable(record: Pick<TaskRecord, "id" | "status" | "shape">): boolean {
-    return !TaskGraph.startsAtTag(record) || this.tagHeld(record, this.mergedWaits(record));
+    if (!TaskGraph.startsAtTag(record)) return true;
+    // A wait added since the match, open or dropped, holds it as any wait does.
+    if (this.blockers(record.id).some((wait) => !TaskService.blockerCleared(wait))) return false;
+    return this.tagHeld(record, this.mergedWaits(record));
   }
 
   private tagHeld(

@@ -14,6 +14,7 @@ import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import type { KindClassifier } from "../routing/kindClassifier";
 import { ScheduleStore } from "../storage/scheduleStore";
 import { queueWaitOf } from "../tasks/queueWait";
 import { seedTask } from "../tasks/seedTask";
@@ -42,9 +43,9 @@ const git = (dir: string, ...args: string[]) =>
   execFileSync("git", ["-C", dir, ...IDENTITY, ...args], { encoding: "utf8" }).trim();
 
 /** Project shop with its origin, an upstream clone that merges and tags, and its folder. */
-function shop() {
+function shop(classifier?: KindClassifier) {
   const crewmate = fakeCrewmate();
-  const h = setup(crewmate, { realWorkspace: true });
+  const h = setup(crewmate, { realWorkspace: true, ...(classifier ? { classifier } : {}) });
   const origin = scratchDir("infinitary-tag-origin-");
   git(origin, "init", "--bare", "--initial-branch=main");
   const upstream = scratchDir("infinitary-tag-upstream-");
@@ -148,6 +149,34 @@ describe("a tag wait (INF-7716 Part 1)", () => {
     expect(() => h.wait({ tag: "^v[0-9]" })).toThrow("Name the Tasks for this event.");
     expect(h.scheduler.rules()).toEqual([]);
     expect(h.wait({ tasks: "fix", tag: "^v\\d+\\.\\d+\\.\\d+$" }).state).toBe("enabled");
+  });
+
+  // Plan: the expression "is refused when the wait is made", a hold's wait included.
+  it("refuses a hold on the same wait for the same reasons, leaving the task unheld", async () => {
+    const h = shop();
+    h.merge("fix", "Fix the negative reading");
+    seedTask(h.tasks, {
+      id: "answer",
+      title: "Answer the issue",
+      status: "idle",
+      repoId: "shop",
+    });
+    h.supervisor.holdRules.bindRules(h.scheduler);
+    const hold = (filter: Record<string, string>) =>
+      h.supervisor.holdRules.hold("answer", {
+        until: Date.now() + 86_400_000,
+        reason: "Answer once the fix is in a release.",
+        onEvent: { integration: TASK_EVENTS_ID, event: TASK_TAGGED_EVENT, filter },
+      });
+    const badExpression = await hold({ tasks: "fix", tag: "^v[0-9" });
+    expect(badExpression.ok).toBe(false);
+    expect(badExpression.text).toContain('The tag expression "^v[0-9" is not a regular expression');
+    const unknown = await hold({ tasks: "fix, INF-404404" });
+    expect(unknown.ok).toBe(false);
+    expect(unknown.text).toContain('No task is named "INF-404404"');
+    expect(h.scheduler.rules()).toEqual([]);
+    expect(h.tasks.get("answer")?.gate ?? null).toBeNull();
+    expect((await hold({ tasks: "fix", tag: "^v[0-9]" })).ok).toBe(true);
   });
 
   // Plan: "a parent waits for all its merged parts"; "A part closed with nothing merged adds nothing."
@@ -439,6 +468,85 @@ describe("a tag-moment task's match (INF-7716 Part 1)", () => {
     expect(h.tasks.get("tell-item")?.status).toBe("open");
     await h.supervisor.inPlaceWork.tagWaits.look();
     expect(startable("tell-item")).toBe(false);
+  });
+
+  // Plan: it starts once "every merged part" is in a matching tag, so a wait added after
+  // the match holds it like any wait, even one added while its start is being prepared.
+  it("holds a matched task on a wait added while its start is being prepared", async () => {
+    let addWait = () => {};
+    const h = shop({
+      classify: async () => {
+        addWait();
+        return { kind: "unclear", source: "test", version: "test-1" };
+      },
+    });
+    h.merge("fix", "Fix the negative reading");
+    seedTask(h.tasks, {
+      id: "tell-item",
+      title: "Tell the issue how the fix ended",
+      status: "queued",
+      startPolicy: "on-request",
+      repoId: "shop",
+      blockedBy: ["fix"],
+      shape: {
+        kind: "unclear",
+        side_effect: true,
+        side_effect_moment: "tag",
+        side_effect_tag: "^v[0-9]",
+      },
+    });
+    seedTask(h.tasks, {
+      id: "docs",
+      title: "Write the meter page",
+      status: "queued",
+      startPolicy: "on-request",
+      repoId: "shop",
+    });
+    h.tag("v0.8.15-alpha.1");
+    await h.supervisor.inPlaceWork.tagWaits.look();
+    const record = () => {
+      const now = h.tasks.get("tell-item");
+      if (!now) throw new Error("the side-effect task is gone");
+      return now;
+    };
+    expect(h.tasks.graph.tagStartable(record())).toBe(true);
+
+    addWait = () => h.tasks.graph.link("docs", "tell-item", "blocks", "firstmate");
+    await h.supervisor.starts.dispatchQueuedTask("tell-item");
+    expect(record().status).toBe("open");
+    expect(h.tasks.graph.tagStartable(record())).toBe(false);
+    expect(h.crewmate.promptCalls).toEqual([]);
+  });
+
+  // Plan: "A side-effect task's moment release becomes tag", whatever does its work.
+  it("never runs a tag-moment program before its tag, through a timed start too", async () => {
+    const h = shop();
+    h.merge("fix", "Fix the negative reading");
+    seedTask(h.tasks, {
+      id: "tell-all",
+      title: "Tell each issue how its fix ended",
+      status: "queued",
+      startPolicy: "on-request",
+      repoId: "shop",
+      blockedBy: ["fix"],
+      shape: {
+        kind: "unclear",
+        side_effect: true,
+        side_effect_moment: "tag",
+        side_effect_tag: "^v[0-9]",
+        program: { script: 'task({ title: "Tell the issue" });', bound: 1 },
+      },
+    });
+    const run = vi
+      .spyOn((h.supervisor as unknown as { programs: { run(id: string): void } }).programs, "run")
+      .mockImplementation(() => {});
+    await h.supervisor.starts.dispatchQueuedTask("tell-all");
+    expect(run).not.toHaveBeenCalled();
+
+    h.tag("v0.8.15-alpha.1");
+    await h.supervisor.inPlaceWork.tagWaits.look();
+    await h.supervisor.starts.dispatchQueuedTask("tell-all");
+    expect(run).toHaveBeenCalledWith("tell-all");
   });
 });
 

@@ -287,16 +287,28 @@ export function withdraw(record: BatchRecord, taskId: string): BatchRecord {
   };
 }
 
-/** Where a task's change stands before it leaves the line: in the open batch, in line, or left out. */
-export type LinePlace = { taskId: string; head: string; place: "batch" | "line" | "left-out" };
+/**
+ * Where a task's change stands before it leaves the line: in the open batch,
+ * in line, or left out. `number` and `fork` name an outside pull request in
+ * the batch or the line; a left-out record keeps neither.
+ */
+export type LinePlace = {
+  taskId: string;
+  head: string;
+  place: "batch" | "line" | "left-out";
+  number?: number;
+  fork?: string;
+};
 
 /** The task's place in the line or open batch at any version; undefined when it holds none. */
 export function placeOf(record: BatchRecord, taskId: string): LinePlace | undefined {
   const mine = (entry: { taskId: string }) => entry.taskId === taskId;
+  const named = ({ number, fork }: BatchChange) =>
+    number === undefined ? {} : { number, ...(fork ? { fork } : {}) };
   const member = record.open?.members.find(mine);
-  if (member) return { taskId, head: member.head, place: "batch" };
+  if (member) return { taskId, head: member.head, place: "batch", ...named(member) };
   const waiting = record.line.find(mine);
-  if (waiting) return { taskId, head: waiting.head, place: "line" };
+  if (waiting) return { taskId, head: waiting.head, place: "line", ...named(waiting) };
   const left = record.leftOut.findLast(mine);
   return left ? { taskId, head: left.head, place: "left-out" } : undefined;
 }

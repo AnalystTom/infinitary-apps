@@ -383,11 +383,24 @@ export class Batches {
     void this.pass(repoId);
   }
 
-  /** A task's approval ended, or the task closed: its change leaves the line and the batch. */
-  async withdraw(repoId: string, taskId: string): Promise<void> {
+  /**
+   * A task's approval ended, or the task closed: its change leaves the line
+   * and the batch. `only` names the change the ended approval covered, read
+   * in the same write that withdraws it, so another change of the task in
+   * its place stays.
+   */
+  async withdraw(
+    repoId: string,
+    taskId: string,
+    only?: (place: LinePlace) => boolean,
+  ): Promise<void> {
     let left: LinePlace | undefined;
     const changed = await this.write(repoId, (record) => {
       left = placeOf(record, taskId);
+      if (only && (!left || !only(left))) {
+        left = undefined;
+        return record;
+      }
       const next = withdraw(record, taskId);
       return JSON.stringify(next) === JSON.stringify(record) ? record : next;
     });

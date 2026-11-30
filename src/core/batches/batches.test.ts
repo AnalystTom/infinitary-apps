@@ -952,6 +952,21 @@ describe("an approval withdrawn", () => {
     expect(home.place(EXPORT)).toBeUndefined();
   });
 
+  it("keeps the change when its place at the time of the write does not answer the removal", async () => {
+    const home = await batchOfTwo();
+    const head = home.open().head;
+    const seen: string[] = [];
+    await home.batches.withdraw(REPO, "t-export", (place) => {
+      seen.push(place.place);
+      return false;
+    });
+    expect(seen).toEqual(["batch"]);
+    expect(home.members()).toEqual(["t-parser", "t-export"]);
+    expect(home.open().head).toBe(head);
+    await home.batches.withdraw(REPO, "t-export", (place) => place.place === "batch");
+    expect(home.members()).toEqual(["t-parser"]);
+  });
+
   it("carries no further a change whose approval ended since it joined", async () => {
     const home = await batchOfTwo();
     home.approvals.delete("t-parser");

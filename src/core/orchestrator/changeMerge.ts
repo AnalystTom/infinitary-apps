@@ -16,7 +16,6 @@ import {
   samePresentationDestination,
 } from "@shared/presentationDestination";
 import { deliveryForRecord, opensPullRequest, type RepoView } from "@shared/repos";
-import { placeOf } from "../batches/line";
 import {
   BATCH_WAITING_WORDS,
   type Forge,
@@ -1118,8 +1117,18 @@ export class ChangeMerge {
     const own = this.context.ownBatch(taskId);
     if (own && removal.target.branch === record.branch) return batches.withdraw(own.id, taskId);
     const outside = this.context.ownBatch(taskId, "own");
-    if (outside && placeOf(batches.record(outside.id), taskId)?.head === removal.head)
-      await batches.withdraw(outside.id, taskId);
+    if (!outside) return;
+    const number = removal.review?.number ?? removal.target.prNumber;
+    const fork = removal.review?.headRepo;
+    // A left-out record keeps no pull request, so its version alone names it.
+    await batches.withdraw(
+      outside.id,
+      taskId,
+      (place) =>
+        place.head === removal.head &&
+        (place.number === undefined || place.number === number) &&
+        (place.fork === undefined || fork === undefined || place.fork === fork),
+    );
   }
 
   /**

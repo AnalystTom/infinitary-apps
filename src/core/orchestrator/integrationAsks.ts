@@ -220,6 +220,7 @@ export class IntegrationAsks {
       ...(more > 0 ? { more } : {}),
       ...(waits.size > 0 ? { waits } : {}),
       ...(holds.size > 0 ? { holds } : {}),
+      ...(this.options.screensAsks?.() ? { screening: true } : {}),
     };
     // A reader's one card lists every kind of call it makes; any other
     // crewmate's card lists asks of one kind, each joining only its own.

@@ -12,10 +12,10 @@
 #   keepassxc-minimal  KeePassXC without it, where the system splits the two
 #
 # It prints "unavailable" for a store this system does not package, and
-# otherwise three lines: "before: <stores>", "after: <stores>" and
-# "added: <stores>". Recommended packages and weak dependencies are on for
-# the package, as a person's system has them, and off for the store put
-# there first, so the store is the only one before.
+# otherwise three lines: "store: <the package put there first>",
+# "before: <stores>" and "after: <stores>". Recommended packages and weak
+# dependencies are on for the package, as a person's system has them, and
+# off for the store put there first, so the store is the only one before.
 set -euo pipefail
 
 PACKAGE="$1"
@@ -48,15 +48,15 @@ else
 fi
 
 stores() {
-  local found=()
-  for store in $STORES; do
-    if installed "$store"; then found+=("$store"); fi
+  local found=() name
+  for name in $STORES; do
+    if installed "$name"; then found+=("$name"); fi
   done
   echo "${found[*]}"
 }
 
+store=""
 if [[ "$HAVE" != none ]]; then
-  store=""
   for choice in $choices; do
     if packaged "$choice"; then store="$choice"; break; fi
   done
@@ -69,7 +69,6 @@ fi
 before="$(stores)"
 install_package >&2
 after="$(stores)"
-added="$(comm -13 <(tr ' ' '\n' <<<"$before" | sort) <(tr ' ' '\n' <<<"$after" | sort) | grep . | xargs || true)"
+echo "store: $store"
 echo "before: $before"
 echo "after: $after"
-echo "added: $added"

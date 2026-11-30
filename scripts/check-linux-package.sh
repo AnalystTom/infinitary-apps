@@ -100,16 +100,25 @@ deb_recommends_store() {
   [[ ", $recommends," == *", $DEB_STORE,"* ]] || fail "the Ubuntu package recommends '$recommends', not '$DEB_STORE'"
 }
 
-# Judges one store case's output, kept as store-<case>.txt: the stores the
-# install added must be exactly the expected ones. A case this system does
-# not package passes only where it may be missing.
+# A list of words as one sorted line.
+words() { tr ' ' '\n' | awk NF | sort | xargs; }
+
+# Judges one store case's output, kept as store-<case>.txt: before the
+# install the stores must be exactly the one put there first, and after it
+# that one plus the expected additions, so a store already there or one the
+# install took away fails too. A case this system does not package passes
+# only where it may be missing.
 judge_store_case() {
-  local case="$1" expected="$2" may_be_missing="$3" out="$EVIDENCE/store-$1.txt"
+  local case="$1" adds="$2" may_be_missing="$3" out="$EVIDENCE/store-$1.txt" store before after
   if grep -qx unavailable "$out"; then
     [[ "$may_be_missing" == yes ]] || fail "this system packages no store for the $case case"
     return
   fi
-  grep -qx "added: $expected" "$out" || fail "with $case, installing the package added '$(sed -n 's/^added: //p' "$out")', not '$expected'"
+  store="$(sed -n 's/^store: //p' "$out" | words)"
+  before="$(sed -n 's/^before: //p' "$out" | words)"
+  after="$(sed -n 's/^after: //p' "$out" | words)"
+  [[ "$before" == "$store" ]] || fail "with $case, the stores before the install were '$before', not '$store'"
+  [[ "$after" == "$(echo "$store $adds" | words)" ]] || fail "with $case, the stores after the install were '$after', not '$(echo "$store $adds" | words)'"
 }
 
 store_case() {
@@ -156,8 +165,11 @@ case "$SYSTEM" in
     judge_store_case none gnome-keyring no
     in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
     for case in kwallet keepassxc-full; do store_case "$DEB" "$case"; judge_store_case "$case" "" no; done
+    # Only Ubuntu 24.04 keeps KeePassXC whole; every later release splits it,
+    # so there the minimal build must be installed and judged.
     store_case "$DEB" keepassxc-minimal
-    judge_store_case keepassxc-minimal gnome-keyring yes
+    if grep -qx 'VERSION_ID="24.04"' "$EVIDENCE/os-release.txt"; then minimal_may_be_missing=yes; else minimal_may_be_missing=no; fi
+    judge_store_case keepassxc-minimal gnome-keyring "$minimal_may_be_missing"
     in_box "command -v git"
     journey_in_box /usr/bin/infinitary
     ;;

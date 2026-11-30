@@ -120,13 +120,14 @@ Score either half, or both in one responses file, with `node scripts/evals/plan-
 ## Split homework evaluation
 
 Use `--module scripts/evals/splitHomework.ts` for INF-7694 piece 1's two crewmate cases: a crewmate whose goal needs a few parts that need nothing from each other starts one program for them, and one whose goal is one part starts none.
-Each case seats one crewmate with the production crewmate preset on its task in a disposable project, where the host serves `start_program` as the app serves it in a project; a filed program's script runs in the real program process, each part it files opens an inert session, never another model, and the `start_program` call answers once the parts it files at once have stopped changing.
+Each case seats one crewmate with the production crewmate preset on its task in a disposable project, where the host serves `start_program` as the app serves it in a project; a filed program's script is the model's own code, so the case's program process takes it and runs none of it, no part is filed and no other model opens (`unplayedProgram`, `scripts/replay/isolatedHost.ts`).
 In `independent-parts` the goal is to prototype and measure three shortlisted libraries, each from the main line and none needing another's result; in `one-part` it is one flag on one command.
-The recorded `state.programs` lists each program the host filed, with its bound, script, the tasks waiting on it and each part its script filed, by label and goal.
-`scoreSplitRun` fails `independent-parts` unless exactly one program was filed, the crewmate's task waits on it and its script filed at least two parts with distinct goals at once (a part awaited before the next files only the first, since parts never finish here); it fails `one-part` when any program was filed or no successful report names the `--json` change; `scoreSplitResponses` fails a case the responses hold no run for.
+The recorded `state.programs` lists each program the host filed, with its bound, script, args and the tasks waiting on it.
+`scoreSplitRun` reads the script's syntax tree without running it (`readScriptParts`): it fails `independent-parts` unless there was exactly one `start_program` call and one program the crewmate's task waits on, whose `task()` calls all sit inside `Promise.all`, number at least two (or map over a list of at least two in its args), and name no earlier part in `after` or a non-null `from`; it fails `one-part` on any `start_program` call or program, or with no successful report; `scoreSplitResponses` fails a case the responses hold no run for.
+Its pass is structural: before calling a case passed, read the recorded script and report, which say what each part asks and whether the crewmate took the change on.
 The case serves the tool's description, not the Programs crew skill, which a session without coding tools cannot open, so it shows whether the crewmate decides to start a program, not how well it writes the script.
 Score a run with `node scripts/evals/split-homework-score.ts --out SCORE_DIR --responses RUN_DIR/responses.json`.
-`tests/split-homework-eval.test.ts` proves each fixture serves `start_program`, files a program through it and records the parts its script files, and that the scorer tells a right turn from a wrong one, never a model's choice.
+`tests/split-homework-eval.test.ts` proves each fixture serves `start_program`, files a program through it and keeps its script unrun, and that the scorer tells a right turn from a wrong one, never a model's choice.
 The same run-sheet approval and Claude-client requirements apply, with the unused first mate selection named explicitly.
 
 ## The Claude crewmate's client

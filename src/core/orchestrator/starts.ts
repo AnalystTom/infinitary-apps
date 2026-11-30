@@ -416,7 +416,6 @@ export class CrewStarts {
     let step: StartStep = "checks";
     // Whether the working copy begins at its branch_from source (the brief says so).
     let fromSource = false;
-    let captainCleared = false;
     try {
       if (record && deliverableOf(record) === "change") {
         const pending = await this.core.options.prepareContribution?.(taskId);
@@ -693,14 +692,13 @@ export class CrewStarts {
         spec.attachments ?? [],
         spec.messageFiles ?? [],
       );
-      if (spec.captainStart)
-        captainCleared = this.core.options.tasks.capture.captainStarted(taskId);
       minted = await this.core.briefs.mintBrief(
         taskId,
         brief,
         spec.repoId,
         pictures.section,
         fromSource,
+        spec.captainStart === true,
       );
       if (this.core.tasks.get(taskId) !== task)
         throw new Error("The task closed while its source work was being copied.");
@@ -708,10 +706,7 @@ export class CrewStarts {
     } catch (caught) {
       // No crewmate took the brief: the task stays the crew's until a later
       // start of the captain's reaches one.
-      if (spec.captainStart) {
-        if (captainCleared) this.core.options.tasks.capture.keepHostMark(taskId);
-        this.captainStarts.add(taskId);
-      }
+      if (spec.captainStart) this.captainStarts.add(taskId);
       const message = caught instanceof Error ? caught.message : String(caught);
       const current = this.core.tasks.get(taskId) === task;
       // A start that lost a computer it needs - the one it runs on, or the
@@ -830,6 +825,9 @@ export class CrewStarts {
     // here, origin-labeled (stage 0 / Q5).
     // The captain's pictures ride the row by reference, so a retried or
     // re-presented first turn still carries them (docs/inbox.md).
+    // The captain's start clears the host's mark in the same synchronous
+    // step that hands the brief to the inbox, never before it is ready.
+    if (spec.captainStart) this.core.options.tasks.capture.captainStarted(taskId);
     const briefRowId = this.core.options.inbox.enqueue(
       taskId,
       pictures.riding.length > 0
@@ -1627,6 +1625,8 @@ export class CrewStarts {
     taskRef: string,
     audience: "tool" | "captain" = "tool",
     panel?: string,
+    // A message of the captain's asked for it, as `startQueuedNow`'s.
+    captainAsked = false,
   ): { ok: false; text: string } | { ok: true; task: TaskRecord; started: Promise<string> } {
     const old = this.core.intake.resolveTaskRef(taskRef, "task");
     const refusal = this.core.options.tasks.starts.startAgainRefusal(old.id);
@@ -1660,7 +1660,9 @@ export class CrewStarts {
     this.core.hostOps.starting.add(fresh.id);
     const started = this.core.settling.closing
       .finishWorkspaceRetirement(old.id)
-      .then(() => this.startQueuedNow(fresh.id, { audience }))
+      .then(() =>
+        this.startQueuedNow(fresh.id, { audience, ...(captainAsked ? { captainAsked } : {}) }),
+      )
       .finally(() => this.core.hostOps.starting.delete(fresh.id));
     return { ok: true, task: fresh, started };
   }

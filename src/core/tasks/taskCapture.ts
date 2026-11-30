@@ -255,7 +255,7 @@ export class TaskCapture {
   /**
    * The one lookup rule notes, a run's history and the lead share. A
    * program's part, which the program files with no note, comes from its
-   * program's run, and a task Start again filed from the one it replaced.
+   * program's run.
    */
   private savedRun(id: string): { run: AutomationOrigin; at: number } | undefined {
     for (const event of this.writer.events.listFor(id)) {
@@ -263,14 +263,38 @@ export class TaskCapture {
       if (run) return { run, at: event.at };
     }
     const record = this.writer.store.get(id);
-    const from =
-      record?.shape?.program_part && record.parentId ? record.parentId : this.replacedFrom(id);
-    return from ? this.savedRun(from) : undefined;
+    return record?.shape?.program_part && record.parentId
+      ? this.savedRun(record.parentId)
+      : undefined;
   }
 
-  /** The dropped task Start again replaced with this one, which carries its mark and run. */
-  private replacedFrom(id: string): string | undefined {
-    return this.writer.links.listTo(id, "replaced-by")[0]?.fromId;
+  /**
+   * Start again's fresh row keeps the run its dropped task kept, and the
+   * host's mark stays the host's: saved on the fresh row when Start again
+   * files it, never read back through a `replaced-by` link, which a carrier
+   * an existing task closed into also has.
+   */
+  carryStartAgain(fromId: string, toId: string): void {
+    this.writer.write(() => {
+      const run = this.automationRun(fromId);
+      const marked = this.hostMarked(fromId);
+      // The host marks only work it saved an origin for (`saveOrigin`).
+      const origin = this.savedOrigin(fromId) ?? run;
+      if (!origin || (!run && !marked)) return;
+      const reporter = origin.kind === "report" ? this.writer.store.get(origin.taskId) : undefined;
+      this.writer.addEvent({
+        taskId: toId,
+        at: this.writer.now(),
+        actor: "host",
+        kind: "note",
+        text: originNoteText(origin, reporter?.key || reporter?.title),
+        data: {
+          ...(run ? { [RUN_NOTE_KEY]: run } : {}),
+          ...(marked ? { [HOST_MARK_KEY]: true } : {}),
+        },
+        feed: false,
+      });
+    })();
   }
 
   /**
@@ -288,32 +312,20 @@ export class TaskCapture {
       const changes = event.data?.changes as { internalStep?: unknown } | undefined;
       if (changes?.internalStep !== undefined) return false;
     }
-    // Start again copies the mark: it stays whoever's it was.
-    const from = this.replacedFrom(id);
-    return from ? this.hostMarked(from) : false;
+    return false;
   }
 
   /**
-   * The captain's start of this task reaches its crewmate's brief, by
+   * The captain's start of this task hands its crewmate's brief to the inbox, by
    * message or by its Start: a mark the host set from an automation's
    * origin is cleared, so its answer is theirs again (INF-7712 part 1). The
    * first mate's own declaration stays, and the run stays kept.
    */
-  captainStarted(id: string): boolean {
-    return this.writer.write(() => {
-      const record = this.writer.store.get(id);
-      if (record?.shape?.internal_step !== true || !this.hostMarked(id)) return false;
-      this.writer.patch(id, { shape: withShapeKey(record.shape, "internal_step", undefined) });
-      return true;
-    })();
-  }
-
-  /** The host's mark again, after a captain's start that cleared it reached no crewmate. */
-  keepHostMark(id: string): void {
+  captainStarted(id: string): void {
     this.writer.write(() => {
       const record = this.writer.store.get(id);
-      if (record?.shape && this.hostMarked(id))
-        this.writer.patch(id, { shape: withShapeKey(record.shape, "internal_step", true) });
+      if (record?.shape?.internal_step === true && this.hostMarked(id))
+        this.writer.patch(id, { shape: withShapeKey(record.shape, "internal_step", undefined) });
     })();
   }
 

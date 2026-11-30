@@ -13,8 +13,10 @@ What the first mate is now told, in its one home, `INTERNAL_STEP_DESCRIPTION` on
 `spawn_crewmate` and `create_task` now read `internal_step` by presence, so `false` reaches the host.
 Each automation origin now keeps the run it answered, and work filed from such a task's report keeps that run beside its report origin, which rule notes and the run's history read.
 A notice about a task an automation leads to now offers that run as the turn's origin, unless it tells of the captain's own Start, and several reads that all name one run count as one.
-A task the host marked is the captain's answer again once the captain's start of it reaches a crewmate, by message through `update_task` `start_now` or by its Start; a start still waiting for room, or one that went back in line before its brief, keeps the crew's answer, and a mark the first mate declared, or marked again with `update_task`, stays.
+A task the host marked is the captain's answer again once the captain's start of it hands its brief to the crewmate's inbox, by message through `update_task` `start_now` or `start_again`, or by its Start or Start again; a start that has not reached the inbox keeps the crew's answer, and a mark the first mate declared, or marked again with `update_task`, stays.
+Start again saves the dropped task's run and the host's mark on the fresh row it files; a `replaced-by` link to an existing task carries neither.
 An automation run can now be named by its id and number (`r-intake#41`) as well as by its id, and when one turn read two runs of one automation, the refusal names each that way, or a run saved before runs had numbers, or a word-less report's, by the key of the task its notice or report is about, and the bare id names neither.
+Two word-less reports of one run are refused unless the filing names one by its task's key.
 A word-less report now counts as its task's run when one turn read several, and work from a word-less report, notice or follow-up of a task that only keeps a run, such as a Build row the captain chose, is the crew's.
 The new words cost the fixed part about 30 tokens by the app's count (characters / 4).
 

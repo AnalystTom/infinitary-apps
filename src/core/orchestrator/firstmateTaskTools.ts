@@ -667,7 +667,13 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
       }),
     startAgain: async (input) => {
       const record = resolve(input.task);
-      const result = supervisor.starts.startAgain(record.id);
+      // A message of the captain's asking for it makes its answer theirs.
+      const result = supervisor.starts.startAgain(
+        record.id,
+        "tool",
+        undefined,
+        host.asks.current() !== undefined,
+      );
       if (!result.ok) return result.text;
       host.asks.attach(record.id, "update_task");
       host.asks.attach(result.task.id, "update_task");

@@ -168,6 +168,16 @@ describe("work an automation leads to", () => {
         if (taskId === watched) routing.push(tasks.get(taskId)?.shape?.internal_step);
       },
     });
+    // And while its brief was being prepared, before it reached the inbox.
+    const briefing: (boolean | undefined)[] = [];
+    const mintBrief = CrewBrief.prototype.mintBrief;
+    const mint = vi.spyOn(CrewBrief.prototype, "mintBrief").mockImplementation(function (
+      this: CrewBrief,
+      ...args
+    ) {
+      if (args[0] === watched) briefing.push(tasks.get(args[0])?.shape?.internal_step);
+      return mintBrief.apply(this, args);
+    });
     const { taskId } = await supervisor.intake.commission({
       title: "Post the round's replies",
       intent: answer("post the round's replies"),
@@ -179,7 +189,9 @@ describe("work an automation leads to", () => {
     await supervisor.starts.startQueuedNow(taskId, { audience: "captain" });
     await tick();
     // A start still waiting on routing or room keeps the crew's answer.
+    mint.mockRestore();
     expect(routing).toEqual([true]);
+    expect(briefing).toEqual([true]);
     expect(tasks.get(taskId)?.shape?.internal_step).toBeUndefined();
     expect(tasks.capture.automationRun(taskId)).toEqual(RUN);
     expect(crewmate.promptCalls[0] ?? "").toContain("it lands as one card");
@@ -230,6 +242,11 @@ describe("work an automation leads to", () => {
       const fresh = tasks.get(again.task.id);
       expect(tasks.capture.automationRun(again.task.id)).toEqual(RUN);
       expect(tasks.capture.automationStart(again.task.id)).toMatchObject({ run: 41 });
+      // A task an existing one closed into keeps its own provenance and mark.
+      seedTask(tasks, { id: `carrier-${audience}`, title: "Carry the rest", status: "queued" });
+      tasks.graph.link(again.task.id, `carrier-${audience}`, "replaced-by", "firstmate");
+      expect(tasks.capture.automationRun(`carrier-${audience}`)).toBeUndefined();
+      expect(tasks.capture.hostMarked(`carrier-${audience}`)).toBe(false);
       if (audience === "captain") {
         expect(fresh?.shape?.internal_step).toBeUndefined();
         expect(crewmate.promptCalls[0] ?? "").toContain("it lands as one card");

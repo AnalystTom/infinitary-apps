@@ -237,6 +237,9 @@ export class CrewBrief {
     // Whether this start's working copy begins at its branch_from source,
     // the base the start chose: an approved base or a review's version wins.
     fromSource = false,
+    // The captain's start: worded for the captain while the host's mark
+    // stays on the row until the brief enters the inbox (`TaskStarts`).
+    captainStart = false,
   ): Promise<BriefPart[]> {
     const sections: BriefPart[][] = [];
     // The captain's pictures sit right under the captain's words.
@@ -267,13 +270,14 @@ export class CrewBrief {
         : undefined;
     if (inherited) sections.push([inheritedOverrideWords(inherited.override, inherited.from)]);
     const deliverable = deliverableOf(record);
+    const crewAnswer =
+      record?.shape?.internal_step === true &&
+      !(captainStart && this.options.tasks.capture.hostMarked(taskId));
     let base = brief;
     // Whatever the brief was rendered from: a crewmate's follow-up has no
     // intent, and its tools follow the deliverable all the same (FI3-598).
     if (deliverable === "answer") {
-      sections.push([
-        renderAnswerShapeSection(record?.shape?.internal_step === true, record?.shape?.kind),
-      ]);
+      sections.push([renderAnswerShapeSection(crewAnswer, record?.shape?.kind)]);
     }
     if (record?.shape?.unsafe_data_reader) {
       sections.push([UNSAFE_DATA_READER_WORDS]);
@@ -352,8 +356,7 @@ export class CrewBrief {
         }),
       ]);
     }
-    if (deliverable === "change" && record?.shape?.internal_step)
-      sections.push([FLEET_STARTED_CHANGE_WORDS]);
+    if (deliverable === "change" && crewAnswer) sections.push([FLEET_STARTED_CHANGE_WORDS]);
     if (deliverable === "change") {
       if (record?.delivery?.publicationOrigin && record.branch)
         sections.push([

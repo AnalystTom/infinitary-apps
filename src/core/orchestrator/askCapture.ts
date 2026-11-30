@@ -278,6 +278,20 @@ export class AskCapture {
   }
 
   /**
+   * The keys of the reporting tasks when this turn read several word-less
+   * reports of one run: work filed without naming one would keep neither
+   * report nor run, and the host never guesses which report it answers.
+   */
+  severalReports(): string[] {
+    const read = this.readOrigins();
+    const runs = read.map(({ origin }) => this.runOf(origin));
+    const first = runs[0];
+    if (!first || runs.some((run) => !run || !sameRun(run, first))) return [];
+    const reports = read.filter(({ origin }) => origin.kind === "report");
+    return reports.length > 1 ? reports.map(({ refs }) => refs[refs.length - 1] ?? "") : [];
+  }
+
+  /**
    * The origin a task filed or started without a message of the captain's
    * saves: the one the action named, else the one the turn read when it
    * read exactly one; with several and none named, none (INF-2326: the

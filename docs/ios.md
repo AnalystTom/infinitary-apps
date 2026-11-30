@@ -1207,8 +1207,10 @@ The step is dispatched from main with the version twice and one mode, and each d
 
 1. **verify** checks the record against the listing and pictures, and the evidence, with no App Store Connect key.
 2. **create-version** creates the version in App Store Connect and writes its build, listing in every language, pictures and review notes; it never submits.
+   The first version skips it: the tool refuses create-version for a first release, and assemble creates that version with the same listing, pictures and review notes.
 3. **assemble** attaches the version to a review submission and stops.
 4. **submit** submits it for Apple's review and names the version in the `APP_STORE_REVIEW_VERSION` variable, which arms the watch.
+   The tool changes that variable only when it exists and refuses to finish otherwise, so submit first creates it naming no version, `none`, when it is missing (`node scripts/app-store.ts watch-variable`).
 
 Every mode first opens or resumes the submission's journal, a public issue the tool keeps, so a stopped run resumes where it stopped.
 Both jobs run in the `ios-release` environment, which only main reaches, with the Infinitary Labs team key the TestFlight workflow uses.
@@ -1225,7 +1227,7 @@ Every mode but create-version needs fresh evidence, which `node scripts/app-stor
 ### The watch
 
 `.github/workflows/app-store-watch.yml` runs every four hours and on request, in the same environment, and asks the tool to read Apple's review of the version `APP_STORE_REVIEW_VERSION` names, with GET requests only.
-With the variable empty the job, which holds the release secrets, skips.
+With the variable missing, empty or `none` the job, which holds the release secrets, skips.
 When Apple approves or rejects the version, or the review cannot be read, the tool opens one public issue for that version and outcome, titled `Infinitary App Review approved`, `Infinitary App Review rejected` or the like; only the rejection's issue names the version and which items Apple rejected, and none quotes Apple's words, which stay in App Store Connect's App Review messages.
 No first mate rule wakes on these issues yet: the rule is set up after this step merges, and until then someone reads the issues.
 

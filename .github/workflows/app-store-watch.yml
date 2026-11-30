@@ -4,7 +4,8 @@ name: App Store watch
 # variable (docs/ios.md, "App Store releases"). Every four hours it reads App Store Connect through the shared tool,
 # GET only; an approval, a rejection or a review it cannot read opens one public issue per version and outcome. The
 # issue names the outcome, and a rejection's also the version and which items Apple rejected; Apple's own words stay in
-# App Store Connect. With nothing submitted the variable is empty and the job, which holds the release secrets, skips.
+# App Store Connect. Until a version is submitted the variable is missing or names none, and the job, which holds the
+# release secrets, skips.
 
 on:
   schedule:
@@ -21,7 +22,7 @@ concurrency:
 jobs:
   watch:
     name: ${{ github.event_name == 'workflow_dispatch' && 'Manual request' || 'Every four hours' }} · Read Apple's review
-    if: github.repository == 'infinitary-labs/infinitary-apps' && github.ref == 'refs/heads/main' && vars.APP_STORE_REVIEW_VERSION != ''
+    if: github.repository == 'infinitary-labs/infinitary-apps' && github.ref == 'refs/heads/main' && vars.APP_STORE_REVIEW_VERSION != '' && vars.APP_STORE_REVIEW_VERSION != 'none'
     environment: ios-release
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -6,9 +6,10 @@ name: App Store
 # pinned by commit below, does every App Store Connect read and write. Each mode is its own dispatch, and the person
 # asks the captain before each one:
 #   verify          the record's listing, pictures and evidence, with no App Store Connect key
-#   create-version  creates the version and writes its listing, pictures and review notes; never submits
+#   create-version  creates the version and writes its listing, pictures and review notes; never submits. The first
+#                   version skips it: the tool refuses it there, and assemble creates that version with its listing
 #   assemble        attaches the version to a review submission; never submits
-#   submit          submits for review and arms app-store-watch.yml
+#   submit          submits for review and arms app-store-watch.yml, first creating the watch's variable if it is missing
 # Every mode first refuses a record that does not go live on approval, then opens or resumes the submission's journal,
 # a public issue the tool keeps.
 
@@ -173,6 +174,8 @@ jobs:
             APP_STORE_EVIDENCE="$(cat "$RUNNER_TEMP/app-store-evidence")"
             export APP_STORE_EVIDENCE
           fi
+          # The tool arms the watch only by changing a variable that exists.
+          if [ "$MODE" = submit ]; then node scripts/app-store.ts watch-variable; fi
           # The tool reads the key as one line of base64; the release settings may keep it wrapped.
           APP_STORE_CONNECT_KEY_ID="$COMPANY_KEY_ID" APP_STORE_CONNECT_ISSUER_ID="$COMPANY_ISSUER_ID" \
             APP_STORE_CONNECT_API_KEY="$(printf %s "$COMPANY_API_KEY" | tr -d '[:space:]')" \

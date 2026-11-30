@@ -5,8 +5,9 @@
  *   node scripts/app-store.ts release                 refuses a listing record that does not go live on approval
  *   node scripts/app-store.ts config --out <file>     the tool's settings with the review contact, for one run
  *   node scripts/app-store.ts evidence --out <file>   the readiness evidence the tool checks, as base64
+ *   node scripts/app-store.ts watch-variable          creates the watch's variable, naming no version, if it is missing
  *
- * It holds no Apple credential and writes nothing where the project lives.
+ * It holds no Apple credential; watch-variable is its only write where the project lives.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -23,7 +24,8 @@ const CONFIG = join(ROOT, "packaging/app-store/app-review.config.json");
 type Environment = Record<string, string | undefined>;
 type Config = {
   github: { repository: string };
-  env: { version: string };
+  env: { version: string; monitorVariableToken: string };
+  monitor: { variableName: string };
   manifest: { directory: string[] };
   listing: { sourcePath: string[]; localizations: { locale: string; sourcePath: string[] }[] };
   evidence: { gateName: string; schemaVersion: number; layers: string[] };
@@ -38,6 +40,23 @@ export const REVIEW_CONTACT = {
   contactPhone: "APP_STORE_REVIEW_PHONE",
   contactEmail: "APP_STORE_REVIEW_EMAIL",
 } as const;
+
+/** The watch's variable while no version was ever submitted, which the watch skips. The shared tool arms the watch by
+ * reading the variable and then changing it, and refuses to finish a submission while the variable is missing, so the
+ * first submission needs it to exist first; a version cannot stand in, because a version with no submission reads to
+ * the watch as an App Review it cannot read, which opens an issue. */
+export const UNARMED = "none";
+
+type GitHubRequest = (method: "GET" | "POST", path: string, body?: unknown) => Promise<number>;
+/** Creates the watch's variable as `UNARMED` when it is missing and leaves one that exists. */
+export async function prepareWatchVariable(request: GitHubRequest, repository: string, name: string): Promise<"created" | "kept"> {
+  const read = await request("GET", `/repos/${repository}/actions/variables/${name}`);
+  if (read === 200) return "kept";
+  if (read !== 404) throw new Error(`The ${name} variable could not be read (${read})`);
+  const created = await request("POST", `/repos/${repository}/actions/variables`, { name, value: UNARMED });
+  if (created !== 201) throw new Error(`The ${name} variable could not be created (${created})`);
+  return "created";
+}
 
 /** The committed settings with the review contact from `env`; a first release refuses a missing field, so this does too. */
 export function runConfig(config: Config, env: Environment) {
@@ -247,7 +266,23 @@ async function main(env: Environment) {
     writeFileSync(out, Buffer.from(JSON.stringify(document)).toString("base64"), { mode: 0o600 });
     return;
   }
-  throw new Error("Use release, config --out <file> or evidence --out <file>");
+  if (command === "watch-variable") {
+    const repository = env.GITHUB_REPOSITORY ?? "";
+    if (repository !== config.github.repository) throw new Error(`The watch's variable lives only in ${config.github.repository}`);
+    const token = env[config.env.monitorVariableToken];
+    if (!token) throw new Error(`Pass ${config.env.monitorVariableToken} to create the watch's variable`);
+    const request: GitHubRequest = async (method, path, body) => (await fetch(`https://api.github.com${path}`, {
+      method,
+      headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28",
+        ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })).status;
+    const name = config.monitor.variableName;
+    const outcome = await prepareWatchVariable(request, repository, name);
+    console.log(outcome === "created" ? `Created ${name} naming no version yet (${UNARMED})` : `${name} exists`);
+    return;
+  }
+  throw new Error("Use release, config --out <file>, evidence --out <file> or watch-variable");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main(process.env);

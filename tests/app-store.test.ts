@@ -9,10 +9,12 @@ import {
   listingPages,
   pagesLayer,
   phoneCheckLayer,
+  prepareWatchVariable,
   RELEASE_TYPE,
   REVIEW_CONTACT,
   runConfig,
   SAMPLE_PASSES,
+  UNARMED,
   videoLayer,
 } from "../scripts/app-store.ts";
 import { exportedPictures, storePictureSource } from "../scripts/app-store-pictures.ts";
@@ -631,6 +633,61 @@ describe("the App Store workflows", () => {
     const job = jobOf(watch, "watch");
     expect(holds(job.if, { github: main, vars: { APP_STORE_REVIEW_VERSION: "" } })).toBe(false);
     expect(holds(job.if, { github: main, vars: {} })).toBe(false);
+    expect(holds(job.if, { github: main, vars: { APP_STORE_REVIEW_VERSION: UNARMED } })).toBe(false);
     expect(holds(job.if, { github: main, vars: armed })).toBe(true);
+  });
+});
+
+// The proof run on INF-7413 found the shared tool refuses to finish a first submission when the watch's variable is
+// missing: it arms the watch only by changing a variable that exists.
+describe("the watch's variable before the first submission", () => {
+  const repository = "infinitary-labs/infinitary-apps";
+  const github = (answers: Record<string, number>) => {
+    const sent: { method: string; path: string; body?: unknown }[] = [];
+    const request = async (method: "GET" | "POST", path: string, body?: unknown) => {
+      sent.push({ method, path, body });
+      const status = answers[`${method} ${path}`];
+      if (status === undefined) throw new Error(`unexpected ${method} ${path}`);
+      return status;
+    };
+    return { sent, request };
+  };
+
+  it("creates the variable naming no version when it is missing", async () => {
+    const { sent, request } = github({
+      "GET /repos/infinitary-labs/infinitary-apps/actions/variables/APP_STORE_REVIEW_VERSION": 404,
+      "POST /repos/infinitary-labs/infinitary-apps/actions/variables": 201,
+    });
+    expect(await prepareWatchVariable(request, repository, "APP_STORE_REVIEW_VERSION")).toBe("created");
+    expect(sent.at(-1)).toEqual({
+      method: "POST",
+      path: "/repos/infinitary-labs/infinitary-apps/actions/variables",
+      body: { name: "APP_STORE_REVIEW_VERSION", value: "none" },
+    });
+  });
+
+  it("leaves a variable that exists, whatever version it names", async () => {
+    const { sent, request } = github({
+      "GET /repos/infinitary-labs/infinitary-apps/actions/variables/APP_STORE_REVIEW_VERSION": 200,
+    });
+    expect(await prepareWatchVariable(request, repository, "APP_STORE_REVIEW_VERSION")).toBe("kept");
+    expect(sent.map((each) => each.method)).toEqual(["GET"]);
+  });
+
+  it("stops when the variable cannot be read or created", async () => {
+    const unread = github({
+      "GET /repos/infinitary-labs/infinitary-apps/actions/variables/APP_STORE_REVIEW_VERSION": 403,
+    });
+    await expect(prepareWatchVariable(unread.request, repository, "APP_STORE_REVIEW_VERSION")).rejects.toThrow(
+      "The APP_STORE_REVIEW_VERSION variable could not be read (403)",
+    );
+    expect(unread.sent.map((each) => each.method)).toEqual(["GET"]);
+    const refused = github({
+      "GET /repos/infinitary-labs/infinitary-apps/actions/variables/APP_STORE_REVIEW_VERSION": 404,
+      "POST /repos/infinitary-labs/infinitary-apps/actions/variables": 403,
+    });
+    await expect(prepareWatchVariable(refused.request, repository, "APP_STORE_REVIEW_VERSION")).rejects.toThrow(
+      "The APP_STORE_REVIEW_VERSION variable could not be created (403)",
+    );
   });
 });

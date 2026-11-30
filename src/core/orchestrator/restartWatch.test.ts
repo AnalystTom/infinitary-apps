@@ -11,9 +11,6 @@ import { savedSaid } from "../tasks/taskFeed";
 import { TaskService } from "../tasks/taskService";
 import { RestartWatch } from "./restartWatch";
 
-// INF-7694, the captain's choice to translate a program part's Premium wait
-// now: a restart that waits on it keeps the wait's fact, so its note reads in
-// the person's language; an older reason keeps its English line.
 it("saves a restart's Premium wait as a fact, and an older reason as its words", () => {
   const tasks = new TaskService({ db: freshDatabase() });
   seedTask(tasks, { id: "meter", title: "Read the meter", status: "idle" });

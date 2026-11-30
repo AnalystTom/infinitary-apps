@@ -605,6 +605,19 @@ describe("a change built on another change's version once that change merged", (
     const own = await combine({ ...input, changes: [onMain] });
     expect(own.leftOut).toEqual([]);
     expect(run(at.home, "diff", "--name-only", own.base, own.head)).toBe("src/panel.ts");
+
+    // With no commit that landed the parser change to read, nothing proves the branch holds only
+    // its own work, so it stays out in words that say so rather than as an earlier version.
+    for (const unread of [undefined, "f".repeat(40)]) {
+      const unproven = await combine({
+        ...input,
+        mergedBase: () => ({ versions: [first.head], landed: unread }),
+        changes: [onMain],
+      });
+      expect(unproven.leftOut).toEqual([
+        { change: onMain, reason: LEFT_OUT_WORDS.baseUnread(second.head) },
+      ]);
+    }
   });
 
   it("names the change ahead its own difference clashes with, not the default branch, once later commits changed the merged work", async () => {

@@ -972,7 +972,8 @@ export function toldRebuild(
   at: number,
 ): { record: BatchRecord; fresh: boolean; told?: BatchRebuild } {
   const open = record.open;
-  if (!open || open.members.length === 0) return { record, fresh: false };
+  if (!open || open.members.length === 0 || mainTold(record, change))
+    return { record, fresh: false };
   const members = carriedBy(open);
   const earlier = record.rebuilds?.find((entry) => entry.taskId === change.taskId);
   const same =
@@ -1022,8 +1023,21 @@ export function rebuildTold(record: BatchRecord, change: Pick<BatchChange, "task
       earlier?.head === change.head &&
       earlier.branch === open.branch &&
       JSON.stringify(earlier.members) === JSON.stringify(carriedBy(open))) ||
-    practiceCovers(record, change)
+    practiceCovers(record, change) ||
+    mainTold(record, change)
   );
+}
+
+/**
+ * Whether `change` was told, at this version, to bring it up to date with the
+ * default branch (a practice tell carrying no changes, as `wakeStanding`
+ * sends once a batch merged before its rebuild arrived): that tell stays its
+ * one instruction for this version, so a batch formed meanwhile never sends
+ * it a second, contradicting target.
+ */
+function mainTold(record: BatchRecord, change: Pick<BatchChange, "taskId" | "head">): boolean {
+  const told = record.rebuilds?.find((entry) => entry.taskId === change.taskId);
+  return told?.practice === true && told.members.length === 0 && told.head === change.head;
 }
 
 /**
@@ -1173,27 +1187,46 @@ export function builtOnBatch(
 }
 
 /**
- * Whether `taskId`'s crewmate was told to rebuild on a batch version that
- * carries `carried` at its version, or its version waiting in line or in
- * the open batch is marked as rebuilt on one (`onBatch`): the part under it
- * then reaches it through that batch, never by replaying onto that part's
- * own version (docs/task-graph.md, "Following the part under it").
+ * Whether `taskId`'s change reaches `carried` through a batch now: its
+ * crewmate's current tell, still standing, names a batch version that
+ * carries `carried` at its version, or its version waiting in line or in the
+ * open batch is marked as rebuilt on one (`onBatch`, read from git's history
+ * by `BatchRebuilds.markRebuilt`). The part under it is then reached through
+ * that batch, never by replaying onto that part's own version
+ * (docs/task-graph.md, "Following the part under it"). An earlier tell, one
+ * whose batch is no longer open, or one for a version the line has replaced
+ * reaches nothing.
  */
 export function rebuiltOnCarrier(
   record: BatchRecord,
   taskId: string,
   carried: { taskId: string; head: string },
 ): boolean {
-  const told = record.rebuilds?.find((entry) => entry.taskId === taskId);
-  const marked = [...record.line, ...(record.open?.members ?? [])]
-    .filter((entry) => entry.taskId === taskId && entry.onBatch)
-    .map((entry) => entry.onBatch?.members ?? []);
-  return [
-    ...(told ? [told.members, ...(told.earlier ?? []).map((entry) => entry.members)] : []),
-    ...marked,
-  ].some((members) =>
-    members.some((member) => member.taskId === carried.taskId && member.head === carried.head),
+  const entries = [...record.line, ...(record.open?.members ?? [])].filter(
+    (entry) => entry.taskId === taskId,
   );
+  const told = record.rebuilds?.find((entry) => entry.taskId === taskId);
+  const current =
+    told &&
+    entries.every((entry) => entry.head === told.head) &&
+    (told.practice
+      ? practiceTold(
+          record,
+          told,
+          record.line.map(({ taskId, head }) => ({ taskId, head })),
+        )
+      : record.open?.branch === told.branch);
+  return [
+    ...(current ? [told.members] : []),
+    ...entries.map((entry) => entry.onBatch?.members ?? []),
+  ].some((members) => carries(members, carried));
+}
+
+function carries(
+  members: BatchRebuild["members"],
+  carried: { taskId: string; head: string },
+): boolean {
+  return members.some((member) => member.taskId === carried.taskId && member.head === carried.head);
 }
 
 /**
@@ -1213,11 +1246,7 @@ export function versionsCarrying(
     ...(record.open ? [{ on: record.open.head, members: carriedBy(record.open) }] : []),
   ];
   return versions
-    .filter((version) =>
-      version.members.some(
-        (member) => member.taskId === carried.taskId && member.head === carried.head,
-      ),
-    )
+    .filter((version) => carries(version.members, carried))
     .map((version) => version.on);
 }
 

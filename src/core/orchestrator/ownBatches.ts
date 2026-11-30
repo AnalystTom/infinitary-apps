@@ -167,8 +167,7 @@ export function createOwnBatches(owners: {
         (version) => version.head,
       );
       const versions = [...new Set([builtOn.head, ...pushed])].filter((head) => head !== merged);
-      const landed = builtOn.task.delivery?.mergeAuthorization?.receipt?.sha;
-      return { versions, ...(landed ? { landed } : {}) };
+      return { versions, landed: builtOn.task.delivery?.mergeAuthorization?.receipt?.sha };
     },
     story: async (member, forge) => {
       const { story, region } = await owners.presentations.batchRegion(

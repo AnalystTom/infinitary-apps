@@ -328,11 +328,18 @@ describe("a change that clashes with the open batch", () => {
     await home.pass();
     expect(home.heard.rebuilds).toHaveLength(2);
 
-    // The review's finding: a later batch that merges without it, its version unchanged, is no
-    // batch it was told to rebuild on, so its crewmate hears nothing more.
+    // The review's findings: a later batch its version still clashes with, formed in the same
+    // pass, sends no second target beside bringing it up to date with the default branch, and
+    // one that merges without it, its version unchanged, is no batch it was told to rebuild on.
+    home.conflicting.add("t-export");
+    home.clashingOpen.add(EXPORT.head);
+    // Its crewmate's wake runs its merge again, which puts the same version back in line.
+    home.approve(EXPORT);
     home.approve(LEGEND);
     await home.pass();
     expect(home.members()).toEqual(["t-legend"]);
+    await home.pass();
+    expect(home.heard.rebuilds).toHaveLength(2);
     expect(home.place(EXPORT)).not.toHaveProperty("rebuild");
     home.host.report([passed("build")]);
     home.host.ready("clean");

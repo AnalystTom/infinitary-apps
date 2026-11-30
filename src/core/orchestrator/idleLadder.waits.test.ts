@@ -737,9 +737,10 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       expect(heard()).toHaveLength(told);
     });
 
-    // INF-6854's review: a part told to rebuild on a batch version that carries its base's newer
-    // approved version reaches that version there, so it is never also told to follow the base.
-    it("tells a part told to rebuild on a batch carrying its base's newer version nothing about that version", async () => {
+    // INF-6854's reviews: a part told to rebuild on an open batch version that carries its base's
+    // newer approved version reaches that version there, so it is not also told to follow the
+    // base; once that batch closed, the old tell reaches nothing and the part is told.
+    it("tells a part told to rebuild on an open batch carrying its base's newer version nothing about that version, until that batch closes", async () => {
       const crewmate = fakeCrewmate();
       const harness = clockedSetup(crewmate);
       const { supervisor, tasks } = harness;
@@ -817,13 +818,27 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
         members: [{ taskId: base.id, head: newer }],
         at: 2,
       };
-      harness.repos.recordBatch(repo.id, { line: [], receipts: [], leftOut: [], rebuilds: [told] });
+      const open = {
+        branch: told.branch,
+        head: told.on,
+        base: "0a1b2c3d4e5f0a1b2c3d4e5f0a1b2c3d4e5f0a1b",
+        members: [],
+        since: 2,
+      };
+      harness.repos.recordBatch(repo.id, {
+        line: [],
+        receipts: [],
+        leftOut: [],
+        open,
+        rebuilds: [told],
+      });
 
       await sweep();
       await sweep();
       expect(heard().filter((text) => text.includes(moved))).toEqual([]);
 
-      harness.repos.recordBatch(repo.id, { line: [], receipts: [], leftOut: [] });
+      // Once that batch closed unmerged, the tell reaches nothing, so the part hears its base moved.
+      harness.repos.recordBatch(repo.id, { line: [], receipts: [], leftOut: [], rebuilds: [told] });
       await sweep();
       await sweep();
       expect(heard().filter((text) => text.includes(moved))).toHaveLength(1);

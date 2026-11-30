@@ -862,9 +862,10 @@ describe("a change rebuilt while it waits", () => {
     );
   });
 
-  // INF-6854's review: a tell to bring the change up to date with the default branch carries no
-  // change, so no batch that forms or merges covers it or makes it stand.
-  it("lets no batch cover or make stand a tell to bring the change up to date with the default branch", () => {
+  // INF-6854's reviews: a tell to bring the change up to date with the default branch carries no
+  // change, so no batch that forms or merges covers it or makes it stand, and it stays the
+  // change's one instruction for that version, so a batch formed meanwhile sends no second one.
+  it("keeps a tell to bring the change up to date with the default branch its one instruction, which no batch covers or makes stand", () => {
     const MAIN = "7".repeat(40);
     const toMain = toldPractice(
       enqueue(enqueue(EMPTY_BATCH_RECORD, PARSER), LEGEND),
@@ -873,7 +874,16 @@ describe("a change rebuilt while it waits", () => {
       6_000,
     ).record;
     const batch = formed({ ...toMain, leftOut: [] }, [PARSER]);
-    expect(rebuildTold(batch, LEGEND)).toBe(false);
+    expect(rebuildTold(batch, LEGEND)).toBe(true);
+    expect(toldRebuild(batch, LEGEND, 7_000)).toEqual({ record: batch, fresh: false });
+    const earlier = { head: "8".repeat(40), branch: "infinitary-batch/3e5d" };
+    const left = {
+      ...batch,
+      leftOut: [
+        { taskId: LEGEND.taskId, head: LEGEND.head, reason: "", at: 6_500, rebuild: earlier },
+      ],
+    };
+    expect(standing(left, LEGEND.taskId, LEGEND.head)).not.toHaveProperty("rebuild");
     const open = { ...(batch.open as NonNullable<BatchRecord["open"]>), number: 32 };
     expect(merged({ ...batch, open }, new Map(), 9_000).rebuilds?.[0]?.merged).toBe(undefined);
   });

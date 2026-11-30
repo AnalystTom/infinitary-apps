@@ -389,7 +389,7 @@ describe("the merge of a change that joins a batch", () => {
       expect(offerId).not.toBe("");
       const outcome = await kept.settle.settleTaskDetailed(TASK, "merge-pr");
       expect(outcome.ok).toBe(false);
-      expect(outcome.text).toContain("Approved and in line");
+      expect(outcome.text).toContain("Approved and in the batch being opened");
       expect(outcome.text).not.toContain(BATCH_MERGE_WORDS.needsCard);
       expect(at.tasks.get(TASK)?.delivery?.mergeAuthorization).toMatchObject({
         status: "standing",
@@ -454,7 +454,7 @@ describe("the merge of a change that joins a batch", () => {
         },
       });
       const outcome = await kept.settle.settleTaskDetailed(TASK, "merge-pr");
-      expect(outcome.text).toContain("Approved and in line");
+      expect(outcome.text).toContain("Approved and in the batch being opened");
       expect(at.tasks.get(TASK)?.delivery?.mergeAuthorization).toMatchObject({
         status: "standing",
         approvedHead: HEAD,
@@ -477,7 +477,7 @@ describe("the merge of a change that joins a batch", () => {
       const { at, kept } = await merging();
       at.forge.states = ["pending"];
       const waiting = await kept.settle.settleTaskDetailed(TASK, "merge-pr");
-      expect(waiting.text).not.toContain("Approved and in line");
+      expect(waiting.text).not.toContain("Approved and in ");
       expect(at.tasks.get(TASK)?.delivery?.mergeAuthorization).toMatchObject({
         status: "standing",
         issuer: "captain",
@@ -640,13 +640,15 @@ describe("the merge of a change that joins a batch", () => {
     });
   });
 
+  // INF-6854's review: the approval answers the change's true place, the batch being opened
+  // when no batch is open, and in line while another batch is.
   it("puts the approved version in line with its story's title and commit words, and sends no merge", async () => {
     const at = home();
     await at.confirmed();
     const outcome = await at.service.merges.merge(TASK, at.guard());
     expect(outcome).toEqual({
       ok: false,
-      text: `Approved and in line: ${BATCH_WAITING_WORDS.toLowerCase()}. The change merges with this project's next batch, as one commit of its own.`,
+      text: `Approved and in the batch being opened: ${BATCH_WAITING_WORDS.toLowerCase()}. The change merges with that batch once its checks pass, as one commit of its own.`,
       plain: BATCH_WAITING_WORDS.toLowerCase(),
       stop: "queue",
     });
@@ -663,6 +665,21 @@ describe("the merge of a change that joins a batch", () => {
     expect(at.forge.calls.filter((call) => call.startsWith("putIn"))).toEqual([]);
     // The batch of one opened as this change's own pull request would read.
     expect(at.forge.batch).toMatchObject({ number: 31, title: STORY.title });
+  });
+
+  it("answers that the approved version is in line while another change's batch is open", async () => {
+    const at = home();
+    at.other("t-legend", "feat(panel): label the panel", "4".repeat(40));
+    await at.pass();
+    expect(at.open()?.members.map((member) => member.taskId)).toEqual(["t-legend"]);
+    await at.confirmed();
+    const outcome = await at.service.merges.merge(TASK, at.guard());
+    expect(outcome).toEqual({
+      ok: false,
+      text: `Approved and in line: ${BATCH_WAITING_WORDS.toLowerCase()}. The change merges with this project's next batch, as one commit of its own.`,
+      plain: BATCH_WAITING_WORDS.toLowerCase(),
+      stop: "queue",
+    });
   });
 
   // Intent: INF-6854's review: a part approved after the part it was built on merged still names
@@ -720,7 +737,7 @@ describe("the merge of a change that joins a batch", () => {
     });
     await at.confirmed();
     const outcome = await at.service.merges.merge(TASK, at.guard());
-    expect(outcome.text).not.toContain("Approved and in line");
+    expect(outcome.text).not.toContain("Approved and in ");
     expect(outcome.text).toContain(LEFT_OUT_WORDS.batchMerged(batchHead));
     expect(outcome).toMatchObject({ ok: false, stop: "queue" });
   });
@@ -1169,7 +1186,7 @@ describe("the merge of a change that joins a batch", () => {
       await at.confirmed();
       const outcome = await at.service.merges.merge(TASK, repaired(at));
       expect(outcome).toMatchObject({ ok: false, stop: "queue" });
-      expect(outcome.text).toMatch(/^Approved and in line/);
+      expect(outcome.text).toMatch(/^Approved and in the batch being opened/);
       await at.pass();
       expect(at.open()?.members).toMatchObject([
         {

@@ -131,7 +131,7 @@ extension PhoneJourney {
         var table: XCUIScreenshot?
         let drawn = waitForPhonePredicate(NSPredicate { _, _ in
             let screen = XCUIScreen.main.screenshot()
-            guard Self.words(in: screen).contains(where: { $0.contains("2026-01-01") }) else { return false }
+            guard Self.recognizedLines(in: screen).contains(where: { $0.contains("2026-01-01") }) else { return false }
             table = screen
             return true
         }, object: nil, timeout: 45)
@@ -194,7 +194,7 @@ extension PhoneJourney {
     }
 
     /// The words drawn on `screen`, as text recognition reads them.
-    private static func words(in screen: XCUIScreenshot) -> [String] {
+    private static func recognizedLines(in screen: XCUIScreenshot) -> [String] {
         guard let image = screen.image.cgImage else { return [] }
         let request = VNRecognizeTextRequest()
         request.usesLanguageCorrection = false

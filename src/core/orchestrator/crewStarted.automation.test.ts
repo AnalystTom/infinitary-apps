@@ -1,0 +1,127 @@
+/**
+ * INF-7712 part 1, the plan the captain approved: "A task an automation
+ * leads to raises no outcome card and never waits for your Done." Each case
+ * drives a real CrewSupervisor through the crew harness
+ * (tests/helpers/crewHarness.ts) and reads the brief its crewmate got, the
+ * cards and the record.
+ */
+import { describe, expect, it } from "vitest";
+import {
+  fakeCrewmate,
+  fakeCrewTimersEachTest,
+  intentOf,
+  setup,
+  tick,
+} from "../../../tests/helpers/crewHarness";
+import { seedTask } from "../tasks/seedTask";
+import type { SavedOrigin } from "../tasks/taskOrigin";
+import { FLEET_STARTED_ANSWER_WORDS, type SpawnIntent } from "./intentBrief";
+
+fakeCrewTimersEachTest();
+
+const RUN: SavedOrigin = { kind: "automation", ruleId: "r-intake", name: "Outside intake" };
+const answer = (text: string): SpawnIntent => ({
+  ...intentOf(text),
+  constraints: [{ kind: "read-only" }],
+});
+
+describe("work an automation leads to", () => {
+  it("gets the crew-started answer shape, unless the first mate keeps it the captain's", async () => {
+    for (const internalStep of [undefined, false] as const) {
+      const crewmate = fakeCrewmate();
+      const { supervisor, tasks } = setup(crewmate);
+      const { taskId } = await supervisor.intake.commission({
+        title: "Draft issue #133's thank-you",
+        intent: answer("draft issue #133's thank-you"),
+        origin: RUN,
+        ...(internalStep === false ? { shape: { internal_step: false } } : {}),
+      });
+      await tick();
+      const brief = crewmate.promptCalls[0] ?? "";
+      if (internalStep === false) {
+        expect(tasks.get(taskId)?.shape?.internal_step).toBeUndefined();
+        expect(brief).toContain("it lands as one card");
+        expect(brief).not.toContain(FLEET_STARTED_ANSWER_WORDS);
+      } else {
+        expect(tasks.get(taskId)?.shape?.internal_step).toBe(true);
+        expect(brief).toContain(FLEET_STARTED_ANSWER_WORDS);
+        expect(brief).not.toContain("it lands as one card");
+      }
+    }
+  });
+
+  it("hands its report to the first mate as a step's answer, where work the captain asked for keeps it", async () => {
+    const handed = "Your internal step's report is handed to the first mate";
+    const receiptFor = async (origin: SavedOrigin | undefined) => {
+      const crewmate = fakeCrewmate();
+      const { supervisor, specs } = setup(crewmate);
+      await supervisor.intake.commission({
+        title: "Draft issue #133's thank-you",
+        intent: answer("draft issue #133's thank-you"),
+        ...(origin ? { origin } : {}),
+      });
+      await tick();
+      return specs[0]?.onReport?.("The thank-you is drafted for the send task.") ?? "";
+    };
+    expect(await receiptFor(RUN)).toContain(handed);
+    expect(await receiptFor(undefined)).not.toContain(handed);
+  });
+
+  it("is marked when filed from a word-less report of a task an automation leads to", async () => {
+    const crewmate = fakeCrewmate();
+    const { supervisor, tasks } = setup(crewmate);
+    seedTask(tasks, { id: "round", title: "Outside intake round", status: "completed" });
+    tasks.capture.saveOrigin("round", RUN);
+    const filed = async (origin: SavedOrigin) =>
+      tasks.get(
+        (
+          await supervisor.intake.commission({
+            title: "Send the drafted replies",
+            intent: intentOf("send the drafted replies"),
+            origin,
+            startAfter: { at: Date.now() + 3_600_000 },
+          })
+        ).taskId,
+      );
+    expect((await filed({ kind: "report", taskId: "round" }))?.shape?.internal_step).toBe(true);
+    const words = { text: "send them today", at: Date.now() };
+    expect(
+      (await filed({ kind: "report", taskId: "round", words }))?.shape?.internal_step,
+    ).toBeUndefined();
+  });
+
+  it("carries its automation to a follow-up its crewmate files, never to the captain's own filing", () => {
+    const crewmate = fakeCrewmate();
+    const { tasks } = setup(crewmate);
+    seedTask(tasks, { id: "round", title: "Outside intake round", status: "idle" });
+    seedTask(tasks, { id: "asked", title: "Fix the meter", status: "idle" });
+    tasks.capture.saveOrigin("round", RUN);
+    const follow = (originId: string, actor: "crewmate" | "captain") =>
+      tasks.fileFollowup({
+        id: `f-${originId}-${actor}`,
+        originId,
+        title: "Thank issue #133's reporter",
+        goal: "The reporter hears how it ended.",
+        why: "The fix shipped.",
+        prompt: "Thank the reporter.",
+        actor,
+      }).record;
+
+    const carried = follow("round", "crewmate");
+    expect(tasks.capture.savedOrigin(carried.id)).toEqual(RUN);
+    expect(carried.shape?.internal_step).toBe(true);
+    expect(tasks.capture.originAbout(carried.id)).toMatchObject({
+      kind: "automation",
+      name: "Outside intake",
+      through: 0,
+    });
+
+    const chosen = follow("round", "captain");
+    expect(tasks.capture.savedOrigin(chosen.id)).toBeUndefined();
+    expect(chosen.shape?.internal_step).toBeUndefined();
+
+    const fromAsked = follow("asked", "crewmate");
+    expect(tasks.capture.savedOrigin(fromAsked.id)).toBeUndefined();
+    expect(fromAsked.shape ?? undefined).toBeUndefined();
+  });
+});

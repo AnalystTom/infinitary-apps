@@ -31,6 +31,7 @@ import type { TaskEvent, TaskEventActor } from "../storage/taskEventStore";
 import type { TaskCoverageFields, TaskRecord } from "../storage/taskRecords";
 import { AskThreads, CARRIED_VIA, type ThreadCoverage } from "./askThreads";
 import {
+  automationLead,
   ORIGIN_NOTE_KEY,
   originAbout,
   originNoteText,
@@ -235,6 +236,22 @@ export class TaskCapture {
         return saved.kind === "automation" ? { ruleId: saved.ruleId, at: event.at } : undefined;
     }
     return undefined;
+  }
+
+  /** The automation this task's work leads back to with no words of the captain's on the way (`automationLead`). */
+  automationLead(id: string): Extract<SavedOrigin, { kind: "automation" }> | undefined {
+    return automationLead({ events: (taskId) => this.writer.events.listOriginEvents(taskId) }, id);
+  }
+
+  /**
+   * The automation work filed while answering `origin` leads back to: the
+   * automation itself, or the one a word-less report's task leads back to.
+   */
+  automationLeadOf(origin: SavedOrigin): Extract<SavedOrigin, { kind: "automation" }> | undefined {
+    if (origin.kind === "automation") return origin;
+    return origin.kind === "report" && !origin.words
+      ? this.automationLead(origin.taskId)
+      : undefined;
   }
 
   /** The task whose crewmate's report this task's work came from, when it saved one (INF-2326). */

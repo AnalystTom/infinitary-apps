@@ -388,6 +388,7 @@ export class TaskIntake {
     const shape = withDeliverable(
       {
         ...workShape(this.options.tasks, input.shape, escalation),
+        ...this.crewStarted(input.shape, input.origin),
         ...handOff,
         ...(runsOnAsk ? { runs_on_ask: runsOnAsk } : {}),
       },
@@ -435,6 +436,23 @@ export class TaskIntake {
     });
     this.host.broadcastCrewCounts();
     return { taskId, crewmate: "starting", started };
+  }
+
+  /**
+   * The crew's own mark for work filed while answering an automation run,
+   * or a report or notice of a task one leads to, with no words of the
+   * captain's (INF-7712 part 1): its result goes to the first mate and it
+   * closes as an internal step, so an automation's tasks put up no outcome
+   * card and wait on no Done. The automation origin is a typed fact the host
+   * holds; the first mate's own `internal_step: false` keeps a run's one
+   * answer for the captain, such as a briefing.
+   */
+  private crewStarted(
+    ask: WorkShapeAsk | undefined,
+    origin: SavedOrigin | undefined,
+  ): { internal_step?: true } {
+    if (ask?.internal_step !== undefined || !origin) return {};
+    return this.options.tasks.capture.automationLeadOf(origin) ? { internal_step: true } : {};
   }
 
   /** Presentation of the agent's declaration, never a host gate or inference. */
@@ -709,6 +727,8 @@ export class TaskIntake {
       startPolicy?: TaskStartPolicy;
       priority?: number;
       shape?: WorkShapeAsk;
+      /** The automation run or report the first mate files this answering, as `commission`'s. */
+      origin?: SavedOrigin;
     },
     alongside?: (record: TaskRecord) => void,
     /**
@@ -760,6 +780,7 @@ export class TaskIntake {
       throw new TaskGraphRefusal(`Nothing was filed. ${UNSAFE_DATA_READER_PROJECT}`);
     const planned = {
       ...workShape(this.options.tasks, input.shape),
+      ...this.crewStarted(input.shape, input.origin),
       ...handOff,
       ...(startAt ? { start_at_approval: startAt } : {}),
       ...(needsMerge.length ? { needs_merge: needsMerge } : {}),

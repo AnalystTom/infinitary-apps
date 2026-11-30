@@ -1,5 +1,6 @@
 import { anythingElseOf } from "@shared/cards";
 import type { InboxRow } from "../storage/inboxStore";
+import type { SavedOrigin } from "../tasks/taskOrigin";
 import type { TurnOrigin } from "./askCapture";
 
 /**
@@ -9,11 +10,15 @@ import type { TurnOrigin } from "./askCapture";
  * closed an answer task, names the card, the button's words and what they
  * wrote with it; a crewmate's report names its task, and the captain's words
  * it passes on with when he typed them (INF-3202). A script's click is not
- * the captain's, and every other wake offers none.
+ * the captain's; any other typed wake about a task offers the automation
+ * that task leads back to, and none when it leads to none.
  */
 export function turnOriginOf(
   row: InboxRow,
   keyOf: (taskId: string) => string | undefined,
+  /** The automation a task leads back to with no words of the captain's (`TaskCapture.automationLead`). */
+  leadOf: (taskId: string) => Extract<SavedOrigin, { kind: "automation" }> | undefined = () =>
+    undefined,
 ): TurnOrigin | undefined {
   const facts = row.facts;
   switch (facts?.kind) {
@@ -60,7 +65,13 @@ export function turnOriginOf(
         refs: [facts.task.id, ...(key ? [key] : [])],
       };
     }
-    default:
-      return undefined;
+    default: {
+      // A notice about a task an automation leads to offers that automation,
+      // so work filed while serving it stays the crew's (INF-7712 part 1).
+      const lead = facts && row.ref ? leadOf(row.ref) : undefined;
+      if (!lead || !row.ref) return undefined;
+      const key = keyOf(row.ref);
+      return { origin: lead, refs: [row.ref, ...(key ? [key] : [])] };
+    }
   }
 }

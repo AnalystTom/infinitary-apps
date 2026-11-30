@@ -224,7 +224,9 @@ export class AskCapture {
     const runs = this.readOrigins().flatMap(({ origin }) =>
       origin.kind === "automation" ? [origin] : [],
     );
-    return runs.length > 1 ? runs : [];
+    // A run and a notice about work it led to name the same automation.
+    const rules = new Set(runs.map((run) => run.ruleId));
+    return rules.size > 1 ? runs : [];
   }
 
   /**
@@ -237,7 +239,14 @@ export class AskCapture {
     const named = this.actionAsk.getStore()?.origin;
     if (named) return named.origin;
     const read = this.readOrigins();
-    return read.length === 1 ? read[0]?.origin : undefined;
+    if (read.length === 1) return read[0]?.origin;
+    // Several reads that all name one automation, such as its run and a
+    // notice about work it led to, answer that automation (INF-7712 part 1).
+    const first = read[0]?.origin;
+    return first?.kind === "automation" &&
+      read.every(({ origin }) => origin.kind === "automation" && origin.ruleId === first.ruleId)
+      ? first
+      : undefined;
   }
 
   /**

@@ -1366,6 +1366,18 @@ export class TaskService {
         if (existing) return { record: existing, duplicate: true };
       }
       const origin = this.writer.mustGet(input.originId);
+      // A follow-up a crewmate of an automation's work files carries that
+      // automation forward, and is the crew's own (INF-7712 part 1); the
+      // captain's own filing, such as a Build row they chose, stays theirs.
+      const lead = actor === "captain" ? undefined : this.capture.automationLead(origin.id);
+      const shape =
+        lead && input.shape?.internal_step === undefined
+          ? {
+              // The shape a follow-up filed without one is sorted from when it starts.
+              ...(input.shape ?? { kind: "unclear" as const, kind_source: "none" as const }),
+              internal_step: true,
+            }
+          : input.shape;
       const record = this.create({
         id: input.id,
         kind: "work",
@@ -1379,9 +1391,10 @@ export class TaskService {
         startPolicy: "on-request",
         actor,
         createdAt: at,
-        ...(input.shape ? { shape: input.shape } : {}),
+        ...(shape ? { shape } : {}),
       });
       if (testPath) this.writer.patch(record.id, { testPath });
+      if (lead) this.capture.saveOrigin(record.id, lead);
       this.graph.insertLink(record.id, origin.id, "discovered-from", actor, at);
       this.writer.addEvent({
         taskId: record.id,

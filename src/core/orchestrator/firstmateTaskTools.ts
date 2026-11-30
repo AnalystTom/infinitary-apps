@@ -114,7 +114,8 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
     plan: ({ captainStop, ...input }) => {
       let record: TaskRecord;
       try {
-        record = supervisor.intake.plan(input);
+        const origin = host.asks.startOrigin();
+        record = supervisor.intake.plan({ ...input, ...(origin ? { origin } : {}) });
       } catch (caught) {
         // A refused hand-off (INF-799) files nothing and reads as words.
         if (caught instanceof TaskGraphRefusal)

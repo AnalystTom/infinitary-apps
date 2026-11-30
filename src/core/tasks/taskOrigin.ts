@@ -152,6 +152,33 @@ function ownOrigin(reader: OwnOriginReader, id: string): Found | undefined {
   return found;
 }
 
+type AutomationOrigin = Extract<SavedOrigin, { kind: "automation" }>;
+
+/**
+ * The automation a task's work leads back to with none of the captain's
+ * words on the way (INF-7712 part 1): its own saved automation origin, or,
+ * through a report that passed on none of the captain's words, the automation the
+ * reporting task leads back to. A message of the captain's that started the task
+ * ends the walk, since they then asked for it themselves.
+ */
+export function automationLead(
+  reader: Pick<OwnOriginReader, "events">,
+  id: string,
+): AutomationOrigin | undefined {
+  const seen = new Set<string>();
+  let at: string | undefined = id;
+  while (at && !seen.has(at)) {
+    seen.add(at);
+    const events = reader.events(at);
+    if (events.some((event) => event.kind === "ask" && event.ref && startedBy(event)))
+      return undefined;
+    const saved = events.map(savedOriginOf).find((origin) => origin !== undefined);
+    if (saved?.kind === "automation") return saved;
+    at = saved?.kind === "report" && !saved.words ? saved.taskId : undefined;
+  }
+  return undefined;
+}
+
 /** The oldest message that started a task or origin saved on it. */
 function savedOrAsked(reader: OwnOriginReader, id: string): Found | undefined {
   for (const event of reader.events(id)) {

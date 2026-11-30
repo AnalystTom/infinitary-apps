@@ -1,0 +1,22 @@
+# Work an automation leads to is the crew's own
+
+INF-7731, part 1 of the plan INF-7712, which the captain approved with "Approve and build".
+The plan's words for it: "A task an automation leads to raises no outcome card and never waits for your Done."
+On one day an outside intake automation put 23 cards in front of the captain, 10 of them notes that asked nothing: send and thank-you tasks filed in later turns, from a round's report, that the first mate had not marked `internal_step`.
+
+The host now marks such work itself, from a typed fact it holds: the automation origin.
+Work filed or started while answering an automation run, or a crewmate's report or a notice about a task that automation leads to, with none of the captain's words on the way, is stored with `shape.internal_step`, unless the first mate passed `internal_step: false`.
+A follow-up a crewmate of such a task files carries the automation as its own saved origin and the same mark.
+This reverses the recorded choice that the host infers nothing about who started a task (`docs/task-graph.md`); the origin is a fact, not a reading of words.
+
+What the first mate is now told, in its one home, `INTERNAL_STEP_DESCRIPTION` on `spawn_crewmate` (pointed to from `create_task` and `update_task`): a schedule no longer makes work the captain's; work it files answering an automation, a report or a notice of work one led to, with no words of the captain's, is marked for it, and `false` is only for a run's one answer to the captain, such as a briefing.
+`spawn_crewmate` and `create_task` now read `internal_step` by presence, so `false` reaches the host.
+A notice about a task an automation leads to now offers that automation as the turn's origin, and several reads that all name one automation count as one.
+The new words cost the fixed part about 30 tokens by the app's count (characters / 4).
+
+Served sentences removed or altered (`node scripts/served-sentences.ts`):
+
+1. tool spawn_crewmate · shape
+   - Before: Omit it when the captain asked for this result - by message, card choice or schedule: that stays theirs to close.
+   - After: Omit it when the captain asked for this result - by message or card choice: that stays theirs to close.
+   - Mark: dropped ("or schedule": the host now marks work an automation leads to, said in the sentence added after it)

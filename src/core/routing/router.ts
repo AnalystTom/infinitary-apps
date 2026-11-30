@@ -665,6 +665,11 @@ export class Router {
     return held.find((model) => model.provider === choice.provider && model.id === choice.id);
   }
 
+  /** Every slot a named model is placed at (`ModelSlots.namedSlots`); empty with no slot record. */
+  namedSlots(model: string): Slot[] {
+    return this.options.slots?.namedSlots(model) ?? [];
+  }
+
   /**
    * The slot a pinned offering sits in. A model placed in several is read
    * at its strongest - pinning a premium-slotted model records premium,

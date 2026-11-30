@@ -11,16 +11,20 @@ import { fileURLToPath } from "node:url";
 import type { WorkShapeAsk } from "@shared/routingPolicy";
 import { describe, expect, it, vi } from "vitest";
 import {
+  catalogLessRouter,
   type FakeCrewmate,
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
   reboot,
+  type SetupExtras,
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { modelReasonOf } from "../routing/modelReason";
 import { forkChildProcess } from "../sql/forkChildProcess";
+import { DecisionStore } from "../storage/decisionStore";
 import { TaskService } from "../tasks/taskService";
 import type { ReportDeclaration } from "../tasks/taskTurns";
 import { NO_WORDS_FOR_THIS_TASK } from "./intentBrief";
@@ -57,11 +61,16 @@ describe("programs (INF-799 piece 2)", () => {
       startPolicy?: "when-ready" | "on-request";
       spawns?: { count: number };
       premium?: boolean;
+      extras?: SetupExtras;
+      /** The model each part's stand-in session reports it runs on. */
+      model?: { provider: string; id: string };
     } = {},
   ) {
-    const sessions = [fakeCrewmate(), fakeCrewmate(), fakeCrewmate(), fakeCrewmate()];
+    const crewmate = () => fakeCrewmate(options.model ? { model: options.model } : {});
+    const sessions = [crewmate(), crewmate(), crewmate(), crewmate()];
     const counted = options.spawns;
     const harness = setup(sessions[0] as FakeCrewmate, {
+      ...options.extras,
       crewmates: sessions.slice(1),
       programProcess: counted
         ? {
@@ -146,6 +155,104 @@ describe("programs (INF-799 piece 2)", () => {
       () => expect(allowed.tasks.get(allowed.program.id)?.status).toBe("done"),
       PROGRAM_WAIT,
     );
+  });
+
+  // INF-7694 piece 2: a part runs on a model the captain named, routed as override_model_id (R0).
+  describe("a part on a named model", () => {
+    const usual = { provider: "openrouter", id: "meter-0" };
+    const named = { provider: "openrouter", id: "meter-1" };
+    const premium = { provider: "openrouter", id: "meter-9" };
+    // The usual pick serves every level but premium; the named model sits at
+    // low only, so only the name can route a medium-or-higher part onto it.
+    const slotsFor = (model: { provider: string; id: string }) =>
+      model.id === premium.id
+        ? (["premium"] as const)
+        : model.id === named.id
+          ? (["low"] as const)
+          : (["high", "medium"] as const);
+    const router = (models: { provider: string; id: string }[]) => ({
+      realRouter: (db: Parameters<typeof catalogLessRouter>[0]) =>
+        catalogLessRouter(db, models, { slotsFor }),
+    });
+
+    it("files the part pinned to the model by key or id, starts it there by R0, and names it", async () => {
+      const h = await programHarness(
+        `await task("Read the meter.", { model: "openrouter/meter-1" });
+         await task("Read the gauge.", { model: "meter-1" });
+         return "read";`,
+        2,
+        { extras: router([usual, named]), model: named },
+      );
+      for (const [call, model] of ["openrouter/meter-1", "meter-1"].entries()) {
+        const part = await h.part(call);
+        expect(part.shape).toMatchObject({
+          override_model_id: model,
+          program_part: { model },
+        });
+        expect(part.shape?.program_part).not.toHaveProperty("intelligence");
+        expect(
+          new DecisionStore(h.db).routing({ taskIds: [part.id], chosen: true }).at(-1),
+        ).toMatchObject({ rule: "R0", provider: named.provider, model: named.id });
+        const reason = modelReasonOf(part, {
+          decisions: new DecisionStore(h.db),
+          pins: () => [],
+          keyOf: (ref) => h.tasks.resolve(ref)?.key,
+        });
+        expect(reason).toMatchObject({ rule: "R0", named: true });
+        await h.report(call, "Read it.");
+      }
+      await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
+    });
+
+    it("refuses a model placed at premium without the program's premium ask, and files it with one", async () => {
+      const script = `await task("Investigate the meter.", { model: "meter-9" }); return "checked";`;
+      const denied = await programHarness(script, 1, { extras: router([usual, premium]) });
+      await vi.waitFor(
+        () => expect(denied.tasks.get(denied.program.id)?.status).toBe("dropped"),
+        PROGRAM_WAIT,
+      );
+      expect(denied.tasks.graph.children(denied.program.id)).toEqual([]);
+      expect(denied.ops.join(" ")).toContain(
+        "names meter-9, which is placed at premium; the captain must request premium for the program first",
+      );
+      const allowed = await programHarness(script, 1, {
+        premium: true,
+        extras: router([usual, premium]),
+        model: premium,
+      });
+      const part = await allowed.part(0);
+      expect(part.shape).toMatchObject({
+        override_model_id: "meter-9",
+        program_part: { model: "meter-9" },
+      });
+      expect(
+        new DecisionStore(allowed.db).routing({ taskIds: [part.id], chosen: true }).at(-1),
+      ).toMatchObject({ rule: "R0", provider: premium.provider, model: premium.id });
+      await allowed.report(0, "Checked the meter.");
+      await vi.waitFor(
+        () => expect(allowed.tasks.get(allowed.program.id)?.status).toBe("done"),
+        PROGRAM_WAIT,
+      );
+    });
+
+    it("waits for a named model no computer serves, never starting the part on another", async () => {
+      const h = await programHarness(
+        `await task("Read the meter.", { model: "openrouter/meter-1" }); return "read";`,
+        1,
+        { extras: router([usual]) },
+      );
+      const part = await vi.waitFor(() => {
+        const found = h.tasks.graph.children(h.program.id)[0];
+        if (!found?.shape?.placement_wait) throw new Error("the part is not waiting yet");
+        return found;
+      }, PROGRAM_WAIT);
+      expect(part.status).toBe("open");
+      expect(part.shape?.placement_wait).toMatchObject({ kind: "model" });
+      expect(h.sessions.every((session) => session.promptCalls.length === 0)).toBe(true);
+      expect(h.ops.filter((op) => op.includes(`queued task ${part.id}`))).toEqual([
+        expect.stringContaining("was asked to run on openrouter/meter-1"),
+      ]);
+    });
   });
 
   it("files each task() call as a part, resolves its await with the part's result, and returns the program's result and branch", async () => {

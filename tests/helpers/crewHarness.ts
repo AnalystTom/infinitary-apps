@@ -402,6 +402,12 @@ export function catalogLessRouter(
         note: "no slotted or starter-map model is available; using every listed model",
       }),
       slotsOf: () => [],
+      namedSlots: (named: string) =>
+        models
+          .filter((model) =>
+            named.includes("/") ? `${model.provider}/${model.id}` === named : model.id === named,
+          )
+          .flatMap((model) => slotsFor(model)),
       reasoningChoice: () => undefined,
       nameOf: () => undefined,
     } as unknown as import("@core/routing/modelSlots").ModelSlots,

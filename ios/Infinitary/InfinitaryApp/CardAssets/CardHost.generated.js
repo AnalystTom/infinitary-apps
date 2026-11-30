@@ -148738,7 +148738,9 @@ ${startersHtml()}`;
       hash: string(),
       label: string(),
       /** The script's choice, not a model pin or permission to use premium. */
-      intelligence: intelligenceBucketSchema.optional()
+      intelligence: intelligenceBucketSchema.optional(),
+      /** The model the captain named for the part; the pin itself is `override_model_id`. */
+      model: string().optional()
     }).optional(),
     /** Firstmate's stated reason for skipping a plan; the host does not judge it. */
     skipped_plan_because: string().optional(),

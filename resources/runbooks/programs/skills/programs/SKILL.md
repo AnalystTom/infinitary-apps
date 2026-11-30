@@ -25,9 +25,10 @@ A part of a program starts no program of its own: it says the need in its result
 
 The script runs in a fresh realm with only these names beyond the language: no require, files, network, timers, `Date.now()` or `Math.random()`.
 
-- `task(prompt, {label, schema, from, after, intelligence})` files one part and resolves to its answer: its checked result when `schema` (JSON Schema, object root) declared a result shape, its report text when not, or `null` when the part was dropped.
+- `task(prompt, {label, schema, from, after, intelligence, model})` files one part and resolves to its answer: its checked result when `schema` (JSON Schema, object root) declared a result shape, its report text when not, or `null` when the part was dropped.
   `label` names the part; `from` names an earlier part whose last commit its working copy starts at (`null` or none starts at the default branch); `after` names earlier parts whose results it builds on.
   `intelligence` requests `low`, `medium`, `high` or `premium` for this part; omitted, the default routing chooses.
+  `model` runs the part on a model by its id or `provider/model`, never beside `intelligence`: name one only when the captain's words named it, and a model placed at premium needs the captain's premium request.
   Medium suits narrowed work; high suits open or final work.
   To the captain a level is how hard the part is: say high as Hard, medium as Normal and low as Simple; premium stays Premium, since high, medium and low are also reasoning words.
 - `ask(prompt, schema)` is one tool-less typed question, answered as JSON that fits the schema, or `null`.

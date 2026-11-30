@@ -369,9 +369,13 @@ export class CrewTurns {
     task.lastEventAt = this.core.now();
     task.clientLetGo = undefined;
     task.turnStartedAt = this.core.now();
-    task.wokenBy = inboxIds.length
-      ? wakeKindOf(this.core.options.inbox.get(Math.min(...inboxIds)))
-      : undefined;
+    if (inboxIds.length) {
+      const oldest = Math.min(...inboxIds);
+      task.wokenBy = wakeKindOf(
+        this.core.options.inbox.get(oldest),
+        this.core.options.tasks.turns.steerSender(task.id, oldest),
+      );
+    } else task.wokenBy = undefined;
     task.quietLevel = 0;
     task.wallClockEscalated = false;
     this.clearWait(task);

@@ -20,7 +20,7 @@ extension PhoneGlance {
                         project: task.flatMap { projects[$0.projectId] })
         }
         // Tasks written at the same moment keep the board's order, so the widget's rows hold still between writes.
-        let working = board.tasks.enumerated().filter { $0.element.group == .working }
+        let working = board.tasks.enumerated().filter { PhoneProjectFocus.countsAsWorking($0.element) }
             .sorted { a, b in
                 let at = (a.element.updatedAt ?? a.element.createdAt, b.element.updatedAt ?? b.element.createdAt)
                 return at.0 != at.1 ? at.0 > at.1 : a.offset < b.offset

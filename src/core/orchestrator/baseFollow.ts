@@ -44,8 +44,8 @@ export async function followBase(
   tasks: TaskService,
   taskId: string,
   head: string,
-  /** The project's batch record: a version rebuilt on a batch that carries the part counts as built on it. */
-  batch?: BatchRecord,
+  /** Each project's batch record: a version rebuilt on a batch that carries the part counts as built on it. */
+  repos?: { get(repoId: string): { batch?: BatchRecord } | undefined },
 ): Promise<string | undefined> {
   const record = tasks.get(taskId);
   const base = newestBase(tasks, record);
@@ -54,6 +54,7 @@ export async function followBase(
   const held = await holds(record.repoDir, head, base.newest);
   if (held === null) return undefined;
   if (!held) {
+    const batch = record.repoId ? repos?.get(record.repoId)?.batch : undefined;
     const carriers = batch
       ? versionsCarrying(batch, taskId, { taskId: base.task.id, head: base.newest })
       : [];

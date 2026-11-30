@@ -1,10 +1,6 @@
 import { createHash } from "node:crypto";
 import { Batches, type BatchHeld } from "../../src/core/batches/batches";
-import {
-  type Combined,
-  type CombineInput,
-  LEFT_OUT_WORDS,
-} from "../../src/core/batches/combine";
+import { type Combined, type CombineInput, LEFT_OUT_WORDS } from "../../src/core/batches/combine";
 import type {
   Forge,
   ForgeChange,
@@ -48,8 +44,7 @@ export const MAIN_AT_START = "9d1c7e2a4b6f8091a3c5e7d9f1b3a5c7e9d1f3b5";
 /** The merges a GitHub project allows by default, as its settings read answers them. */
 export const EVERY_WAY: MergeWays = { squash: true, rebase: true, merge: true };
 
-export const id = (words: string) =>
-  createHash("sha1").update(words).digest("hex");
+export const id = (words: string) => createHash("sha1").update(words).digest("hex");
 export const passed = (name: string): ForgeCheck => ({
   name,
   state: "success",
@@ -215,14 +210,11 @@ function standInHost(ways: MergeWays) {
       host.checks.set(host.batchHead(), checks);
     },
     batchHead(): string {
-      const open = [...host.pulls.values()].find(
-        (pull) => pull.state === "open",
-      );
+      const open = [...host.pulls.values()].find((pull) => pull.state === "open");
       return (open && host.branches.get(open.branch)) ?? "";
     },
     ready(readiness: ForgeReadiness): void {
-      for (const pull of host.pulls.values())
-        if (pull.state === "open") pull.readiness = readiness;
+      for (const pull of host.pulls.values()) if (pull.state === "open") pull.readiness = readiness;
     },
   };
   /** The pull request's version: its branch's, unless it has yet to follow a push. */
@@ -252,23 +244,14 @@ function standInHost(ways: MergeWays) {
     },
     defaultBranch: async () => "main",
     changeFor: async (branch: string) => {
-      if (host.offline)
-        throw new ForgeError("transient", "GitHub could not be reached.");
+      if (host.offline) throw new ForgeError("transient", "GitHub could not be reached.");
       const pull = [...host.pulls.values()].find(
         (entry) => entry.branch === branch && entry.state === "open",
       );
       return pull ? asChange(pull) : null;
     },
-    openChange: async (input: {
-      branch: string;
-      title: string;
-      body: string;
-    }) => {
-      refuseTooLong(
-        input.body,
-        presentationBodyLimit("github.com"),
-        "opening the pull request",
-      );
+    openChange: async (input: { branch: string; title: string; body: string }) => {
+      refuseTooLong(input.body, presentationBodyLimit("github.com"), "opening the pull request");
       const pull: StandInPull = {
         number: 31 + host.pulls.size,
         branch: input.branch,
@@ -292,18 +275,11 @@ function standInHost(ways: MergeWays) {
       host.duringBranchRead = undefined;
       during?.();
       const head = host.branches.get(branch);
-      if (!head)
-        throw new ForgeError("refused", `GitHub has no branch ${branch}.`);
+      if (!head) throw new ForgeError("refused", `GitHub has no branch ${branch}.`);
       return head;
     },
-    updateChangeBody: async (
-      change: ForgeChange,
-      body: string,
-      title?: string,
-    ) => {
-      const pull = synced(
-        host.pulls.get(change.number as number) as StandInPull,
-      );
+    updateChangeBody: async (change: ForgeChange, body: string, title?: string) => {
+      const pull = synced(host.pulls.get(change.number as number) as StandInPull);
       if (host.editBeforeRewrite !== undefined) {
         pull.body = host.editBeforeRewrite;
         host.editBeforeRewrite = undefined;
@@ -320,11 +296,7 @@ function standInHost(ways: MergeWays) {
           "refused",
           "The pull request changed after it was read, so its description was not replaced. Read it again before updating.",
         );
-      refuseTooLong(
-        body,
-        presentationBodyLimit("github.com"),
-        "replacing the description",
-      );
+      refuseTooLong(body, presentationBodyLimit("github.com"), "replacing the description");
       Object.assign(pull, { body, ...(title ? { title } : {}) });
       host.rewrites.push({ number: pull.number, ...(title ? { title } : {}) });
     },
@@ -375,15 +347,13 @@ function standInHost(ways: MergeWays) {
         sha: host.land(number, way ?? "squash", { title: change.title }),
       };
     },
-    mergeTaskRefused: async (_number: number, task: string) =>
-      host.refusedTasks.has(task),
+    mergeTaskRefused: async (_number: number, task: string) => host.refusedTasks.has(task),
     inHostQueue: async (number: number) => {
       host.queueReads += 1;
       return host.queued.has(number);
     },
     mergeWays: async () => {
-      if (host.waysUnreadable)
-        throw new ForgeError("transient", "GitHub could not be reached.");
+      if (host.waysUnreadable) throw new ForgeError("transient", "GitHub could not be reached.");
       return host.ways;
     },
     deleteBranch: async (branch: string) => {
@@ -391,10 +361,7 @@ function standInHost(ways: MergeWays) {
     },
     ownComments: async (number: number, marker: string) =>
       (host.comments.get(number) ?? [])
-        .filter(
-          (comment) =>
-            comment.author === APP_ACCOUNT && comment.body.startsWith(marker),
-        )
+        .filter((comment) => comment.author === APP_ACCOUNT && comment.body.startsWith(marker))
         .map(({ id, body }) => ({ id, body })),
     writeComment: async (number: number, body: string, id?: number) => {
       refuseTooLong(
@@ -420,9 +387,7 @@ function standInHost(ways: MergeWays) {
     deleteComment: async (number: number, id: number) => {
       host.comments.set(
         number,
-        (host.comments.get(number) ?? []).filter(
-          (comment) => comment.id !== id,
-        ),
+        (host.comments.get(number) ?? []).filter((comment) => comment.id !== id),
       );
     },
     closeWithNote: async (change: ForgeChange, note: string) => {
@@ -437,8 +402,7 @@ function standInHost(ways: MergeWays) {
       close(change.number);
     },
     label: (change: ForgeChange) => `#${change.number}`,
-    url: (change: ForgeChange) =>
-      `https://github.com/acme/meter/pull/${change.number}`,
+    url: (change: ForgeChange) => `https://github.com/acme/meter/pull/${change.number}`,
   };
   return { host, forge: forge as unknown as Forge };
 }
@@ -549,8 +513,7 @@ export function setup(
       approved: (taskId, head, repo) =>
         approvals.get(taskId) !== head
           ? false
-          : approvedOrigins.has(taskId) &&
-              approvedOrigins.get(taskId) !== repo.origin
+          : approvedOrigins.has(taskId) && approvedOrigins.get(taskId) !== repo.origin
             ? "former-address"
             : true,
       runsNoChecks: (taskId) => declaredNoChecks.has(taskId),
@@ -565,8 +528,7 @@ export function setup(
       sentBack: (change, sent) =>
         heard.sentBack.push({ taskId: change.taskId, reason: sent.reason }),
       // A former address's change leaves the line with its approval ended, and no send-back.
-      addressMoved: (change, reason) =>
-        heard.addressMoved.push({ taskId: change.taskId, reason }),
+      addressMoved: (change, reason) => heard.addressMoved.push({ taskId: change.taskId, reason }),
       held: (held) => heard.held.push(held),
       trialFailed: ({ trial }) =>
         heard.trialFailed.push({ task: trial.task, failed: trial.failed }),
@@ -604,10 +566,7 @@ export function setup(
         const waiting: BatchChange[] = [];
         for (let change of input.changes) {
           // As git answers it (combine.test.ts): a change built on another's approved version.
-          if (
-            change.after &&
-            !members.some((member) => member.taskId === change.after)
-          ) {
+          if (change.after && !members.some((member) => member.taskId === change.after)) {
             const unmerged = input.unmergedBase?.(change)?.[0];
             if (!unmerged && !input.merged?.(change.after)) {
               waiting.push(change);
@@ -638,9 +597,7 @@ export function setup(
             });
             continue;
           }
-          const ahead = members.find(
-            (member) => member.taskId === clashing.get(change.taskId),
-          );
+          const ahead = members.find((member) => member.taskId === clashing.get(change.taskId));
           if (ahead) {
             leftOut.push({
               change,
@@ -661,8 +618,7 @@ export function setup(
               });
               continue;
             }
-            if (on && input.held?.includes(on))
-              change = { ...change, heldBase: on };
+            if (on && input.held?.includes(on)) change = { ...change, heldBase: on };
           }
           // The commit's date is the combine's, so each combine writes new commits.
           head = id(`${head} ${change.head} ${input.at}`);
@@ -687,9 +643,7 @@ export function setup(
         if (pushesStop) throw new Error("the push did not come back");
         // The lease: a branch that is not where the app last pushed it is refused.
         if ((host.branches.get(input.branch) ?? null) !== input.expected)
-          throw new Error(
-            `stale info: ${input.branch} is not at ${input.expected}`,
-          );
+          throw new Error(`stale info: ${input.branch} is not at ${input.expected}`);
         host.branches.set(input.branch, input.head);
         heard.pushes.push({
           branch: input.branch,
@@ -714,9 +668,7 @@ export function setup(
         return new Map(
           input.members.map((member) => [
             member.taskId,
-            [...host.main]
-              .reverse()
-              .find((commit) => commit.title === member.title)?.sha,
+            [...host.main].reverse().find((commit) => commit.title === member.title)?.sha,
           ]),
         );
       },
@@ -790,9 +742,7 @@ export function setup(
       if (!open) throw new Error("no batch is open");
       return open;
     },
-    members: () =>
-      (batches.record(REPO).open?.members ?? []).map((member) => member.taskId),
-    place: (change: BatchChange) =>
-      batches.standing(REPO, change.taskId, change.head),
+    members: () => (batches.record(REPO).open?.members ?? []).map((member) => member.taskId),
+    place: (change: BatchChange) => batches.standing(REPO, change.taskId, change.head),
   };
 }

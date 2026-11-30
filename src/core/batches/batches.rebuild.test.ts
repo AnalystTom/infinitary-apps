@@ -1,8 +1,4 @@
-import {
-  type BatchChange,
-  type BatchRecord,
-  EMPTY_BATCH_RECORD,
-} from "@shared/batches";
+import { type BatchChange, type BatchRecord, EMPTY_BATCH_RECORD } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
 import { describe, expect, it } from "vitest";
 import {
@@ -105,10 +101,7 @@ describe("a change that clashes with the open batch", () => {
     await home.approve(rebuilt);
     await home.pass();
     expect(home.place(rebuilt)).toEqual({ state: "waiting", place: "line" });
-    expect(home.record().line.map((entry) => entry.taskId)).toEqual([
-      "t-legend",
-      "t-export",
-    ]);
+    expect(home.record().line.map((entry) => entry.taskId)).toEqual(["t-legend", "t-export"]);
 
     // The batch merges: the next batch carries the rebuilt version first, and its crewmate
     // hears no clash note on top of what it was told.
@@ -211,9 +204,7 @@ describe("a change that clashes with the open batch", () => {
     home.builtOn.set(LEGEND.head, first.head);
     await home.approve(LEGEND);
     await home.pass();
-    expect(home.record().line.map((entry) => entry.onBatch?.head)).toEqual([
-      first.head,
-    ]);
+    expect(home.record().line.map((entry) => entry.onBatch?.head)).toEqual([first.head]);
     expect(home.heard.rebuilds).toEqual([]);
 
     home.approvals.delete("t-export");
@@ -326,10 +317,7 @@ describe("a change that clashes with the open batch", () => {
       on: main,
       reason: LEFT_OUT_WORDS.rebuildOverdue(open.head),
     });
-    expect(home.heard.settled.slice(0, 2)).toEqual([
-      ["t-export"],
-      ["t-parser"],
-    ]);
+    expect(home.heard.settled.slice(0, 2)).toEqual([["t-export"], ["t-parser"]]);
     expect(home.heard.settled.slice(2)).toContainEqual(["t-export"]);
     // Its merge no longer reads it as waiting for a version rebuilt on the merged batch.
     expect(home.place(EXPORT)).toMatchObject({ state: "left-out" });
@@ -352,9 +340,7 @@ describe("a change that clashes with the open batch", () => {
     home.builtOn.set(FIX.head, held.head);
     await home.approve(FIX);
     await home.pass();
-    expect(home.record().line.map((entry) => entry.onBatch)).toEqual([
-      undefined,
-    ]);
+    expect(home.record().line.map((entry) => entry.onBatch)).toEqual([undefined]);
 
     expect(
       await home.batches.answer(
@@ -399,10 +385,7 @@ describe("a change rebuilt while it waits", () => {
     await home.pass();
     await home.pass();
     const now = home.open();
-    expect(home.heard.rebuilds.map((told) => told.on)).toEqual([
-      first.head,
-      now.head,
-    ]);
+    expect(home.heard.rebuilds.map((told) => told.on)).toEqual([first.head, now.head]);
 
     // The crewmate rebuilt on the first version before the newer tell reached it.
     const rebuilt = {
@@ -413,9 +396,7 @@ describe("a change rebuilt while it waits", () => {
     home.builtOn.set(rebuilt.head, first.head);
     await home.approve(rebuilt);
     await home.pass();
-    expect(
-      home.record().line.find((entry) => entry.taskId === "t-legend")?.onBatch,
-    ).toEqual({
+    expect(home.record().line.find((entry) => entry.taskId === "t-legend")?.onBatch).toEqual({
       head: first.head,
       members: [
         { taskId: PARSER.taskId, head: PARSER.head },
@@ -443,8 +424,7 @@ describe("a change rebuilt while it waits", () => {
         now: () => 9_000,
         settle: () => {},
         taskNote: () => {},
-        rebuild: ({ change, reason }) =>
-          told.push({ taskId: change.taskId, reason }),
+        rebuild: ({ change, reason }) => told.push({ taskId: change.taskId, reason }),
         clashes: async () => false,
       },
       record: () => record,

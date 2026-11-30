@@ -22,7 +22,7 @@ const PRACTICE_HEAD_REF = "refs/infinitary/practice/head";
 export type PracticeOwner = {
   options: Pick<
     BatchesOptions,
-    "combine"
+    | "combine"
     | "forgeFor"
     | "live"
     | "merged"

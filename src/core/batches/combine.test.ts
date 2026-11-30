@@ -604,7 +604,12 @@ describe("a change built on another change's version once that change merged", (
       approvedAt: 500,
     });
     // Rebuilt on a batch of the report change alone, without the parser change under it.
-    const batch = await combine({ repoDir: at.home, defaultBranch: "main", changes: [report], at: AT });
+    const batch = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [report],
+      at: AT,
+    });
     run(at.work, "fetch", "--quiet", at.home, `${batch.head}:refs/heads/batch`);
     const rebuilt: BatchChange = {
       ...panelOn(at, batch.head),

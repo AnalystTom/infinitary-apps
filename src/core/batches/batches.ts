@@ -754,7 +754,8 @@ export class Batches {
     )
       record = await this.rebuilds.markRebuilt(repo, record);
     if (record.open) record = await this.follow(repo, record);
-    if (record.rebuilds?.some((told) => told.merged)) record = await this.rebuilds.wakeStanding(repo, this.options.forgeFor(repo));
+    if (record.rebuilds?.some((told) => told.merged))
+      record = await this.rebuilds.wakeStanding(repo, this.options.forgeFor(repo));
     if (forms(record, repo.batchGap, this.options.now()))
       record = await this.recombine(repo, record, "none");
     await this.rebuilds.tryLine(repo);

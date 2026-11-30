@@ -27,6 +27,7 @@ import {
   type SecretsView,
   type SecretUseAnswer,
   secretProgramName,
+  secretsCrewOff,
   secretsNamedWords,
 } from "@shared/secrets";
 import type {
@@ -291,6 +292,14 @@ export class SecretsSettings {
   /** Whether this build keeps protected storage at all; it never opens the storage to answer. */
   shown(): boolean {
     return !!this.options.open;
+  }
+
+  /** `secretsCrewOff` of the view, from only the two facts it reads. */
+  async crewOff(): Promise<boolean> {
+    const owner = await this.ready().catch(() => undefined);
+    if (!owner) return false;
+    const availability = await owner.protected.status().catch(() => "unavailable" as const);
+    return secretsCrewOff({ availability, allows: await secretAllowsWhere(owner.protected) });
   }
 
   async view(): Promise<SecretsView> {
@@ -1394,25 +1403,7 @@ export class SecretsSettings {
       check: async (input: UseCheckInput): Promise<UseCheck> => {
         const owner = await this.ready();
         if (!owner) return { problem: "unavailable" };
-        const check = await owner.requests.check(structuredClone(input), { task: context.task });
-        // A run only the captain's card could allow is refused before any card
-        // where no allow can be carried out (docs/secrets.md, "On a computer
-        // that cannot confirm you"); a saved Allow, or this task's own
-        // allowance for these secrets and program, still runs.
-        if (!("decision" in check) || check.decision !== "ask") return check;
-        const refs = [...new Set(Object.values(input.env))];
-        const held = owner.protected
-          .taskAllowances()
-          .some(
-            (allowance) =>
-              allowance.task === context.task &&
-              allowance.program.path === (check.interpreter ?? check.program) &&
-              allowance.secrets.length === refs.length &&
-              allowance.secrets.every((secret) => refs.includes(secret.ref)),
-          );
-        return !held && (await secretAllowsWhere(owner.protected)) === "nowhere"
-          ? { problem: "confirmation" }
-          : check;
+        return owner.requests.check(structuredClone(input), { task: context.task });
       },
       inject: async (input: Injection) => {
         const copied = structuredClone(input);

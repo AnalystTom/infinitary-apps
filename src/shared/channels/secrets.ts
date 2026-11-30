@@ -65,12 +65,13 @@ export const secretsChannels = {
   },
   // Whether this build keeps protected storage at all: a build without it offers no Secrets
   // tab, and the answer opens nothing (docs/secrets.md, "A build without protected storage").
+  // crewOff (`secrets-crew-off-shown.md`) is `secretsCrewOff` of the view, without reading it.
   "inf:secrets:shown": {
     effect: "read",
     surface: "core",
     reach: "home",
     request: z.tuple([]),
-    response: z.object({ shown: z.boolean() }),
+    response: z.object({ shown: z.boolean(), crewOff: z.boolean().optional() }),
   },
   "inf:secrets:view": {
     effect: "read",

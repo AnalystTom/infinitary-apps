@@ -1143,6 +1143,7 @@ export class ProtectedSecrets implements SecretsBackend {
    * anything. A failure names which check, never a path or a value; an
    * unknown and a hidden secret answer alike. `asker` is the task whose
    * channel asked, so the decision it reads is the one its request would meet.
+   * It refuses what `offerUse` would.
    */
   async check(input: UseCheckInput, asker?: UseAsker): Promise<UseCheck> {
     if (this.recovering || this.retired) return { problem: "unavailable" };
@@ -1151,9 +1152,8 @@ export class ProtectedSecrets implements SecretsBackend {
     if (!input.cwd) return { problem: "folder" };
     if (!validInjection({ ...input, id: "check", reason: "Check before asking" }))
       return { problem: "variable" };
-    const refs = [...new Set(Object.values(input.env))].sort();
-    for (const ref of refs)
-      if (!(await ready.vault.entry(ref))?.discoverable) return { problem: "secret" };
+    const entries = await this.crewEntries(ready, input.env);
+    if (!entries) return { problem: "secret" };
     const runDir = join(this.options.dir, "runs", `check-${randomUUID()}`);
     const place = asker ? this.options.workingCopy?.(asker.task) : undefined;
     try {
@@ -1165,8 +1165,13 @@ export class ProtectedSecrets implements SecretsBackend {
       if (!recipient) return { problem: "unavailable" };
       if ("refused" in recipient) return { problem: recipient.refused };
       const { facts } = recipient;
+      const refs = entries.map((entry) => entry.ref);
+      const decision = ready.authority.evaluate(refs, recipient.operations).effect;
+      const held = decision !== "ask" || this.allowanceFor(ready, asker, entries, recipient);
+      if (!held && (await secretAllowsWhere(this)) === "nowhere")
+        return { problem: "confirmation" };
       return {
-        decision: ready.authority.evaluate(refs, recipient.operations).effect,
+        decision,
         program: facts.executable.path,
         ...(facts.interpreter ? { interpreter: facts.interpreter.path } : {}),
         files: facts.inputs.map((file) => file.path),

@@ -5,7 +5,6 @@ import type { FmEvent } from "@shared/events";
 import type { CrewWord, FirstRunView } from "@shared/firstRun";
 import type { LastRound, LastTurn } from "@shared/lastTurn";
 import type { ReleaseNotesView } from "@shared/releaseTracking";
-import { secretsCrewOff } from "@shared/secrets";
 import type { TaskBoard } from "@shared/tasks";
 import { create, type StoreApi } from "zustand";
 import {
@@ -185,8 +184,8 @@ type ShellCore = {
   secretsShown: boolean;
   /**
    * Whether no crewmate's use of a secret can be allowed here (`secretsCrewOff`,
-   * docs/secrets.md, "On a computer that cannot confirm you"): Move from
-   * another tool is then off from Settings and from its command alike.
+   * docs/secrets.md, "On a computer that cannot confirm you"), as
+   * `inf:secrets:shown` answers it: Move from another tool's command is off.
    */
   secretsCrewOff: boolean;
   /**
@@ -252,18 +251,9 @@ function readDevicesShown(): void {
 function readSecretsShown(): void {
   void window.infinitary.secrets
     .shown()
-    .then(({ shown }) => {
-      useShellStore.setState({ secretsShown: shown });
-      if (shown) readSecretsCrewOff();
-    })
-    .catch(() => {});
-}
-
-/** Whether the crew's part of Secrets is off here, from its view; unanswered, the last known stays. */
-function readSecretsCrewOff(): void {
-  void window.infinitary.secrets
-    .view()
-    .then((view) => useShellStore.setState({ secretsCrewOff: secretsCrewOff(view) }))
+    .then(({ shown, crewOff }) =>
+      useShellStore.setState({ secretsShown: shown, secretsCrewOff: crewOff ?? false }),
+    )
     .catch(() => {});
 }
 
@@ -478,9 +468,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
       .catch(() => {});
     // What's new reads the notes the app showed (docs/release-notes.md).
     window.infinitary.releaseNotes.onChange((releaseNotes) => set({ releaseNotes }));
-    window.infinitary.secrets.onChange(() => {
-      if (get().secretsShown) readSecretsCrewOff();
-    });
+    window.infinitary.secrets.onChange(readSecretsShown);
     void readReleaseNotes();
     // The graphics gate: no card or adapter where the model runs means the
     // voice affordance hides entirely.

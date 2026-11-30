@@ -6,7 +6,7 @@ import { COMPUTER, HOME } from "@shared/deviceNames";
 import type { FmEvent } from "@shared/events";
 import { formatDurationShort } from "@shared/quotaSignals";
 import { isPullRepair, isReleaseCheck } from "@shared/routingPolicy";
-import { contractChange } from "../connection/contractChanges";
+import { type ContractChangeName, contractChange } from "../connection/contractChanges";
 import { protectedPlaces } from "../files/fileReach";
 import type {
   DownloadArtifactInput,
@@ -63,8 +63,24 @@ import { servedNewestBody, servedResolutionForTask } from "./readerResolution";
 import type { WakeBody } from "./wakes";
 import { deliverableOf } from "./workShape";
 
-/** The typed confirmation refusal a computer there reads (`secret-use-confirmation.md`). */
 const SECRET_USE_CONFIRMATION = contractChange("secret-use-confirmation");
+
+/**
+ * A task's uses as `machine` reads them: the typed confirmation refusal only
+ * where that computer listed `secret-use-confirmation`, `forOlderComputer`'s
+ * answer otherwise.
+ */
+export function usesForComputer<T extends Pick<SecretUsesElsewhere, "use">>(
+  uses: T,
+  machine: string,
+  machines?: { listsChange?(machine: string, change: ContractChangeName): boolean },
+): T {
+  if (machines?.listsChange?.(machine, SECRET_USE_CONFIRMATION)) return uses;
+  return {
+    ...uses,
+    use: async (computer, input) => forOlderComputer(await uses.use(computer, input)),
+  };
+}
 
 /** The events that are the model writing: a turn at work, never one ending. */
 const MODEL_OUTPUT: ReadonlySet<FmEvent["type"]> = new Set([
@@ -390,12 +406,8 @@ export class CrewToolHooks {
   private secretUsesThere(uses: SecretUsesElsewhere, machine: string): SecretUsesElsewhere {
     const machines = this.core.options.machines;
     const { ask, bring, ...rest } = uses;
-    const hearsConfirmation = machines?.listsChange?.(machine, SECRET_USE_CONFIRMATION) ?? false;
     return {
-      ...rest,
-      ...(hearsConfirmation
-        ? {}
-        : { use: async (computer, input) => forOlderComputer(await uses.use(computer, input)) }),
+      ...usesForComputer(rest, machine, machines),
       ...(ask && machines?.takesSecretAsks?.(machine) ? { ask } : {}),
       // A bring there, likewise, only where that computer's command offers it.
       ...(bring && machines?.takesSecretBrings?.(machine) ? { bring } : {}),

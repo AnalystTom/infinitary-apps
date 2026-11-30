@@ -77839,6 +77839,9 @@
         "properties": {
           "shown": {
             "type": "boolean"
+          },
+          "crewOff": {
+            "type": "boolean"
           }
         },
         "required": [

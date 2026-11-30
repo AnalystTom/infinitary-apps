@@ -28,7 +28,7 @@ const TOKEN = "invented-cannot-confirm-token";
 // notice and keeps Add secret and Move from another tool off, from the button
 // and from command search, the crew's check, inject and ask answer at once with
 // the reason instead of a card, and the app's own sign-in still runs.
-// Data: an invented secret kept through the real controller, the real app,
+// Data: an invented secret kept, then replaced, through the real controller, the real app,
 // renderer, IPC and task command, over `launchSecrets`' disposable custody,
 // with its confirmation stand-in saying the system cannot confirm anyone.
 // Completion: the notice and the off buttons show, the Move command is refused
@@ -54,6 +54,17 @@ test("a computer that cannot confirm the person turns off the crew's part of Sec
           environment: "",
         });
         fixture.canConfirm = false;
+        // Replacing a kept value still works here, and is a Secrets change
+        // the window follows, as it follows every one.
+        const kept = (await services.secrets.view()).entries.find(({ ref }) => ref === secret.ref);
+        if (!kept) throw new Error("Secrets kept no secret.");
+        await services.secrets.put({
+          ...secret,
+          value: `${token}-replaced`,
+          expectedVersion: kept.version,
+          expectedRevision: kept.revision,
+          environment: "",
+        });
         if (!services.taskCommands) throw new Error("No task channel in the isolated app.");
         services.tasks.create({ ...task, prompt: task.title, repoId: null });
         return services.taskCommands.grant("secrets-cannot-confirm", {
@@ -62,6 +73,20 @@ test("a computer that cannot confirm the person turns off the crew's part of Sec
       },
       { task: TASK, secret: SECRET, token: TOKEN },
     );
+
+    // The keyboard's Move from another tool is refused with the same reason,
+    // from home, before Settings -> Secrets was ever opened.
+    const search = commandSearch(page);
+    await pressWindowKey(app, "k", ["meta"]);
+    await search.field.fill(m.commandSecretsMove());
+    const move = search.row("secrets.move");
+    await expect(move).toHaveAttribute("aria-disabled", "true");
+    await expect(move.locator("[data-command-refusal]")).toHaveText(SECRETS_CREW_OFF_WORDS.note);
+    await pressWindowKey(app, "Enter");
+    await expect(search.dialog).toBeVisible();
+    await pressWindowKey(app, "Escape");
+    await expect(search.dialog).toHaveCount(0);
+    await expect(promptInput(page)).not.toHaveValue(m.settingsSecretsMoveDraft());
 
     await runFromSearch(app, page, "settings.secrets");
     const section = settingsSection(page, "secrets");
@@ -74,22 +99,6 @@ test("a computer that cannot confirm the person turns off the crew's part of Sec
       await expect(button).toHaveAttribute("aria-disabled", "true");
       await expect(button).toHaveAttribute("aria-description", SECRETS_CREW_OFF_WORDS.note);
     }
-
-    // The keyboard's Move from another tool is refused with the same reason.
-    const search = commandSearch(page);
-    await pressWindowKey(app, "k", ["meta"]);
-    await search.field.fill(m.commandSecretsMove());
-    const move = search.row("secrets.move");
-    await expect(move).toHaveAttribute("aria-disabled", "true");
-    await expect(move.locator("[data-command-refusal]")).toHaveText(SECRETS_CREW_OFF_WORDS.note);
-    await pressWindowKey(app, "Enter");
-    await expect(search.dialog).toBeVisible();
-    await pressWindowKey(app, "Escape");
-    await expect(search.dialog).toHaveCount(0);
-    // A started move goes home to the message box with its draft; this one
-    // stayed on Secrets.
-    await expect(notice).toBeVisible();
-    await expect(promptInput(page)).toHaveCount(0);
 
     const [bin] = shell.path;
     if (!bin) throw new Error("The task channel supplied no command folder.");

@@ -1,5 +1,5 @@
 import { generateKeyPairSync, sign } from "node:crypto";
-import { realpath, writeFile } from "node:fs/promises";
+import { copyFile, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Card } from "@shared/cards";
 import { SECRET_DEVICE_WORDS, SECRETS_WORDS } from "@shared/secrets";
@@ -7,11 +7,12 @@ import { placedSecretUseAnswerSchema } from "@shared/workSecrets";
 import { describe, expect, it } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { CONTRACT_CHANGES, listsChange } from "../connection/contractChanges";
 import { SecretUsesThere } from "../helper/secretUses";
+import { usesForComputer } from "../orchestrator/crewToolHooks";
 import { decisionMessage } from "./approvals";
 import { SecretBrings } from "./bring";
 import { SECRET_ASK_WORDS, SECRET_BRING_WORDS } from "./commandWords";
-import { forOlderComputer } from "./elsewhere";
 import { ProtectedSecrets } from "./protected";
 import { SecretsSettings } from "./settings";
 
@@ -271,6 +272,28 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     expect(f.cards).toHaveLength(raised);
   });
 
+  // Review INF-7772's near match: an allowance for the same path and secrets
+  // whose program has since changed covers nothing, so check and inject both
+  // refuse it before any card, as the run itself would be refused.
+  it("refuses a run whose program changed since this task's allowance, with no card", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    const cwd = await realpath(scratchDir("secrets-cannot-confirm-binary-"));
+    const program = join(cwd, "deploy");
+    await copyFile("/usr/bin/true", program);
+    const run = { cwd, argv: [program], env: { DEPLOY_TOKEN: "website-staging" } };
+    const first = await f.deploy(run, "deploy-first");
+    await f.click(SECRETS_WORDS.task, first.card());
+    await expect.poll(first.state).toBe("completed");
+    await copyFile("/usr/bin/false", program);
+    f.cannotConfirm();
+    expect(await f.command.check(run)).toEqual({ problem: "confirmation" });
+    const raised = f.cards.length;
+    const again = await f.deploy(run, "deploy-changed");
+    expect(again.asked).toMatchObject({ state: "unavailable", reason: "confirmation" });
+    expect(f.cards).toHaveLength(raised);
+  });
+
   it("still runs a use a saved Always allow covers, with no card", async () => {
     const f = fixture();
     await f.keepDeployment();
@@ -322,20 +345,33 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     await f.keepDeployment();
     f.cannotConfirm();
     const context = { task: "deploy-task", computer: { id: "work-mac-1", label: "Build Mac" } };
-    const there = (older: boolean) =>
-      new SecretUsesThere({
+    // Each computer's hello lists the changes its build has, as the placed
+    // sessions read them; the older build predates secret-use-confirmation.
+    const there = (older: boolean) => {
+      const listed = CONTRACT_CHANGES.names.filter(
+        (name) => !older || name !== "secret-use-confirmation",
+      );
+      const uses = usesForComputer(
+        { use: (computer, input) => f.settings.elsewhere({ ...context, computer }, input) },
+        context.computer.id,
+        { listsChange: (_machine, change) => listsChange(listed, change) },
+      );
+      return new SecretUsesThere({
         home: {
           list: async () => [],
           use: async (input) => {
-            const answer = await f.settings.elsewhere(context, structuredClone(input));
+            const answer = await uses.use(context.computer, structuredClone(input));
+            // An older build's schema has no confirmation problem or reason.
+            if (older) expect(JSON.stringify(answer)).not.toContain("confirmation");
             // What crosses the work route, parsed as that computer parses it.
-            return placedSecretUseAnswerSchema.parse(older ? forOlderComputer(answer) : answer);
+            return placedSecretUseAnswerSchema.parse(answer);
           },
           take: (request) => f.settings.take(context, request, "take-1"),
         },
         runsDir: scratchDir("secrets-cannot-confirm-runs-"),
         environment: () => ({ PATH: "/usr/bin:/bin" }),
       });
+    };
     const run = await f.deployRun();
     const raised = f.cards.length;
     const newer = there(false);

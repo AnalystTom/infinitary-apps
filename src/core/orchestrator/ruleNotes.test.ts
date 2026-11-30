@@ -156,8 +156,8 @@ describe("a rule's notes", () => {
   });
 
   // INF-7712 part 1: the run a task's work came from reaches every task filed
-  // from it, a Build row the captain chose too, while an unsafe data reader
-  // filed the same way still gets no notes.
+  // from it, a Build row the captain chose too, each of which can write the
+  // notes back, while an unsafe data reader filed the same way gets none.
   it("hands the notes to work filed from a run's task, never to an unsafe data reader", async () => {
     const f = setup();
     f.scheduler.saveNotes(f.rule.id, LEARNED, { by: "captain" });
@@ -172,11 +172,26 @@ describe("a rule's notes", () => {
         prompt: "Fix the reader.",
         actor,
       }).record.id;
+    let page = LEARNED;
     for (const id of [follow("follow-up", "crewmate"), follow("build-row", "captain")]) {
       const { section, path } = await f.handed(id);
       expect(section).toContain('This task serves the automation "Nightly session audit"');
-      expect(await readFile(path ?? "", "utf8")).toBe(LEARNED);
+      if (!path) throw new Error(`${id} was handed no notes file`);
+      expect(await readFile(path, "utf8")).toBe(page);
+      page = `${page}\n- 2026-11-13: ${id} learned the reader skips archived sessions.`;
+      await writeFile(path, page);
+      await f.report(id, [path]);
+      expect(f.scheduler.notes(f.rule.id)).toMatchObject({
+        text: page,
+        by: "crewmate",
+        taskId: id,
+      });
     }
+    expect(f.scheduler.notesHistory(f.rule.id).map((v) => [v.version, v.taskId])).toEqual([
+      [3, "build-row"],
+      [2, "follow-up"],
+      [1, undefined],
+    ]);
     const reader = f.tasks.fileFollowup({
       id: "reader",
       originId: audit,

@@ -79,10 +79,11 @@ describe("work an automation leads to", () => {
   it("replays an intake round: its sends close with no card, and the next starts with no Done", async () => {
     // Nov 29: send and thank-you tasks filed from a round's report each ended
     // on a note the captain had to press Done on; here the second send waits
-    // on the first.
+    // on the first, and a send the captain asked for is the control.
     const sender = fakeCrewmate();
     const thanker = fakeCrewmate();
-    const { supervisor, tasks, cards } = setup(sender, { crewmates: [thanker] });
+    const asked = fakeCrewmate();
+    const { supervisor, tasks, cards, specs } = setup(sender, { crewmates: [thanker, asked] });
     seedTask(tasks, { id: "round", title: "Outside intake round", status: "completed" });
     tasks.capture.saveOrigin("round", RUN);
     const fromReport: SavedOrigin = { kind: "report", taskId: "round" };
@@ -113,6 +114,34 @@ describe("work an automation leads to", () => {
     // The thank-you starts on its own once the send it waits on closes.
     expect(tasks.get(thanks.taskId)?.status).toBe("active");
     expect(thanker.promptCalls[0] ?? "").toContain(FLEET_STARTED_ANSWER_WORDS);
+
+    // The same send the captain asked for keeps its answer on their stack,
+    // and the first mate cannot close it past them.
+    const theirs = await supervisor.intake.commission({
+      title: "Send the replies I picked",
+      intent: answer("send the replies I picked"),
+    });
+    await tick();
+    expect(tasks.get(theirs.taskId)?.shape?.internal_step).toBeUndefined();
+    await specs
+      .find((spec) => spec.taskId === theirs.taskId)
+      ?.onCard?.({
+        id: "replies-sent",
+        title: "The three replies are posted",
+        body: "<p>I posted the three replies you picked.</p>",
+        actions: [],
+      });
+    await reportTurn(asked, theirs.taskId, "Posted the three replies the captain picked.");
+    expect(
+      cards()
+        .filter((card) => card.taskId === theirs.taskId)
+        .map((card) => card.title),
+    ).toEqual(["The three replies are posted"]);
+    const theirKey = tasks.get(theirs.taskId)?.key ?? theirs.taskId;
+    const refused = await supervisor.settling.done.close(theirKey, { why: "answered" });
+    expect(refused.ok).toBe(false);
+    expect(JSON.stringify(refused)).toContain("still up for the captain to read");
+    expect(tasks.get(theirs.taskId)?.status).not.toBe("done");
   });
 
   it("is marked when filed from a word-less report of a task an automation leads to", async () => {

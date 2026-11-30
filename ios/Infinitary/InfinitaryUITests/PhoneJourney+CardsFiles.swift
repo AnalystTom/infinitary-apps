@@ -136,7 +136,10 @@ extension PhoneJourney {
             return true
         }, object: nil, timeout: 45)
         XCTAssertEqual(drawn, .completed, "Quick Look never drew the tide table's first day")
-        if let table { picture("card-file-tide-table", screenshot: table) }
+        if let table {
+            let kept = XCTAttachment(screenshot: table)
+            kept.name = "card-file-tide-table"; kept.lifetime = .keepAlways; add(kept)
+        }
         // The viewer opens over an error page too: the copy the viewer holds must be the whole table, by its sha256.
         let tideCopy = try await copyDigests().first { $0.key.hasSuffix("/tide-table.csv") }
         XCTAssertEqual(tideCopy?.value, digests[1], "The viewer's tide table is not the whole file")

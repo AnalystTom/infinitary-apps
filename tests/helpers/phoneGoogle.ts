@@ -111,7 +111,10 @@ export function phoneGoogleControls(core: Core, stand: GoogleStandIn) {
     if (!row) throw new Error("The computer is not signed in to Google");
     stand.knobs.off.add("calendar");
     const view = await core.dispatch("inf:integrations:check", [row.id]);
-    return { off: view.integrations.find((integration) => integration.id === row.id)?.client?.mcp?.off ?? [] };
+    return {
+      off:
+        view.integrations.find((integration) => integration.id === row.id)?.client?.mcp?.off ?? [],
+    };
   };
   const calendarOn = (): Promise<{ off: string[] }> => {
     stand.knobs.off.delete("calendar");

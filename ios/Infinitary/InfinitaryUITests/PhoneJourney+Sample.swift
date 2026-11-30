@@ -88,21 +88,26 @@ extension PhoneJourney {
             app.typeKey("\n", modifierFlags: [])
             let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
             XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Return on General opens the privacy policy")
-            let addressBar = safari.descendants(matching: .any)
-                .matching(NSPredicate(format: "identifier IN {'TabBarItemTitle', 'URL'} OR label == 'Address'")).firstMatch
-            XCTAssertTrue(addressBar.waitForPresence(timeout: 20), "Safari shows its address field: \(safari.debugDescription)")
-            XCTAssertTrue(waitForPhonePredicate(NSPredicate(format: "value CONTAINS 'getinfinitary.com'"), object: addressBar,
+            // The active tab's own address field: pressing it opens a second field labeled Address over the page, which
+            // shows only the site, beside Safari's first-use search prompt on a fresh simulator.
+            let address = safari.textFields
+                .matching(NSPredicate(format: "label == 'Address' AND identifier BEGINSWITH 'SearchFieldItemView?isActive=true'")).firstMatch
+            XCTAssertTrue(address.waitForPresence(timeout: 20), "Safari shows the tab's address field: \(safari.debugDescription)")
+            XCTAssertTrue(waitForPhonePredicate(NSPredicate(format: "value CONTAINS 'getinfinitary.com'"), object: address,
                                                 timeout: 20) == .completed, "The address field shows Infinitary's site: \(safari.debugDescription)")
             // WebKit gives a heading its level as its value, so this is the page's first-level heading, not any matching text.
             let heading = safari.webViews.firstMatch.otherElements
                 .matching(NSPredicate(format: "label == 'Privacy policy' AND (value == '1' OR value == 1)")).firstMatch
             XCTAssertTrue(heading.waitForPresence(timeout: 30), "The page's heading is the privacy policy: \(safari.debugDescription)")
             XCTAssertFalse(safari.webViews.firstMatch.staticTexts["Page not found"].exists, safari.debugDescription)
-            tapOnPhone(addressBar)
-            let field = safari.textFields.matching(NSPredicate(format: "identifier == 'URL' OR label == 'Address'")).firstMatch
-            XCTAssertTrue(field.waitForPresence(timeout: 10), "Pressing the address field shows the whole address: \(safari.debugDescription)")
+            tapOnPhone(address)
+            let firstUse = safari.scrollViews["UniversalSearchFirstTimeExperienceView"].buttons["Continue"]
+            if firstUse.waitForPresence(timeout: 3) {
+                tapOnPhone(firstUse)
+                if address.value as? String != policyPage { tapOnPhone(address) }
+            }
             // Safari swaps the site for the whole address a moment after the press, so the value is waited for.
-            XCTAssertTrue(waitForPhonePredicate(NSPredicate(format: "value == %@", policyPage), object: field, timeout: 10) == .completed,
+            XCTAssertTrue(waitForPhonePredicate(NSPredicate(format: "value == %@", policyPage), object: address, timeout: 10) == .completed,
                           "The address field shows \(policyPage): \(safari.debugDescription)")
             app.activate()
             XCTAssertTrue(app.links["privacy-policy"].waitForPresence(timeout: 10), app.debugDescription)

@@ -2863,6 +2863,7 @@
 "resetRunEnded" = "このコンピュータの Infinitary はリセットされたため、この実行は完全に終了します。次回、Infinitary はようこそ画面で開きます。";
 "resetScreenKeeps" = "ご自身のフォルダにあるプロジェクトは、すべてのファイルとコミットがそのまま残ります。";
 "resetScreenKept" = "何もリセットしていません。";
+"restartNotCarriedOn" = "アプリを再び開いた後、続行していません。%1$@";
 "riskBehavior" = "動作";
 "riskBehaviorHigh" = "既定の動作が変わる";
 "riskBehaviorLow" = "変化なし、または不具合の修正";

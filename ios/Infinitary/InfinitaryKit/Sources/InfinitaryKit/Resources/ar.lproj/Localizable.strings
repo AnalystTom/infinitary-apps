@@ -2863,6 +2863,7 @@
 "resetRunEnded" = "تمت إعادة تعيين Infinitary هنا، لذا ينتهي هذا التشغيل نهائيًا، وسيفتح Infinitary على شاشة الترحيب في المرة القادمة.";
 "resetScreenKeeps" = "تحتفظ المشاريع الموجودة في مجلداتك بكل ملفاتها وإيداعاتها.";
 "resetScreenKept" = "لم يُعَد تعيين أي شيء.";
+"restartNotCarriedOn" = "لم يتابع بعد إعادة فتح التطبيق. %1$@";
 "riskBehavior" = "السلوك";
 "riskBehaviorHigh" = "يغيّر ما يحدث افتراضيًا";
 "riskBehaviorLow" = "لا شيء، أو إصلاح خلل";

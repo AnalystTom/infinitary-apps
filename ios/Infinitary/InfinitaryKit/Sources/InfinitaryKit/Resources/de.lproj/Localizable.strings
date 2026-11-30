@@ -2863,6 +2863,7 @@
 "resetRunEnded" = "Infinitary wurde hier zurückgesetzt, daher endet dieser Lauf endgültig, und Infinitary öffnet beim nächsten Mal den Willkommensbildschirm.";
 "resetScreenKeeps" = "Projekte in deinen eigenen Ordnern behalten jede Datei und jeden Commit.";
 "resetScreenKept" = "Es wurde nichts zurückgesetzt.";
+"restartNotCarriedOn" = "Hat nach dem erneuten Öffnen der App nicht weitergemacht. %1$@";
 "riskBehavior" = "Verhalten";
 "riskBehaviorHigh" = "ändert, was standardmäßig geschieht";
 "riskBehaviorLow" = "nichts, oder ein Fehler behoben";

@@ -2863,6 +2863,7 @@
 "resetRunEnded" = "Infinitary here was reset, so this run ends for good, and Infinitary opens on the welcome screen next time.";
 "resetScreenKeeps" = "Projects in your own folders keep every file and commit.";
 "resetScreenKept" = "Nothing was reset.";
+"restartNotCarriedOn" = "Has not carried on after the app reopened. %1$@";
 "riskBehavior" = "Behavior";
 "riskBehaviorHigh" = "changes what happens by default";
 "riskBehaviorLow" = "nothing, or a defect corrected";

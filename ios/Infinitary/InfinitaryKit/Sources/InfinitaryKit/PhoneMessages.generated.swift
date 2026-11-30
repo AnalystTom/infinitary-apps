@@ -3005,6 +3005,7 @@ public enum PhoneMessages {
     public static func `resetRunEnded`() -> String { PhoneWords.format("resetRunEnded", []) }
     public static func `resetScreenKeeps`() -> String { PhoneWords.format("resetScreenKeeps", []) }
     public static func `resetScreenKept`() -> String { PhoneWords.format("resetScreenKept", []) }
+    public static func `restartNotCarriedOn`(`reason`: String) -> String { PhoneWords.format("restartNotCarriedOn", [`reason`]) }
     public static func `riskBehavior`() -> String { PhoneWords.format("riskBehavior", []) }
     public static func `riskBehaviorHigh`() -> String { PhoneWords.format("riskBehaviorHigh", []) }
     public static func `riskBehaviorLow`() -> String { PhoneWords.format("riskBehaviorLow", []) }
@@ -8161,6 +8162,7 @@ extension PhoneWords {
         "resetRunEnded": [],
         "resetScreenKeeps": [],
         "resetScreenKept": [],
+        "restartNotCarriedOn": ["reason"],
         "riskBehavior": [],
         "riskBehaviorHigh": [],
         "riskBehaviorLow": [],

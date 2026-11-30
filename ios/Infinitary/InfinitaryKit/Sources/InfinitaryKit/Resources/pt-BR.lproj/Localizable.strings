@@ -2863,6 +2863,7 @@
 "resetRunEnded" = "O Infinitary foi redefinido aqui, então esta execução termina de vez, e o Infinitary abre na tela de boas-vindas na próxima vez.";
 "resetScreenKeeps" = "Os projetos nas suas próprias pastas mantêm todos os arquivos e commits.";
 "resetScreenKept" = "Nada foi redefinido.";
+"restartNotCarriedOn" = "Não continuou depois que o app foi reaberto. %1$@";
 "riskBehavior" = "Comportamento";
 "riskBehaviorHigh" = "muda o que acontece por padrão";
 "riskBehaviorLow" = "nenhum, ou um defeito corrigido";

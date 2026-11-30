@@ -2863,6 +2863,7 @@
 "resetRunEnded" = "此电脑上的 Infinitary 已重置，因此这次运行将彻底结束，下次 Infinitary 会打开欢迎界面。";
 "resetScreenKeeps" = "你自己文件夹中的项目会保留所有文件和提交。";
 "resetScreenKept" = "没有重置任何内容。";
+"restartNotCarriedOn" = "应用重新打开后未继续。%1$@";
 "riskBehavior" = "行为";
 "riskBehaviorHigh" = "改变了默认情况下发生的事";
 "riskBehaviorLow" = "没有变化，或只是修正了缺陷";

@@ -61756,6 +61756,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Nothing was reset.`;
   }
+  function restartNotCarriedOn(input2) {
+    const reason = input2.reason;
+    switch (currentLanguage()) {
+      case "ar":
+        return `لم يتابع بعد إعادة فتح التطبيق. ${reason}`;
+      case "de":
+        return `Hat nach dem erneuten Öffnen der App nicht weitergemacht. ${reason}`;
+      case "es":
+        return `No ha continuado tras reabrir la app. ${reason}`;
+      case "fr":
+        return `N’a pas repris après la réouverture de l’app. ${reason}`;
+      case "ja":
+        return `アプリを再び開いた後、続行していません。${reason}`;
+      case "ko":
+        return `앱을 다시 연 뒤 이어서 진행하지 않았습니다. ${reason}`;
+      case "pt-BR":
+        return `Não continuou depois que o app foi reaberto. ${reason}`;
+      case "zh-Hans":
+        return `应用重新打开后未继续。${reason}`;
+      case "zh-Hant":
+        return `應用程式重新開啟後未繼續。${reason}`;
+      case "en-XA":
+        return `[Ĥáš ñöţ çáŕŕîéð öñ áƒţéŕ ţĥé áþþ ŕéöþéñéð. ${reason} ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Has not carried on after the app reopened. ‬${reason}`;
+    }
+    return `Has not carried on after the app reopened. ${reason}`;
+  }
   function riskBehavior() {
     switch (currentLanguage()) {
       case "ar":
@@ -125864,6 +125892,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     resetRunEnded,
     resetScreenKeeps,
     resetScreenKept,
+    restartNotCarriedOn,
     riskBehavior,
     riskBehaviorHigh,
     riskBehaviorLow,
@@ -129857,6 +129886,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "resetRunEnded": [],
     "resetScreenKeeps": [],
     "resetScreenKept": [],
+    "restartNotCarriedOn": ["reason"],
     "riskBehavior": [],
     "riskBehaviorHigh": [],
     "riskBehaviorLow": [],

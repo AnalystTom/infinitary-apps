@@ -51,7 +51,7 @@ extension PhoneJourney {
         waitUntilEnabled(sentTile(north, in: message))
         _ = try await home("sent-reads", body: sentRead("ask", 2, which: "words", atLeast: 1))
         XCTAssertFalse(sentTile(south, in: message).isEnabled, "A picture whose read is held back waits unread")
-        sentPasteRow(logLine)
+        sentPasteRow(logLine, in: message)
         // The picture alone shows its row alone: no bubble names it as a picture.
         XCTAssertTrue(sentTile(alone).waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertFalse(sentTile(alone).isEnabled, "The picture alone's read is held back")
@@ -260,8 +260,8 @@ extension PhoneJourney {
     private func sentPosition(_ words: String) -> XCUIElement { app.staticTexts[words] }
 
     /// The paste's row names it Pasted text with its size, and the log it holds never shows.
-    private func sentPasteRow(_ logLine: String) {
-        let paste = app.descendants(matching: .any).matching(identifier: "sent-file-1").firstMatch
+    private func sentPasteRow(_ logLine: String, in scope: XCUIElement? = nil) {
+        let paste = (scope ?? app).descendants(matching: .any).matching(identifier: "sent-file-1").firstMatch
         XCTAssertTrue(paste.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertTrue(paste.label.hasPrefix("Pasted text"), "A paste's row reads Pasted text: \(paste.label)")
         let shown = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", logLine))

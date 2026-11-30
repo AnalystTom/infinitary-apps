@@ -1192,7 +1192,7 @@ The app is free, in the Productivity category with Developer Tools second, on iP
 
 The pictures come from the phone check's `sample` part ("The sample"), so they show the garden club's made-up work and never a real project.
 `INFINITARY_CHECKS=local node scripts/app-store-pictures.ts --evidence <folder outside the working copy>` runs the part with `scripts/test-phone.ts --store-sizes` on an iPhone 17 Pro Max and an iPad Pro 13-inch (M4) simulator, the store's sizes (`PHONE_STORE_SIZES`), on each device's pinned iOS simulator and with Apple's status bar.
-It takes the pictures the settings name, `iphone-home.png` being the iPhone's `sample-home`, turns each through ImageIO (`scripts/app-store-opaque.swift`) into the PNG with no alpha channel Apple accepts, with the same colours, refuses a picture with a pixel that is not opaque or of the wrong size, and writes them into `pictures/`.
+It takes the pictures the settings name, `iphone-home.png` being the iPhone's `sample-home`, turns each through ImageIO (`scripts/app-store-opaque.swift`) into the PNG with no alpha channel Apple accepts, with the same colours, refuses a picture with a pixel that is not opaque or of the wrong size, and only once all ten passed writes them into `pictures/`.
 `INFINITARY_CHECKS=local` lets a computer whose checks run through CI take them; they change only when the app's look changes, and the change that moves them commits them.
 
 ### A version's listing record
@@ -1217,7 +1217,7 @@ Each step gets only what it uses: the team key and the variable token reach the 
 
 Every mode but create-version needs fresh evidence, which `node scripts/app-store.ts evidence` gathers in the same job and the tool refuses after six hours:
 
-- **phone-check**: Apple confirmed the record's build on TestFlight, read as the desktop's phone order reads it (`testFlightBuilds` in `scripts/phone-order.ts`: the release run's availability job or a later status check passed, whatever the run's end); and the first attempt of the `ios-release.yml` run that built it uploaded it and passed every dealt phone check job, whose logs show the sample part's pass on the iPhone and the iPad ended with 0.
+- **phone-check**: Apple confirmed the record's build on TestFlight, read as the desktop's phone order reads it (`testFlightBuilds` in `scripts/phone-order.ts`: the release run's availability job or a later status check passed, whatever the run's end); outside testers had it, which the external testing job of that run or a later status check says in its log as approved, ready for external testing or in external testing ("External testing" above); and the first attempt of the `ios-release.yml` run that built it uploaded it and passed every dealt phone check job, whose logs show the sample part's pass on the iPhone and the iPad ended with 0.
   GitHub keeps job logs for the project's log retention, so an older build needs a new TestFlight build.
 - **listing-pages**: every page each listing names answers.
 - **pairing-video**: the help site's iPhone and iPad page embeds the video the review notes send reviewers to.

@@ -6,7 +6,7 @@
  *   node scripts/app-store-pictures.ts --evidence <folder outside the working copy>
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -71,6 +71,28 @@ export function exportedPictures(manifest: unknown): Map<string, string> {
   return found;
 }
 
+/** Puts the pictures the settings name, from the sample part's exported ones, into `target`. Every picture is converted
+ * and checked in `staged` first, so a refusal leaves the committed set whole. */
+export function storePictures(config: AppStoreConfig, exported: Map<string, Map<string, string>>, staged: string, target: string): Set<string> {
+  mkdirSync(staged, { recursive: true });
+  const kept = new Set<string>();
+  for (const spec of config.listing.screenshotSpecs) {
+    for (const file of spec.files) {
+      const { device, picture } = storePictureSource(spec.displayType, file);
+      const source = exported.get(device)?.get(picture);
+      if (!source) throw new Error(`The ${device}'s sample part kept no ${picture} picture`);
+      const converted = opaqueRgbPng(source, join(staged, file));
+      if (converted.width !== spec.width || converted.height !== spec.height)
+        throw new Error(`${picture} on the ${device} is ${converted.width} x ${converted.height}, not the App Store's ${spec.width} x ${spec.height}`);
+      kept.add(file);
+      console.log(`${file} from the ${device}'s ${picture}`);
+    }
+  }
+  mkdirSync(target, { recursive: true });
+  for (const file of kept) copyFileSync(join(staged, file), join(target, file));
+  return kept;
+}
+
 async function main() {
   const { values } = parseArgs({ options: { evidence: { type: "string" } } });
   if (!values.evidence) throw new Error("Pass --evidence with a folder outside the working copy");
@@ -90,20 +112,7 @@ async function main() {
     exported.set(device, new Map([...names].map(([name, file]) => [name, join(folder, file)])));
   }
   const target = join(ROOT, ...config.listing.screenshotDirectory);
-  mkdirSync(target, { recursive: true });
-  const kept = new Set<string>();
-  for (const spec of config.listing.screenshotSpecs) {
-    for (const file of spec.files) {
-      const { device, picture } = storePictureSource(spec.displayType, file);
-      const source = exported.get(device)?.get(picture);
-      if (!source) throw new Error(`The ${device}'s sample part kept no ${picture} picture`);
-      const converted = opaqueRgbPng(source, join(target, file));
-      if (converted.width !== spec.width || converted.height !== spec.height)
-        throw new Error(`${picture} on the ${device} is ${converted.width} x ${converted.height}, not the App Store's ${spec.width} x ${spec.height}`);
-      kept.add(file);
-      console.log(`${file} from the ${device}'s ${picture}`);
-    }
-  }
+  const kept = storePictures(config, exported, join(evidence, "store"), target);
   const stale = readdirSync(target).filter((file) => file.endsWith(".png") && !kept.has(file));
   if (stale.length) console.log(`Pictures the App Store settings no longer name, left for you to remove: ${stale.join(", ")}`);
 }

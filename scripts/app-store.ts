@@ -14,6 +14,7 @@ import { pathToFileURL } from "node:url";
 
 import { legacyJobName } from "./ci-job-names.mjs";
 import { type Run, testFlightBuilds } from "./phone-order.ts";
+import { EXTERNAL_TESTERS_HAVE_IT } from "./phone-release.ts";
 import { readPhoneReleaseArchive } from "./phone-release-archive.ts";
 import { PHONE_PARTS, phonePassName } from "./phone-test-plan.ts";
 
@@ -93,11 +94,11 @@ type Layer = { id: string; status: "pass" | "fail"; detail: string };
 type Job = { id: number; name: string; status: string; conclusion: string | null };
 
 /**
- * The build testers have had, and the phone check of the run that built it. A build's number is its release run's
+ * The build outside testers have had, and the phone check of the run that built it. A build's number is its release run's
  * number past the archived offset, then the attempt (scripts/phone-release.ts), and a release never reruns its upload,
- * so every build is attempt 1. Testers having it is `testFlightBuilds`' reading, the one the desktop's phone order
+ * so every build is attempt 1. Apple confirming it is `testFlightBuilds`' reading, the one the desktop's phone order
  * uses: the release run's availability job passed, or a later status check of that build did; the run's own end is not
- * read, since a job after availability may still fail. The phone check is that run's first attempt: every dealt job
+ * read. Outside testers having it is that run's or a later status check's external testing job. The phone check is that run's first attempt: every dealt job
  * passed, and their logs show each sample pass ended with 0, so a deal that left the sample out never passes.
  */
 export async function phoneCheckLayer(read: GitHubRead, readLog: ReadLog, repository: string, build: string, offset: number): Promise<Layer> {
@@ -127,6 +128,17 @@ export async function phoneCheckLayer(read: GitHubRead, readLog: ReadLog, reposi
   try { available = (await testFlightBuilds([...checks, release], latestJobs, offset)).some((each) => each.build === build); }
   catch (error) { return fail((error as Error).message); }
   if (!available) return fail(`Apple never confirmed build ${build} on TestFlight`);
+  // The build the App Store takes is one outside testers had: a run's external testing job, the release's or a later
+  // status check's, said Beta App Review approved it or testers have it (scripts/phone-release.ts, shareExternally).
+  let external = false;
+  try {
+    for (const run of [release, ...checks]) {
+      const job = (await latestJobs(run)).find((each) => legacyJobName(each.name) === "Add the build to external testing" && each.conclusion === "success");
+      const log = job && (await readLog(job.id));
+      if (log?.split("\n").some((line) => line.includes(`(${build}): `) && EXTERNAL_TESTERS_HAVE_IT.some((words) => line.includes(`Review state: ${words}.`)))) external = true;
+    }
+  } catch (error) { return fail((error as Error).message); }
+  if (!external) return fail(`No TestFlight run shows outside testers had build ${build}: Beta App Review never approved it`);
   const first = await read(`/repos/${repository}/actions/runs/${release.id}/attempts/1/jobs?per_page=100`);
   if (first.status !== 200) return fail(`The TestFlight run's first attempt could not be read (${first.status})`);
   const jobs = first.body.jobs as Job[];
@@ -149,7 +161,7 @@ export async function phoneCheckLayer(read: GitHubRead, readLog: ReadLog, reposi
   }
   const missing = SAMPLE_PASSES.filter((pass) => !passed.has(pass));
   if (missing.length) return fail(`The phone check's logs show no passed ${missing.join(" or ")}`);
-  return { id, status: "pass", detail: `TestFlight run ${release.id} uploaded ${build}, Apple confirmed it, and its first attempt passed all ${of} phone check jobs, ${SAMPLE_PASSES.join(" and ")} among them` };
+  return { id, status: "pass", detail: `TestFlight run ${release.id} uploaded ${build}, outside testers had it, and its first attempt passed all ${of} phone check jobs, ${SAMPLE_PASSES.join(" and ")} among them` };
 }
 
 export async function pagesLayer(fetchPage: Fetch, pages: string[]): Promise<Layer> {

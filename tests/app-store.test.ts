@@ -1,8 +1,6 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { data, Evaluator, Lexer, Parser } from "@actions/expressions";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   approvedRelease,
@@ -18,6 +16,7 @@ import {
   videoLayer,
 } from "../scripts/app-store.ts";
 import { exportedPictures, storePictureSource } from "../scripts/app-store-pictures.ts";
+import { loadYamlFile, workflowString, workflowValue } from "./helpers/releaseWorkflows";
 
 // INF-7401's approved plan, piece 3: the App Store listing in all ten languages, pictures from the phone check, review
 // notes, a main-only App Store step running the shared tool, and evidence that the build's phone check passed with the
@@ -198,11 +197,15 @@ describe("the App Store evidence", () => {
     conclusion: "success",
   }));
   // How scripts/test-phone.ts ends each pass in a dealt job's log.
+  const approved =
+    '2026-11-28T20:44:31.1234567Z Infinitary 0.24.0 (123.1): Added to the external group "Outside testers". Review state: approved by Beta App Review.\n';
   const logs: Record<number, string> = {
     141097538440:
       "2026-11-28T20:03:11.1234567Z iphone sample: began at 2026-11-28T19:58:40.000Z\n2026-11-28T20:03:11.2345678Z iphone sample: ended with 0 after 4.5 minutes\n",
     141097538516:
       "2026-11-28T20:06:02.1234567Z ipad sample: ended with 0 after 3.9 minutes\n2026-11-28T20:09:40.1234567Z ipad panels: ended with 0 after 3.6 minutes\n",
+    // How scripts/phone-release.ts external words the build's place with outside testers.
+    141109238035: approved,
   };
   type Options = {
     jobs?: typeof firstAttempt;
@@ -230,6 +233,12 @@ describe("the App Store evidence", () => {
                 status: "completed",
                 conclusion: "success",
               },
+              {
+                id: 2,
+                name: "Requested TestFlight status · Add the build to external testing",
+                status: "completed",
+                conclusion: "success",
+              },
             ],
           },
         };
@@ -249,7 +258,7 @@ describe("the App Store evidence", () => {
       id: "phone-check",
       status: "pass",
       detail:
-        "TestFlight run 46183227321 uploaded 123.1, Apple confirmed it, and its first attempt passed all 7 phone check jobs, iphone sample and ipad sample among them",
+        "TestFlight run 46183227321 uploaded 123.1, outside testers had it, and its first attempt passed all 7 phone check jobs, iphone sample and ipad sample among them",
     });
     expect(await phoneCheckLayer(github(), readLog(), repository, "124.1", 100)).toMatchObject({
       status: "fail",
@@ -345,21 +354,24 @@ describe("the App Store evidence", () => {
 
   // Testers having the build is the desktop phone order's reading (scripts/phone-order.ts, testFlightBuilds).
   it("takes Apple's confirmation from the run or a later status check, not from how the run ended", async () => {
-    const lateFailure = ended(firstAttempt, "Add the build to external testing", "failure");
     expect(
       await phoneCheckLayer(
-        github({ runs: [{ ...release, conclusion: "failure" }], latest: lateFailure }),
+        github({ runs: [{ ...release, conclusion: "failure" }] }),
         readLog(),
         repository,
         "123.1",
         100,
       ),
     ).toMatchObject({ status: "pass" });
-    const unconfirmed = ended(firstAttempt, "Confirm TestFlight availability", "failure");
+    const unconfirmed = ended(
+      ended(firstAttempt, "Confirm TestFlight availability", "failure"),
+      "Add the build to external testing",
+      "skipped",
+    );
     expect(
       await phoneCheckLayer(
         github({ runs: [status, release], latest: unconfirmed }),
-        readLog(),
+        readLog({ ...logs, 2: approved }),
         repository,
         "123.1",
         100,
@@ -371,6 +383,41 @@ describe("the App Store evidence", () => {
       status: "fail",
       detail: "Apple never confirmed build 123.1 on TestFlight",
     });
+  });
+
+  // docs/alpha.md: the App Store takes the newest build external testers have had.
+  it("fails a build outside testers never had", async () => {
+    const failed = ended(firstAttempt, "Add the build to external testing", "failure");
+    const none =
+      "No TestFlight run shows outside testers had build 123.1: Beta App Review never approved it";
+    expect(
+      await phoneCheckLayer(github({ latest: failed }), readLog(), repository, "123.1", 100),
+    ).toMatchObject({ status: "fail", detail: none });
+    for (const words of [
+      'Added to the external group "Outside testers". Review state: waiting for Beta App Review.',
+      "Infinitary has no external TestFlight group, so this build went to internal testers only.",
+    ]) {
+      const log = `2026-11-28T20:44:31.1234567Z Infinitary 0.24.0 (123.1): ${words}\n`;
+      expect(
+        await phoneCheckLayer(
+          github(),
+          readLog({ ...logs, 141109238035: log }),
+          repository,
+          "123.1",
+          100,
+        ),
+      ).toMatchObject({ status: "fail", detail: none });
+    }
+    // A later status check's approval of the same build is the release run's external job passing late.
+    expect(
+      await phoneCheckLayer(
+        github({ runs: [status, release], latest: failed }),
+        readLog({ ...logs, 2: approved }),
+        repository,
+        "123.1",
+        100,
+      ),
+    ).toMatchObject({ status: "pass" });
   });
 
   it("fails a listing page that does not answer", async () => {
@@ -466,10 +513,6 @@ describe("the App Store pictures", () => {
 });
 
 describe("the App Store workflows", () => {
-  const yaml = createRequire(
-    createRequire(import.meta.url).resolve("electron-builder/package.json"),
-  )("js-yaml");
-  const read = (file: string) => yaml.load(readFileSync(`.github/workflows/${file}`, "utf8"));
   type Step = {
     name?: string;
     uses?: string;
@@ -477,21 +520,22 @@ describe("the App Store workflows", () => {
     env?: Record<string, string>;
     with?: Record<string, string>;
   };
-  // GitHub's own expression reader, as tests/phone-release.test.ts uses it; a missing condition runs on success.
-  const holds = (expression: string | undefined, contexts: Record<string, unknown>) => {
-    const raw = String(expression ?? "true").replace(/^\$\{\{\s*|\s*\}\}$/g, "");
-    const ast = new Parser(new Lexer(raw).lex().tokens, Object.keys(contexts), []).parse();
-    return (
-      new Evaluator(ast, JSON.parse(JSON.stringify(contexts), data.reviver), new Map())
-        .evaluate()
-        .coerceString() === "true"
-    );
+  type Job = { if?: string; environment?: string; steps: Step[] };
+  type Workflow = { env?: Record<string, string>; jobs: Record<string, Job> };
+  const jobOf = (workflow: Workflow, id: string) => {
+    const job = workflow.jobs[id];
+    if (!job) throw new Error(`No job ${id}`);
+    return job;
   };
-  const secrets = (step: Step) =>
-    [...JSON.stringify([step.env, step.with]).matchAll(/secrets\.(\w+)/g)].map((match) => match[1]);
-  const step = read("app-store.yml");
+  const step = loadYamlFile(".github/workflows/app-store.yml") as Workflow;
+  const watch = loadYamlFile(".github/workflows/app-store-watch.yml") as Workflow;
+  // A missing condition runs on success.
+  const holds = (expression: string | undefined, contexts: Record<string, unknown>) =>
+    workflowValue(expression ?? "true", contexts) === true;
+  const secrets = (each: Step) =>
+    [...JSON.stringify([each.env, each.with]).matchAll(/secrets\.(\w+)/g)].map((match) => match[1]);
   const running = (job: string, mode: string) =>
-    (step.jobs[job].steps as Step[]).filter((each) =>
+    jobOf(step, job).steps.filter((each) =>
       holds(each.if, { inputs: { mode, version: "1.0.0", confirm: "1.0.0" } }),
     );
   const APPLE = [
@@ -501,6 +545,8 @@ describe("the App Store workflows", () => {
     "COMPANY_APP_STORE_CONNECT_API_KEY",
   ];
   const CONTACT = Object.values(REVIEW_CONTACT);
+  const main = { repository: "infinitary-labs/infinitary-apps", ref: "refs/heads/main" };
+  const armed = { APP_STORE_REVIEW_VERSION: "1.0.0" };
 
   // Review finding on INF-7413: the Apple key and the variable token reach only the step that runs the tool with Apple.
   it.each(["verify", "create-version", "assemble", "submit"])(
@@ -528,20 +574,58 @@ describe("the App Store workflows", () => {
 
   it("checks the release type before it reads the tool or opens the journal, in the release environment", () => {
     for (const job of ["prepare", "apple"]) {
-      const names = (step.jobs[job].steps as Step[]).map((each) => each.name ?? each.uses ?? "");
-      const tool = (step.jobs[job].steps as Step[]).findIndex((each) => secrets(each).length);
+      const names = jobOf(step, job).steps.map((each) => each.name ?? each.uses ?? "");
+      const tool = jobOf(step, job).steps.findIndex((each) => secrets(each).length);
       expect(names.indexOf("Check the version goes live on approval"), job).toBeGreaterThan(-1);
       expect(names.indexOf("Check the version goes live on approval"), job).toBeLessThan(tool);
-      expect(step.jobs[job].environment, job).toBe("ios-release");
+      expect(jobOf(step, job).environment, job).toBe("ios-release");
     }
+  });
+
+  // The release check refuses a version whose listing record has not merged.
+  it("refuses a version with no listing record", () => {
+    expect(() => approvedRelease(config, "9.9.9")).toThrow(
+      "No approved listing record for 9.9.9 at packaging/app-store/manifests/9.9.9.json",
+    );
+  });
+
+  // Only main of this project reaches the release environment.
+  it("runs every job from this project's main alone", () => {
+    for (const [name, job] of [
+      ...Object.entries(step.jobs),
+      ["watch", jobOf(watch, "watch")] as const,
+    ]) {
+      expect(holds(job.if, { github: main, vars: armed }), name).toBe(true);
+      expect(
+        holds(job.if, { github: { ...main, ref: "refs/heads/inf/app-store" }, vars: armed }),
+        name,
+      ).toBe(false);
+      expect(
+        holds(job.if, { github: { ...main, repository: "someone/infinitary-apps" }, vars: armed }),
+        name,
+      ).toBe(false);
+    }
+  });
+
+  // Both workflows run the shared tool at the one commit app-store.yml pins.
+  it("runs the shared tool at one pinned commit", () => {
+    const pin = step.env?.APP_REVIEW_SUBMIT_COMMIT;
+    expect(pin).toMatch(/^[0-9a-f]{40}$/);
+    const tools = [...Object.values(step.jobs), ...Object.values(watch.jobs)].flatMap((job) =>
+      job.steps.filter((each) => each.with?.repository === "kunchenguid/app-review-submit"),
+    );
+    expect(tools.map((each) => workflowString(each.with?.ref ?? "", { env: step.env }))).toEqual([
+      pin,
+      pin,
+      pin,
+    ]);
   });
 
   // An unarmed watch skips the job that holds the release secrets.
   it("watches only while a version is submitted", () => {
-    const job = read("app-store-watch.yml").jobs.watch;
-    const github = { repository: "infinitary-labs/infinitary-apps", ref: "refs/heads/main" };
-    expect(holds(job.if, { github, vars: { APP_STORE_REVIEW_VERSION: "" } })).toBe(false);
-    expect(holds(job.if, { github, vars: {} })).toBe(false);
-    expect(holds(job.if, { github, vars: { APP_STORE_REVIEW_VERSION: "1.0.0" } })).toBe(true);
+    const job = jobOf(watch, "watch");
+    expect(holds(job.if, { github: main, vars: { APP_STORE_REVIEW_VERSION: "" } })).toBe(false);
+    expect(holds(job.if, { github: main, vars: {} })).toBe(false);
+    expect(holds(job.if, { github: main, vars: armed })).toBe(true);
   });
 });

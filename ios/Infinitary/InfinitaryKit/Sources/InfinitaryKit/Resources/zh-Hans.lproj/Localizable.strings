@@ -1326,6 +1326,7 @@
 "integrationsAskTaskRemovals" = "此项目中的任何删除";
 "integrationsAskTaskWhole" = "此操作的每次使用";
 "integrationsAskWhole" = "完整请求";
+"integrationsAsksAlwaysHereLine" = "同样如此，之后在这些相同位置的调用会在任何任务中直接运行，不再询问，直到你在设置中移除它们。";
 "integrationsClientFileNotTaken" = "此版本的 Infinitary 中，%1$@ 不接受客户端文件。";
 "integrationsConfirmKeeps" = "“始终”类选择由 %1$@ 保存，而不是 Infinitary。";
 "integrationsConfirmNotNow" = "暂不";

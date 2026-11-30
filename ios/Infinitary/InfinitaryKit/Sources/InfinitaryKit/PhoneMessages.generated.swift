@@ -1386,6 +1386,7 @@ public enum PhoneMessages {
     public static func `integrationsAskTaskRemovals`() -> String { PhoneWords.format("integrationsAskTaskRemovals", []) }
     public static func `integrationsAskTaskWhole`() -> String { PhoneWords.format("integrationsAskTaskWhole", []) }
     public static func `integrationsAskWhole`() -> String { PhoneWords.format("integrationsAskWhole", []) }
+    public static func `integrationsAsksAlwaysHereLine`() -> String { PhoneWords.format("integrationsAsksAlwaysHereLine", []) }
     public static func `integrationsClientFileNotTaken`(`name`: String) -> String { PhoneWords.format("integrationsClientFileNotTaken", [`name`]) }
     public static func `integrationsConfirmKeeps`(`asker`: String) -> String { PhoneWords.format("integrationsConfirmKeeps", [`asker`]) }
     public static func `integrationsConfirmNotNow`() -> String { PhoneWords.format("integrationsConfirmNotNow", []) }
@@ -6431,6 +6432,7 @@ extension PhoneWords {
         "integrationsAskTaskRemovals": [],
         "integrationsAskTaskWhole": [],
         "integrationsAskWhole": [],
+        "integrationsAsksAlwaysHereLine": [],
         "integrationsClientFileNotTaken": ["name"],
         "integrationsConfirmKeeps": ["asker"],
         "integrationsConfirmNotNow": [],

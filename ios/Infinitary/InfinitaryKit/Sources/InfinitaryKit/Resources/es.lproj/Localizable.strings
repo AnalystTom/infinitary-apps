@@ -1326,6 +1326,7 @@
 "integrationsAskTaskRemovals" = "Cualquier eliminación en este proyecto";
 "integrationsAskTaskWhole" = "Cada uso de esta acción";
 "integrationsAskWhole" = "La solicitud completa";
+"integrationsAsksAlwaysHereLine" = "Lo mismo, y las llamadas posteriores en estos mismos lugares se ejecutan desde cualquier tarea sin preguntar hasta que las quites en Ajustes.";
 "integrationsClientFileNotTaken" = "%1$@ no acepta archivos de cliente en esta versión de Infinitary.";
 "integrationsConfirmKeeps" = "Una opción de «siempre» la guarda %1$@, no Infinitary.";
 "integrationsConfirmNotNow" = "Ahora no";

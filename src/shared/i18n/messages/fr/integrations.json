@@ -27,6 +27,7 @@
   "integrationsAskTaskRemovals": "Toute suppression dans ce projet",
   "integrationsAskTaskWhole": "Chaque utilisation de cette action",
   "integrationsAskWhole": "La requête complète",
+  "integrationsAsksAlwaysHereLine": "La même chose, et les appels suivants dans ces mêmes endroits s’exécutent depuis n’importe quelle tâche sans demander, jusqu’à leur retrait dans les Réglages.",
   "integrationsClientFileNotTaken": "{name} n’accepte pas de fichier de client dans cette version d’Infinitary.",
   "integrationsConfirmKeeps": "Un choix « toujours » est gardé par {asker}, pas par Infinitary.",
   "integrationsConfirmNotNow": "Pas maintenant",

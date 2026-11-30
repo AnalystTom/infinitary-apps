@@ -45407,6 +45407,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `The whole request`;
   }
+  function integrationsAsksAlwaysHereLine() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الشيء نفسه، وتعمل الطلبات اللاحقة في هذه الأماكن نفسها من أي مهمة دون سؤال حتى تزيلها من الإعدادات.`;
+      case "de":
+        return `Dasselbe, und spätere Aufrufe an genau diesen Orten laufen aus jeder Aufgabe ohne Nachfrage, bis du sie in den Einstellungen entfernst.`;
+      case "es":
+        return `Lo mismo, y las llamadas posteriores en estos mismos lugares se ejecutan desde cualquier tarea sin preguntar hasta que las quites en Ajustes.`;
+      case "fr":
+        return `La même chose, et les appels suivants dans ces mêmes endroits s’exécutent depuis n’importe quelle tâche sans demander, jusqu’à leur retrait dans les Réglages.`;
+      case "ja":
+        return `同じ内容に加え、これらと同じ場所への以降の呼び出しは、設定で削除するまで、どのタスクからでも確認なしで実行されます。`;
+      case "ko":
+        return `같은 내용에 더해, 이 같은 위치에 대한 이후 호출은 설정에서 제거할 때까지 어느 작업에서든 묻지 않고 실행됩니다.`;
+      case "pt-BR":
+        return `O mesmo, e as chamadas seguintes nestes mesmos lugares rodam de qualquer tarefa sem perguntar até você removê-las em Ajustes.`;
+      case "zh-Hans":
+        return `同样如此，之后在这些相同位置的调用会在任何任务中直接运行，不再询问，直到你在设置中移除它们。`;
+      case "zh-Hant":
+        return `同樣如此，之後在這些相同位置的呼叫會在任何任務中直接執行，不再詢問，直到你在設定中移除它們。`;
+      case "en-XA":
+        return `[Ţĥé šáɱé, áñð ļáţéŕ çáļļš îñ ţĥéšé šáɱé þļáçéš ŕûñ ƒŕöɱ áñý ţášķ ŵîţĥöûţ ášķîñĝ ûñţîļ ýöû ŕéɱöṽé ţĥéɱ îñ Šéţţîñĝš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The same, and later calls in these same places run from any task without asking until you remove them in Settings.‬`;
+    }
+    return `The same, and later calls in these same places run from any task without asking until you remove them in Settings.`;
+  }
   function integrationsClientFileNotTaken(input2) {
     const name = input2.name;
     switch (currentLanguage()) {
@@ -123494,6 +123521,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     integrationsAskTaskRemovals,
     integrationsAskTaskWhole,
     integrationsAskWhole,
+    integrationsAsksAlwaysHereLine,
     integrationsClientFileNotTaken,
     integrationsConfirmKeeps,
     integrationsConfirmNotNow,
@@ -127420,6 +127448,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "integrationsAskTaskRemovals": [],
     "integrationsAskTaskWhole": [],
     "integrationsAskWhole": [],
+    "integrationsAsksAlwaysHereLine": [],
     "integrationsClientFileNotTaken": ["name"],
     "integrationsConfirmKeeps": ["asker"],
     "integrationsConfirmNotNow": [],

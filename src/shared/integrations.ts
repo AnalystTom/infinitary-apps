@@ -1017,7 +1017,7 @@ export function integrationApprovalsButtonLines(
     {
       choice: "always",
       words: here
-        ? "The same, and later calls in these same places run from any task without asking until you remove them in Settings."
+        ? m.integrationsAsksAlwaysHereLine()
         : "The same, and these actions run without asking until you change it in Settings, replace the connection, or the action changes.",
     },
     { choice: "deny", words: "Nothing runs." },

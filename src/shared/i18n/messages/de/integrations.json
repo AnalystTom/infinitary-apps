@@ -27,6 +27,7 @@
   "integrationsAskTaskRemovals": "Jedes Entfernen in diesem Projekt",
   "integrationsAskTaskWhole": "Jede Nutzung dieser Aktion",
   "integrationsAskWhole": "Die ganze Anfrage",
+  "integrationsAsksAlwaysHereLine": "Dasselbe, und spätere Aufrufe an genau diesen Orten laufen aus jeder Aufgabe ohne Nachfrage, bis du sie in den Einstellungen entfernst.",
   "integrationsClientFileNotTaken": "{name} nimmt in dieser Version von Infinitary keine Client-Datei an.",
   "integrationsConfirmKeeps": "Eine Immer-Auswahl speichert {asker}, nicht Infinitary.",
   "integrationsConfirmNotNow": "Nicht jetzt",

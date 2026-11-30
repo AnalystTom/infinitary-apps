@@ -27,6 +27,7 @@
   "integrationsAskTaskRemovals": "이 프로젝트의 모든 삭제",
   "integrationsAskTaskWhole": "이 작업의 모든 사용",
   "integrationsAskWhole": "요청 전체",
+  "integrationsAsksAlwaysHereLine": "같은 내용에 더해, 이 같은 위치에 대한 이후 호출은 설정에서 제거할 때까지 어느 작업에서든 묻지 않고 실행됩니다.",
   "integrationsClientFileNotTaken": "이 버전의 Infinitary에서는 {name}이(가) 클라이언트 파일을 받지 않습니다.",
   "integrationsConfirmKeeps": "‘항상’ 선택은 Infinitary가 아니라 {asker}에서 보관해요.",
   "integrationsConfirmNotNow": "나중에",

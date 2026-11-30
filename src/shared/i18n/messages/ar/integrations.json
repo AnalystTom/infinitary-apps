@@ -27,6 +27,7 @@
   "integrationsAskTaskRemovals": "أي حذف في هذا المشروع",
   "integrationsAskTaskWhole": "كل استخدام لهذا الإجراء",
   "integrationsAskWhole": "الطلب كاملًا",
+  "integrationsAsksAlwaysHereLine": "الشيء نفسه، وتعمل الطلبات اللاحقة في هذه الأماكن نفسها من أي مهمة دون سؤال حتى تزيلها من الإعدادات.",
   "integrationsClientFileNotTaken": "لا يقبل {name} ملف عميل في هذا الإصدار من Infinitary.",
   "integrationsConfirmKeeps": "يحتفظ {asker} بأي خيار «دائمًا»، لا Infinitary.",
   "integrationsConfirmNotNow": "ليس الآن",

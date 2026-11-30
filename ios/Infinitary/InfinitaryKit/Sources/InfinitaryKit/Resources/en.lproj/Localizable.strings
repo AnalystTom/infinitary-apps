@@ -1326,6 +1326,7 @@
 "integrationsAskTaskRemovals" = "Any removal in this project";
 "integrationsAskTaskWhole" = "Every use of this action";
 "integrationsAskWhole" = "The whole request";
+"integrationsAsksAlwaysHereLine" = "The same, and later calls in these same places run from any task without asking until you remove them in Settings.";
 "integrationsClientFileNotTaken" = "%1$@ takes no client file in this version of Infinitary.";
 "integrationsConfirmKeeps" = "An Always choice is kept by %1$@, not by Infinitary.";
 "integrationsConfirmNotNow" = "Not now";

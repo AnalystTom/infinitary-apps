@@ -309,12 +309,6 @@ export class SecretsSettings {
     return off;
   }
 
-  /** What the store lacks before Secrets can keep anything, when it lacks one (`ProtectedSecrets.setup`). */
-  private async setupView(owner: Owner): Promise<Pick<SecretsView, "setup">> {
-    const setup = await owner.protected.setup();
-    return setup ? { setup } : {};
-  }
-
   async view(): Promise<SecretsView> {
     const owner = await this.ready().catch(() => undefined);
     // An entry a sweep is forgetting is not shown as left over.
@@ -339,9 +333,12 @@ export class SecretsSettings {
     const authority = owner.protected.authority();
     const history = owner.protected.history();
     const metadata = await owner.protected.metadata();
+    const availability = await owner.protected.status();
+    // What the store lacks before Secrets can keep anything (`ProtectedSecrets.setup`).
+    const setup = await owner.protected.setup(availability);
     const snapshot: SecretsView = {
       ...empty,
-      availability: await owner.protected.status(),
+      availability,
       home: authority?.home ?? null,
       entries: metadata.map(
         ({
@@ -399,7 +396,7 @@ export class SecretsSettings {
       ...(await this.copyView(owner)),
       allows: await secretAllowsWhere(owner.protected),
       ...(this.options.install ? { install: this.options.install } : {}),
-      ...(await this.setupView(owner)),
+      ...(setup ? { setup } : {}),
     };
     // Recovery can replace the owner; other changes can invalidate its snapshot
     // while native status or metadata is being read.

@@ -30,12 +30,12 @@ const BUS = "org.freedesktop.DBus";
 const BUS_PATH = "/org/freedesktop/DBus";
 /**
  * The keyring Unlock makes when the store has no default one. GNOME Keyring
- * names its file after the label, and its login module unlocks the keyring
- * named "login" with the login password, so this one opens at each login
- * when the person chooses that password.
+ * takes a keyring's id from its label, case kept, and its login module
+ * unlocks only the id "login" with the login password, so this one opens at
+ * each login when the person chooses that password.
  */
 // i18n-exempt: a keyring's name, which GNOME Keyring's login unlock matches
-const DEFAULT_KEYRING_LABEL = "Login";
+const DEFAULT_KEYRING_LABEL = "login";
 
 export type LibsecretAnswer =
   | { kind: "value"; bytes: Buffer }

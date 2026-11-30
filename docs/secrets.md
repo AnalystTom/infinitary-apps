@@ -115,7 +115,7 @@ It works from the bus's own facts (`NameHasOwner`, `ListActivatableNames`, `Read
 `ProtectedSecrets.setup()` asks only while the owner reads `uninitialized` or `unavailable`, so a store already holding the root is never asked, and the Secrets view carries the answer as its optional `setup`.
 
 The Linux Unlock gesture makes a missing keyring with libsecret's `secret_collection_create_sync` under the alias `default`, which runs the store's own prompt to choose the new keyring's password on the Linux computer itself.
-It names the keyring Login, so GNOME Keyring's login unlock opens it at each login when the person chooses their login password, as the words suggest.
+It names the keyring login, the exact id GNOME Keyring's login unlock looks for, so it opens at each login when the person chooses their login password, as the words suggest.
 It answers unlocked only when the alias then names an unlocked keyring; a dismissed prompt leaves it missing.
 With no store it runs nothing and answers no.
 The ask card ("Asking to keep a secret") and Settings then hold Set up keyring, or Check again with words naming what to install (GNOME Keyring, or the Secret Service of KWallet or KeePassXC), in Save's or Unlock's place.

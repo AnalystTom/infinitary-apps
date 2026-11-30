@@ -47,7 +47,7 @@ async function standing(owner: AskOwner | undefined): Promise<Standing | undefin
   if (!owner) return undefined;
   const state = await owner.protected.status().catch(() => "unavailable" as const);
   if (state === "locked") return "locked";
-  return owner.protected.setup().catch(() => undefined);
+  return owner.protected.setup(state).catch(() => undefined);
 }
 
 /**
@@ -432,7 +432,7 @@ export class SecretAsks {
         // A store with no keyring or none at all says so, never to try Save again.
         const setup =
           owner && (state === "unavailable" || state === "uninitialized")
-            ? await owner.protected.setup().catch(() => undefined)
+            ? await owner.protected.setup(state).catch(() => undefined)
             : undefined;
         trouble =
           state === "locked"

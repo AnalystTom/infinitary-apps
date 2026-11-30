@@ -6,6 +6,7 @@ import {
   addCardContributions,
   addCardFiles,
   addCardLiveReads,
+  addCardMessageFiles,
   addCardMessagePictures,
   clearInterimAnswers,
   migrateCardEffects,
@@ -1654,6 +1655,10 @@ export const MIGRATIONS: readonly Migration[] = [
   // Release waits move to tags once (docs/saved-data-compatibility.md,
   // "Release waits moved to tags"); its own comment says what and how to undo it.
   moveReleaseWaitsToTags,
+  // Files you sent: a card line's text files, and older first mate replies
+  // linked from their message (`addCardMessageFiles`). `CardStore` is the
+  // only writer; no published view reads it. Dropping the column reverses it.
+  addCardMessageFiles,
 ];
 
 /**

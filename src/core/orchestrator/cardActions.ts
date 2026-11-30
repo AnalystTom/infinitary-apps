@@ -267,6 +267,7 @@ export class CardActions {
         notes,
         captainText: typed,
         ...(kept ? { attachments: kept } : {}),
+        ...(messageFiles.length ? { files: messageFiles } : {}),
         ...(feedback ? { owesNoAnswer: true as const } : {}),
       },
     );
@@ -327,6 +328,8 @@ export class CardActions {
           cardId: id,
           images: hasImages ? images : undefined,
           attachments: kept,
+          // The Crewmate tab draws each file as a row beside his words, never its preview.
+          ...(messageFiles.length ? { files: messageFiles, typedLength: typed.length } : {}),
         })
         .catch((caught: unknown) => {
           const message = caught instanceof Error ? caught.message : String(caught);

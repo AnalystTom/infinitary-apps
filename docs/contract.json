@@ -1216,6 +1216,35 @@
               "you": {
                 "type": "string"
               },
+              "files": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "maxLength": 120
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "pasted": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "bytes"
+                  ]
+                }
+              },
+              "words": {
+                "type": "string"
+              },
               "reply": {
                 "anyOf": [
                   {
@@ -1271,6 +1300,35 @@
                     "type": "object",
                     "properties": {
                       "you": {
+                        "type": "string"
+                      },
+                      "files": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "bytes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "pasted": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "bytes"
+                          ]
+                        }
+                      },
+                      "words": {
                         "type": "string"
                       },
                       "reply": {
@@ -1569,6 +1627,35 @@
                         "owner",
                         "pictures"
                       ]
+                    },
+                    "files": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "pasted": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "bytes"
+                        ]
+                      }
+                    },
+                    "words": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -1984,6 +2071,35 @@
                         "owner",
                         "pictures"
                       ]
+                    },
+                    "files": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "pasted": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "bytes"
+                        ]
+                      }
+                    },
+                    "words": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -24177,6 +24293,35 @@
                         "owner",
                         "pictures"
                       ]
+                    },
+                    "files": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "pasted": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "bytes"
+                        ]
+                      }
+                    },
+                    "words": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -24904,6 +25049,35 @@
                     "owner",
                     "pictures"
                   ]
+                },
+                "files": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "pasted": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "bytes"
+                    ]
+                  }
+                },
+                "words": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -27579,6 +27753,35 @@
                         "owner",
                         "pictures"
                       ]
+                    },
+                    "files": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "pasted": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "bytes"
+                        ]
+                      }
+                    },
+                    "words": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -29109,6 +29312,35 @@
                     "owner",
                     "pictures"
                   ]
+                },
+                "files": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "pasted": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "bytes"
+                    ]
+                  }
+                },
+                "words": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -30079,6 +30311,35 @@
                     "owner",
                     "pictures"
                   ]
+                },
+                "files": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "pasted": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "bytes"
+                    ]
+                  }
+                },
+                "words": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -63245,6 +63506,32 @@
                         "owner",
                         "pictures"
                       ]
+                    },
+                    "files": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "pasted": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "bytes"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -85367,6 +85654,35 @@
                           "owner",
                           "pictures"
                         ]
+                      },
+                      "files": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "bytes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "pasted": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "bytes"
+                          ]
+                        }
+                      },
+                      "words": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -114164,6 +114480,35 @@
                     "owner",
                     "pictures"
                   ]
+                },
+                "files": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "pasted": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "bytes"
+                    ]
+                  }
+                },
+                "words": {
+                  "type": "string"
                 }
               },
               "required": [

@@ -1533,6 +1533,11 @@ export class CrewSupervisor {
     machine: string,
     attach: boolean,
   ): ReturnType<NonNullable<PlacedHost["reopenModel"]>> {
+    // A part's named model now at premium without its program's ask opens
+    // no new conversation there; a reattach-only computer is asked to keep
+    // what it holds before this, and the ordinary resume holds the rest.
+    if (this.sessions.premiumWaitAt(taskId, this.options.router?.servedChoice(taskId)?.model))
+      return Promise.resolve("wait");
     // Answered at once when nothing can have left, so a reopen that keeps
     // its model sends its open as soon as it would have without routing.
     if (!this.moves.mayRouteAgain(taskId)) return undefined;

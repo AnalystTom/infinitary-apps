@@ -882,12 +882,14 @@ export class CrewSessions {
         rerouted?.binding ?? attachment.accountId,
         record.model ?? undefined,
         target?.providerName,
-        // A new conversation is a start of its own: one on a part's named
-        // model now at premium without the ask waits on its lane instead.
-        fresh
+        // An open that may make a new conversation - a restart, or a resume
+        // whose transcript its backend cannot reopen - is a start of its own:
+        // one on a part's named model now at premium without the ask waits
+        // on its lane instead. Only a reattach to what is held there opens.
+        creation
           ? (model) => {
               const wait = this.premiumWaitAt(record.id, model);
-              if (wait) throw new ModelWaitError(wait.words);
+              if (wait) throw new ModelWaitError(wait.words, wait.said);
             }
           : undefined,
       );

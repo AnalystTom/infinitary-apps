@@ -33,6 +33,7 @@ import { queueWaitOf } from "../tasks/queueWait";
 import { TaskService } from "../tasks/taskService";
 import type { ReportDeclaration } from "../tasks/taskTurns";
 import { NO_WORDS_FOR_THIS_TASK } from "./intentBrief";
+import { ModelWaitError } from "./taskMoves";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -378,6 +379,49 @@ describe("programs (INF-799 piece 2)", () => {
         const shape = opened[1]?.shape;
         expect(shape?.turns === "rolling" && shape.record.resume).toBeUndefined();
       }, PROGRAM_WAIT);
+    });
+
+    it("opens no new conversation for a part whose model sits at premium without the program's premium ask, by resume or a computer's reopen", async () => {
+      const levels = new Map<string, readonly ("premium" | "high" | "medium" | "low")[]>([
+        [named.id, ["low"]],
+      ]);
+      const h = await programHarness(
+        `await task("Read the meter.", { model: "openrouter/meter-1" }); return "read";`,
+        1,
+        {
+          extras: {
+            realRouter: (db) =>
+              catalogLessRouter(db, [usual, named], {
+                slotsFor: (model) => levels.get(model.id) ?? slotsFor(model),
+              }),
+          },
+          model: named,
+        },
+      );
+      const part = await h.part(0);
+      h.sessions[0]?.emit({ type: "turn_end", taskId: part.id });
+      h.sessions[0]?.finishPrompt();
+      await tick();
+      expect(await h.supervisor.reopenModel(part.id, "mini", false)).not.toBe("wait");
+      levels.set(named.id, ["premium"]);
+      // A computer that reopens it after a restart is told to wait for a model.
+      expect(await h.supervisor.reopenModel(part.id, "mini", false)).toBe("wait");
+      // Let go there, the ordinary resume, which may open a new conversation
+      // when its transcript cannot be reopened, waits instead of opening.
+      h.supervisor.placedLetGo(part.id);
+      const error = await h.supervisor.sessions.resumeTask(part.id).catch((caught) => caught);
+      expect(error).toBeInstanceOf(ModelWaitError);
+      expect(error.said).toEqual({
+        m: "placePremiumModelWait",
+        a: { model: "openrouter/meter-1" },
+      });
+      expect(h.sessionSpecs.filter((spec) => spec.owner === part.id)).toHaveLength(1);
+      // Back below premium, it resumes its conversation on its model.
+      levels.set(named.id, ["low"]);
+      await h.supervisor.sessions.resumeTask(part.id);
+      const opened = h.sessionSpecs.filter((spec) => spec.owner === part.id);
+      expect(opened).toHaveLength(2);
+      expect(opened[1]?.model).toEqual(named);
     });
 
     it("holds a part on Automatic whose model reaches premium, before a computer is chosen and while its session is set up", async () => {

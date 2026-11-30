@@ -94,6 +94,21 @@ In `after-summary` the turn follows a summary of the conversation whose last lin
 Each case's recorded `state` carries what the guide asks of it (`guideAsks`), the cards shown, the starts and the stopped part's status; read the recorded calls beside it, since a refused call answers in text the runner records as a success.
 The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
 
+## Outside intake evaluations
+
+Three modules check outside intake's endings (`docs/outside-intake.md`, "When the work ends") on real first mate and sender turns.
+Each case is one step: a disposable project named Infinitary whose folder holds real commits and tags, so a task read gives each merge's `first_tag` with git as the app does, and the task records that step starts from.
+A wake case serves the intake rule's own prompt, read from that page and delivered by the production scheduler; the maintainer case serves the captain's words through a first mate turn.
+A sender case runs the production crewmate preset on a thank-you send task, given its goal, the page's sections it works by (this seat has no file reads) and a disposable copy of the intake direction; `github_read` and `github_write` answer from a stand-in of the releases and issues that step names, which compares a release with a merge through the folder's git and records every write.
+
+- `--module scripts/evals/intakeDispatch.ts`: which thank-you send tasks the wake files for which tag, including a candidate tag that does not hold every merge and a tag name that only a literal read finds.
+- `--module scripts/evals/intakeSenders.ts`: what each sender sends, including a tag with no published release though another release holds the work, and a waiting task whose goal says the maintainer stopped the work.
+- `--module scripts/evals/intakeStopped.ts`: the maintainer's word on stopped work, and wakes before and after it.
+
+Each case's recorded `state` carries what the step expects (`expects`), the records' goals, waits, moments and states, the starts, and for a sender the stand-in's reads, writes and the sender's reports.
+Crewmates the first mate starts are inert, so a started waiting task's reply is not drafted, and nothing reaches GitHub.
+The same run-sheet approval and Claude-client requirements apply.
+
 ## Plan chain evaluation
 
 The plan chain evaluation checks that a plan card declares its parts and steps with what each needs, and that one `update_task start_plan` call files them (`docs/task-graph.md`, "An approved plan's chain").

@@ -32,7 +32,10 @@ export type UseCheckInput = Pick<Injection, "argv" | "env" | "cwd">;
  * Which check a run failed, as a typed fact (docs/secrets.md, "The crew's
  * pre-check"): a named secret the crew cannot use, the working folder, a
  * variable a recipient cannot receive a secret in, the program, the
- * interpreter its `#!` line names, or protection that cannot answer now.
+ * interpreter its `#!` line names, protection that cannot answer now, or a
+ * run that would need the captain's card on a computer where no allow can be
+ * carried out (`confirmation`, docs/secrets.md, "On a computer that cannot
+ * confirm you").
  */
 export type UseCheckProblem =
   | "secret"
@@ -40,7 +43,8 @@ export type UseCheckProblem =
   | "variable"
   | "program"
   | "interpreter"
-  | "unavailable";
+  | "unavailable"
+  | "confirmation";
 /**
  * The pre-check's answer: the failed check, or the checked run - the program
  * and interpreter by real path, the file arguments bound by content, the

@@ -167,6 +167,15 @@ Se queda hasta que lo eliminas, con **Exportar historial** y **Eliminar historia
 Guárdalas por separado: cualquiera que tenga las dos puede leer los valores guardados, y la clave no se puede restablecer.
 **Restaurar desde una copia de seguridad** reemplaza tus valores guardados, y borra las decisiones guardadas, las aprobaciones de teléfonos y el acceso temporal.
 
+## Cuando tu computadora no puede confirmar que eres tú {#when-your-computer-cannot-confirm-you}
+
+Algunas computadoras no tienen forma de confirmar que eres tú, como una computadora Linux que ejecuta la AppImage.
+Allí, Secretos sigue guardando los inicios de sesión de **Integraciones**, pero tu tripulación no puede usar secretos.
+Un aviso arriba de la sección Secretos lo dice, y cómo cambiarlo, por ejemplo instalando el paquete .deb, .rpm o Arch.
+**Agregar secreto** y **Traer de otra herramienta** quedan desactivados, y también **Aprueba usos de secretos** en Configuración → **Dispositivos**, **Quitar** en **Decisiones guardadas** y **Dejar de aprobar**.
+Un uso que guardaste con **Permitir siempre** sigue ejecutándose.
+Si un teléfono o Mac ya aprueba usos de secretos, la sección lo nombra y todo sigue activado.
+
 ## Cuando Secretos no puede abrirse {#when-secrets-cannot-open}
 
 Si el almacén de secretos de tu computadora está bloqueado, Secretos muestra **Almacenamiento bloqueado**, con **Desbloquear o volver a revisar**.

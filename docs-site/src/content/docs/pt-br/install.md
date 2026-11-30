@@ -1,5 +1,5 @@
 ---
-source: a8386567e2fc7990
+source: a500cd4051ec5998
 title: Instalar
 description: Baixe a versão estável do Infinitary para Mac, Linux ou Windows, ou peça um convite privado do TestFlight para iPhone e iPad.
 ---
@@ -18,6 +18,7 @@ Se preferir o **ZIP**, abra-o e mova o app Infinitary extraído para **Aplicativ
 Escolha o pacote **.deb** para Ubuntu ou Debian, ou o pacote **.rpm** para Fedora, e abra-o com o instalador de programas do seu sistema.
 Para Arch ou Omarchy, use a receita de pacote do Arch; para NixOS, use a receita do Nix.
 Em outros sistemas Linux x64, baixe o **AppImage**, permita que ele seja executado como programa nas propriedades do arquivo e depois abra-o.
+Um AppImage não permite que seu computador confirme que é você, então sua tripulação não pode usar segredos nele; os pacotes .deb, .rpm e Arch permitem.
 
 ## No Windows {#on-windows}
 

@@ -1,5 +1,5 @@
 ---
-source: a8386567e2fc7990
+source: a500cd4051ec5998
 title: Installer
 description: Téléchargez la version stable d’Infinitary pour Mac, Linux ou Windows, ou demandez une invitation TestFlight privée pour iPhone et iPad.
 ---
@@ -18,6 +18,7 @@ Si vous choisissez plutôt le **ZIP**, ouvrez-le et déplacez l’app Infinitary
 Choisissez le paquet **.deb** pour Ubuntu ou Debian, ou le paquet **.rpm** pour Fedora, et ouvrez-le avec l’installateur de logiciels de votre système.
 Pour Arch ou Omarchy, utilisez la recette de paquet Arch ; pour NixOS, utilisez la recette Nix.
 Sur les autres systèmes Linux x64, téléchargez l’**AppImage**, autorisez son exécution comme programme dans les propriétés du fichier, puis ouvrez-la.
+Une AppImage ne permet pas à votre ordinateur de confirmer que c’est vous, donc votre équipage ne peut pas y utiliser de secrets ; les paquets .deb, .rpm et Arch le permettent.
 
 ## Sous Windows {#on-windows}
 

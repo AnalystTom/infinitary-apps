@@ -10,6 +10,7 @@ import {
   SECRET_COPY_WORDS,
   SECRET_DEVICE_WORDS,
   SECRET_QUESTION_WORDS,
+  SECRETS_CREW_OFF_WORDS,
   SECRETS_RECOVERY_WORDS,
   SECRETS_WORDS,
   type SecretAction,
@@ -22,6 +23,7 @@ import {
   type SecretKeepInput,
   type SecretRehearsal,
   type SecretRehearsalInput,
+  type SecretsInstall,
   type SecretsView,
   type SecretUseAnswer,
   secretProgramName,
@@ -67,6 +69,7 @@ import {
   SECRET_REQUEST_LIFETIME_MS,
   SecretRequests,
   type SecretsCommand,
+  type UseCheck,
   type UseCheckInput,
   type UseComputer,
   type UseReceipt,
@@ -83,6 +86,8 @@ export type SecretsSettingsOptions = {
   recovery?: HostSecretsRecovery;
   /** The host's private clipboard writer; absent, no row offers Copy value. */
   clipboard?: SecretClipboard;
+  /** How this app was installed, which Settings names as the way out when it cannot confirm the person. */
+  install?: SecretsInstall;
   raise: (card: Omit<Card, "author" | "priority" | "status" | "createdAt">) => void;
   openCard?: (id: string) => Pick<Card, "actions"> | undefined;
   withdraw: (id: string, reason: string) => void;
@@ -370,6 +375,8 @@ export class SecretsSettings {
       ),
       phones: this.phoneSetups(),
       ...(await this.copyView(owner)),
+      allows: await secretAllowsWhere(owner.protected),
+      ...(this.options.install ? { install: this.options.install } : {}),
     };
     // Recovery can replace the owner; other changes can invalidate its snapshot
     // while native status or metadata is being read.
@@ -526,10 +533,14 @@ export class SecretsSettings {
     let saved: SecretsView["saved"];
     try {
       const owner = await this.ready(true);
+      const replacing = input.expectedVersion !== 0 || input.expectedRevision !== null;
       if (!owner) this.message = SECRETS_WORDS.disabled;
+      // A new secret the crew could never use is not kept (docs/secrets.md,
+      // "On a computer that cannot confirm you"); replacing one still is.
+      else if (!replacing && (await secretAllowsWhere(owner.protected)) === "nowhere")
+        this.message = SECRETS_CREW_OFF_WORDS.refused;
       else {
         const metadata = await owner.protected.metadata();
-        const replacing = input.expectedVersion !== 0 || input.expectedRevision !== null;
         // An app sign-in is replaced only by signing in again where it was made.
         const kept = metadata.some((entry) => entry.ref === input.ref && !entry.discoverable);
         const ref =
@@ -967,9 +978,12 @@ export class SecretsSettings {
     // Only Secrets that are set up and open can take an approval device. The same
     // key offered again from a paired device the home has not linked it to links
     // it, through the same comparison and confirmation as a new key.
+    // Enrolling saves under this computer's own confirmation, so one that
+    // cannot confirm the person raises no code card it could not carry out.
     if (
       owner &&
       (await owner.protected.status()) === "available" &&
+      (await owner.protected.canConfirm()) &&
       approvalKey(input.key) &&
       (current?.publicKey !== input.key || (!!paired && current.paired !== paired))
     ) {
@@ -1377,11 +1391,18 @@ export class SecretsSettings {
         ),
       list: async () => (await this.ready())?.protected.list() ?? [],
       // The crew's pre-check: the same checks a request meets, with no card or record.
-      check: async (input: UseCheckInput) => {
+      check: async (input: UseCheckInput): Promise<UseCheck> => {
         const owner = await this.ready();
-        return owner
-          ? owner.requests.check(structuredClone(input), { task: context.task })
-          : { problem: "unavailable" };
+        if (!owner) return { problem: "unavailable" };
+        const check = await owner.requests.check(structuredClone(input), { task: context.task });
+        // A run only the captain's card could allow is refused before any card
+        // where no allow can be carried out (docs/secrets.md, "On a computer
+        // that cannot confirm you"); a saved Allow still runs.
+        return "decision" in check &&
+          check.decision === "ask" &&
+          (await secretAllowsWhere(owner.protected)) === "nowhere"
+          ? { problem: "confirmation" }
+          : check;
       },
       inject: async (input: Injection) => {
         const copied = structuredClone(input);

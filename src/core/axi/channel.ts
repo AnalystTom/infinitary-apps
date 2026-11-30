@@ -1011,10 +1011,19 @@ export class AxiChannel {
             ...(message.input as Injection),
             ...(cwd ? { cwd } : {}),
           });
-          // A request that failed a check raised no card; the pre-check names which.
-          return receipt.state === "unavailable"
-            ? { receipt, help: SECRETS_CHECK_WORDS.refused }
-            : { receipt };
+          if (receipt.state !== "unavailable") return { receipt };
+          // A request that failed a check raised no card; the pre-check names
+          // which, unless no allow could be carried out here at all.
+          const check = await secrets
+            .check({ ...(message.input as UseCheckInput), ...(cwd ? { cwd } : {}) })
+            .catch(() => undefined);
+          return {
+            receipt,
+            help:
+              check && "problem" in check && check.problem === "confirmation"
+                ? SECRETS_CHECK_WORDS.cannotConfirm
+                : SECRETS_CHECK_WORDS.refused,
+          };
         }
         case "secrets.bring": {
           if (!secrets.bring) return { unavailable: true, help: SECRET_BRING_WORDS.notHere };

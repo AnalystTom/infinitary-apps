@@ -3,6 +3,7 @@ import type {
   PlacedSecretUseAnswer,
   PlacedSecretUseInput,
 } from "@shared/workSecrets";
+import { secretAllowsWhere } from "./approvalCard";
 import { SecretHandoffs } from "./handoffs";
 import type { ProtectedSecrets } from "./protected";
 import type { RecipientFacts } from "./recipient";
@@ -71,15 +72,23 @@ export class SecretUsesElsewhere {
     const receipt = (found: UseReceipt | undefined) =>
       found ? { request: found.request, state: found.state, ...exitOf(found) } : null;
     switch (input.op) {
-      case "check":
+      case "check": {
+        const check = owner
+          ? await owner.requests.checkElsewhere(context.computer.id, input.facts as RecipientFacts)
+          : ({ problem: "unavailable" } as const);
+        // Where no allow can be carried out, a run only the captain's card could
+        // allow answers `unavailable`: an older computer there reads no
+        // `confirmation`, and both mean nothing was asked.
         return {
-          check: owner
-            ? await owner.requests.checkElsewhere(
-                context.computer.id,
-                input.facts as RecipientFacts,
-              )
-            : { problem: "unavailable" },
+          check:
+            owner &&
+            "decision" in check &&
+            check.decision === "ask" &&
+            (await secretAllowsWhere(owner.protected)) === "nowhere"
+              ? { problem: "unavailable" }
+              : check,
         };
+      }
       case "inject": {
         if (!owner) return { receipt: { request: input.id, state: "unavailable" } };
         // The computer names the intent too, so a run there never answers one asked here.

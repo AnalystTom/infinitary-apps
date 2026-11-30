@@ -167,6 +167,15 @@ Il reste jusqu’à ce que vous le supprimiez, avec **Exporter l’historique** 
 Conservez-les à l’écart l’une de l’autre : quiconque a les deux peut lire les valeurs enregistrées, et il n’existe aucune réinitialisation de la clé.
 **Restaurer depuis une sauvegarde** remplace vos valeurs stockées, et efface les décisions enregistrées, les approbations par téléphone et les accès temporaires.
 
+## Quand votre ordinateur ne peut pas confirmer que c’est vous {#when-your-computer-cannot-confirm-you}
+
+Certains ordinateurs n’ont aucun moyen de confirmer que c’est vous, comme un ordinateur Linux qui exécute l’AppImage.
+Là, Secrets garde toujours les connexions d’**Intégrations**, mais votre équipage ne peut pas utiliser de secrets.
+Un avis en haut de la section Secrets le dit, et comment changer cela, par exemple en installant le paquet .deb, .rpm ou Arch.
+**Ajouter un secret** et **Importer d’un autre outil** sont désactivés, tout comme **Approuve l’utilisation des secrets** dans Réglages → **Appareils**, **Retirer** dans **Décisions enregistrées** et **Arrêter les approbations**.
+Une utilisation que vous avez enregistrée avec **Toujours autoriser** s’exécute toujours.
+Si un téléphone ou un Mac approuve déjà l’utilisation des secrets, la section le nomme et tout reste activé.
+
 ## Quand Secrets ne peut pas s’ouvrir {#when-secrets-cannot-open}
 
 Si le stockage de secrets de votre ordinateur est verrouillé, Secrets affiche **Stockage verrouillé**, avec **Déverrouiller ou revérifier**.

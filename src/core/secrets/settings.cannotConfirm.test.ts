@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { decisionMessage } from "./approvals";
+import { SecretBrings } from "./bring";
+import { SECRET_ASK_WORDS, SECRET_BRING_WORDS, SECRETS_CHECK_WORDS } from "./commandWords";
 import { ProtectedSecrets } from "./protected";
 import { SecretsSettings } from "./settings";
 
@@ -16,6 +18,11 @@ import { SecretsSettings } from "./settings";
 // polkit 0.105), so every Allow the use card offered came back with "No
 // confirmation was accepted" and ran nothing. A card offers no Allow its
 // computer cannot carry out, says why, and nothing asks the system to confirm.
+// INF-7715's approved plan, the captain's pick "Keep it for your sign-ins;
+// turn off the crew's part and say why": on such a computer Settings keeps no
+// new secret, the crew's check, use, ask and bring answer before any card,
+// and no phone's code card goes up; a saved Allow still runs, and an enrolled
+// phone keeps every use allowable once from there.
 // Custody and the system confirmation are disposable stand-ins; the program is
 // a real /bin/sh script and the phone's key and signature are real P-256 ones.
 
@@ -55,8 +62,8 @@ function fixture() {
       throw new Error(`No trusted action labelled ${label}.`);
     await settings.decide(effect.arg);
   };
-  const deploy = async () => {
-    await settings.put({
+  const keepDeployment = () =>
+    settings.put({
       ref: "website-staging",
       label: "Website deployment",
       value: "invented-staging-deploy-token",
@@ -64,15 +71,19 @@ function fixture() {
       expectedRevision: null,
       environment: "Staging",
     });
+  const command = settings.commandFor({ task: "deploy-task" });
+  const deployRun = async () => {
     const cwd = await realpath(scratchDir("secrets-cannot-confirm-run-"));
     const script = join(cwd, "deploy.sh");
     await writeFile(script, 'test -n "$DEPLOY_TOKEN"\n');
-    const asked = await settings.commandFor({ task: "deploy-task" }).inject({
-      id: "deploy-1",
+    return { cwd, argv: ["/bin/sh", script], env: { DEPLOY_TOKEN: "website-staging" } };
+  };
+  const deploy = async (run?: Awaited<ReturnType<typeof deployRun>>, id = "deploy-1") => {
+    if (!run) await keepDeployment();
+    const asked = await command.inject({
+      id,
       reason: "Deploy the website to staging",
-      cwd,
-      argv: ["/bin/sh", script],
-      env: { DEPLOY_TOKEN: "website-staging" },
+      ...(run ?? (await deployRun())),
     });
     const card = () => cards.findLast((one) => one.id === `card-secrets-use-${asked.request}`);
     const labels = () => card()?.actions.map((action) => action.label);
@@ -82,7 +93,11 @@ function fixture() {
   };
   return {
     settings,
+    cards,
     click,
+    command,
+    keepDeployment,
+    deployRun,
     deploy,
     confirms: () => confirms,
     cannotConfirm: () => {
@@ -92,11 +107,14 @@ function fixture() {
 }
 
 describe("a use card on a computer that cannot confirm the person", () => {
-  it("offers only Not now, says why, and never asks the system", async () => {
+  it("offers only Not now once the computer can no longer confirm, says why, and never asks the system", async () => {
     const f = fixture();
-    f.cannotConfirm();
     const use = await f.deploy();
     expect(use.asked.state).toBe("waiting");
+    // The card went up while this computer could confirm; it cannot by the press.
+    f.cannotConfirm();
+    await f.click(SECRETS_WORDS.always, use.card());
+    expect(await use.state()).toBe("waiting");
     expect(use.labels()).toEqual([SECRETS_WORDS.deny]);
     expect(use.card()?.body).toContain(
       "This computer cannot confirm it is you, so it offers no Allow",
@@ -159,5 +177,144 @@ describe("a use card on a computer that cannot confirm the person", () => {
       }).toString("base64"),
     });
     expect(["launched", "executing", "completed"]).toContain(decided.state);
+  });
+});
+
+describe("Secrets on a computer that cannot confirm the person and has no approving phone or Mac", () => {
+  it("reads nowhere in Settings, keeps no new secret, and still replaces one already kept", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    f.cannotConfirm();
+    const view = await f.settings.view();
+    expect(view.allows).toBe("nowhere");
+    const refused = await f.settings.put({
+      label: "Release signing",
+      value: "invented-release-signing-token",
+      expectedVersion: 0,
+      expectedRevision: null,
+      environment: "",
+    });
+    expect(refused.message).toBe(
+      "This computer cannot confirm it is you, so no crewmate could use a new secret. Nothing was kept.",
+    );
+    expect(refused.entries.map((entry) => entry.label)).toEqual(["Website deployment"]);
+    const replaced = await f.settings.put({
+      ref: "website-staging",
+      label: "Website deployment",
+      value: "invented-staging-deploy-token-2",
+      expectedVersion: 1,
+      expectedRevision: view.entries[0]?.revision ?? null,
+      environment: "Staging",
+    });
+    expect(replaced.message).toBe(SECRETS_WORDS.saved);
+    expect(replaced.entries[0]?.version).toBe(2);
+  });
+
+  it("answers the crew's check with confirmation, and its use raises no card", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    f.cannotConfirm();
+    const run = await f.deployRun();
+    expect(await f.command.check(run)).toEqual({ problem: "confirmation" });
+    const raised = f.cards.length;
+    const use = await f.deploy(run);
+    expect(use.asked.state).toBe("unavailable");
+    expect(f.cards).toHaveLength(raised);
+    expect(f.confirms()).toBe(0);
+    expect(SECRETS_CHECK_WORDS.problem.confirmation).toContain("Say in your report");
+  });
+
+  it("still runs a use a saved Always allow covers, with no card", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    const run = await f.deployRun();
+    const first = await f.deploy(run, "deploy-first");
+    await f.click(SECRETS_WORDS.always, first.card());
+    expect(["launched", "executing", "completed"]).toContain(await first.state());
+    f.cannotConfirm();
+    expect(await f.command.check(run)).toMatchObject({ decision: "allow" });
+    const raised = f.cards.length;
+    const again = await f.deploy(run, "deploy-again");
+    expect(["launched", "executing", "completed", "waiting"]).toContain(again.asked.state);
+    expect(f.cards).toHaveLength(raised);
+  });
+
+  it("answers an ask to keep a secret, the first mate's ask and a bring before any card", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    f.cannotConfirm();
+    const raised = f.cards.length;
+    const ask = {
+      id: "signing",
+      reason: "Sign the release build",
+      secrets: [{ name: "Release signing" }],
+    };
+    const refused = { ask: "signing", state: "unavailable", help: SECRET_ASK_WORDS.cannotConfirm };
+    expect(await f.settings.askToKeep("deploy-task", ask)).toEqual(refused);
+    expect(await f.settings.firstMateAsks().ask(ask)).toEqual(refused);
+    const brings = new SecretBrings({
+      owner: async () => (await f.settings.ready())?.protected,
+      offered: true,
+      environment: () => ({}),
+      raise: (card) => {
+        f.cards.push(card);
+      },
+      withdraw: () => {},
+      changed: () => {},
+      brought: () => {},
+      taskOpen: () => true,
+      taskTitle: () => "Deploy the website",
+    });
+    expect(
+      await brings.commandFor("deploy-task").bring({
+        id: "vault",
+        reason: "Move the staging keys from the old vault",
+        from: { tool: "Old vault", source: { run: ["/usr/bin/env"] }, reads: "lines" },
+      }),
+    ).toEqual({ bring: "vault", state: "unavailable", help: SECRET_BRING_WORDS.cannotConfirm });
+    expect(f.cards).toHaveLength(raised);
+  });
+
+  it("raises no code card for a phone that offers its approval key", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    f.cannotConfirm();
+    const key = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+      .publicKey.export({ format: "der", type: "spki" })
+      .toString("base64");
+    const raised = f.cards.length;
+    await f.settings.enroll({ device: PHONE, label: "Kun’s iPhone", key });
+    expect(f.cards).toHaveLength(raised);
+    expect((await f.settings.view()).devices).toEqual([]);
+  });
+});
+
+describe("Secrets on a computer that cannot confirm the person, with an approving phone", () => {
+  it("reads elsewhere and keeps a new secret, the crew's check and its ask on", async () => {
+    const f = fixture();
+    await f.keepDeployment();
+    const key = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+      .publicKey.export({ format: "der", type: "spki" })
+      .toString("base64");
+    await f.settings.enroll({ device: PHONE, label: "Kun’s iPhone", key });
+    await f.click(SECRET_DEVICE_WORDS.confirm);
+    f.cannotConfirm();
+    expect((await f.settings.view()).allows).toBe("elsewhere");
+    const kept = await f.settings.put({
+      label: "Release signing",
+      value: "invented-release-signing-token",
+      expectedVersion: 0,
+      expectedRevision: null,
+      environment: "",
+    });
+    expect(kept.message).toBe(SECRETS_WORDS.saved);
+    expect(await f.command.check(await f.deployRun())).toMatchObject({ decision: "ask" });
+    expect(
+      await f.settings.askToKeep("deploy-task", {
+        id: "webhook",
+        reason: "Check the webhook",
+        secrets: [{ name: "Webhook secret" }],
+      }),
+    ).toEqual({ ask: "webhook", state: "waiting" });
   });
 });

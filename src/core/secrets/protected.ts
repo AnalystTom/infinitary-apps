@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { secretAllowsWhere } from "./approvalCard";
 import {
   type FreshAuthentication,
   LocalApprovals,
@@ -490,6 +491,9 @@ export class ProtectedSecrets implements SecretsBackend {
         : covered
           ? { effect: "allow", matched: [] }
           : saved;
+    // Only the captain's card could allow it, and no allow can be carried out here.
+    if (evaluation.effect === "ask" && (await secretAllowsWhere(this)) === "nowhere")
+      return recipient.dispose().then(() => undefined);
     const versions = entries.map(({ ref, version, revision }) => ({ ref, version, revision }));
     const digest = sha256(
       canonical({

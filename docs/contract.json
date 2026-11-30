@@ -78467,6 +78467,23 @@
               "no-confirmation"
             ]
           },
+          "allows": {
+            "type": "string",
+            "enum": [
+              "here",
+              "elsewhere",
+              "nowhere"
+            ]
+          },
+          "install": {
+            "type": "string",
+            "enum": [
+              "appimage",
+              "nix",
+              "package",
+              "other"
+            ]
+          },
           "copied": {
             "type": "object",
             "properties": {
@@ -79198,6 +79215,23 @@
             "enum": [
               "ready",
               "no-confirmation"
+            ]
+          },
+          "allows": {
+            "type": "string",
+            "enum": [
+              "here",
+              "elsewhere",
+              "nowhere"
+            ]
+          },
+          "install": {
+            "type": "string",
+            "enum": [
+              "appimage",
+              "nix",
+              "package",
+              "other"
             ]
           },
           "copied": {
@@ -80209,6 +80243,23 @@
             "enum": [
               "ready",
               "no-confirmation"
+            ]
+          },
+          "allows": {
+            "type": "string",
+            "enum": [
+              "here",
+              "elsewhere",
+              "nowhere"
+            ]
+          },
+          "install": {
+            "type": "string",
+            "enum": [
+              "appimage",
+              "nix",
+              "package",
+              "other"
             ]
           },
           "copied": {

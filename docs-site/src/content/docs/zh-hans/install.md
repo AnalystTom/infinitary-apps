@@ -1,5 +1,5 @@
 ---
-source: a8386567e2fc7990
+source: a500cd4051ec5998
 title: 安装
 description: 下载适用于 Mac、Linux 或 Windows 的 Infinitary 稳定版，或申请 iPhone 和 iPad 版的 TestFlight 私密邀请。
 ---
@@ -18,6 +18,7 @@ description: 下载适用于 Mac、Linux 或 Windows 的 Infinitary 稳定版，
 Ubuntu 或 Debian 请选择 **.deb** 安装包，Fedora 请选择 **.rpm** 安装包，然后用系统的软件安装器打开它。
 Arch 或 Omarchy 请使用 Arch 软件包配方；NixOS 请使用 Nix 配方。
 在其他 x64 Linux 系统上，请下载 **AppImage**，在它的文件属性中允许它作为程序运行，然后打开它。
+AppImage 无法让你的电脑确认是你本人，所以你的船员在那里不能使用机密；.deb、.rpm 和 Arch 软件包可以。
 
 ## 在 Windows 上 {#on-windows}
 

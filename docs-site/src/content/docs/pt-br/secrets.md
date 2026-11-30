@@ -167,6 +167,15 @@ Ele fica até você excluí-lo, com **Exportar histórico** e **Excluir históri
 Guarde as duas em lugares diferentes: quem tiver as duas pode ler os valores salvos, e não há como redefinir a chave.
 **Restaurar do backup** substitui seus valores guardados e apaga as decisões salvas, as aprovações pelo celular e os acessos temporários.
 
+## Quando seu computador não consegue confirmar que é você {#when-your-computer-cannot-confirm-you}
+
+Alguns computadores não têm como confirmar que é você, como um computador Linux que roda o AppImage.
+Nele, Segredos continua guardando os logins de **Integrações**, mas sua tripulação não pode usar segredos.
+Um aviso no topo da seção Segredos diz isso e como mudar, por exemplo instalando o pacote .deb, .rpm ou Arch.
+**Adicionar segredo** e **Trazer de outra ferramenta** ficam desativados, assim como **Aprova usos de segredos** em Ajustes → **Dispositivos**, **Remover** em **Decisões salvas** e **Parar aprovações**.
+Um uso que você salvou com **Sempre permitir** continua rodando.
+Se um celular ou Mac já aprova usos de segredos, a seção diz o nome dele e tudo continua ativado.
+
 ## Quando Segredos não abre {#when-secrets-cannot-open}
 
 Se o cofre de segredos do seu computador estiver bloqueado, Segredos mostra **Armazenamento bloqueado**, com **Desbloquear ou verificar de novo**.

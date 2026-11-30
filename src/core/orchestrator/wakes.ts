@@ -483,6 +483,28 @@ export function wakeKindOf(
   return typeof facts === "object" ? facts.kind : (row.origin ?? sender ?? "guidance");
 }
 
+/** What woke a batch of lane rows: its oldest row's kind (`wakeKindOf`). */
+export function batchWakeKind(
+  inbox: { get(id: number): Pick<WakeEnvelope, "facts" | "origin"> | undefined },
+  ids: readonly number[],
+  sender?: (id: number) => string | undefined,
+): string | undefined {
+  if (!ids.length) return undefined;
+  const oldest = Math.min(...ids);
+  return wakeKindOf(inbox.get(oldest), sender?.(oldest));
+}
+
+/**
+ * The wake a recorded request takes: a turn's, never a dropped attempt's,
+ * which leaves it to the retry that goes through.
+ */
+export function wakeTakenBy(
+  request: { kind: string; dropped?: boolean } | undefined,
+  wokenBy: string | undefined,
+): string | undefined {
+  return request?.kind === "turn" && !request.dropped ? wokenBy : undefined;
+}
+
 const CARRIER_KINDS: ReadonlySet<string> = new Set([
   "attachments-kept",
   "attachments-dropped",

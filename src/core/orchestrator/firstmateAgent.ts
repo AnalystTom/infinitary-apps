@@ -69,13 +69,14 @@ import { turnOriginOf } from "./turnOrigins";
 import type { TurnTimeLimit } from "./turnWakes";
 import {
   aboutCardIdFromRef,
+  batchWakeKind,
   captainTurn,
   captainTurnRef,
   drainWakes,
   leadingFirst,
   renderWake,
   type TypedWake,
-  wakeKindOf,
+  wakeTakenBy,
 } from "./wakes";
 
 /** The inbox ref of a captain turn parked on the firstmate lane (`./wakes`). */
@@ -1045,9 +1046,7 @@ export class FirstmateAgent {
     // The captain's live words ride no row (`liveCaptain`); a parked copy is typed the same.
     this.wokenBy = this.turn.liveCaptain
       ? "captain-turn"
-      : inboxRows?.length
-        ? wakeKindOf(this.options.inbox.get(Math.min(...inboxRows.map((row) => row.id))))
-        : undefined;
+      : batchWakeKind(this.options.inbox, inboxRows?.map((row) => row.id) ?? []);
     // A parent whose last part this turn closes waits for the turn's end (INF-4509).
     this.options.supervisor.intake.firstmateTurnBegan();
     this.quiet.began();
@@ -1744,9 +1743,7 @@ export class FirstmateAgent {
       const usage = event.usage ?? event.observed;
       if (usage) {
         const model = this.seat.session?.modelRef();
-        // A dropped attempt leaves the wake to the retry that goes through.
-        const request = usage.request;
-        const wokenBy = request?.kind === "turn" && !request.dropped ? this.wokenBy : undefined;
+        const wokenBy = wakeTakenBy(usage.request, this.wokenBy);
         if (wokenBy !== undefined) this.wokenBy = undefined;
         this.options.recordUsage?.({
           ...(this.seat.boundAccountId ? { accountId: this.seat.boundAccountId } : {}),

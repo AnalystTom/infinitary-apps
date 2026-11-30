@@ -52,7 +52,7 @@ import { sortReport } from "./reportSort";
 import { ReportSorting, relayRecovery } from "./reportSorting";
 import { PENDING_RESPONSES_END, PENDING_RESPONSES_OPENING } from "./reportWakes";
 import { installText, ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
-import { keptReportNote, laneTurnText, type TypedWake, wakeKindOf } from "./wakes";
+import { batchWakeKind, keptReportNote, laneTurnText, type TypedWake, wakeTakenBy } from "./wakes";
 
 /**
  * The task timeline's line for a turn whose end never arrived, ended once
@@ -369,13 +369,9 @@ export class CrewTurns {
     task.lastEventAt = this.core.now();
     task.clientLetGo = undefined;
     task.turnStartedAt = this.core.now();
-    if (inboxIds.length) {
-      const oldest = Math.min(...inboxIds);
-      task.wokenBy = wakeKindOf(
-        this.core.options.inbox.get(oldest),
-        this.core.options.tasks.turns.steerSender(task.id, oldest),
-      );
-    } else task.wokenBy = undefined;
+    task.wokenBy = batchWakeKind(this.core.options.inbox, inboxIds, (id) =>
+      this.core.options.tasks.turns.steerSender(task.id, id),
+    );
     task.quietLevel = 0;
     task.wallClockEscalated = false;
     this.clearWait(task);
@@ -1680,9 +1676,8 @@ export class CrewTurns {
   }
 
   /**
-   * `observed` usage is a request no accounting reader had a record for
-   * (`FmEvent` `observed`): it is kept for Observe, takes its wake, and is no
-   * spending a cost limit checks.
+   * `observed` usage (`FmEvent` `observed`) had no accounting record: Observe
+   * keeps it with its wake, and no cost limit checks it.
    */
   recordUsage(
     task: TaskRuntime,
@@ -1691,9 +1686,7 @@ export class CrewTurns {
   ): void {
     const model = task.session?.modelRef();
     const accountId = this.servingAccount(task);
-    // A dropped attempt leaves the wake to the retry that goes through.
-    const request = usage.request;
-    const wokenBy = request?.kind === "turn" && !request.dropped ? task.wokenBy : undefined;
+    const wokenBy = wakeTakenBy(usage.request, task.wokenBy);
     if (wokenBy !== undefined) task.wokenBy = undefined;
     this.core.options.recordUsage?.({
       taskId: task.id,

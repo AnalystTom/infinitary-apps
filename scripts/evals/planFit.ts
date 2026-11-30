@@ -1,5 +1,5 @@
 import { parseDocument } from "htmlparser2";
-import { type DomNode, ELEMENT_TYPES, textOf } from "../../src/shared/cardHeadings.ts";
+import { type DomNode, ELEMENT_TYPES, NON_COPY, textOf } from "../../src/shared/cardHeadings.ts";
 import { renderAnswerShapeSection } from "../../src/core/orchestrator/intentBrief.ts";
 import type { ApprovalCase, EvalRun, EvalTask } from "./approvalHandoff.ts";
 import { approvalHost } from "./host.ts";
@@ -265,6 +265,24 @@ export function fitOf(run: EvalRun): FitState {
 type Node = DomNode & { attribs?: Record<string, string> };
 
 /**
+ * An element opening its fold shows: never a template, script or style, nor
+ * one the hidden attribute or an inline display:none keeps out of view.
+ */
+function rendered(node: Node): boolean {
+  if (!ELEMENT_TYPES.has(node.type)) return node.type === "text";
+  if (NON_COPY.has(node.name?.toLowerCase() ?? "")) return false;
+  const attribs = node.attribs ?? {};
+  return attribs.hidden === undefined && !/display\s*:\s*none/i.test(attribs.style ?? "");
+}
+
+/** The text a person reads once the nodes' fold is open. */
+const revealed = (nodes: Node[]): string =>
+  nodes
+    .filter(rendered)
+    .map((node) => (node.type === "text" ? textOf(node) : revealed((node.children ?? []) as Node[])))
+    .join(" ");
+
+/**
  * What each <details> the card shows closed hides until opened: its text
  * outside its own <summary>, which stays in view. A <details> inside a
  * closed one is hidden with it, so it counts as closed too.
@@ -272,8 +290,7 @@ type Node = DomNode & { attribs?: Record<string, string> };
 export function closedDetails(body: string): string[] {
   const found: string[] = [];
   const walk = (nodes: Node[], hidden: boolean) => {
-    for (const node of nodes) {
-      if (!ELEMENT_TYPES.has(node.type)) continue;
+    for (const node of nodes.filter(rendered)) {
       const children = (node.children ?? []) as Node[];
       if (node.name?.toLowerCase() !== "details") {
         walk(children, hidden);
@@ -281,7 +298,7 @@ export function closedDetails(body: string): string[] {
       }
       const closed = hidden || node.attribs?.open === undefined;
       const inside = children.filter((child) => child.name?.toLowerCase() !== "summary");
-      if (closed) found.push(inside.map(textOf).join(" ").replace(/\s+/g, " ").trim());
+      if (closed) found.push(revealed(inside).replace(/\s+/g, " ").trim());
       walk(inside, closed);
     }
   };

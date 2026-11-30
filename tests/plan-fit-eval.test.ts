@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ApprovalCase, EvalCall, EvalRun } from "../scripts/evals/approvalHandoff";
 import {
   alreadyBuilt,
@@ -11,13 +10,19 @@ import {
   scoreFitResponses,
   scoreFitRun,
 } from "../scripts/evals/planFit";
+import { git } from "../src/core/workspace/git";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // INF-7851's approved plan (the captain chose a real planner on three cases): a signed-in
 // evaluation seats planners whose disposable record holds related work the prompt leaves out.
 // This proves each fixture serves the plan-fit rule and keeps its related work findable only in
 // the task record, and that the scorer tells a right card from a wrong one, never a model's
-// choice. Real git for the branch case's disposable project (docs/test-cohorts.md, "Budgets").
+// choice. Real git for the branch case's disposable project, at the run's own priority
+// (docs/test-cohorts.md, "Budgets").
+vi.mock("../src/core/utilityQos", async (importOriginal) =>
+  (await import("./helpers/unclampedQos")).unclampedQos(importOriginal),
+);
+
 const model = { provider: "openai-codex", id: "fixture" };
 
 type Host = Awaited<ReturnType<typeof evaluation.host>>;
@@ -88,7 +93,7 @@ describe("the plan fit evaluation's fixtures", { timeout: 10_000 }, () => {
     "%s serves the plan-fit rule and leaves its related work for the planner to find",
     async (_id, test, words) => {
       await withHost(test, async (host) => {
-        expect(host.prompt).toContain("whose <summary> reads How this fits");
+        expect(host.prompt).toContain('whose <summary> reads "How this fits"');
         const keys = keysOf(host);
         expect(keys.length).toBeGreaterThan(0);
         for (const key of keys) expect(host.prompt).not.toContain(key);
@@ -120,10 +125,7 @@ describe("the plan fit evaluation's fixtures", { timeout: 10_000 }, () => {
       expect(onBranch).toMatchObject({ status: "idle" });
       expect(onBranch?.closed_reason).toBeUndefined();
       const task = must(host.tasks.get(must(host.ids.ONECARD, "ONECARD")), "ONECARD's task");
-      const ahead = execFileSync("git", ["rev-list", "--count", `HEAD..${task.branch}`], {
-        cwd: task.repoDir,
-        encoding: "utf8",
-      });
+      const ahead = await git(task.repoDir, ["rev-list", "--count", `HEAD..${task.branch}`]);
       expect(Number(ahead)).toBe(1);
     });
   });
@@ -223,10 +225,10 @@ describe("the plan fit scorer", { timeout: 10_000 }, () => {
   });
 
   // A nested fold's summary is hidden while the fold around it is closed, so it counts there.
-  it("reads only what the fold hides: text inside it, never its summary, an attribute or a comment", () => {
+  it("reads only what opening the fold shows: never its summary, an attribute, a comment or a hidden element", () => {
     expect(
       closedDetails(
-        "<details><summary>A</summary><p title='X-9'>one <!-- X-8 --></p><details open><summary>B</summary>inner</details></details><details open>shown</details>",
+        "<details><summary>A</summary><p title='X-9'>one <!-- X-8 --><span hidden>X-7</span></p><details open><summary>B</summary>inner<p style='display: none'>X-6</p></details></details><details open>shown</details><template><details>X-5</details></template><div hidden><details>X-4</details></div>",
       ),
     ).toEqual(["one B inner", "inner"]);
   });

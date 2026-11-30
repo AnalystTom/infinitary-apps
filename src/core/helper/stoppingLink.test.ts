@@ -181,13 +181,21 @@ describe("a computer that runs work, stopping while a crewmate's tool call is in
     await at.order("inf:session:prompt", [{ orderId: "rows:1", task: TASK, text: "Go." }]);
     await running;
 
-    const startedAt = Date.now();
+    // The limit is a timer on the event loop's millisecond clock, which can
+    // read a millisecond behind Date.now() when it fires (999 ms for 1,000 on
+    // a Linux runner). Timers of one length fire in the order they started, so
+    // one started before the stop has fired by the time the limit ends it.
+    let limitPassed = false;
+    const limit = setTimeout(() => {
+      limitPassed = true;
+    }, letGoMs);
     const stopping = at.stopComputer();
     try {
       await expect.poll(() => at.connection().welcomedNow().work).not.toContain(at.deviceId);
       expect(await settlesWithin(stopping, letGoMs + PROMPT_MS), "the stop finished").toBe(true);
-      expect(Date.now() - startedAt).toBeGreaterThanOrEqual(letGoMs);
+      expect(limitPassed, "the stop held the run until its limit").toBe(true);
     } finally {
+      clearTimeout(limit);
       release();
       await stopping;
     }

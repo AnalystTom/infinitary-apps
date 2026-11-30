@@ -5,7 +5,6 @@ import type {
   AutomationRun,
   AutomationSave,
   AutomationSpec,
-  AutomationStandingStarts,
 } from "@shared/automation";
 import { fillScheduleDetails } from "@shared/automation";
 import {
@@ -51,11 +50,6 @@ export type RuleForm = {
    * the integration picked in the sheet, the person's own choice.
    */
   reconnect: boolean;
-  /**
-   * Its standing answers to offers to start work (docs/automation.md,
-   * "Standing answers to offers to start work"); a kind left out asks.
-   */
-  standingStarts: AutomationStandingStarts;
 };
 
 export function hereZone(): string {
@@ -83,7 +77,6 @@ export function blankForm(): RuleForm {
     prompt: "",
     projectId: "",
     reconnect: false,
-    standingStarts: {},
   };
 }
 
@@ -118,7 +111,6 @@ export function formOf(rule: AutomationRule): RuleForm {
     prompt: rule.prompt,
     projectId: rule.projectId ?? "",
     reconnect: rule.stopped !== undefined,
-    standingStarts: rule.standingStarts ?? {},
   };
 }
 
@@ -200,7 +192,6 @@ export function saveOf(form: RuleForm, enable = false): AutomationSave | string 
     spec,
     prompt: form.prompt.trim(),
     ...(form.projectId ? { projectId: form.projectId } : {}),
-    standingStarts: form.standingStarts,
     ...(enable ? { enable: true } : {}),
     ...(form.reconnect && spec.kind === "event" ? { reconnect: true } : {}),
   };

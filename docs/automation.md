@@ -138,7 +138,7 @@ Settings → Automation lists the rules on the left, with New automation at the 
 
 - **The header**: the rule's name as the title, then its state with its dot (Failing in red), its schedule, its next run and who set it up, and Pause or Resume, which acts at once.
   One note under it says why a failing rule gets nothing new, that a stopped rule waits for its integration, that a rule comes with the Heartbeat runbook ("The heartbeat"), or that a draft never runs.
-- **Setup**: Name and Project in one row; one When group holding the kind, its time, the time zone, the weekdays, and an event with its filters and Only if, under one caption that says what is missing, else the next three runs, else how often the app looks; the prompt with one button per schedule detail; Offers to start work, the rule's standing answers ("Standing answers to offers to start work"); Preview, which opens what the rule will do in place; and a foot with Save, lit once something changed, and Discard changes, or a draft's Turn on… and Save draft, with Delete at the far end asking once as Delete for good.
+- **Setup**: Name and Project in one row; one When group holding the kind, its time, the time zone, the weekdays, and an event with its filters and Only if, under one caption that says what is missing, else the next three runs, else how often the app looks; the prompt with one button per schedule detail; Preview, which opens what the rule will do in place; and a foot with Save, lit once something changed, and Discard changes, or a draft's Turn on… and Save draft, with Delete at the far end asking once as Delete for good.
 - **History** and **Notes**, each its own tab beside Setup, one Tab stop moved between with the arrow keys.
   Every tab stays drawn while another is shown, so unsaved edits survive a switch; a new automation, not saved yet, has Setup alone.
 
@@ -345,9 +345,11 @@ The notes are the rule's own page, not knowledge: they reach only the rule's own
 
 ## Standing answers to offers to start work
 
-A rule keeps the captain's standing answer to offers to start work that readers of its runs propose, one per kind: reproducing a bug (`reproduce`) and planning an idea (`plan`), each Start it (`start`), File it for later (`later`) or absent, which asks on the reader's card as before (`AutomationStandingStarts`, `src/shared/automation.ts`).
+A rule keeps the captain's standing answer to offers to start work that readers of its runs propose, one per kind: reproducing a bug (`reproduce`) and planning an idea (`plan`), each `start` (file and start it) or `later` (file it to wait on request), or absent, which asks on the reader's card as before (`AutomationStandingStarts`, `src/shared/automation.ts`).
 They are the rule's one typed setting beside its schedule, kept in the `standing_starts` column of its row; a save without them keeps them, `{}` clears them, and changing them makes no new revision and changes nothing about when it runs (`Scheduler.update`).
-The captain sets them on the rule's Setup, under Offers to start work, and the first mate through the same catalog line, `automation-edit`'s `standingStarts`.
+The captain sets one where the offer is: a Build row of a reader a turned-on rule's run started carries an unticked From now on, and ticked beside Start now or Keep for later, once the row is filed its pick becomes the rule's answer for the row's kind, the rule's others kept (`BuildRows.answer`, `RuleNotes.keepStandingStart`); the first mate hears it on that row's `build-row-filed`.
+A reader no turned-on rule started shows no tick, and Don't file or Not now keeps nothing.
+The Setup shows no answers and a save there keeps them; the first mate changes or clears them on the captain's word through `automation-edit`'s `standingStarts`.
 While the rule is turned on, a Build row a reader its run started proposes is filed on its kind's answer with no row on the card, through the same filing a click makes (`RuleNotes.standingStart`, `BuildRows.keep`; `docs/agents-reach.md`, "A reader's Build rows").
 Only the rule's state gates them: a paused, completed or draft rule's answers wait, and its runs' offers ask again, while a turned-on rule whose runs fail keeps them.
 A round files at most 8 rows this way (`WRITE_ASK_CAP`), a full card's worth, counted across the readers of the run that started them, never the rows the captain's clicks filed, by the filed task's typed mark (`BUILD_ROW_SOURCE.standing`; `RuleNotes.roundOf`, `BuildRows.standingFiled`); later ones ask on the card.

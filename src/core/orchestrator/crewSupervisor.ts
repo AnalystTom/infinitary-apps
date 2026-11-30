@@ -654,6 +654,7 @@ export class CrewSupervisor {
       cards: this.cards,
       notifyOp: (wake, origin, ref) => this.hooks.notifyOp(wake, origin, ref),
       steer: (taskId, wake) => this.steer.steerInternal(taskId, wake, SUPERVISOR_STEER),
+      standingRule: (taskId) => this.ruleNotes?.standingRule(taskId),
     });
     this.buildRows = new BuildRows(options, {
       present: (taskId, ask) => {
@@ -664,6 +665,8 @@ export class CrewSupervisor {
       now: this.now,
       standingStart: (taskId, kind) => this.ruleNotes?.standingStart(taskId, kind),
       roundOf: (taskId) => this.ruleNotes?.roundOf(taskId) ?? [taskId],
+      keepStandingStart: (taskId, kind, answer) =>
+        this.ruleNotes?.keepStandingStart(taskId, kind, answer),
     });
     this.reportIntake = new ReportIntake(options, {
       cards: this.cards,

@@ -2,6 +2,7 @@ import { type IntegrationApprovalChoice, NOT_ALLOWED_WHY } from "@shared/integra
 import {
   allowanceCovers,
   type BuildRowAsk,
+  buildRowAlwaysOf,
   buildRowChoiceOf,
   type IntegrationAllowance,
 } from "@shared/writeAsk";
@@ -185,7 +186,13 @@ export class CardWriteAsks {
         return;
       }
       const sending = build
-        ? this.core.buildRows.answer(taskId, build, as, buildRowChoiceOf(answers, id))
+        ? this.core.buildRows.answer(
+            taskId,
+            build,
+            as,
+            buildRowChoiceOf(answers, id),
+            buildRowAlwaysOf(answers, id),
+          )
         : send(taskId, took, as, id === askId ? pick : undefined);
       const sent: WriteAskSent = await sending.catch((caught: unknown) => {
         const why = caught instanceof Error ? caught.message : String(caught);

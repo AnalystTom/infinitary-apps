@@ -110,6 +110,8 @@
   "cardBrowserUnansweredStarting": "لا شيء يستجيب على {site}، لذا يعيد Infinitary تشغيله الآن. ستظهر الصفحة هنا حين يستجيب.",
   "cardBrowserUnansweredWorking": "لا شيء يستجيب على {site}، وفرد الطاقم يعمل الآن. ستظهر الصفحة هنا حين يستجيب.",
   "cardBrowserWord": "المتصفح",
+  "cardBuildRowAlwaysPlan": "من الآن فصاعدًا، قدّم بهذه الطريقة كل فكرة يطلب «{rule}» التخطيط لها، دون بطاقة",
+  "cardBuildRowAlwaysReproduce": "من الآن فصاعدًا، قدّم بهذه الطريقة كل خطأ يطلب «{rule}» إعادة إنتاجه، دون بطاقة",
   "cardBuildRowChoice": "متى يبدأ",
   "cardBuildRowGoal": "الهدف",
   "cardBuildRowHoldsLater": "«لا تُدرج» أو «ليس الآن» يحجز أيضًا الكتابات إلى هذا البلاغ التي تنتظر على بطاقات أخرى.",

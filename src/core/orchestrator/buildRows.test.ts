@@ -50,6 +50,7 @@ const ROW = {
 function fixture(
   standingStart?: BuildRowsHost["standingStart"],
   roundOf?: BuildRowsHost["roundOf"],
+  keepStandingStart?: BuildRowsHost["keepStandingStart"],
 ) {
   const db = freshDatabase();
   cleanup.push(() => db.close());
@@ -93,6 +94,7 @@ function fixture(
       now: () => 5000,
       ...(standingStart ? { standingStart } : {}),
       ...(roundOf ? { roundOf } : {}),
+      ...(keepStandingStart ? { keepStandingStart } : {}),
     },
   );
   const keep = (input: Partial<Parameters<BuildRows["keep"]>[1]> = {}, reader = "reader") =>
@@ -332,6 +334,47 @@ describe("a reader's Build rows on its automation's standing answer", () => {
       "and its start was asked for, which answered: Not started: the project's plan allowance is used up.,",
     );
     expect(answer).not.toContain("and started");
+  });
+});
+
+// INF-7712's approved plan, part 3, as the captain reworked it on the merge
+// card: "yes i want to reduce the rigidness here". A row's ticked From now on
+// keeps the captain's pick as the rule's answer for the row's kind, once the
+// row is filed.
+describe("a Build row's From now on", () => {
+  it("keeps a filed row's pick as its rule's answer for the row's kind, and the first mate hears it", async () => {
+    const keepStanding = vi.fn(() => "Outside intake");
+    const f = fixture(undefined, undefined, keepStanding);
+    await f.keep({ startAs: "plan" });
+    const row = f.kept()[0] as BuildRowAsk;
+    await f.rows.answer("reader", row, "once", "later", true);
+    expect(keepStanding).toHaveBeenCalledExactlyOnceWith("reader", "plan", "later");
+    expect(f.notifyOp.mock.calls[0]?.[0].facts).toMatchObject({
+      kind: "build-row-filed",
+      start: false,
+      kept: true,
+    });
+  });
+
+  it("keeps nothing unticked, on Not now or on Don't file", async () => {
+    const keepStanding = vi.fn(() => "Outside intake");
+    const f = fixture(undefined, undefined, keepStanding);
+    await f.keep();
+    await f.keep({ title: "Second row" });
+    await f.keep({ title: "Third row" });
+    const [first, second, third] = f.kept();
+    await f.rows.answer("reader", first as BuildRowAsk, "once", "start");
+    await f.rows.answer("reader", second as BuildRowAsk, "deny", "start", true);
+    await f.rows.answer("reader", third as BuildRowAsk, "once", "skip", true);
+    expect(keepStanding).not.toHaveBeenCalled();
+    expect(f.notifyOp.mock.calls[0]?.[0].facts).not.toHaveProperty("kept");
+  });
+
+  it("tells the first mate nothing was kept when no turned-on rule took the answer", async () => {
+    const f = fixture(undefined, undefined, () => undefined);
+    await f.keep();
+    await f.rows.answer("reader", f.kept()[0] as BuildRowAsk, "once", "later", true);
+    expect(f.notifyOp.mock.calls[0]?.[0].facts).not.toHaveProperty("kept");
   });
 });
 

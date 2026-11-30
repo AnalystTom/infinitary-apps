@@ -387,6 +387,33 @@ describe("a rule's standing answers to offers to start work", () => {
   });
 });
 
+// INF-7712's approved plan, part 3, as the captain reworked it: "yes i want to
+// reduce the rigidness here". A Build row's ticked From now on keeps its pick
+// as the answer of the turned-on rule whose run started the reader.
+describe("keeping a Build row's pick as its rule's standing answer", () => {
+  it("adds the kind's answer to the rule's others for its run's tasks, and nothing for a paused rule or another task", () => {
+    const f = setup();
+    f.scheduler.update(f.rule.id, { standingStarts: { reproduce: "start" } }, { enable: true });
+    const run = f.run("run-1");
+    seedTask(f.tasks, { id: "asked", title: "Fix the meter", status: "running" });
+    expect(f.notes.standingRule(run)).toBe("Nightly session audit");
+    expect(f.notes.standingRule("asked")).toBeUndefined();
+    expect(f.notes.keepStandingStart(run, "plan", "later")).toBe("Nightly session audit");
+    expect(f.scheduler.rule(f.rule.id).standingStarts).toEqual({
+      reproduce: "start",
+      plan: "later",
+    });
+    expect(f.notes.keepStandingStart("asked", "plan", "start")).toBeUndefined();
+    f.scheduler.pause(f.rule.id);
+    expect(f.notes.standingRule(run)).toBeUndefined();
+    expect(f.notes.keepStandingStart(run, "reproduce", "later")).toBeUndefined();
+    expect(f.scheduler.rule(f.rule.id).standingStarts).toEqual({
+      reproduce: "start",
+      plan: "later",
+    });
+  });
+});
+
 // INF-7712's approved plan, part 3: a run files at most a card's worth of
 // steps on its standing answers, counted across the readers its turn started.
 describe("a rule's run's round", () => {

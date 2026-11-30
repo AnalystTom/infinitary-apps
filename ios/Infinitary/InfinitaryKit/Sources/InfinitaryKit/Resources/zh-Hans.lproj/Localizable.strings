@@ -454,6 +454,8 @@
 "cardBrowserUnansweredStarting" = "%1$@ 没有响应，Infinitary 正在重新启动它。它一响应，页面就会显示在这里。";
 "cardBrowserUnansweredWorking" = "%1$@ 没有响应，船员正在工作。它一响应，页面就会显示在这里。";
 "cardBrowserWord" = "浏览器";
+"cardBuildRowAlwaysPlan" = "今后，“%1$@”要求规划的每个想法都这样登记，无需卡片";
+"cardBuildRowAlwaysReproduce" = "今后，“%1$@”要求复现的每个缺陷都这样登记，无需卡片";
 "cardBuildRowChoice" = "何时开始";
 "cardBuildRowGoal" = "目标";
 "cardBuildRowHoldsLater" = "不放入或暂不也会扣下这个议题在其他卡片上等待的写入。";
@@ -3298,13 +3300,6 @@
 "settingsAutomationSearch" = "搜索自动化";
 "settingsAutomationSetUpByFirstMate" = "由你的大副设置";
 "settingsAutomationSetup" = "设置";
-"settingsAutomationStandingAsk" = "每次都问我";
-"settingsAutomationStandingLater" = "留待以后";
-"settingsAutomationStandingNote" = "当一次运行读取议题并提议此类工作时，会按你在此的回答直接登记，不出卡片，每次运行最多 8 项。";
-"settingsAutomationStandingPlan" = "规划想法";
-"settingsAutomationStandingReproduce" = "复现缺陷";
-"settingsAutomationStandingStart" = "开始";
-"settingsAutomationStandingStarts" = "开始工作的提议";
 "settingsAutomationStoppedNote" = "保存后会监听“时间”下所选的那一个。";
 "settingsAutomationStoppedWhen" = "正在等待重新选择它的集成";
 "settingsAutomationSun" = "周日";

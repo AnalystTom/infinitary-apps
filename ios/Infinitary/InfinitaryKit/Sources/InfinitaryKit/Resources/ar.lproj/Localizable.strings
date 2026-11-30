@@ -454,6 +454,8 @@
 "cardBrowserUnansweredStarting" = "لا شيء يستجيب على %1$@، لذا يعيد Infinitary تشغيله الآن. ستظهر الصفحة هنا حين يستجيب.";
 "cardBrowserUnansweredWorking" = "لا شيء يستجيب على %1$@، وفرد الطاقم يعمل الآن. ستظهر الصفحة هنا حين يستجيب.";
 "cardBrowserWord" = "المتصفح";
+"cardBuildRowAlwaysPlan" = "من الآن فصاعدًا، قدّم بهذه الطريقة كل فكرة يطلب «%1$@» التخطيط لها، دون بطاقة";
+"cardBuildRowAlwaysReproduce" = "من الآن فصاعدًا، قدّم بهذه الطريقة كل خطأ يطلب «%1$@» إعادة إنتاجه، دون بطاقة";
 "cardBuildRowChoice" = "متى يبدأ";
 "cardBuildRowGoal" = "الهدف";
 "cardBuildRowHoldsLater" = "«لا تُدرج» أو «ليس الآن» يحجز أيضًا الكتابات إلى هذا البلاغ التي تنتظر على بطاقات أخرى.";
@@ -3298,13 +3300,6 @@
 "settingsAutomationSearch" = "البحث في عمليات الأتمتة";
 "settingsAutomationSetUpByFirstMate" = "أعدّها نائب القبطان";
 "settingsAutomationSetup" = "الإعداد";
-"settingsAutomationStandingAsk" = "اسألني كل مرة";
-"settingsAutomationStandingLater" = "احفظه لوقت لاحق";
-"settingsAutomationStandingNote" = "عندما يقرأ تشغيلٌ مشكلةً ويقترح عملًا من هذا النوع، تحفظه إجابتك هنا دون بطاقة، حتى 8 في كل تشغيل.";
-"settingsAutomationStandingPlan" = "تخطيط فكرة";
-"settingsAutomationStandingReproduce" = "إعادة إنتاج خلل";
-"settingsAutomationStandingStart" = "ابدأه";
-"settingsAutomationStandingStarts" = "عروض بدء العمل";
 "settingsAutomationStoppedNote" = "عند حفظها تستمع إلى التكامل المختار تحت «متى».";
 "settingsAutomationStoppedWhen" = "في انتظار اختيار التكامل الخاص بها من جديد";
 "settingsAutomationSun" = "أحد";

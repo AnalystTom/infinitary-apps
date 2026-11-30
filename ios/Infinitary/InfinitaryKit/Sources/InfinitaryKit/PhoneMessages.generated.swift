@@ -480,6 +480,8 @@ public enum PhoneMessages {
     public static func `cardBrowserUnansweredStarting`(`site`: String) -> String { PhoneWords.format("cardBrowserUnansweredStarting", [`site`]) }
     public static func `cardBrowserUnansweredWorking`(`site`: String) -> String { PhoneWords.format("cardBrowserUnansweredWorking", [`site`]) }
     public static func `cardBrowserWord`() -> String { PhoneWords.format("cardBrowserWord", []) }
+    public static func `cardBuildRowAlwaysPlan`(`rule`: String) -> String { PhoneWords.format("cardBuildRowAlwaysPlan", [`rule`]) }
+    public static func `cardBuildRowAlwaysReproduce`(`rule`: String) -> String { PhoneWords.format("cardBuildRowAlwaysReproduce", [`rule`]) }
     public static func `cardBuildRowChoice`() -> String { PhoneWords.format("cardBuildRowChoice", []) }
     public static func `cardBuildRowGoal`() -> String { PhoneWords.format("cardBuildRowGoal", []) }
     public static func `cardBuildRowHoldsLater`() -> String { PhoneWords.format("cardBuildRowHoldsLater", []) }
@@ -3454,13 +3456,6 @@ public enum PhoneMessages {
     public static func `settingsAutomationSearch`() -> String { PhoneWords.format("settingsAutomationSearch", []) }
     public static func `settingsAutomationSetUpByFirstMate`() -> String { PhoneWords.format("settingsAutomationSetUpByFirstMate", []) }
     public static func `settingsAutomationSetup`() -> String { PhoneWords.format("settingsAutomationSetup", []) }
-    public static func `settingsAutomationStandingAsk`() -> String { PhoneWords.format("settingsAutomationStandingAsk", []) }
-    public static func `settingsAutomationStandingLater`() -> String { PhoneWords.format("settingsAutomationStandingLater", []) }
-    public static func `settingsAutomationStandingNote`() -> String { PhoneWords.format("settingsAutomationStandingNote", []) }
-    public static func `settingsAutomationStandingPlan`() -> String { PhoneWords.format("settingsAutomationStandingPlan", []) }
-    public static func `settingsAutomationStandingReproduce`() -> String { PhoneWords.format("settingsAutomationStandingReproduce", []) }
-    public static func `settingsAutomationStandingStart`() -> String { PhoneWords.format("settingsAutomationStandingStart", []) }
-    public static func `settingsAutomationStandingStarts`() -> String { PhoneWords.format("settingsAutomationStandingStarts", []) }
     public static func `settingsAutomationStoppedNote`() -> String { PhoneWords.format("settingsAutomationStoppedNote", []) }
     public static func `settingsAutomationStoppedWhen`() -> String { PhoneWords.format("settingsAutomationStoppedWhen", []) }
     public static func `settingsAutomationSun`() -> String { PhoneWords.format("settingsAutomationSun", []) }
@@ -5763,6 +5758,8 @@ extension PhoneWords {
         "cardBrowserUnansweredStarting": ["site"],
         "cardBrowserUnansweredWorking": ["site"],
         "cardBrowserWord": [],
+        "cardBuildRowAlwaysPlan": ["rule"],
+        "cardBuildRowAlwaysReproduce": ["rule"],
         "cardBuildRowChoice": [],
         "cardBuildRowGoal": [],
         "cardBuildRowHoldsLater": [],
@@ -8737,13 +8734,6 @@ extension PhoneWords {
         "settingsAutomationSearch": [],
         "settingsAutomationSetUpByFirstMate": [],
         "settingsAutomationSetup": [],
-        "settingsAutomationStandingAsk": [],
-        "settingsAutomationStandingLater": [],
-        "settingsAutomationStandingNote": [],
-        "settingsAutomationStandingPlan": [],
-        "settingsAutomationStandingReproduce": [],
-        "settingsAutomationStandingStart": [],
-        "settingsAutomationStandingStarts": [],
         "settingsAutomationStoppedNote": [],
         "settingsAutomationStoppedWhen": [],
         "settingsAutomationSun": [],

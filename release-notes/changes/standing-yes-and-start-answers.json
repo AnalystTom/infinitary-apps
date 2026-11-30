@@ -5,7 +5,7 @@
       "kind": "feature",
       "area": "cards",
       "title": "Make a yes standing from the card that asks it",
-      "body": "When a crewmate's card asks before it posts something to your project on GitHub, such as a reply on an issue, it can now offer Yes, and make it standing. That click sends the write once and asks your first mate to keep the card's words as a standing direction for that project, so later writes those words cover go without a card. A run that reads strangers' words still asks you each time. In Settings → Automation, a rule's Setup can also answer offers to start work once per kind: start it or file it for later when a run proposes reproducing a bug or planning an idea.",
+      "body": "A crewmate's card asking to post to your project on GitHub, such as a reply on an issue, can now offer Yes, and make it standing: the click sends it once and your first mate keeps the card's words as a direction for that project, so later posts they cover need no card. When an automation's run proposes reproducing a bug or planning an idea, tick From now on beside Start now or Keep for later on its row, and that automation files every later step of that kind the same way with no card.",
       "picture": {
         "dark": "standing-yes-and-start-answers-dark.webp",
         "light": "standing-yes-and-start-answers-light.webp",

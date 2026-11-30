@@ -8,6 +8,7 @@ import { ScheduleStore } from "../../src/core/storage/scheduleStore";
 import { TaskStore } from "../../src/core/storage/taskRecords";
 import type { AutomationStandingStarts } from "../../src/shared/automation";
 import * as m from "../../src/shared/i18n/messages.generated";
+import { INTEGRATION_APPROVAL_WORDS } from "../../src/shared/integrations";
 import { WRITE_ASK_CAP } from "../../src/shared/writeAsk";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
@@ -29,8 +30,8 @@ import {
   standingRoundReader,
 } from "./scenarios/standingStarts";
 import { settingsSection } from "./settings";
-import { showCard } from "./stack";
-import { pressKey, typeToOption } from "./windowKeys";
+import { showCard, shownCard } from "./stack";
+import { pressKey, typeInto } from "./windowKeys";
 
 /**
  * A rule's standing answers to offers to start work (INF-7712's approved
@@ -38,20 +39,20 @@ import { pressKey, typeToOption } from "./windowKeys";
  * work"): one typed answer per rule and kind, reproduce or plan, the one
  * new saved setting.
  *
- * - Promised result: in Settings → Automation the captain picks Start it
- *   for reproducing a bug on an intake rule's Setup and saves; the rule
- *   keeps that answer and leaves planning an idea asking. Asked, the first
- *   mate sets planning to File it for later through the same catalog line,
- *   and the Setup shows both answers.
- * - Data: one daily intake rule the captain asked for, saved through the
- *   core's own `Scheduler` before the launch.
+ * - Promised result: asked, the first mate sets an intake rule's answers
+ *   through its catalog line, and a Settings save of the rule, which shows
+ *   no answers, keeps them.
  *   A run of a rule that answers Start it for reproducing a bug files its
  *   reader's reproduce step and starts it with no card, while its plan, a
  *   kind the rule leaves asking, waits as a Build row on the reader's
- *   approval card. A run whose two readers propose ten plans the rule files
- *   for later files eight between them, and the other two ask.
- * - Completion signal: the rule as the app reads it, and the Setup's
- *   selects; the board's tasks, the approval card's rows and kept asks, and
+ *   approval card; ticking that row's From now on with Keep for later files
+ *   the plan and keeps Keep for later as the rule's answer for plans (the
+ *   captain asked that the answers be set where the offer is, not as fixed
+ *   fields in Settings). A run whose two readers propose ten plans the rule
+ *   files for later files eight between them, and the other two ask.
+ * - Data: daily intake rules the captain asked for, saved through the
+ *   core's own `Scheduler` before the launch.
+ * - Completion signal: the rule as the app reads it; the board's tasks, the approval card's rows and kept asks, and
  *   what the reader and the first mate heard.
  * - Platform prerequisites: none beyond the hermetic launcher and its
  *   stand-in model, which runs a catalog change on the captain's words and
@@ -63,7 +64,7 @@ import { pressKey, typeToOption } from "./windowKeys";
 
 const INTAKE = "Outside intake";
 
-test("a rule's standing answers to offers to start work are set in Settings and by the first mate, and read back on its Setup", async () => {
+test("the first mate sets a rule's standing answers to offers to start work, and a Settings save of the rule keeps them", async () => {
   const userDataDir = scratchDir("infinitary-automation-standing-");
   const db = openDatabase(userDataDir);
   const scheduler = new Scheduler({
@@ -81,37 +82,12 @@ test("a rule's standing answers to offers to start work are set in Settings and 
   const app = await launchApp({ userDataDir, withMockProvider: true });
   try {
     const { page } = app;
-    const answers = () =>
+    const saved = () =>
       page.evaluate(async (id) => {
         const list = await window.infinitary.automation.list();
-        return list.rules.find((one) => one.id === id)?.standingStarts ?? {};
+        const one = list.rules.find((each) => each.id === id);
+        return { name: one?.name, standingStarts: one?.standingStarts ?? {} };
       }, rule.id);
-    const openSetup = async () => {
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await page.getByRole("tab", { name: "Automation", exact: true }).click();
-      const tab = settingsSection(page, "automation");
-      await pressKey(
-        tab.locator(`[data-automation-row="${rule.id}"]`).getByRole("button").first(),
-        "Enter",
-      );
-      const form = tab.getByRole("form", { name: m.settingsAutomationSetup() });
-      await expect(form).toBeVisible();
-      return form;
-    };
-
-    let form = await openSetup();
-    const reproduce = form.getByLabel(m.settingsAutomationStandingReproduce(), { exact: true });
-    const plan = form.getByLabel(m.settingsAutomationStandingPlan(), { exact: true });
-    await expect(reproduce).toHaveValue("");
-    await typeToOption(reproduce, "start");
-    await expect(reproduce).toHaveValue("start");
-    await pressKey(
-      form.getByRole("button", { name: m.settingsAutomationSave(), exact: true }),
-      "Enter",
-    );
-    await expect.poll(answers).toEqual({ reproduce: "start" });
-    await expect(plan).toHaveValue("");
-    await page.keyboard.press("Escape");
 
     await askFirstmate(
       page,
@@ -121,15 +97,31 @@ test("a rule's standing answers to offers to start work are set in Settings and 
           value: { id: rule.id, standingStarts: { reproduce: "start", plan: "later" } },
         }),
     );
-    await expect.poll(answers).toEqual({ reproduce: "start", plan: "later" });
+    await expect
+      .poll(saved)
+      .toEqual({ name: INTAKE, standingStarts: { reproduce: "start", plan: "later" } });
 
-    form = await openSetup();
-    await expect(
-      form.getByLabel(m.settingsAutomationStandingReproduce(), { exact: true }),
-    ).toHaveValue("start");
-    await expect(form.getByLabel(m.settingsAutomationStandingPlan(), { exact: true })).toHaveValue(
-      "later",
+    // The Setup shows no standing answers; saving it keeps the ones the rule has.
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("tab", { name: "Automation", exact: true }).click();
+    const tab = settingsSection(page, "automation");
+    await pressKey(
+      tab.locator(`[data-automation-row="${rule.id}"]`).getByRole("button").first(),
+      "Enter",
     );
+    const form = tab.getByRole("form", { name: m.settingsAutomationSetup() });
+    await expect(form).toBeVisible();
+    const name = form.getByLabel(m.settingsAutomationName(), { exact: true });
+    await pressKey(name, "End");
+    await typeInto(name, " for meter");
+    await pressKey(
+      form.getByRole("button", { name: m.settingsAutomationSave(), exact: true }),
+      "Enter",
+    );
+    await expect.poll(saved).toEqual({
+      name: `${INTAKE} for meter`,
+      standingStarts: { reproduce: "start", plan: "later" },
+    });
   } finally {
     await app.close();
   }
@@ -196,7 +188,7 @@ async function launchRound(
     { fullName: "octo/meterlab", private: true, updatedAt: "2026-09-22T10:00:00Z" },
   ]);
   const app = await launchApp({ withMockProvider: true, scenarios, userDataDir, env: github.env });
-  return { app, github };
+  return { app, github, rule };
 }
 
 /** What the first mate heard when a standing answer filed a reader's Build row (`build-row-filed`). */
@@ -207,9 +199,9 @@ const filedOnStanding = (app: LaunchedApp, readerKey: string) =>
     ),
   );
 
-test("a rule's run files its reader's reproduce step with no card on Start it, and its plan still asks on the reader's card", async () => {
+test("a rule's run files its reader's reproduce step with no card on Start it, its plan asks on the reader's card, and the plan's From now on keeps the captain's pick as the rule's answer", async () => {
   test.setTimeout(4 * 60_000);
-  const { app, github } = await launchRound(
+  const { app, github, rule } = await launchRound(
     "infinitary-automation-standing-run-",
     STANDING_ROUND.prompt,
     { reproduce: "start" },
@@ -269,6 +261,48 @@ test("a rule's run files its reader's reproduce step with no card on Start it, a
         board.tasks.map((one) => `${one.title}: ${one.status}`).join("\n"),
       );
     }
+    // The plan's row offers From now on for this automation, unticked; the
+    // captain ticks it with Keep for later and approves once.
+    const always = rows.getByRole("checkbox", {
+      name: m.cardBuildRowAlwaysPlan({ rule: INTAKE }),
+    });
+    await expect(always).not.toBeChecked();
+    await pressKey(rows.getByRole("radio", { name: m.cardBuildRowLater() }), " ");
+    await pressKey(always, " ");
+    await expect(always).toBeChecked();
+    if (evidence) await page.screenshot({ path: join(evidence, "standing-row-ticked.png") });
+    await pressKey(
+      shownCard(page, title).getByRole("button", {
+        name: INTEGRATION_APPROVAL_WORDS.once,
+        exact: true,
+      }),
+      "Enter",
+    );
+    await expect
+      .poll(async () => (await taskTitled(page, STANDING_PLAN.title))?.status, { timeout: 45_000 })
+      .toBe("open");
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async (id) =>
+            (await window.infinitary.automation.list()).rules.find((one) => one.id === id)
+              ?.standingStarts,
+          rule.id,
+        ),
+      )
+      .toEqual({ reproduce: "start", plan: "later" });
+    const plan = await taskTitled(page, STANDING_PLAN.title);
+    await expect
+      .poll(
+        () =>
+          (app.mockProvider?.requestBodies() ?? []).some(
+            (raw) =>
+              raw.includes(`as ${plan?.key}, kept for later`) &&
+              raw.includes("The captain also ticked From now on"),
+          ),
+        { timeout: 45_000 },
+      )
+      .toBe(true);
   } finally {
     await app.close();
     await github.close();

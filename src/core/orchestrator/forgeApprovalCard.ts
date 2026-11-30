@@ -10,6 +10,7 @@ import {
   BUILD_ROW_CHOICES,
   type BuildRowAsk,
   type BuildRowChoice,
+  buildRowAlwaysFieldOf,
   buildRowFieldOf,
   type ForgeWriteAsk,
   type IntegrationAsk,
@@ -70,6 +71,8 @@ export function readerApprovalCard(
     waits?: ReadonlyMap<string, number>;
     /** A Build row's id to how many writes to its issue wait on other cards, held back with it on Don't file. */
     holds?: ReadonlyMap<string, number>;
+    /** The name of the turned-on rule whose run started the reader, which a Build row's From now on tick answers for. */
+    rule?: string;
   } = {},
 ): Card {
   const first = listed[0];
@@ -115,6 +118,7 @@ export function readerApprovalCard(
       writes.length + index + 1,
       options.joined?.has(ask.id) === true,
       options.holds?.has(ask.id) === true,
+      options.rule,
     ),
   );
   // Only this time's line speaks of ticked rows; a card of Build rows alone
@@ -217,8 +221,12 @@ const BUILD_ROW_CHOICE_WORDS: Record<BuildRowChoice, () => string> = {
   skip: m.cardBuildRowSkip,
 };
 
-/** One Build row: what its task would be told, and its one choice, Start now picked. */
-function buildRowLines(ask: BuildRowAsk, n: number, joined: boolean, holds: boolean): string {
+/**
+ * One Build row: what its task would be told, and its one choice, Start now
+ * picked; on a reader a turned-on rule's run started, an unticked From now on
+ * that keeps the pick as the rule's answer for the row's kind.
+ */
+function buildRowLines(ask: BuildRowAsk, n: number, joined: boolean, holds: boolean, rule?: string): string {
   const text = escapeCardText;
   const field = text(buildRowFieldOf(ask.id));
   return [
@@ -245,6 +253,13 @@ function buildRowLines(ask: BuildRowAsk, n: number, joined: boolean, holds: bool
     holds
       ? `<p class="inf-ask-why" data-inf-build-holds>${text(m.cardBuildRowHoldsLater())}</p>`
       : "",
+    rule === undefined
+      ? ""
+      : `<label class="inf-build-always"><input type="checkbox" name="${text(buildRowAlwaysFieldOf(ask.id))}" value="always"> ${text(
+          ask.start === "reproduce"
+            ? m.cardBuildRowAlwaysReproduce({ rule })
+            : m.cardBuildRowAlwaysPlan({ rule }),
+        )}</label>`,
     "</li>",
   ].join("");
 }

@@ -85,6 +85,8 @@
   "cardBrowserUnansweredStarting": "{site} が応答しないため、Infinitary が再起動しています。応答するとページがここに表示されます。",
   "cardBrowserUnansweredWorking": "{site} が応答しません。乗組員は現在作業中です。応答するとページがここに表示されます。",
   "cardBrowserWord": "ブラウザ",
+  "cardBuildRowAlwaysPlan": "今後、「{rule}」が計画を求めるアイデアはすべてカードなしでこのように登録する",
+  "cardBuildRowAlwaysReproduce": "今後、「{rule}」が再現を求めるバグはすべてカードなしでこのように登録する",
   "cardBuildRowChoice": "開始のタイミング",
   "cardBuildRowGoal": "目標",
   "cardBuildRowHoldsLater": "登録しない または 今はしない を選ぶと、他のカードで待っているこの Issue への書き込みも送られなくなります。",

@@ -95,6 +95,8 @@
   "cardBrowserUnansweredStarting": "Nada responde em {site}, então o Infinitary está iniciando-o de novo. A página aparece aqui assim que responder.",
   "cardBrowserUnansweredWorking": "Nada responde em {site}, e o tripulante está trabalhando agora. A página aparece aqui assim que responder.",
   "cardBrowserWord": "Navegador",
+  "cardBuildRowAlwaysPlan": "De agora em diante, registrar assim cada ideia que “{rule}” pedir para planejar, sem cartão",
+  "cardBuildRowAlwaysReproduce": "De agora em diante, registrar assim cada bug que “{rule}” pedir para reproduzir, sem cartão",
   "cardBuildRowChoice": "Quando começar",
   "cardBuildRowGoal": "Objetivo",
   "cardBuildRowHoldsLater": "Não registrar ou Agora não também segura as escritas para esta issue que esperam em outros cartões.",

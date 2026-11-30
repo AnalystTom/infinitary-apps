@@ -454,6 +454,8 @@
 "cardBrowserUnansweredStarting" = "%1$@ が応答しないため、Infinitary が再起動しています。応答するとページがここに表示されます。";
 "cardBrowserUnansweredWorking" = "%1$@ が応答しません。乗組員は現在作業中です。応答するとページがここに表示されます。";
 "cardBrowserWord" = "ブラウザ";
+"cardBuildRowAlwaysPlan" = "今後、「%1$@」が計画を求めるアイデアはすべてカードなしでこのように登録する";
+"cardBuildRowAlwaysReproduce" = "今後、「%1$@」が再現を求めるバグはすべてカードなしでこのように登録する";
 "cardBuildRowChoice" = "開始のタイミング";
 "cardBuildRowGoal" = "目標";
 "cardBuildRowHoldsLater" = "登録しない または 今はしない を選ぶと、他のカードで待っているこの Issue への書き込みも送られなくなります。";
@@ -3298,13 +3300,6 @@
 "settingsAutomationSearch" = "自動化を検索";
 "settingsAutomationSetUpByFirstMate" = "一等航海士が設定";
 "settingsAutomationSetup" = "設定";
-"settingsAutomationStandingAsk" = "毎回確認する";
-"settingsAutomationStandingLater" = "後で行うために登録する";
-"settingsAutomationStandingNote" = "実行が課題を読んでこの種類の作業を提案すると、ここでの回答に従ってカードなしで登録します。1回の実行につき最大8件です。";
-"settingsAutomationStandingPlan" = "アイデアを計画する";
-"settingsAutomationStandingReproduce" = "バグを再現する";
-"settingsAutomationStandingStart" = "開始する";
-"settingsAutomationStandingStarts" = "作業開始の提案";
 "settingsAutomationStoppedNote" = "保存すると、「タイミング」で選んだものを待ち受けます。";
 "settingsAutomationStoppedWhen" = "連携がもう一度選ばれるのを待っています";
 "settingsAutomationSun" = "日";

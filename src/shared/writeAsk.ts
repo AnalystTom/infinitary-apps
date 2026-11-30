@@ -149,6 +149,25 @@ export function buildRowChoiceOf(
     : "start";
 }
 
+/**
+ * A Build row's From now on tick, on a reader an enabled automation's run
+ * started: ticked with Start now or Keep for later, the click also keeps
+ * that pick as the rule's standing answer for the row's kind
+ * (docs/automation.md, "Standing answers to offers to start work").
+ */
+export const BUILD_ROW_ALWAYS_FIELD = "inf-build-always-";
+export function buildRowAlwaysFieldOf(askId: string): string {
+  return `${BUILD_ROW_ALWAYS_FIELD}${askId}`;
+}
+export function buildRowAlwaysOf(
+  answers: readonly { name: string; values: readonly string[] }[] | undefined,
+  askId: string,
+): boolean {
+  return (
+    answers?.find((answer) => answer.name === buildRowAlwaysFieldOf(askId))?.values[0] === "always"
+  );
+}
+
 /** What a feedback write is, beside its exact call: its kind, title, the issue it comments on and whose account sends it. */
 export type FeedbackAskFacts = {
   kind: "bug" | "idea";

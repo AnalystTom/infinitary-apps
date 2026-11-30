@@ -1,5 +1,5 @@
 ---
-source: 98ec10c917f72a81
+source: 230ce66a17601a69
 title: Una ronda de recepción
 description: Haz que tu tripulación lea las nuevas incidencias y solicitudes de incorporación de cambios de un proyecto según un horario, redacte las respuestas y publique las sencillas bajo una directriz con tus propias palabras.
 ---
@@ -45,7 +45,7 @@ Consulta [Quién sigue una directriz](/es/knowledge/#who-follows-a-direction).
 ## Responde una sola vez a las ofertas para empezar trabajo {#answer-offers-to-start-work-once}
 
 Cuando el tripulante que lee propone trabajo sobre una incidencia, como reproducir un error o planificar una idea, su tarjeta te pregunta si empezarlo.
-Para responder una sola vez por todas las rondas, abre la automatización de la ronda en **Configuración** → **Automatización** y, en **Ofertas para empezar trabajo**, elige **Empezarlo** o **Guardarlo para más tarde** para cada tipo.
+Para responder una sola vez por todas las rondas, elige **Empezar ahora** o **Guardar para después** en esa fila y marca **A partir de ahora**, que nombra la automatización.
 Mientras la automatización está activada, Infinitary registra ese trabajo sin tarjeta, hasta 8 por ronda.
 
 ## Lo que sigue esperándote {#what-still-waits-for-you}

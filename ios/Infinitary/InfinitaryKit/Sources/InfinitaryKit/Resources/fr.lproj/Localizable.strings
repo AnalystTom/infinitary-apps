@@ -454,6 +454,8 @@
 "cardBrowserUnansweredStarting" = "Rien ne répond sur %1$@, donc Infinitary le relance. La page s’affiche ici dès qu’il répond.";
 "cardBrowserUnansweredWorking" = "Rien ne répond sur %1$@, et l’équipier travaille en ce moment. La page s’affiche ici dès qu’il répond.";
 "cardBrowserWord" = "Navigateur";
+"cardBuildRowAlwaysPlan" = "Désormais, classer ainsi chaque idée que « %1$@ » demande de planifier, sans carte";
+"cardBuildRowAlwaysReproduce" = "Désormais, classer ainsi chaque bug que « %1$@ » demande de reproduire, sans carte";
 "cardBuildRowChoice" = "Quand la démarrer";
 "cardBuildRowGoal" = "Objectif";
 "cardBuildRowHoldsLater" = "Ne pas classer ou Pas maintenant retient aussi les écritures vers ce ticket qui attendent sur d’autres cartes.";
@@ -3298,13 +3300,6 @@
 "settingsAutomationSearch" = "Rechercher des automatisations";
 "settingsAutomationSetUpByFirstMate" = "créée par votre second";
 "settingsAutomationSetup" = "Configuration";
-"settingsAutomationStandingAsk" = "Me demander à chaque fois";
-"settingsAutomationStandingLater" = "Le garder pour plus tard";
-"settingsAutomationStandingNote" = "Quand une exécution lit un ticket et propose du travail de ce type, votre réponse ici l’enregistre sans carte, jusqu’à 8 par exécution.";
-"settingsAutomationStandingPlan" = "Planifier une idée";
-"settingsAutomationStandingReproduce" = "Reproduire un bug";
-"settingsAutomationStandingStart" = "Le lancer";
-"settingsAutomationStandingStarts" = "Propositions de lancer du travail";
 "settingsAutomationStoppedNote" = "Une fois enregistrée, elle écoute celle choisie sous Quand.";
 "settingsAutomationStoppedWhen" = "En attente d’un nouveau choix de son intégration";
 "settingsAutomationSun" = "Dim";

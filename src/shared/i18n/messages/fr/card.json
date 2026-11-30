@@ -95,6 +95,8 @@
   "cardBrowserUnansweredStarting": "Rien ne répond sur {site}, donc Infinitary le relance. La page s’affiche ici dès qu’il répond.",
   "cardBrowserUnansweredWorking": "Rien ne répond sur {site}, et l’équipier travaille en ce moment. La page s’affiche ici dès qu’il répond.",
   "cardBrowserWord": "Navigateur",
+  "cardBuildRowAlwaysPlan": "Désormais, classer ainsi chaque idée que « {rule} » demande de planifier, sans carte",
+  "cardBuildRowAlwaysReproduce": "Désormais, classer ainsi chaque bug que « {rule} » demande de reproduire, sans carte",
   "cardBuildRowChoice": "Quand la démarrer",
   "cardBuildRowGoal": "Objectif",
   "cardBuildRowHoldsLater": "Ne pas classer ou Pas maintenant retient aussi les écritures vers ce ticket qui attendent sur d’autres cartes.",

@@ -38,6 +38,16 @@ export type BuildRowsHost = {
    * is the reader alone.
    */
   roundOf?: (taskId: string) => readonly string[];
+  /**
+   * Keep the captain's pick on a row's ticked From now on as the standing
+   * answer of the turned-on rule whose run started the reader; answers the
+   * rule's name, or undefined when nothing was kept.
+   */
+  keepStandingStart?: (
+    taskId: string,
+    kind: BuildRowStart,
+    answer: StandingStartAnswer,
+  ) => string | undefined;
 };
 
 /**
@@ -321,13 +331,16 @@ export class BuildRows {
    * Start now files it and starts it. The filed brief is the row's goal and
    * why as shown, without the issue's number or link, which the record
    * keeps as a typed link; the first mate hears the filed task and the
-   * issue's address the host read open (`build-row-filed`).
+   * issue's address the host read open (`build-row-filed`). With the row's
+   * From now on ticked, a filed row's pick also becomes the standing answer
+   * of the rule whose run started the reader, for the row's kind.
    */
   async answer(
     taskId: string,
     ask: BuildRowAsk,
     choice: IntegrationApprovalChoice,
     pick: BuildRowChoice,
+    always = false,
   ): Promise<WriteAskSent> {
     const delivery = this.options.tasks.delivery;
     // i18n-exempt: the call and refusals reach the crewmate's model; the feed's line is the catalog's
@@ -341,7 +354,10 @@ export class BuildRows {
     if (choice !== "once") return refused("The captain chose Not now. Nothing was filed.");
     // i18n-exempt: the why the crewmate's model hears
     if (pick === "skip") return refused("The captain chose Don't file. Nothing was filed.");
-    const sent = await this.file(taskId, ask, pick, false);
+    const keep = always
+      ? () => this.host.keepStandingStart?.(taskId, ask.start, pick) !== undefined
+      : undefined;
+    const sent = await this.file(taskId, ask, pick, false, keep);
     delivery.recordWriteAskOutcome(taskId, ask.id, sent.outcome);
     return sent;
   }
@@ -370,6 +386,7 @@ export class BuildRows {
     ask: BuildRowAsk,
     pick: "start" | "later",
     standing: boolean,
+    keep?: () => boolean,
   ): Promise<WriteAskSent> {
     // i18n-exempt: the call and refusals reach the crewmate's model; the feed's line is the catalog's
     const call = `Build row "${ask.title}" for issue #${ask.issue}`;
@@ -394,6 +411,9 @@ export class BuildRows {
       actor: "captain",
     });
     const key = record.key || record.id;
+    // The answer is kept only once its row is filed, so a refused filing
+    // never leaves a standing answer the captain saw nothing come of.
+    const kept = keep?.() === true;
     // The first mate hears the filing before the Start's own wake, so the
     // issue's address reaches it from the host, never from the reader's
     // words; the row's title is the reader's, so the wake names keys only.
@@ -407,6 +427,7 @@ export class BuildRows {
           url: ask.issueUrl,
           start: pick === "start",
           ...(standing ? { standing: true as const } : {}),
+          ...(kept ? { kept: true as const } : {}),
         },
         once: `build-row-filed:${ask.id}`,
       },

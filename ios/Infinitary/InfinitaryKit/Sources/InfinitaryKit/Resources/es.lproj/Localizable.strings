@@ -454,6 +454,8 @@
 "cardBrowserUnansweredStarting" = "Nada responde en %1$@, así que Infinitary lo está volviendo a iniciar. La página aparecerá aquí en cuanto responda.";
 "cardBrowserUnansweredWorking" = "Nada responde en %1$@ y el tripulante está trabajando ahora. La página aparecerá aquí en cuanto responda.";
 "cardBrowserWord" = "Navegador";
+"cardBuildRowAlwaysPlan" = "A partir de ahora, registrar así cada idea que «%1$@» pida planificar, sin tarjeta";
+"cardBuildRowAlwaysReproduce" = "A partir de ahora, registrar así cada error que «%1$@» pida reproducir, sin tarjeta";
 "cardBuildRowChoice" = "Cuándo empezarla";
 "cardBuildRowGoal" = "Objetivo";
 "cardBuildRowHoldsLater" = "No anotar o Ahora no también retiene las escrituras a esta incidencia que esperan en otras tarjetas.";
@@ -3298,13 +3300,6 @@
 "settingsAutomationSearch" = "Buscar automatizaciones";
 "settingsAutomationSetUpByFirstMate" = "creada por tu primer oficial";
 "settingsAutomationSetup" = "Configuración";
-"settingsAutomationStandingAsk" = "Preguntarme cada vez";
-"settingsAutomationStandingLater" = "Guardarlo para más tarde";
-"settingsAutomationStandingNote" = "Cuando una ejecución lee una incidencia y propone trabajo de este tipo, tu respuesta aquí lo registra sin tarjeta, hasta 8 por ejecución.";
-"settingsAutomationStandingPlan" = "Planificar una idea";
-"settingsAutomationStandingReproduce" = "Reproducir un error";
-"settingsAutomationStandingStart" = "Empezarlo";
-"settingsAutomationStandingStarts" = "Ofertas para empezar trabajo";
 "settingsAutomationStoppedNote" = "Al guardarla, escucha la que esté elegida en Cuándo.";
 "settingsAutomationStoppedWhen" = "Esperando a que vuelvas a elegir su integración";
 "settingsAutomationSun" = "Dom";

@@ -2,7 +2,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RULE_NOTES_MAX_CHARS, type StandingStartAnswer } from "@shared/automation";
+import {
+  type AutomationStandingStarts,
+  RULE_NOTES_MAX_CHARS,
+  type StandingStartAnswer,
+} from "@shared/automation";
 import { servedNumber } from "@shared/i18n/format";
 import { fencedAnswer } from "@shared/outsideData";
 import type { HandoverFile } from "@shared/work";
@@ -49,6 +53,7 @@ export type RuleNotesRules = {
     source: { by: "crewmate"; taskId: string },
     options: { expected?: number },
   ): RuleNotesVersion | undefined;
+  update(id: string, changes: { standingStarts: AutomationStandingStarts }): ScheduleRecord;
 };
 
 /** Delivers one file into a task's hand-over folder where it runs, answering its path there. */
@@ -95,6 +100,35 @@ export class RuleNotes {
   standingStart(taskId: string, kind: BuildRowStart): StandingStartAnswer | undefined {
     const rule = this.ruleOf(taskId);
     return rule?.state === "enabled" ? rule.standingStarts?.[kind] : undefined;
+  }
+
+  /** The name of the turned-on rule whose run started this task, which its Build rows can answer for. */
+  standingRule(taskId: string): string | undefined {
+    const rule = this.ruleOf(taskId);
+    return rule?.state === "enabled" ? ruleName(rule) : undefined;
+  }
+
+  /**
+   * Keep the captain's pick on a Build row's ticked From now on as the
+   * standing answer of the turned-on rule whose run started the reader, for
+   * the row's kind; the rule's other answers stay. Answers the rule's name,
+   * or nothing when no turned-on rule started it or the rule refused the save.
+   */
+  keepStandingStart(
+    taskId: string,
+    kind: BuildRowStart,
+    answer: StandingStartAnswer,
+  ): string | undefined {
+    const rule = this.ruleOf(taskId);
+    if (rule?.state !== "enabled") return undefined;
+    try {
+      this.rules.update(rule.id, {
+        standingStarts: { ...rule.standingStarts, [kind]: answer },
+      });
+    } catch {
+      return undefined;
+    }
+    return ruleName(rule);
   }
 
   /**

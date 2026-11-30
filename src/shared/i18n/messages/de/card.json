@@ -90,6 +90,8 @@
   "cardBrowserUnansweredStarting": "Unter {site} antwortet nichts, deshalb startet Infinitary es neu. Die Seite erscheint hier, sobald es antwortet.",
   "cardBrowserUnansweredWorking": "Unter {site} antwortet nichts, und das Crewmitglied arbeitet gerade. Die Seite erscheint hier, sobald es antwortet.",
   "cardBrowserWord": "Browser",
+  "cardBuildRowAlwaysPlan": "Ab jetzt jede Idee, die „{rule}“ planen will, so ablegen, ohne Karte",
+  "cardBuildRowAlwaysReproduce": "Ab jetzt jeden Fehler, den „{rule}“ nachstellen will, so ablegen, ohne Karte",
   "cardBuildRowChoice": "Wann starten",
   "cardBuildRowGoal": "Ziel",
   "cardBuildRowHoldsLater": "Nicht ablegen oder Nicht jetzt hält auch die Schreibzugriffe auf dieses Issue zurück, die auf anderen Karten warten.",

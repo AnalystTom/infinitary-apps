@@ -44,7 +44,7 @@ See [Who follows a direction](/knowledge/#who-follows-a-direction).
 ## Answer offers to start work once
 
 When the crewmate that reads proposes work on an issue, such as reproducing a bug or planning an idea, its card asks you whether to start it.
-To answer once for every round, open the round's automation in **Settings** → **Automation**, and under **Offers to start work** pick **Start it** or **File it for later** for each kind.
+To answer once for every round, pick **Start now** or **Keep for later** on that row and tick **From now on**, which names the automation.
 While the automation is on, Infinitary then files that work with no card, up to 8 a round.
 
 ## What still waits for you

@@ -454,6 +454,8 @@
 "cardBrowserUnansweredStarting" = "Unter %1$@ antwortet nichts, deshalb startet Infinitary es neu. Die Seite erscheint hier, sobald es antwortet.";
 "cardBrowserUnansweredWorking" = "Unter %1$@ antwortet nichts, und das Crewmitglied arbeitet gerade. Die Seite erscheint hier, sobald es antwortet.";
 "cardBrowserWord" = "Browser";
+"cardBuildRowAlwaysPlan" = "Ab jetzt jede Idee, die „%1$@“ planen will, so ablegen, ohne Karte";
+"cardBuildRowAlwaysReproduce" = "Ab jetzt jeden Fehler, den „%1$@“ nachstellen will, so ablegen, ohne Karte";
 "cardBuildRowChoice" = "Wann starten";
 "cardBuildRowGoal" = "Ziel";
 "cardBuildRowHoldsLater" = "Nicht ablegen oder Nicht jetzt hält auch die Schreibzugriffe auf dieses Issue zurück, die auf anderen Karten warten.";
@@ -3298,13 +3300,6 @@
 "settingsAutomationSearch" = "Automatisierungen durchsuchen";
 "settingsAutomationSetUpByFirstMate" = "von deinem ersten Offizier eingerichtet";
 "settingsAutomationSetup" = "Einrichtung";
-"settingsAutomationStandingAsk" = "Jedes Mal fragen";
-"settingsAutomationStandingLater" = "Für später ablegen";
-"settingsAutomationStandingNote" = "Wenn ein Lauf ein Issue liest und Arbeit dieser Art vorschlägt, legt deine Antwort hier sie ohne Karte an, bis zu 8 pro Lauf.";
-"settingsAutomationStandingPlan" = "Eine Idee planen";
-"settingsAutomationStandingReproduce" = "Einen Fehler nachstellen";
-"settingsAutomationStandingStart" = "Starten";
-"settingsAutomationStandingStarts" = "Angebote, Arbeit zu starten";
 "settingsAutomationStoppedNote" = "Beim Speichern hört sie auf die unter „Wann“ gewählte Integration.";
 "settingsAutomationStoppedWhen" = "Wartet darauf, dass ihre Integration wieder gewählt wird";
 "settingsAutomationSun" = "So";

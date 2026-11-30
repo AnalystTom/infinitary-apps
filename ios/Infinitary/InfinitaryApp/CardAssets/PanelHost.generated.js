@@ -17784,6 +17784,62 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Browser`;
   }
+  function cardBuildRowAlwaysPlan(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `من الآن فصاعدًا، قدّم بهذه الطريقة كل فكرة يطلب «${rule}» التخطيط لها، دون بطاقة`;
+      case "de":
+        return `Ab jetzt jede Idee, die „${rule}“ planen will, so ablegen, ohne Karte`;
+      case "es":
+        return `A partir de ahora, registrar así cada idea que «${rule}» pida planificar, sin tarjeta`;
+      case "fr":
+        return `Désormais, classer ainsi chaque idée que « ${rule} » demande de planifier, sans carte`;
+      case "ja":
+        return `今後、「${rule}」が計画を求めるアイデアはすべてカードなしでこのように登録する`;
+      case "ko":
+        return `앞으로 “${rule}”이(가) 계획을 요청하는 모든 아이디어를 카드 없이 이렇게 등록`;
+      case "pt-BR":
+        return `De agora em diante, registrar assim cada ideia que “${rule}” pedir para planejar, sem cartão`;
+      case "zh-Hans":
+        return `今后，“${rule}”要求规划的每个想法都这样登记，无需卡片`;
+      case "zh-Hant":
+        return `今後，「${rule}」要求規劃的每個想法都這樣登記，無需卡片`;
+      case "en-XA":
+        return `[Ƒŕöɱ ñöŵ öñ, ƒîļé éṽéŕý îðéá “${rule}” ášķš ţö þļáñ ţĥîš ŵáý, ŵîţĥ ñö çáŕð ~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮From now on, file every idea “‬${rule}‮” asks to plan this way, with no card‬`;
+    }
+    return `From now on, file every idea “${rule}” asks to plan this way, with no card`;
+  }
+  function cardBuildRowAlwaysReproduce(input2) {
+    const rule = input2.rule;
+    switch (currentLanguage()) {
+      case "ar":
+        return `من الآن فصاعدًا، قدّم بهذه الطريقة كل خطأ يطلب «${rule}» إعادة إنتاجه، دون بطاقة`;
+      case "de":
+        return `Ab jetzt jeden Fehler, den „${rule}“ nachstellen will, so ablegen, ohne Karte`;
+      case "es":
+        return `A partir de ahora, registrar así cada error que «${rule}» pida reproducir, sin tarjeta`;
+      case "fr":
+        return `Désormais, classer ainsi chaque bug que « ${rule} » demande de reproduire, sans carte`;
+      case "ja":
+        return `今後、「${rule}」が再現を求めるバグはすべてカードなしでこのように登録する`;
+      case "ko":
+        return `앞으로 “${rule}”이(가) 재현을 요청하는 모든 버그를 카드 없이 이렇게 등록`;
+      case "pt-BR":
+        return `De agora em diante, registrar assim cada bug que “${rule}” pedir para reproduzir, sem cartão`;
+      case "zh-Hans":
+        return `今后，“${rule}”要求复现的每个缺陷都这样登记，无需卡片`;
+      case "zh-Hant":
+        return `今後，「${rule}」要求重現的每個缺陷都這樣登記，無需卡片`;
+      case "en-XA":
+        return `[Ƒŕöɱ ñöŵ öñ, ƒîļé éṽéŕý ƀûĝ “${rule}” ášķš ţö ŕéþŕöðûçé ţĥîš ŵáý, ŵîţĥ ñö çáŕð ~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮From now on, file every bug “‬${rule}‮” asks to reproduce this way, with no card‬`;
+    }
+    return `From now on, file every bug “${rule}” asks to reproduce this way, with no card`;
+  }
   function cardBuildRowChoice() {
     switch (currentLanguage()) {
       case "ar":
@@ -74290,195 +74346,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Setup`;
   }
-  function settingsAutomationStandingAsk() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `اسألني كل مرة`;
-      case "de":
-        return `Jedes Mal fragen`;
-      case "es":
-        return `Preguntarme cada vez`;
-      case "fr":
-        return `Me demander à chaque fois`;
-      case "ja":
-        return `毎回確認する`;
-      case "ko":
-        return `매번 묻기`;
-      case "pt-BR":
-        return `Perguntar sempre`;
-      case "zh-Hans":
-        return `每次都问我`;
-      case "zh-Hant":
-        return `每次都問我`;
-      case "en-XA":
-        return `[Åšķ ɱé éáçĥ ţîɱé ~~~~~~]`;
-      case "ar-XB":
-        return `‮Ask me each time‬`;
-    }
-    return `Ask me each time`;
-  }
-  function settingsAutomationStandingLater() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `احفظه لوقت لاحق`;
-      case "de":
-        return `Für später ablegen`;
-      case "es":
-        return `Guardarlo para más tarde`;
-      case "fr":
-        return `Le garder pour plus tard`;
-      case "ja":
-        return `後で行うために登録する`;
-      case "ko":
-        return `나중을 위해 등록`;
-      case "pt-BR":
-        return `Registrar para depois`;
-      case "zh-Hans":
-        return `留待以后`;
-      case "zh-Hant":
-        return `留待以後`;
-      case "en-XA":
-        return `[Ƒîļé îţ ƒöŕ ļáţéŕ ~~~~~~]`;
-      case "ar-XB":
-        return `‮File it for later‬`;
-    }
-    return `File it for later`;
-  }
-  function settingsAutomationStandingNote() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `عندما يقرأ تشغيلٌ مشكلةً ويقترح عملًا من هذا النوع، تحفظه إجابتك هنا دون بطاقة، حتى 8 في كل تشغيل.`;
-      case "de":
-        return `Wenn ein Lauf ein Issue liest und Arbeit dieser Art vorschlägt, legt deine Antwort hier sie ohne Karte an, bis zu 8 pro Lauf.`;
-      case "es":
-        return `Cuando una ejecución lee una incidencia y propone trabajo de este tipo, tu respuesta aquí lo registra sin tarjeta, hasta 8 por ejecución.`;
-      case "fr":
-        return `Quand une exécution lit un ticket et propose du travail de ce type, votre réponse ici l’enregistre sans carte, jusqu’à 8 par exécution.`;
-      case "ja":
-        return `実行が課題を読んでこの種類の作業を提案すると、ここでの回答に従ってカードなしで登録します。1回の実行につき最大8件です。`;
-      case "ko":
-        return `실행이 이슈를 읽고 이런 종류의 작업을 제안하면, 여기의 답에 따라 카드 없이 등록해요. 실행당 최대 8개예요.`;
-      case "pt-BR":
-        return `Quando uma execução lê uma issue e propõe trabalho desse tipo, sua resposta aqui o registra sem cartão, até 8 por execução.`;
-      case "zh-Hans":
-        return `当一次运行读取议题并提议此类工作时，会按你在此的回答直接登记，不出卡片，每次运行最多 8 项。`;
-      case "zh-Hant":
-        return `當一次執行讀取議題並提議此類工作時，會依你在此的回答直接登記，不出卡片，每次執行最多 8 項。`;
-      case "en-XA":
-        return `[Ŵĥéñ á ŕûñ ŕéáðš áñ îššûé áñð þŕöþöšéš ŵöŕķ öƒ ţĥîš ķîñð, ýöûŕ áñšŵéŕ ĥéŕé ƒîļéš îţ ŵîţĥ ñö çáŕð, ûþ ţö 8 á ŕûñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮When a run reads an issue and proposes work of this kind, your answer here files it with no card, up to 8 a run.‬`;
-    }
-    return `When a run reads an issue and proposes work of this kind, your answer here files it with no card, up to 8 a run.`;
-  }
-  function settingsAutomationStandingPlan() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `تخطيط فكرة`;
-      case "de":
-        return `Eine Idee planen`;
-      case "es":
-        return `Planificar una idea`;
-      case "fr":
-        return `Planifier une idée`;
-      case "ja":
-        return `アイデアを計画する`;
-      case "ko":
-        return `아이디어 계획`;
-      case "pt-BR":
-        return `Planejar uma ideia`;
-      case "zh-Hans":
-        return `规划想法`;
-      case "zh-Hant":
-        return `規劃想法`;
-      case "en-XA":
-        return `[Þļáñ áñ îðéá ~~~~]`;
-      case "ar-XB":
-        return `‮Plan an idea‬`;
-    }
-    return `Plan an idea`;
-  }
-  function settingsAutomationStandingReproduce() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `إعادة إنتاج خلل`;
-      case "de":
-        return `Einen Fehler nachstellen`;
-      case "es":
-        return `Reproducir un error`;
-      case "fr":
-        return `Reproduire un bug`;
-      case "ja":
-        return `バグを再現する`;
-      case "ko":
-        return `버그 재현`;
-      case "pt-BR":
-        return `Reproduzir um bug`;
-      case "zh-Hans":
-        return `复现缺陷`;
-      case "zh-Hant":
-        return `重現錯誤`;
-      case "en-XA":
-        return `[Ŕéþŕöðûçé á ƀûĝ ~~~~~]`;
-      case "ar-XB":
-        return `‮Reproduce a bug‬`;
-    }
-    return `Reproduce a bug`;
-  }
-  function settingsAutomationStandingStart() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `ابدأه`;
-      case "de":
-        return `Starten`;
-      case "es":
-        return `Empezarlo`;
-      case "fr":
-        return `Le lancer`;
-      case "ja":
-        return `開始する`;
-      case "ko":
-        return `시작하기`;
-      case "pt-BR":
-        return `Começar`;
-      case "zh-Hans":
-        return `开始`;
-      case "zh-Hant":
-        return `開始`;
-      case "en-XA":
-        return `[Šţáŕţ îţ ~~~]`;
-      case "ar-XB":
-        return `‮Start it‬`;
-    }
-    return `Start it`;
-  }
-  function settingsAutomationStandingStarts() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `عروض بدء العمل`;
-      case "de":
-        return `Angebote, Arbeit zu starten`;
-      case "es":
-        return `Ofertas para empezar trabajo`;
-      case "fr":
-        return `Propositions de lancer du travail`;
-      case "ja":
-        return `作業開始の提案`;
-      case "ko":
-        return `작업 시작 제안`;
-      case "pt-BR":
-        return `Ofertas para começar trabalho`;
-      case "zh-Hans":
-        return `开始工作的提议`;
-      case "zh-Hant":
-        return `開始工作的提議`;
-      case "en-XA":
-        return `[Öƒƒéŕš ţö šţáŕţ ŵöŕķ ~~~~~~~]`;
-      case "ar-XB":
-        return `‮Offers to start work‬`;
-    }
-    return `Offers to start work`;
-  }
   function settingsAutomationStoppedNote() {
     switch (currentLanguage()) {
       case "ar":
@@ -127415,6 +127282,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     cardBrowserUnansweredStarting,
     cardBrowserUnansweredWorking,
     cardBrowserWord,
+    cardBuildRowAlwaysPlan,
+    cardBuildRowAlwaysReproduce,
     cardBuildRowChoice,
     cardBuildRowGoal,
     cardBuildRowHoldsLater,
@@ -129291,13 +129160,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsAutomationSearch,
     settingsAutomationSetUpByFirstMate,
     settingsAutomationSetup,
-    settingsAutomationStandingAsk,
-    settingsAutomationStandingLater,
-    settingsAutomationStandingNote,
-    settingsAutomationStandingPlan,
-    settingsAutomationStandingReproduce,
-    settingsAutomationStandingStart,
-    settingsAutomationStandingStarts,
     settingsAutomationStoppedNote,
     settingsAutomationStoppedWhen,
     settingsAutomationSun,
@@ -131501,6 +131363,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "cardBrowserUnansweredStarting": ["site"],
     "cardBrowserUnansweredWorking": ["site"],
     "cardBrowserWord": [],
+    "cardBuildRowAlwaysPlan": ["rule"],
+    "cardBuildRowAlwaysReproduce": ["rule"],
     "cardBuildRowChoice": [],
     "cardBuildRowGoal": [],
     "cardBuildRowHoldsLater": [],
@@ -133377,13 +133241,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsAutomationSearch": [],
     "settingsAutomationSetUpByFirstMate": [],
     "settingsAutomationSetup": [],
-    "settingsAutomationStandingAsk": [],
-    "settingsAutomationStandingLater": [],
-    "settingsAutomationStandingNote": [],
-    "settingsAutomationStandingPlan": [],
-    "settingsAutomationStandingReproduce": [],
-    "settingsAutomationStandingStart": [],
-    "settingsAutomationStandingStarts": [],
     "settingsAutomationStoppedNote": [],
     "settingsAutomationStoppedWhen": [],
     "settingsAutomationSun": [],

@@ -88,10 +88,12 @@ extension PhoneJourney {
             app.typeKey("\n", modifierFlags: [])
             let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
             XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Return on General opens the privacy policy")
-            // The active tab's own address field: pressing it opens a second field labeled Address over the page, which
-            // shows only the site, beside Safari's first-use search prompt on a fresh simulator.
-            let address = safari.textFields
-                .matching(NSPredicate(format: "label == 'Address' AND identifier BEGINSWITH 'SearchFieldItemView?isActive=true'")).firstMatch
+            // The active tab's own address field is a button until pressed and a text field holding the whole address after;
+            // pressing it also opens a second field labeled Address over the page, which shows only the site, beside
+            // Safari's first-use search prompt on a fresh simulator.
+            let activeTab = NSPredicate(format: "identifier BEGINSWITH 'SearchFieldItemView?isActive=true'")
+            let address = safari.buttons.matching(activeTab).firstMatch
+            let editor = safari.textFields.matching(activeTab).firstMatch
             XCTAssertTrue(address.waitForPresence(timeout: 20), "Safari shows the tab's address field: \(safari.debugDescription)")
             XCTAssertTrue(waitForPhonePredicate(NSPredicate(format: "value CONTAINS 'getinfinitary.com'"), object: address,
                                                 timeout: 20) == .completed, "The address field shows Infinitary's site: \(safari.debugDescription)")
@@ -104,10 +106,11 @@ extension PhoneJourney {
             let firstUse = safari.scrollViews["UniversalSearchFirstTimeExperienceView"].buttons["Continue"]
             if firstUse.waitForPresence(timeout: 3) {
                 tapOnPhone(firstUse)
-                if address.value as? String != policyPage { tapOnPhone(address) }
+                if editor.value as? String != policyPage { tapOnPhone(editor.exists ? editor : address) }
             }
+            XCTAssertTrue(editor.waitForPresence(timeout: 10), "Pressing the address field edits it: \(safari.debugDescription)")
             // Safari swaps the site for the whole address a moment after the press, so the value is waited for.
-            XCTAssertTrue(waitForPhonePredicate(NSPredicate(format: "value == %@", policyPage), object: address, timeout: 10) == .completed,
+            XCTAssertTrue(waitForPhonePredicate(NSPredicate(format: "value == %@", policyPage), object: editor, timeout: 10) == .completed,
                           "The address field shows \(policyPage): \(safari.debugDescription)")
             app.activate()
             XCTAssertTrue(app.links["privacy-policy"].waitForPresence(timeout: 10), app.debugDescription)

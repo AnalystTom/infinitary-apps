@@ -5,12 +5,7 @@ import { isClientIssueReason } from "@shared/claudeClient";
 import { preparedPublicationRemote } from "@shared/contributions";
 import { COMPUTER, HERE } from "@shared/deviceNames";
 import { levelModel, levelModels, levelName } from "@shared/levelWords";
-import {
-  type PlacementWait,
-  placementNamedModelWait,
-  placementPremiumModelWait,
-  UNCOMPARED_WAIT,
-} from "@shared/placement";
+import { placementNamedModelWait, UNCOMPARED_WAIT } from "@shared/placement";
 import { TASK_CARD_VIA } from "@shared/provenance";
 import { catalogEntry } from "@shared/providers";
 import { opensPullRequest } from "@shared/repos";
@@ -30,7 +25,7 @@ import { type PlacedCopy, PreparationUnknown } from "../placed/placedCopies";
 import { KIND_SOURCE, kindEstablished } from "../routing/kindClassifier";
 import { legacyShapeFromDifficulty, tierFor } from "../routing/policy";
 import { type RouteResult, requiresReasoningWait } from "../routing/router";
-import { isDowngrade, type PiModelRef } from "../routing/routingEngine";
+import { isDowngrade } from "../routing/routingEngine";
 import { OpenReads } from "../session/openReads";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
@@ -56,6 +51,7 @@ import {
 import { unnamedBackgroundWork } from "./jobWakes";
 import { lostComputer, lostStartLine, lostTwiceReason, type StartStep } from "./lostStarts";
 import { namedModelDiffers, namedModelOf } from "./namedModel";
+import { heldForPremium, PremiumUnasked, stopUnaskedPremium } from "./premiumHold";
 import { servedTaskTitle, withReaderDataReminder } from "./readerData";
 import { ReasoningHolds } from "./reasoningHolds";
 import { StartFailure, StartSettle, startFailureReason } from "./startSettle";
@@ -166,13 +162,6 @@ type DispatchOptions = {
  * the waits a start holds on - a reasoning level, a gate - and the jobs a
  * started crewmate runs. Shares the crew's state through `CrewCore`.
  */
-/** A start stopped just before its session opened, for a premium ask its program lacks. */
-class PremiumUnasked extends Error {
-  constructor(readonly wait: PlacementWait) {
-    super(wait.words);
-  }
-}
-
 export class CrewStarts {
   /** Dispatches running now, by task, so a sweep never starts the same row twice at once. */
   private readonly dispatching = new Map<string, Promise<boolean | undefined>>();
@@ -646,7 +635,7 @@ export class CrewStarts {
         undefined,
         // The captain may have placed the part's model at premium while its
         // working copy, account and session were prepared: read last, at the open.
-        (model) => this.stopUnaskedPremium(taskId, model),
+        (model) => stopUnaskedPremium(this.core, taskId, model),
       );
       task.session = session;
       // Done can close the task while its session opens. Check before the
@@ -809,7 +798,7 @@ export class CrewStarts {
             : {}),
         });
         const now = this.core.options.tasks.get(taskId);
-        if (now) this.heldForPremium(taskId, now, false);
+        if (now) heldForPremium(this.core, taskId, now, false);
         return { taskId, crewmate: "queued" };
       }
       if (backInLine) {
@@ -1164,42 +1153,6 @@ export class CrewStarts {
     );
   }
 
-  /** Throws `PremiumUnasked` when the model about to open is a part's named model now at premium without its program's ask. */
-  private stopUnaskedPremium(taskId: string, model: PiModelRef | undefined): void {
-    const wait = this.core.sessions.premiumWaitAt(taskId, model);
-    if (wait) throw new PremiumUnasked(wait);
-  }
-
-  /**
-   * A part whose script named a model the captain has since placed at
-   * premium waits for its program's premium ask, never starting without it
-   * (INF-7694); filing refused it already when it sat there. `before` is the
-   * record as it stood before this attempt cleared its wait, which says
-   * whether this wait was already said.
-   */
-  private heldForPremium(taskId: string, before: TaskRecord, ignoreAsk: boolean): boolean {
-    const premium = this.core.sessions.premiumUnasked(taskId);
-    if (!premium) return false;
-    // A reservation Automatic committed before a quit, whose preparation
-    // never began, holds no room for a start that cannot happen: it ends,
-    // and the computer it chose stays. One whose preparation may have begun
-    // is left for the start that reconciles it.
-    const placement = before.placement;
-    if (placement?.reservation === "pending" && !placement.preparationStarted)
-      this.core.options.tasks.placement.releasePlacement(
-        taskId,
-        placement.snapshot.orderId,
-        "ended",
-      );
-    const wait = placementPremiumModelWait(premium);
-    this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words, wait.said);
-    if (before.shape?.placement_wait?.words === wait.words)
-      this.core.options.tasks.placement.setPlacementWait(taskId, before.shape.placement_wait);
-    else this.core.placement.sayAutomaticWait(before, wait);
-    this.core.facts.broadcastCrewCounts();
-    return true;
-  }
-
   private async dispatchOnce(
     taskId: string,
     options: DispatchOptions,
@@ -1269,7 +1222,7 @@ export class CrewStarts {
         lost?.ignoreAsk === true ||
         record.shape?.placement_fallback_accepted === true;
       // Before Automatic reserves a computer for a part that cannot start.
-      if (this.heldForPremium(taskId, record, ignoreAsk)) return;
+      if (heldForPremium(this.core, taskId, record, ignoreAsk)) return;
       const repo = record.repoId ? this.core.options.repos.get(record.repoId) : undefined;
       // The captain's pictures its brief will carry: a model that takes text only is skipped.
       const images = briefCarriesPictures(

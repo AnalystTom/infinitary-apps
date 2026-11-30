@@ -219,9 +219,9 @@ describe("a waiting crewmate hears its secret run start", () => {
     ]);
   });
 
-  // Review INF-7772's finding on INF-7715's change: the window's start asks
-  // whether the crew's part is off, and that open, which nobody asked for,
-  // keeps no store that read locked, as the launch open keeps none.
+  // Intent: a probe nobody asked for, such as the window asking whether the
+  // crew's part is off, keeps no store that read locked, because custody can
+  // unlock before the next use, which must then read it again.
   it("answers whether the crew's part is off from a locked store without keeping it", async () => {
     const f = fixture();
     const { run } = await f.deploy(true);

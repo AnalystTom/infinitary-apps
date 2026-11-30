@@ -5,8 +5,8 @@ import { type ShellState, useShellStore } from "../app/store";
 
 /**
  * Why Move from another tool cannot start, from Settings or its command:
- * where no crewmate's use can be allowed, the move the crewmate would make
- * cannot run (docs/secrets.md, "On a computer that cannot confirm you").
+ * where no crewmate's use that needs a new approval can be allowed, the move
+ * the crewmate would make cannot run, as every move needs one (docs/secrets.md, "On a computer that cannot confirm you").
  */
 export function secretsMoveRefusal(s: Pick<ShellState, "secretsCrewOff">): string | null {
   return s.secretsCrewOff ? SECRETS_CREW_OFF_WORDS.note : null;

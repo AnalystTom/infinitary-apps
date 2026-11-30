@@ -183,7 +183,7 @@ type ShellCore = {
    */
   secretsShown: boolean;
   /**
-   * Whether no crewmate's use of a secret can be allowed here (`secretsCrewOff`,
+   * Whether no crewmate's use that needs a new approval can be allowed here (`secretsCrewOff`,
    * docs/secrets.md, "On a computer that cannot confirm you"), as
    * `inf:secrets:shown` answers it: Move from another tool's command is off.
    */

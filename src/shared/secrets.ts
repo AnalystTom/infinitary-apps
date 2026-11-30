@@ -527,14 +527,11 @@ export const SECRET_COPY_WORDS = {
 };
 
 /**
- * Settings' words where the crew's part of Secrets is off or limited because
- * this computer cannot confirm the person (docs/secrets.md, "On a computer
- * that cannot confirm you").
- */
-/**
- * Whether Secrets keeps what it holds here but no crewmate's use can be
- * allowed: it can write, cannot confirm the person and has no approving
- * phone or Mac (docs/secrets.md, "On a computer that cannot confirm you").
+ * Whether Secrets keeps what it holds here but no crewmate's use that needs a
+ * new approval can be allowed: it can write, cannot confirm the person and
+ * has no approving phone or Mac. A use a saved Allow or the task's own
+ * allowance covers still runs (docs/secrets.md, "On a computer that cannot
+ * confirm you").
  */
 export function secretsCrewOff(view: Pick<SecretsView, "availability" | "allows">): boolean {
   return (
@@ -543,6 +540,11 @@ export function secretsCrewOff(view: Pick<SecretsView, "availability" | "allows"
   );
 }
 
+/**
+ * Settings' words where the crew's part of Secrets is off or limited because
+ * this computer cannot confirm the person (docs/secrets.md, "On a computer
+ * that cannot confirm you").
+ */
 export const SECRETS_CREW_OFF_WORDS = {
   get title() {
     return m.settingsSecretsCrewOffTitle();
@@ -565,7 +567,7 @@ export const SECRETS_CREW_OFF_WORDS = {
   },
   /** With an enrolled phone or Mac, which can still allow each use once. */
   elsewhere: (devices: string) => m.settingsSecretsCrewElsewhere({ devices }),
-  /** The custody line while only the app's own sign-ins can use what is kept. */
+  /** The custody line while no crewmate's use can be newly allowed; saved Allows still run. */
   get custody() {
     return m.settingsSecretsCustodySignIns();
   },

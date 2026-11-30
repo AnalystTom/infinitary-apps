@@ -14410,6 +14410,8 @@ ${events}` : prompt;
       customModelInputSchema.extend({
         checked: boolean(),
         readsPictures: boolean().optional(),
+        /** Its check saw it reason with no reasoning level sent. */
+        reasonsOnItsOwn: boolean().optional(),
         state: _enum([
           "untested",
           "checking",

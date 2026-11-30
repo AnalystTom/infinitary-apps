@@ -26,6 +26,12 @@ import { piReasoningCapabilities } from "./reasoning";
 const CHECK_TOKEN = "FIRSTMATE_CUSTOM_API_OK";
 const CHECK_DEADLINE_MS = 60_000;
 const CHECK_OUTPUT_TOKENS = 128;
+/**
+ * The room a check reply that spent its 128 tokens only reasoning is asked
+ * again with. A local Qwen3 4B that thinks unasked made its tool call after
+ * 214 to 497 tokens of reasoning; the connection's output limit still caps it.
+ */
+const CHECK_REASONING_TOKENS = 2_048;
 /** A tiny, offline grayscale PNG of two digits. The expected answer never enters text. */
 const CHECK_PICTURE =
   "iVBORw0KGgoAAAANSUhEUgAAAEgAAAA4CAAAAAB7pOFaAAAAQUlEQVR4nO3MMQoAIAwEQf//aUWwkBRGQWycrZLiptRLFRCoH6Psj4FAJ1AMBFpBsQwAgWZoewACgUCPodNAX0MNfTy05vgsiX4AAAAASUVORK5CYII=";
@@ -48,6 +54,11 @@ export type CustomModelProof = {
   checkedAt: number;
   /** Absent on older saved checks; bound to this proof's fingerprint. */
   readsPictures?: boolean;
+  /**
+   * A reply to a request that sent no reasoning level carried reasoning: the
+   * model reasons at its server's own default. Absent on older saved checks.
+   */
+  reasonsOnItsOwn?: boolean;
 };
 
 /**
@@ -114,10 +125,12 @@ export function customModelProofMatches(
 }
 
 /**
- * Two text requests per offered level, then one optional tool-picture request; no automatic retry, fixed synthetic input
- * and one in-memory echo action. The caller discloses possible charges before
- * invoking this. No real prompts, project data, work tools or executable action
- * enter the check. Cancellation cannot return a late activation proof.
+ * Two text requests per offered level, then one optional tool-picture request,
+ * with fixed synthetic input and one in-memory echo action. The only retry
+ * asks a request once more with room to reason when its reply ran out having
+ * only reasoned. The caller discloses possible charges before invoking this.
+ * No real prompts, project data, work tools or executable action enter the
+ * check. Cancellation cannot return a late activation proof.
  */
 export async function checkCustomApiModel(
   candidate: CustomConnectionCandidate,
@@ -177,12 +190,24 @@ export async function checkCustomApiModel(
       messages: [{ role: "user", content: "Run the connection check.", timestamp: 0 }],
     });
     const levels = piReasoningCapabilities(customPiModel(base))?.levels ?? [];
+    const roomToReason = Math.min(CHECK_REASONING_TOKENS, captured.limits.output);
+    // With no level offered, no request names a reasoning level.
+    const nothingSent = levels.length === 0;
+    let reasonsOnItsOwn = false;
+    const ask = async (input: Parameters<typeof generateCustomApi>[1]) => {
+      let reply = await generateCustomApi(transport, input, cancellation);
+      if (onlyReasonedOutOfRoom(reply) && base.maxOutput < roomToReason)
+        reply = await generateCustomApi(
+          transport,
+          { ...input, maxOutput: roomToReason },
+          cancellation,
+        );
+      if (nothingSent && reply.content.some((part) => part.type === "thinking"))
+        reasonsOnItsOwn = true;
+      return reply;
+    };
     for (const reasoning of levels.length ? levels : [undefined]) {
-      const first = await generateCustomApi(
-        transport,
-        { ...base, reasoning, context },
-        cancellation,
-      );
+      const first = await ask({ ...base, reasoning, context });
       const calls = first.content.filter((part): part is ToolCall => part.type === "toolCall");
       const call = calls[0];
       if (
@@ -193,29 +218,25 @@ export async function checkCustomApiModel(
         call.arguments.text !== CHECK_TOKEN
       )
         throw new CustomApiError("incompatible");
-      const second = await generateCustomApi(
-        transport,
-        {
-          ...base,
-          reasoning,
-          context: {
-            ...context,
-            messages: [
-              ...context.messages,
-              first,
-              {
-                role: "toolResult",
-                toolCallId: call.id,
-                toolName: call.name,
-                content: [{ type: "text", text: CHECK_TOKEN }],
-                isError: false,
-                timestamp: Date.now(),
-              },
-            ],
-          },
+      const second = await ask({
+        ...base,
+        reasoning,
+        context: {
+          ...context,
+          messages: [
+            ...context.messages,
+            first,
+            {
+              role: "toolResult",
+              toolCallId: call.id,
+              toolName: call.name,
+              content: [{ type: "text", text: CHECK_TOKEN }],
+              isError: false,
+              timestamp: Date.now(),
+            },
+          ],
         },
-        cancellation,
-      );
+      });
       if (
         second.content.some((part) => part.type === "toolCall") ||
         textOf(second).trim() !== CHECK_TOKEN
@@ -266,20 +287,16 @@ export async function checkCustomApiModel(
             ],
           },
         ];
-        const picture = await generateCustomApi(
-          transport,
-          {
-            ...base,
-            readsPictures: true,
-            context: normalizeContext({
-              systemPrompt:
-                "This is a synthetic API connection check. Read the two digits in the picture returned by firstmate_echo. Reply with only those digits, or unknown if you cannot read it.",
-              tools,
-              messages,
-            }),
-          },
-          cancellation,
-        );
+        const picture = await ask({
+          ...base,
+          readsPictures: true,
+          context: normalizeContext({
+            systemPrompt:
+              "This is a synthetic API connection check. Read the two digits in the picture returned by firstmate_echo. Reply with only those digits, or unknown if you cannot read it.",
+            tools,
+            messages,
+          }),
+        });
         readsPictures =
           !picture.content.some((part) => part.type === "toolCall") &&
           textOf(picture).trim() === "47";
@@ -292,6 +309,7 @@ export async function checkCustomApiModel(
       fingerprint,
       checkedAt: Date.now(),
       readsPictures,
+      reasonsOnItsOwn,
     };
   } catch (error) {
     if (cancellation.aborted) throw new CustomApiError(signal?.aborted ? "cancelled" : "timeout");
@@ -412,6 +430,15 @@ export async function listCustomApiModels(
   } catch (error) {
     throw error instanceof CustomApiError ? error : new CustomApiError("malformed");
   }
+}
+
+/** The reply stopped at its allowance with reasoning and nothing else: no words, no call. */
+function onlyReasonedOutOfRoom(message: AssistantMessage): boolean {
+  return (
+    message.stopReason === "length" &&
+    message.content.length > 0 &&
+    message.content.every((part) => part.type === "thinking")
+  );
 }
 
 function textOf(message: AssistantMessage): string {

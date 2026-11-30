@@ -101,3 +101,27 @@ describe("a model whose top reasoning level is Max", () => {
     });
   }
 });
+
+// INF-7872, part 1 of its approved plan: a custom connection's model with no
+// profile is sent no reasoning level and reasons at its server's default, so
+// the board and a task's record name that default rather than None.
+describe("a custom model with no reasoning profile", () => {
+  const limits = { context: 32_768, output: 8192 };
+  for (const protocol of ["openai-completions", "openai-responses", "anthropic-messages"] as const)
+    it(`reads Model's own on ${protocol}, never None`, () => {
+      const def = customPiModel({ protocol, model: "qwen3:4b", limits });
+      const r = { getModel: () => def } as unknown as ModelRuntime;
+      expect(piReasoningCapabilities(def)).toEqual({ levels: [], fixed: "default" });
+      expect(clampThinkingLevel(ref, r, "high")).toEqual({ level: "default" });
+      expect(reasoningWord({ level: "default" })).toBe("Model's own");
+    });
+  it("keeps the levels a chosen profile offers", () => {
+    const def = customPiModel({
+      protocol: "openai-completions",
+      model: "glm-5.3",
+      limits,
+      capabilities: customCapabilities("openai-completions", "zai/glm-5.3", customCatalog()),
+    });
+    expect(piReasoningCapabilities(def)?.fixed).toBeUndefined();
+  });
+});

@@ -1320,3 +1320,68 @@ describe("an OpenCode address's session header", () => {
     expect(sessions).toEqual(["chosen-by-person"]);
   });
 });
+
+// INF-7872, part 1 of its approved plan: a local Qwen3 4B on Ollama, sent no
+// reasoning level, spent the check's whole 128 tokens reasoning and stopped at
+// its allowance, so Save refused it; given room it called the tool after 214 to
+// 497 tokens. Its server streams that reasoning in the `reasoning` field.
+describe("a check reply that ran out of room only reasoning", () => {
+  const thought = "The check asks me to call firstmate_echo with the token, so I will.";
+  function thinksByDefault(wire: number[]) {
+    return fixture(async (req, res) => {
+      const payload = await bodyOf(req);
+      const room = payload.max_tokens as number;
+      wire.push(room);
+      const reasoning = chatFrame({ reasoning: thought });
+      if (room <= 128) {
+        sendCustomStream(res, `${reasoning}${chatFrame({}, "length")}data: [DONE]\n\n`);
+        return;
+      }
+      const transcript = JSON.stringify(payload);
+      sendCustomStream(
+        res,
+        reasoning +
+          (transcript.includes("data:image/png;base64,")
+            ? customChatText("47")
+            : transcript.includes('"role":"tool"')
+              ? customChatText("FIRSTMATE_CUSTOM_API_OK")
+              : customChatCall("firstmate_echo", '{"text":"FIRSTMATE_CUSTOM_API_OK"}')),
+      );
+    });
+  }
+
+  it("asks each such request once more with room to reason and marks the model Reasons on its own", async () => {
+    const wire: number[] = [];
+    const config = {
+      ...candidate(await thinksByDefault(wire), "openai-completions"),
+      limits: { context: 32_768, output: 8192 },
+    };
+    const proof = await checkCustomApiModel(config);
+    expect(customModelProofMatches(config, proof)).toBe(true);
+    // The tool call, its replay and the picture each ran out at 128, then had 2,048.
+    expect(wire).toEqual([128, 2048, 128, 2048, 128, 2048]);
+    expect(proof.reasonsOnItsOwn).toBe(true);
+    expect(proof.readsPictures).toBe(true);
+  });
+
+  it("gives the retry no more room than the model's own output limit", async () => {
+    const wire: number[] = [];
+    const config = {
+      ...candidate(await thinksByDefault(wire), "openai-completions"),
+      limits: { context: 32_768, output: 1024 },
+    };
+    await checkCustomApiModel(config);
+    expect(wire).toEqual([128, 1024, 128, 1024, 128, 1024]);
+  });
+
+  it("does not mark a model that reasoned at a level the app sent it", async () => {
+    const wire: number[] = [];
+    const config = {
+      ...candidate(await thinksByDefault(wire), "openai-completions"),
+      limits: { context: 32_768, output: 8192 },
+      capabilities: customCapabilities("openai-completions", "openrouter/openai/gpt-5.2"),
+    };
+    const proof = await checkCustomApiModel(config);
+    expect(proof.reasonsOnItsOwn).toBe(false);
+  });
+});

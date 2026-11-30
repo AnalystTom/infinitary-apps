@@ -328,6 +328,8 @@ export const customApiViewSchema = z.object({
     customModelInputSchema.extend({
       checked: z.boolean(),
       readsPictures: z.boolean().optional(),
+      /** Its check saw it reason with no reasoning level sent. */
+      reasonsOnItsOwn: z.boolean().optional(),
       state: z.enum([
         "untested",
         "checking",

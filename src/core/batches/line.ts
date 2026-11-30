@@ -977,10 +977,7 @@ export function toldRebuild(
   const members = carriedBy(open);
   const earlier = record.rebuilds?.find((entry) => entry.taskId === change.taskId);
   const same =
-    (earlier?.head === change.head &&
-      earlier.branch === open.branch &&
-      JSON.stringify(earlier.members) === JSON.stringify(members)) ||
-    practiceCovers(record, change);
+    (earlier?.head === change.head && sameBatch(earlier, open)) || practiceCovers(record, change);
   const told: BatchRebuild =
     same && earlier
       ? earlier
@@ -1019,12 +1016,20 @@ export function rebuildTold(record: BatchRecord, change: Pick<BatchChange, "task
   const open = record.open;
   const earlier = record.rebuilds?.find((entry) => entry.taskId === change.taskId);
   return (
-    (!!open &&
-      earlier?.head === change.head &&
-      earlier.branch === open.branch &&
-      JSON.stringify(earlier.members) === JSON.stringify(carriedBy(open))) ||
+    (!!open && earlier?.head === change.head && sameBatch(earlier, open)) ||
     practiceCovers(record, change) ||
     mainTold(record, change)
+  );
+}
+
+/**
+ * Whether a tell names the open batch as it stands now: its branch, carrying
+ * the same changes at the same versions. A batch combined again on that
+ * branch without one of them is a batch the tell no longer applies to.
+ */
+function sameBatch(told: BatchRebuild, open: OpenBatch): boolean {
+  return (
+    told.branch === open.branch && JSON.stringify(told.members) === JSON.stringify(carriedBy(open))
   );
 }
 
@@ -1215,7 +1220,7 @@ export function rebuiltOnCarrier(
           told,
           record.line.map(({ taskId, head }) => ({ taskId, head })),
         )
-      : record.open?.branch === told.branch);
+      : !!record.open && sameBatch(told, record.open));
   return [
     ...(current ? [told.members] : []),
     ...entries.map((entry) => entry.onBatch?.members ?? []),

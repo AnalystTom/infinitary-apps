@@ -6,6 +6,7 @@
  * One case drives real git, so the file is an integration test.
  */
 
+import type { BatchRecord } from "@shared/batches";
 import { type Card, withAnythingElse } from "@shared/cards";
 import { formatDurationShort } from "@shared/quotaSignals";
 import { describe, expect, it, vi } from "vitest";
@@ -739,8 +740,8 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
 
     // INF-6854's reviews: a part told to rebuild on an open batch version that carries its base's
     // newer approved version reaches that version there, so it is not also told to follow the
-    // base; once that batch closed, the old tell reaches nothing and the part is told.
-    it("tells a part told to rebuild on an open batch carrying its base's newer version nothing about that version, until that batch closes", async () => {
+    // base; once that batch is combined again without it, the old tell reaches nothing.
+    it("tells a part told to rebuild on an open batch carrying its base's newer version nothing about that version, until that batch no longer carries it", async () => {
       const crewmate = fakeCrewmate();
       const harness = clockedSetup(crewmate);
       const { supervisor, tasks } = harness;
@@ -818,27 +819,46 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
         members: [{ taskId: base.id, head: newer }],
         at: 2,
       };
-      const open = {
+      const member = (taskId: string, head: string, title: string) => ({
+        taskId,
+        branch: `inf/${taskId}`,
+        head,
+        title,
+        body: "",
+        at: 1,
+        commit: head,
+      });
+      const open = (members: ReturnType<typeof member>[]) => ({
         branch: told.branch,
         head: told.on,
         base: "0a1b2c3d4e5f0a1b2c3d4e5f0a1b2c3d4e5f0a1b",
-        members: [],
+        members,
         since: 2,
-      };
-      harness.repos.recordBatch(repo.id, {
-        line: [],
-        receipts: [],
-        leftOut: [],
-        open,
-        rebuilds: [told],
       });
+      const legend = member(
+        "legend",
+        "5e7f9a2b4d6c8e1f3a7d1b3f5a9c2e4d6f8a1b3c",
+        "Label the panel",
+      );
+      const batch = (members: ReturnType<typeof member>[]) =>
+        harness.repos.recordBatch(repo.id, {
+          line: [],
+          receipts: [],
+          leftOut: [],
+          open: open(members),
+          rebuilds: [{ ...told, members: members.map(({ taskId, head }) => ({ taskId, head })) }],
+        });
+      batch([member(base.id, newer, base.title), legend]);
 
       await sweep();
       await sweep();
       expect(heard().filter((text) => text.includes(moved))).toEqual([]);
 
-      // Once that batch closed unmerged, the tell reaches nothing, so the part hears its base moved.
-      harness.repos.recordBatch(repo.id, { line: [], receipts: [], leftOut: [], rebuilds: [told] });
+      // Combined again on the same branch without the base's version, the tell no longer applies.
+      harness.repos.recordBatch(repo.id, {
+        ...(harness.repos.get(repo.id)?.batch as BatchRecord),
+        open: open([legend]),
+      });
       await sweep();
       await sweep();
       expect(heard().filter((text) => text.includes(moved))).toHaveLength(1);

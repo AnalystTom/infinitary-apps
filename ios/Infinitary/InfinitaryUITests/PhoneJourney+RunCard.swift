@@ -28,7 +28,7 @@ extension PhoneJourney {
             XCTAssertTrue(app.webViews.staticTexts[question].firstMatch.waitForPresence(timeout: 10),
                           "The run card on the phone does not draw the row asking \"\(question)\"\n\(app.debugDescription)")
         }
-        try await picks(["close", "close", "close"], drafted: "501.crew_502.crew_503.crew")
+        try await picks([nil, nil, nil], drafted: "501.crew_502.crew_503.crew")
         picture("run-card-rows")
 
         // Keep the second issue open and ask the third's reporter; the first row keeps the crew's pick.
@@ -36,19 +36,19 @@ extension PhoneJourney {
             let choice = app.webViews.staticTexts.matching(NSPredicate(format: "label == %@", label)).element(boundBy: row)
             reveal(choice); tapOnPhone(choice)
         }
-        try await picks(["close", "keep", "ask"], drafted: "501.crew_502.keep_503.ask")
+        try await picks([nil, keep, ask], drafted: "501.crew_502.keep_503.ask")
         picture("run-card-picked")
 
         _ = try await home("run-card-leave")
         XCTAssertTrue(app.webViews.staticTexts[questions[0]].firstMatch.waitForAbsence(timeout: 15),
                       "The first row is still drawn after its task closed\n\(app.debugDescription)")
-        try await picks(["keep", "ask"], drafted: "502.keep_503.ask")
+        try await picks([keep, ask], drafted: "502.keep_503.ask")
         picture("run-card-after-a-row-left")
 
         _ = try await home("run-card-revise")
         XCTAssertTrue(app.webViews.staticTexts[revised].firstMatch.waitForPresence(timeout: 15),
                       "The last row never drew its card's new words\n\(app.debugDescription)")
-        try await picks(["keep", "close"], drafted: "502.keep_503.crew")
+        try await picks([keep, nil], drafted: "502.keep_503.crew")
         picture("run-card-after-a-row-changed")
 
         let send = app.buttons["card-action-send"]
@@ -72,22 +72,24 @@ extension PhoneJourney {
                       "The last row's task did not hear the crew's pick: \(heard(503))")
     }
 
-    /// The run card's choices as the phone shows them, one radio per row's choice in row order, each row's three in its
-    /// card's order: exactly the one named for each drawn row is selected. Then the computer's draft of the card holds
+    /// The run card's choices as the phone shows them: WebKit offers each choice as an element named by its label whose
+    /// value reads 1 once picked, and the crew's pick as the one tagged Default, which stays unpicked until the captain
+    /// picks it. Each row draws three, so the choices in reading order, three at a time, are the drawn rows in order, and
+    /// each shows exactly the pick named for it, none for the crew's. Then the computer's draft of the card holds
     /// `drafted` (`run-card-picks-<drafted>` in tests/helpers/phoneRunCard.ts), which the phone saved from that form.
-    private func picks(_ shown: [String], drafted: String) async throws {
-        let actions = ["close", "keep", "ask"]
-        let radios = app.webViews.radioButtons
-        let expected = shown.flatMap { pick in actions.map { $0 == pick } }
-        let reading = { () -> [Bool] in
-            (0..<radios.count).map { index in
-                let value = radios.element(boundBy: index).value
-                return (value as? String) == "1" || (value as? NSNumber)?.boolValue == true
+    private func picks(_ shown: [String?], drafted: String) async throws {
+        let choices = app.otherElements.matching(NSPredicate(
+            format: "label IN %@ AND (value == '0' OR value == '1')", ["Keep it open", "Ask the reporter", "Close it Default"]))
+        let reading = { () -> [String?] in
+            let found = choices.allElementsBoundByIndex.map { ($0.frame, $0.label, ($0.value as? String) == "1") }
+                .sorted { ($0.0.minY, $0.0.minX) < ($1.0.minY, $1.0.minX) }
+            return stride(from: 0, to: found.count, by: 3).map { start in
+                found[start..<min(start + 3, found.count)].first { $0.2 }?.1
             }
         }
-        let matches = NSPredicate { _, _ in reading() == expected }
+        let matches = NSPredicate { _, _ in reading() == shown }
         XCTAssertEqual(waitForPhonePredicate(matches, object: nil, timeout: 10), .completed,
-                       "The run card shows \(reading()) selected, not one pick per row of \(shown)\n\(radios.debugDescription)")
+                       "The run card shows the picks \(reading()), not \(shown)\n\(choices.debugDescription)")
         _ = try await home("run-card-picks-\(drafted)")
     }
 }

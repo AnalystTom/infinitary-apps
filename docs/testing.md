@@ -848,7 +848,7 @@ The batch's run holds what the repair reads: its failed jobs, the test files the
 A file the repair's computer cannot run, such as a journey where journeys run only through CI, is judged from its log and the changes' diffs, or run through `journeys.yml` with `files` on a branch the repair pushes at the batch's version.
 The batch's version is its branch's, `infinitary-batch/<id>`, which any clone fetches: one commit per change on the `main` version its last job names.
 A fix built on that version runs its branch's own check, which finds that version, skips every other step and passes in about a minute ("A pushed branch"), and the fix requests no journeys of its own: once it joins, the batch's rebuild runs every check and every journey on it with the held changes beside it, its release notes included ("The swept batch").
-The rebuild carries only the held changes, less any sent back, and the approved fix; changes approved during the hold go up in the next batch (`docs/forge.md`, "A held batch's repair").
+The rebuild carries only the held changes, less any sent back, and the approved fix; changes approved during the hold go up in the next batch (`docs/forge.md`, "A held batch").
 A batch whose only failed checks are jobs GitHub never placed on a runner reruns them itself once its run ends, before the run's third attempt and while its pull request is open at that version ("A job GitHub never placed"), so its repair finds those checks running again.
 
 ## A job GitHub never placed

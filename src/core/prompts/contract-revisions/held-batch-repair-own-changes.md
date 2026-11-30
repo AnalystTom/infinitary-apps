@@ -10,8 +10,9 @@ What the crew and the first mate are now told:
 - `app_change`'s `project-batch-answer` line says Try again takes the batch's approved fix and nothing else from the line.
 - `check_change`'s answers to a fix declaration, a fix already approved, a send-back beside a fix and a send-back say the line waits for the next batch, and that a send-back leaving no change ends the batch.
 - The `batch-repair` skill says the same where it describes a fix's approval, a send-back and both at once.
+- The `batch-rebuild` wake says a rebuilt version joins its batch's next combine only before that batch ever holds.
 
-Homes: the first mate's rule is the action's line; the crewmate's are `check_change`'s answers and the `batch-repair` skill; none is said twice.
+Homes: the first mate's rule is the action's line; the crewmate's are `check_change`'s answers, the `batch-repair` skill and the `batch-rebuild` wake; none is said twice.
 No sentence of the measured prompt or tool surface changed: `node scripts/served-sentences.ts` lists none for either instruction set, so the fixed context costs nothing more.
 
 The altered sentences outside the measured text, marked:
@@ -48,3 +49,7 @@ The altered sentences outside the measured text, marked:
    - Before: then it is combined once, with the fix and every change waiting in line, without the changes sent back, unless
    - After: then it is combined once, with the fix and the remaining changes alone, unless
    - Mark: kept (the new rule).
+9. `batch-rebuild` wake
+   - Before: Once its own checks pass, the rebuilt version waits right behind that batch's changes, joins it if the batch is combined again, and goes first in the next batch
+   - After: Once its own checks pass, the rebuilt version waits right behind that batch's changes, joins it if the batch is combined again before it ever holds, and goes first in the next batch
+   - Mark: kept (a batch that held takes no change from the line, a rebuilt one included).

@@ -330,6 +330,8 @@ describe("a held batch", () => {
     expect(record.open?.members).toEqual([]);
     expect(record.open?.stale).toBe(true);
     expect(carried(record, "fixes")).toEqual([]);
+    // A batch whose every member left by other means still takes the line on its pull request.
+    expect(carried(record, "line").map((change) => change.taskId)).toEqual(["t-legend", "t-axis"]);
     expect(standing(record, PARSER.taskId, PARSER.head)).toBeUndefined();
   });
 

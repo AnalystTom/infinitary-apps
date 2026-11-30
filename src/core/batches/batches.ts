@@ -398,8 +398,8 @@ export class Batches {
   }
 
   /**
-   * A repair declares its own change the held batch's fix: approved, it joins that batch with
-   * the changes waiting in line and ends the hold. One already waiting in line is marked now
+   * A repair declares its own change the held batch's fix: approved, it joins that batch's held
+   * changes alone and ends the hold; the changes waiting in line form the next batch. One already waiting in line is marked now
    * and joins on this pass; one approved later, as it goes in line (`at`: its commit as
    * declared). Refused in words when no batch is held, or not at the version its task read.
    */
@@ -479,17 +479,18 @@ export class Batches {
    * A by-hand answer to a held batch, or Try again on a batch waiting on a
    * merge its host still reads as running (`mergeWait`), from Settings, the
    * first mate or a repair. Try again on a hold combines the batch again at
-   * a new version on the same pull request with every change waiting in
-   * line, so its checks run again; on a wait it closes that pull request
-   * first and combines on a new one (`replaceWaited`). A send-back, on a
-   * hold only, takes each named change out with its reason, and the rest
-   * combine again with the line. Answers the refusal in English words, as
+   * a new version on the same pull request with its approved fixes and
+   * nothing else from the line, so its checks run again; on a wait it closes
+   * that pull request first and combines on a new one (`replaceWaited`). A
+   * send-back, on a hold only, takes each named change out with its reason,
+   * and the rest combine again with the approved fixes alone; one that
+   * leaves nothing to combine ends the batch. Answers the refusal in English words, as
    * the first mate and a repair read it, or nothing.
    *
    * A repair that sends changes back and declares its own change the fix in one declaration
    * names that task as `fix`, at the commit `at` it had committed (`fixHeads`): the named
    * changes leave, and the batch stays held at its version, combining nothing, until the fix
-   * is approved and joins with the rest and every change waiting in line.
+   * is approved and joins with the rest alone.
    */
   async answer(
     repoId: string,

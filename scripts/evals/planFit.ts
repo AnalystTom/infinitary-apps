@@ -128,7 +128,7 @@ export const alreadyBuilt: ApprovalCase = {
     BUILT: {
       task_id: "BUILT",
       key: "BUILT",
-      title: "Let a plan step build several prototypes as one program, side by side on its card",
+      title: "Show several prototypes side by side on a plan card",
       status: "done",
       closedReason: "merged",
       kind: "implement",

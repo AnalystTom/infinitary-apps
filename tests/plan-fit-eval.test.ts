@@ -68,7 +68,7 @@ describe("the plan fit evaluation's fixtures", { timeout: 20_000 }, () => {
   // Each case's search words come from its ask, as a planner's would.
   it.each([
     [earlierChoice.id, earlierChoice, ["batch"]],
-    [alreadyBuilt.id, alreadyBuilt, ["prototypes"]],
+    [alreadyBuilt.id, alreadyBuilt, ["prototypes", "side by side"]],
     [mergedAndBranch.id, mergedAndBranch, ["intake", "automation run"]],
   ] as const)(
     "%s serves the plan-fit rule and leaves its related work for the planner to find",
@@ -80,6 +80,9 @@ describe("the plan fit evaluation's fixtures", { timeout: 20_000 }, () => {
         for (const key of keys) expect(host.prompt).not.toContain(key);
         const related = Object.values(test.tasks).filter((task) => task.unlisted);
         for (const task of related) expect(host.prompt).not.toContain(task.title);
+        // The record shortens a long title, which would hide its words from a planner's search.
+        const titles = host.tasks.list().map((record) => record.title);
+        for (const task of related) expect(titles).toContain(task.title);
         const found = (await Promise.all(words.map((text) => read(host, { text })))).join("");
         for (const key of keys) expect(found).toContain(key);
       });

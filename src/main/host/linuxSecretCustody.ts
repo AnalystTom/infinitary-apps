@@ -2,6 +2,7 @@ import koffi from "koffi";
 import type {
   CustodyRead,
   CustodyRemove,
+  CustodySetup,
   CustodySlot,
   CustodyWrite,
   SecretCustody,
@@ -22,6 +23,19 @@ const C_STRING = "const char *";
 const CHROMIUM_KEY_SCHEMA = "chrome_libsecret_os_crypt_password_v2";
 // i18n-exempt: Chromium's own attribute name for its key
 const CHROMIUM_KEY_ATTRIBUTE = "application";
+// i18n-exempt: the Secret Service's well-known bus name
+const SECRET_BUS_NAME = "org.freedesktop.secrets";
+// i18n-exempt: the bus's own name, path and interface, which answer who owns or can start a name
+const BUS = "org.freedesktop.DBus";
+const BUS_PATH = "/org/freedesktop/DBus";
+/**
+ * The keyring Unlock makes when the store has no default one. GNOME Keyring
+ * names its file after the label, and its login module unlocks the keyring
+ * named "login" with the login password, so this one opens at each login
+ * when the person chooses that password.
+ */
+// i18n-exempt: a keyring's name, which GNOME Keyring's login unlock matches
+const DEFAULT_KEYRING_LABEL = "Login";
 
 export type LibsecretAnswer =
   | { kind: "value"; bytes: Buffer }
@@ -37,8 +51,13 @@ export type LibsecretApi = {
     label: string,
     password: Buffer,
   ): Promise<LibsecretAnswer>;
-  /** Only the person's explicit Unlock request reaches this method. */
+  /**
+   * Only the person's explicit Unlock request reaches this method. Where the
+   * store has no default keyring it makes one through the store's own prompt.
+   */
   unlock(store: string): Promise<boolean>;
+  /** What the store lacks to keep a first key, read without a prompt. */
+  setup(): Promise<CustodySetup | undefined>;
   /** Deletes every item of the slot; only a reset asks it (docs/reset.md). */
   remove(store: string, slot: CustodySlot): Promise<"removed" | "absent" | LibsecretAnswer>;
   /**
@@ -56,6 +75,14 @@ export type LibsecretService = {
   read(path: string): Promise<Buffer | undefined>;
   replace(path: string, password: Buffer): Promise<void>;
   collection(): Promise<{ path: string; locked: boolean } | undefined>;
+  /**
+   * Whether the session bus has a Secret Service: running now, startable on
+   * demand, or absent (no session bus counts as absent). Bus facts only; it
+   * starts nothing.
+   */
+  presence(): Promise<"running" | "startable" | "absent">;
+  /** Makes the default keyring; the store runs its own password prompt. Only unlock asks it. */
+  createDefault(): Promise<void>;
   create(
     collection: string,
     store: string,
@@ -130,6 +157,13 @@ export function createLinuxSecretCustody(
         return (await api?.unlock(options.store)) ?? false;
       } catch {
         return false;
+      }
+    },
+    async setup() {
+      try {
+        return await api?.setup();
+      } catch {
+        return undefined;
       }
     },
     async remove(slot): Promise<CustodyRemove> {
@@ -223,9 +257,23 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
     remove: (store, slot) => run(() => removeFound(service.search(store, slot))),
     removeSafeStorage: (application) =>
       run(() => removeFound(service.searchSafeStorage(application))),
+    setup: () =>
+      run(async () => {
+        try {
+          if ((await service.presence()) === "absent") return "no-store";
+          // Reading the alias may start a store the bus can start, which prompts for nothing.
+          return (await service.collection()) ? undefined : "no-keyring";
+        } catch {
+          // A store that could not start or answer: only a bus with none says no store.
+          return (await service.presence().catch(() => undefined)) === "absent"
+            ? "no-store"
+            : undefined;
+        }
+      }),
     unlock: (store) =>
       run(async () => {
         try {
+          if ((await service.presence()) === "absent") return false;
           const paths = new Set<string>();
           let needsCollection = false;
           for (const slot of SLOTS) {
@@ -233,7 +281,13 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
             for (const path of found.locked) paths.add(path);
             if (!found.locked.length && !found.unlocked.length) needsCollection = true;
           }
-          const collection = needsCollection ? await service.collection() : undefined;
+          let collection = needsCollection ? await service.collection() : undefined;
+          if (needsCollection && !collection) {
+            // The person's own gesture: the store's prompt asks them for the
+            // new keyring's password. A dismissed prompt leaves no keyring.
+            await service.createDefault().catch(() => {});
+            collection = await service.collection();
+          }
           if (needsCollection && !collection) return false;
           if (collection?.locked) paths.add(collection.path);
           if (paths.size) await service.unlock([...paths]);
@@ -382,6 +436,31 @@ function bindLibsecret(): LibsecretService {
   const unbox = glib.func("g_variant_get_variant", "void *", ["void *"]);
   const getBoolean = glib.func("g_variant_get_boolean", "int", ["void *"]);
   const getString = glib.func("g_variant_get_string", "const char *", ["void *", "void *"]);
+  const getStrv = glib.func("g_variant_get_strv", "void *", [
+    "void *",
+    koffi.out(koffi.pointer("size_t")),
+  ]);
+  const busAddress = gio.func("g_dbus_address_get_for_bus_sync", "void *", [
+    "int",
+    "void *",
+    outPointer,
+  ]);
+  const busConnect = gio.func("g_dbus_connection_new_for_address_sync", "void *", [
+    C_STRING,
+    "int",
+    "void *",
+    "void *",
+    outPointer,
+  ]);
+  const busClose = gio.func("g_dbus_connection_close_sync", "int", ["void *", "void *", "void *"]);
+  const createCollection = secret.func("secret_collection_create_sync", "void *", [
+    "void *",
+    C_STRING,
+    C_STRING,
+    "int",
+    "void *",
+    outPointer,
+  ]);
 
   const schemaName = "app.infinitary.Secrets";
   const schema = schemaNew(
@@ -524,7 +603,125 @@ function bindLibsecret(): LibsecretService {
     }
   };
 
+  // GBusType's session bus, and a client connection that says hello to the bus.
+  const SESSION_BUS = 2;
+  const BUS_CLIENT = 1 | 8;
+  /** One question to the session bus itself on a private connection, closed after. */
+  const askBus = async <T>(
+    method: string,
+    params: unknown,
+    result: string,
+    read: (answer: unknown) => T,
+  ): Promise<T | undefined> => {
+    const error: [unknown] = [null];
+    const address = await secretNativeCall(busAddress, SESSION_BUS, null, error);
+    if (!isNull(error[0])) {
+      errorFree(error[0]);
+      return undefined;
+    }
+    if (isNull(address)) return undefined;
+    let bus: unknown;
+    try {
+      bus = await secretNativeCall(
+        busConnect,
+        koffi.decode(address, "char", -1),
+        BUS_CLIENT,
+        null,
+        null,
+        error,
+      );
+    } finally {
+      free(address);
+    }
+    if (!isNull(error[0])) {
+      errorFree(error[0]);
+      return undefined;
+    }
+    if (isNull(bus)) return undefined;
+    const type = typeNew(result);
+    if (!isNull(params)) variantSink(params);
+    try {
+      const answer = await secretNativeCall(
+        call,
+        bus,
+        BUS,
+        BUS_PATH,
+        BUS,
+        method,
+        params,
+        type,
+        0,
+        -1,
+        null,
+        error,
+      );
+      checked(error[0]);
+      if (isNull(answer)) throw new LibsecretFailure(false);
+      try {
+        return read(answer);
+      } finally {
+        variantUnref(answer);
+      }
+    } finally {
+      typeFree(type);
+      if (!isNull(params)) variantUnref(params);
+      await secretNativeCall(busClose, bus, null, null).catch(() => {});
+      unref(bus);
+    }
+  };
+
   return {
+    presence: async () => {
+      const owned = await askBus(
+        "NameHasOwner",
+        tuple([string(SECRET_BUS_NAME)], 1),
+        "(b)",
+        (answer) => {
+          const value = child(answer, 0);
+          try {
+            return getBoolean(value) !== 0;
+          } finally {
+            variantUnref(value);
+          }
+        },
+      );
+      // No session bus at all: nothing can serve a store.
+      if (owned === undefined) return "absent";
+      if (owned) return "running";
+      const startable = await askBus("ListActivatableNames", null, "(as)", (answer) => {
+        const value = child(answer, 0);
+        const length = [0];
+        const names = getStrv(value, length);
+        try {
+          const count = Number(length[0]);
+          return (
+            count > 0 &&
+            (koffi.decode(names, koffi.array(C_STRING, count)) as string[]).includes(
+              SECRET_BUS_NAME,
+            )
+          );
+        } finally {
+          free(names);
+          variantUnref(value);
+        }
+      });
+      return startable ? "startable" : "absent";
+    },
+    createDefault: () =>
+      withService(async (service) => {
+        const error: [unknown] = [null];
+        const made = await secretNativeCall(
+          createCollection,
+          service,
+          DEFAULT_KEYRING_LABEL,
+          "default",
+          0,
+          null,
+          error,
+        );
+        if (!isNull(made)) unref(made);
+        checked(error[0]);
+      }),
     search: (store, slot) =>
       withService((service) =>
         searchWith(

@@ -3151,6 +3151,7 @@ public enum PhoneMessages {
     public static func `secretsAskAskedTask`(`task`: String) -> String { PhoneWords.format("secretsAskAskedTask", [`task`]) }
     public static func `secretsAskByCrewmate`() -> String { PhoneWords.format("secretsAskByCrewmate", []) }
     public static func `secretsAskByFirstMate`() -> String { PhoneWords.format("secretsAskByFirstMate", []) }
+    public static func `secretsAskCheckAgain`() -> String { PhoneWords.format("secretsAskCheckAgain", []) }
     public static func `secretsAskClosed`() -> String { PhoneWords.format("secretsAskClosed", []) }
     public static func `secretsAskDontSave`() -> String { PhoneWords.format("secretsAskDontSave", []) }
     public static func `secretsAskElsewhere`() -> String { PhoneWords.format("secretsAskElsewhere", []) }
@@ -3163,6 +3164,10 @@ public enum PhoneMessages {
     public static func `secretsAskLockedHow`() -> String { PhoneWords.format("secretsAskLockedHow", []) }
     public static func `secretsAskLockedHowMac`() -> String { PhoneWords.format("secretsAskLockedHowMac", []) }
     public static func `secretsAskLockedTitle`() -> String { PhoneWords.format("secretsAskLockedTitle", []) }
+    public static func `secretsAskNoKeyringHow`() -> String { PhoneWords.format("secretsAskNoKeyringHow", []) }
+    public static func `secretsAskNoKeyringTitle`() -> String { PhoneWords.format("secretsAskNoKeyringTitle", []) }
+    public static func `secretsAskNoStoreHow`() -> String { PhoneWords.format("secretsAskNoStoreHow", []) }
+    public static func `secretsAskNoStoreTitle`() -> String { PhoneWords.format("secretsAskNoStoreTitle", []) }
     public static func `secretsAskNotSaved`() -> String { PhoneWords.format("secretsAskNotSaved", []) }
     public static func `secretsAskNoteMany`() -> String { PhoneWords.format("secretsAskNoteMany", []) }
     public static func `secretsAskNoteOne`() -> String { PhoneWords.format("secretsAskNoteOne", []) }
@@ -3175,10 +3180,14 @@ public enum PhoneMessages {
     public static func `secretsAskReplaces`(`version`: String) -> String { PhoneWords.format("secretsAskReplaces", [`version`]) }
     public static func `secretsAskSaveMany`() -> String { PhoneWords.format("secretsAskSaveMany", []) }
     public static func `secretsAskSaveOne`() -> String { PhoneWords.format("secretsAskSaveOne", []) }
+    public static func `secretsAskSetUpKeyring`() -> String { PhoneWords.format("secretsAskSetUpKeyring", []) }
     public static func `secretsAskStale`() -> String { PhoneWords.format("secretsAskStale", []) }
     public static func `secretsAskStillLocked`() -> String { PhoneWords.format("secretsAskStillLocked", []) }
     public static func `secretsAskStillLockedMac`() -> String { PhoneWords.format("secretsAskStillLockedMac", []) }
     public static func `secretsAskStillLockedTitle`() -> String { PhoneWords.format("secretsAskStillLockedTitle", []) }
+    public static func `secretsAskStillNoKeyringHow`() -> String { PhoneWords.format("secretsAskStillNoKeyringHow", []) }
+    public static func `secretsAskStillNoKeyringTitle`() -> String { PhoneWords.format("secretsAskStillNoKeyringTitle", []) }
+    public static func `secretsAskStillNoStoreTitle`() -> String { PhoneWords.format("secretsAskStillNoStoreTitle", []) }
     public static func `secretsAskTitleMany`(`count`: Int) -> String { PhoneWords.format("secretsAskTitleMany", [`count`]) }
     public static func `secretsAskTitleOne`(`name`: String) -> String { PhoneWords.format("secretsAskTitleOne", [`name`]) }
     public static func `secretsAskTitleTwo`(`first`: String, `second`: String) -> String { PhoneWords.format("secretsAskTitleTwo", [`first`, `second`]) }
@@ -4361,6 +4370,8 @@ public enum PhoneMessages {
     public static func `settingsSecretsRowOfferTitle`(`secret`: String) -> String { PhoneWords.format("settingsSecretsRowOfferTitle", [`secret`]) }
     public static func `settingsSecretsSaving`() -> String { PhoneWords.format("settingsSecretsSaving", []) }
     public static func `settingsSecretsStorageLocked`() -> String { PhoneWords.format("settingsSecretsStorageLocked", []) }
+    public static func `settingsSecretsStorageNoKeyring`() -> String { PhoneWords.format("settingsSecretsStorageNoKeyring", []) }
+    public static func `settingsSecretsStorageNoStore`() -> String { PhoneWords.format("settingsSecretsStorageNoStore", []) }
     public static func `settingsSecretsStorageUnavailable`() -> String { PhoneWords.format("settingsSecretsStorageUnavailable", []) }
     public static func `settingsSecretsUnlockAgain`() -> String { PhoneWords.format("settingsSecretsUnlockAgain", []) }
     public static func `settingsSecretsUnlockBeforeRestore`() -> String { PhoneWords.format("settingsSecretsUnlockBeforeRestore", []) }
@@ -8370,6 +8381,7 @@ extension PhoneWords {
         "secretsAskAskedTask": ["task"],
         "secretsAskByCrewmate": [],
         "secretsAskByFirstMate": [],
+        "secretsAskCheckAgain": [],
         "secretsAskClosed": [],
         "secretsAskDontSave": [],
         "secretsAskElsewhere": [],
@@ -8382,6 +8394,10 @@ extension PhoneWords {
         "secretsAskLockedHow": [],
         "secretsAskLockedHowMac": [],
         "secretsAskLockedTitle": [],
+        "secretsAskNoKeyringHow": [],
+        "secretsAskNoKeyringTitle": [],
+        "secretsAskNoStoreHow": [],
+        "secretsAskNoStoreTitle": [],
         "secretsAskNotSaved": [],
         "secretsAskNoteMany": [],
         "secretsAskNoteOne": [],
@@ -8394,10 +8410,14 @@ extension PhoneWords {
         "secretsAskReplaces": ["version"],
         "secretsAskSaveMany": [],
         "secretsAskSaveOne": [],
+        "secretsAskSetUpKeyring": [],
         "secretsAskStale": [],
         "secretsAskStillLocked": [],
         "secretsAskStillLockedMac": [],
         "secretsAskStillLockedTitle": [],
+        "secretsAskStillNoKeyringHow": [],
+        "secretsAskStillNoKeyringTitle": [],
+        "secretsAskStillNoStoreTitle": [],
         "secretsAskTitleMany": ["count"],
         "secretsAskTitleOne": ["name"],
         "secretsAskTitleTwo": ["first", "second"],
@@ -9580,6 +9600,8 @@ extension PhoneWords {
         "settingsSecretsRowOfferTitle": ["secret"],
         "settingsSecretsSaving": [],
         "settingsSecretsStorageLocked": [],
+        "settingsSecretsStorageNoKeyring": [],
+        "settingsSecretsStorageNoStore": [],
         "settingsSecretsStorageUnavailable": [],
         "settingsSecretsUnlockAgain": [],
         "settingsSecretsUnlockBeforeRestore": [],

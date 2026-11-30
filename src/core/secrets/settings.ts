@@ -309,6 +309,12 @@ export class SecretsSettings {
     return off;
   }
 
+  /** What the store lacks before Secrets can keep anything, when it lacks one (`ProtectedSecrets.setup`). */
+  private async setupView(owner: Owner): Promise<Pick<SecretsView, "setup">> {
+    const setup = await owner.protected.setup();
+    return setup ? { setup } : {};
+  }
+
   async view(): Promise<SecretsView> {
     const owner = await this.ready().catch(() => undefined);
     // An entry a sweep is forgetting is not shown as left over.
@@ -393,6 +399,7 @@ export class SecretsSettings {
       ...(await this.copyView(owner)),
       allows: await secretAllowsWhere(owner.protected),
       ...(this.options.install ? { install: this.options.install } : {}),
+      ...(await this.setupView(owner)),
     };
     // Recovery can replace the owner; other changes can invalidate its snapshot
     // while native status or metadata is being read.
@@ -620,11 +627,18 @@ export class SecretsSettings {
         await this.startOver(owner);
         break;
       case "unlock": {
-        const unlocked = this.options.unlock ? await this.options.unlock() : true;
+        // Unlock also makes a missing keyring, through the store's own prompt;
+        // with no store at all, Check again only reads it again.
+        const lacking = await owner.protected.setup();
+        const unlocked =
+          lacking === "no-store" ? false : this.options.unlock ? await this.options.unlock() : true;
         if (owner.protected.availability !== "available") this.owner = undefined;
+        const setup = unlocked ? undefined : await owner.protected.setup();
         this.message = unlocked
           ? null
-          : SECRET_ASK_CARD_WORDS.stillLocked(hostPlatform() === "darwin");
+          : setup
+            ? SECRET_ASK_CARD_WORDS.setup(setup, true).title
+            : SECRET_ASK_CARD_WORDS.stillLocked(hostPlatform() === "darwin");
         break;
       }
       case "review-use": {

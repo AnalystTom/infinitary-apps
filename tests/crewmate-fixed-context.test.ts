@@ -361,7 +361,7 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
     const startProgram = CREWMATE_TOOLS.find((tool) => tool.name === "start_program");
     expect(startProgram?.description).toContain(rule);
     expect(startProgram?.description).toContain(
-      "One part, or parts that each build on the last, stay in your own task.",
+      "Unless your brief asks for a program, one part, or parts that each build on the last, stay in your own task.",
     );
     expect(standingText().split(rule).length - 1).toBe(1);
   });

@@ -12,11 +12,7 @@ try {
   const split = await runner.import<typeof import("./splitHomework.ts")>(
     "scripts/evals/splitHomework.ts",
   );
-  // A case scores only when its run was recorded.
-  const scores = split.splitHomeworkCases
-    .filter((test) => responses[test.id])
-    .map((test) => ({ id: test.id, failures: split.scoreSplitRun(test, responses[test.id]!) }));
-  if (scores.length === 0) throw new Error("The responses hold no split-homework case");
+  const scores = split.scoreSplitResponses(responses);
   mkdirSync(values.out, { recursive: true });
   writeFileSync(join(values.out, "split-homework-scores.json"), JSON.stringify(scores, null, 2));
   for (const { id, failures } of scores)

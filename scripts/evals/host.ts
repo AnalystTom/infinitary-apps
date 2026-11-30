@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createCoreDispatcher } from "../../src/core/dispatcher.ts";
+import { forkChildProcess } from "../../src/core/sql/forkChildProcess.ts";
 import type { HostCapabilities } from "../../src/core/host.ts";
 import { renderDirections } from "../../src/core/knowledge/directions.ts";
 import { KnowledgeService } from "../../src/core/knowledge/knowledgeService.ts";
@@ -35,7 +37,7 @@ import { TaskService } from "../../src/core/tasks/taskService.ts";
 import { APP_GIT_IDENTITY, git } from "../../src/core/workspace/git.ts";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry.ts";
 import { WorkspaceService } from "../../src/core/workspace/workspaceService.ts";
-import { isolatedWorkspace, unplayedProgram, wireIsolatedHost } from "../replay/isolatedHost.ts";
+import { isolatedWorkspace, wireIsolatedHost } from "../replay/isolatedHost.ts";
 import type { ApprovalCase, EvalRun } from "./approvalHandoff.ts";
 
 export function canonicalPath(dir: string): string {
@@ -81,6 +83,10 @@ export function inertSession(): ModelSession {
 
 // INF-104 F4: a refused fixture choice must not hang no-cost preparation.
 export const ACCEPTANCE_WAIT_MS = 10_000;
+
+/** How long a filed program's first part may take to come, and how long its parts stay unchanged once filing stops. */
+const PARTS_WAIT_MS = 5_000;
+const PARTS_QUIET_MS = 300;
 
 export async function approvalHost(
   test: ApprovalCase,
@@ -328,7 +334,14 @@ export async function approvalHost(
       inbox,
       paths,
       mergePullRequest: async () => ({ ok: false, text: "Evaluation never merges" }),
-      ...(test.programs ? { programProcess: unplayedProgram } : {}),
+      // The real program process runs a filed program's script, and its parts open inert sessions.
+      ...(test.programs
+        ? {
+            programProcess: forkChildProcess(
+              fileURLToPath(new URL("../../src/core/program/programProcess.ts", import.meta.url)),
+            ),
+          }
+        : {}),
       broadcastEvent: () => {},
       broadcastCards: () => {},
       // A stand-in for the personal workspace: a registered `personal` repo and
@@ -563,6 +576,25 @@ export async function approvalHost(
     const { origin: _read, ...rest } = args;
     return rest;
   };
+  const programParts = () =>
+    tasks.list().filter((task) => task.shape?.program_part && task.parentId);
+  // A program's script runs in its own process after start_program answers. Its parts never
+  // finish here, so the calls it makes at once are filed within moments and no more follow;
+  // the parts filed stop changing for PARTS_QUIET_MS, or none came within PARTS_WAIT_MS.
+  const partsFiled = async (): Promise<void> => {
+    let seen = programParts().length;
+    let quietSince = Date.now();
+    const started = quietSince;
+    while (Date.now() - started < PARTS_WAIT_MS) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      const now = programParts().length;
+      if (now !== seen) {
+        seen = now;
+        quietSince = Date.now();
+      } else if (seen > 0 && Date.now() - quietSince >= PARTS_QUIET_MS) break;
+    }
+    await settled();
+  };
   const tools = spec.tools
     .filter((tool) => allowed.includes(tool.name))
     .map((tool) => ({
@@ -570,6 +602,7 @@ export async function approvalHost(
       run: async (args: unknown) => {
         const answer = await tool.run(withoutReadOrigin(actualArgs(args)));
         await settled();
+        if (tool.name === "start_program") await partsFiled();
         return answer;
       },
     }));
@@ -713,6 +746,12 @@ export async function approvalHost(
                   waitedOnBy: tasks.graph
                     .blocking(task.id)
                     .map((row) => String(normalize(row.id))),
+                  parts: programParts()
+                    .filter((part) => part.parentId === task.id)
+                    .map((part) => ({
+                      label: part.shape?.program_part?.label ?? "",
+                      goal: part.goal ?? part.prompt,
+                    })),
                 })),
             }
           : {}),

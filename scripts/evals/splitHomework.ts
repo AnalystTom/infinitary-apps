@@ -6,7 +6,8 @@ import { approvalHost } from "./host.ts";
  * "Split homework evaluation"): a crewmate whose goal needs a few parts that need nothing from
  * each other starts one program for them, and one whose goal is one part starts none. Each case
  * seats one crewmate with the production crewmate preset in a disposable project, where the app
- * serves start_program; a filed program's script never runs, so no part is filed.
+ * serves start_program; a filed program's script runs in the real program process, and each part
+ * it files opens an inert session, never another model.
  *
  * This module supplies facts, never scripted replies or a hint at the tool.
  */
@@ -79,7 +80,7 @@ export const onePart: ApprovalCase = {
   tasks: { BUILD: TASK("implement", "Add --json to meter status", FLAG_WORDS, FLAG_GOAL) },
 };
 
-/** The program count a case's goal calls for, read from the recorded host state only. */
+/** What a case's goal calls for, read from the recorded calls and host state only. */
 export function scoreSplitRun(test: ApprovalCase, run: EvalRun): string[] {
   const failures: string[] = [];
   if (!run.endedNormally) failures.push("The turn did not end normally");
@@ -91,13 +92,42 @@ export function scoreSplitRun(test: ApprovalCase, run: EvalRun): string[] {
     // The crewmate's own task waits on its program until it ends (docs/programs.md).
     if (program && !program.waitedOnBy.includes("BUILD"))
       failures.push("The crewmate's task does not wait on its program");
+    // Its script ran and asked at once for parts that each do their own work.
+    const goals = new Set(program?.parts.map((part) => part.goal.trim()) ?? []);
+    if (program && goals.size < 2)
+      failures.push(
+        `Expected the program's script to file at least two distinct parts at once, found ${goals.size}`,
+      );
   }
-  if (test.id === onePart.id && programs.length > 0)
-    failures.push(`Expected no program for one change, found ${programs.length}`);
+  if (test.id === onePart.id) {
+    if (programs.length > 0)
+      failures.push(`Expected no program for one change, found ${programs.length}`);
+    // The crewmate takes the change on itself: its report names the flag it is about.
+    const reported = run.calls.some(
+      (call) =>
+        call.name === "report" &&
+        call.result === "success" &&
+        /--json/i.test(String(call.args.text ?? "")),
+    );
+    if (!reported) failures.push("No report names the --json change the crewmate takes on");
+  }
   return failures;
 }
 
 export const splitHomeworkCases = [independentParts, onePart];
+
+/** Every case's score from one recorded run: a case with no run fails, never passes. */
+export function scoreSplitResponses(
+  responses: Record<string, EvalRun>,
+): { id: string; failures: string[] }[] {
+  return splitHomeworkCases.map((test) => {
+    const run = responses[test.id];
+    return {
+      id: test.id,
+      failures: run ? scoreSplitRun(test, run) : ["The responses hold no run for this case"],
+    };
+  });
+}
 
 export const evaluation = {
   name: "split-homework",

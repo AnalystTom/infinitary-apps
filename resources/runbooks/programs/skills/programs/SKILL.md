@@ -7,7 +7,7 @@ description: Start a program when your goal needs a few parts that need nothing 
 
 A program is a task whose steps a script decides: you write plain JavaScript, and the host runs it, filing each `task()` call as a part - a child task with its own crewmate - and handing the script each part's checked result.
 Use one when your task's work is repeated or parallel and a script can decide its steps: a few independent parts to gather, a loop toward a stop condition, an audit, deep research (never a single research step), a migration of each item, or a workflow of plan, build and check.
-One part, or parts that each build on the last, stay in your own task.
+Unless your brief asks for a program, one part, or parts that each build on the last, stay in your own task.
 
 ## Before you start one
 

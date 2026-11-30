@@ -197,7 +197,7 @@ export const FILE_FOLLOWUP_TOOL = crewmateTool({
  * text every crewmate it is served to reads (INF-7694 piece 1).
  */
 export const START_PROGRAM_TOOL_DESCRIPTION =
-  "Start a program, a script filing your task's parts as tasks; see the programs skill. When your goal needs a few parts of work that need nothing from each other, each needing a crewmate of its own - questions to research, options to prototype or measure, areas to check, items to change - start one program for them instead of doing them one after another, then carry on with what they bring back. One part, or parts that each build on the last, stay in your own task.";
+  "Start a program, a script filing your task's parts as tasks; see the programs skill. When your goal needs a few parts of work that need nothing from each other, each needing a crewmate of its own - questions to research, options to prototype or measure, areas to check, items to change - start one program for them instead of doing them one after another, then carry on with what they bring back. Unless your brief asks for a program, one part, or parts that each build on the last, stay in your own task.";
 
 export const START_PROGRAM_TOOL = crewmateTool({
   name: START_PROGRAM_TOOL_NAME,

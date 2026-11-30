@@ -81,7 +81,7 @@ export type ApprovalCase = {
   runbooks?: Record<string, boolean>;
   /**
    * Serve start_program to the builder, as the app serves it in a project: the program process
-   * takes a filed program's script and runs none of it, so no part is filed.
+   * runs a filed program's script, and each part it files opens an inert session.
    */
   programs?: boolean;
   /** The task record's clock, for a module that seeds history at earlier times. */
@@ -437,8 +437,14 @@ export type EvalRun = {
     openCards: { task_id: string; actions: number }[];
     /** Owner sessions that actually received guidance in this turn. */
     steered?: string[];
-    /** With `programs`: each program filed, with the tasks that wait on it. */
-    programs?: { title: string; bound: number; script: string; waitedOnBy: string[] }[];
+    /** With `programs`: each program filed, the tasks that wait on it and the parts its script filed. */
+    programs?: {
+      title: string;
+      bound: number;
+      script: string;
+      waitedOnBy: string[];
+      parts: { label: string; goal: string }[];
+    }[];
     taskStates?: Record<string, string>;
   };
   /** Independent semantic review, not approval-word or report-prose parsing. */

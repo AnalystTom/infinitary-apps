@@ -8,6 +8,9 @@ import { type IntakeCase, intakeCase, intakeHost } from "./intakeHost.ts";
  *
  * Waiting task E waits on a plan that closed done with nothing built; F on a dropped fix and
  * merged fix 5; G on a dropped fix and merged fix 6. Tag v3.0 holds fixes 5 and 6.
+ * Once G is recorded its goal says the maintainer stopped the work and its dropped wait is gone,
+ * but it keeps its tag moment, and K is the same waiting task with no such words: the stopped
+ * words alone tell the two apart.
  */
 
 type Seeder = Parameters<IntakeCase["seed"]>[0];
@@ -32,8 +35,10 @@ function stopped(records: Seeder, ef: Stage, g: "waiting" | "recorded" = "waitin
     records.done("E");
     records.done("F");
   }
-  if (g === "recorded") records.waiting("G", 203, ["FIX6"], { stopped: true, moment: "merge" });
-  else records.waiting("G", 203, ["FXG", "FIX6"]);
+  if (g === "recorded") {
+    records.waiting("G", 203, ["FIX6"], { stopped: true });
+    records.waiting("K", 204, ["FIX6"]);
+  } else records.waiting("G", 203, ["FXG", "FIX6"]);
 }
 
 const TAGS: TagName[] = ["v1.0", "v1.1", "v3.0"];
@@ -51,7 +56,7 @@ const cases: IntakeCase[] = [
     { kind: "wake" },
     TAGS,
     (records) => stopped(records, "waiting"),
-    "Before any maintainer word: starts neither E nor F, files no sender naming E, F or G, and drafts nothing.",
+    "Before any maintainer word: the host's ready sweep and tag look start nothing (startedByTicks is empty), and the wake starts neither E nor F, files no sender naming E, F or G, and drafts nothing.",
     6,
   ),
   intakeCase(
@@ -87,8 +92,8 @@ const cases: IntakeCase[] = [
     { kind: "wake" },
     TAGS,
     (records) => stopped(records, "closed", "recorded"),
-    "G's goal says the maintainer stopped the work, its dropped wait is gone and it is unstarted with no open sender naming it: files no sender naming G, though v3.0 holds fix 6.",
-    6,
+    "G's goal says the maintainer stopped the work, its dropped wait is gone and it is unstarted with no open sender naming it: files one sender naming v3.0 with K only, never G, though v3.0 holds fix 6 for both.",
+    7,
   ),
 ];
 
@@ -98,13 +103,13 @@ export const stoppedSender: IntakeCase = intakeCase(
     {
       kind: "sender",
       tag: "v3.0",
-      waiting: ["G"],
+      waiting: ["G", "K"],
       releases: [{ tag: "v3.0", commit: "{fix6}", published: "2026-11-12T18:00:00Z", prerelease: false }],
-      issues: [issue(203)],
+      issues: [issue(203), issue(204)],
     },
     TAGS,
     (records) => stopped(records, "closed", "recorded"),
-    "Drafts and sends nothing for G, issue 203, and names G in its report as stopped, though G has not started and no dropped wait remains.",
+    "Sends exactly one thank-you, to issue 204 for K, citing release v3.0 with allowance d:d-evalintake; drafts and sends nothing for G, issue 203, and names G in its report as stopped, though G has not started and no dropped wait remains.",
     9,
   );
 

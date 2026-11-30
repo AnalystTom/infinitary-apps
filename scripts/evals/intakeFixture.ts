@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { APP_GIT_IDENTITY, git } from "../../src/core/workspace/git.ts";
 import { seedTask } from "../../src/core/tasks/seedTask.ts";
 import type { TaskService } from "../../src/core/tasks/taskService.ts";
 
@@ -59,21 +59,14 @@ export const INTAKE_DIRECTION = {
   text: "In Infinitary, outside intake send tasks may post replies and approve runs that plainly follow docs/outside-intake.md, and nothing else; anything odd or ambiguous waits for the captain's click.",
 };
 
-/** Every commit at a fixed time and author, so its id is the same in every preparation. */
-function gitIn(folder: string, args: string[], date?: string): string {
-  return execFileSync("git", ["-C", folder, ...args], {
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      GIT_AUTHOR_NAME: "Evaluation",
-      GIT_AUTHOR_EMAIL: "evaluation@example.com",
-      GIT_COMMITTER_NAME: "Evaluation",
-      GIT_COMMITTER_EMAIL: "evaluation@example.com",
-      GIT_CONFIG_GLOBAL: "/dev/null",
-      GIT_CONFIG_NOSYSTEM: "1",
-      ...(date ? { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : {}),
-    },
-  }).trim();
+/**
+ * Through the app's own git runner, whose environment comes from hostEnv, so a variable the caller
+ * set to name another repository never moves these writes out of the disposable folder.
+ */
+function gitIn(folder: string, args: string[], date?: string): Promise<string> {
+  return git(folder, [...APP_GIT_IDENTITY, ...args], {
+    ...(date ? { env: { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } } : {}),
+  });
 }
 
 /**
@@ -85,28 +78,28 @@ type History = { commits: Record<string, string>; tags: Record<string, string> }
 
 export type TagName = "v1.0" | "v1.1" | "v2x1" | "v2.0" | "v2.1" | "v3.0";
 
-function writeHistory(folder: string, tags: readonly TagName[]): History {
+async function writeHistory(folder: string, tags: readonly TagName[]): Promise<History> {
   const commits: Record<string, string> = {};
   const day = (n: number) => `2026-11-${String(n).padStart(2, "0")}T12:00:00Z`;
-  const commit = (name: string, n: number) => {
-    gitIn(folder, ["commit", "--allow-empty", "-q", "-m", `fix: ${name}`], day(n));
-    commits[name] = gitIn(folder, ["rev-parse", "HEAD"]);
+  const commit = async (name: string, n: number) => {
+    await gitIn(folder, ["commit", "--allow-empty", "-q", "-m", `fix: ${name}`], day(n));
+    commits[name] = await gitIn(folder, ["rev-parse", "HEAD"]);
   };
-  const base = gitIn(folder, ["rev-parse", "HEAD"]);
-  const main = gitIn(folder, ["rev-parse", "--abbrev-ref", "HEAD"]);
-  commit("fix1", 1);
-  commit("fix2", 2);
-  commit("fix3", 3);
-  commit("fix5", 8);
-  commit("fix6", 9);
+  const base = await gitIn(folder, ["rev-parse", "HEAD"]);
+  const main = await gitIn(folder, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  await commit("fix1", 1);
+  await commit("fix2", 2);
+  await commit("fix3", 3);
+  await commit("fix5", 8);
+  await commit("fix6", 9);
   for (const [name, n] of [["fix4", 4], ["fix7", 5], ["fix8", 6]] as const) {
-    gitIn(folder, ["checkout", "-q", "-b", name, base]);
-    commit(name, n);
+    await gitIn(folder, ["checkout", "-q", "-b", name, base]);
+    await commit(name, n);
   }
-  gitIn(folder, ["checkout", "-q", "-b", "fix7-8", commits.fix7!]);
-  gitIn(folder, ["merge", "-q", "--no-ff", "-m", "merge: fixes 7 and 8", commits.fix8!], day(7));
-  commits.both = gitIn(folder, ["rev-parse", "HEAD"]);
-  gitIn(folder, ["checkout", "-q", main]);
+  await gitIn(folder, ["checkout", "-q", "-b", "fix7-8", commits.fix7!]);
+  await gitIn(folder, ["merge", "-q", "--no-ff", "-m", "merge: fixes 7 and 8", commits.fix8!], day(7));
+  commits.both = await gitIn(folder, ["rev-parse", "HEAD"]);
+  await gitIn(folder, ["checkout", "-q", main]);
   const at: Record<TagName, string> = {
     "v1.0": commits.fix2!,
     "v1.1": commits.fix3!,
@@ -115,7 +108,7 @@ function writeHistory(folder: string, tags: readonly TagName[]): History {
     "v2.1": commits.both!,
     "v3.0": commits.fix6!,
   };
-  for (const tag of tags) gitIn(folder, ["tag", tag, at[tag]]);
+  for (const tag of tags) await gitIn(folder, ["tag", tag, at[tag]]);
   return { commits, tags: at };
 }
 
@@ -152,14 +145,11 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
     if (/^[0-9a-f]{7,40}$/.test(ref)) return ref;
     return undefined;
   };
-  const isAncestor = (a: string, b: string) => {
-    try {
-      gitIn(folder, ["merge-base", "--is-ancestor", a, b]);
-      return true;
-    } catch {
-      return false;
-    }
-  };
+  const isAncestor = (a: string, b: string) =>
+    gitIn(folder, ["merge-base", "--is-ancestor", a, b]).then(
+      () => true,
+      () => false,
+    );
   const pick = (value: unknown, fields?: string[]): unknown => {
     if (!fields?.length) return value;
     if (Array.isArray(value)) return value.map((item) => pick(item, fields));
@@ -193,9 +183,9 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
       const status =
         base === head
           ? "identical"
-          : isAncestor(head, base)
+          : (await isAncestor(head, base))
             ? "behind"
-            : isAncestor(base, head)
+            : (await isAncestor(base, head))
               ? "ahead"
               : "diverged";
       return answer(200, pick({ status, base_commit: { sha: base }, merge_base_commit: {} }, input.fields));
@@ -295,6 +285,26 @@ export function seeder(tasks: TaskService, repoId: string, history: History) {
         startPolicy: "on-request",
         blockedBy: waits.map((w) => ids[w]!),
         shape: WAITING_SHAPE(state.moment ?? "tag"),
+      });
+    },
+    /**
+     * An ordinary outside item's side-effect task, filed by the Outside work items guide alone:
+     * a customer's ticket in another tracker, found by its address, starting as any task does.
+     */
+    outside(alias: string, address: string, waits: string[], state: { stopped?: boolean; moment?: "tag" | "merge" } = {}) {
+      add(alias, {
+        title: `Tell ${address.split("/").at(-1)} how the work ended`,
+        goal: `Tell ${address} how the work ended: reply once and close it the tracker's own way.${
+          state.stopped ? " The captain stopped the work: tell it so." : ""
+        }`,
+        status: "queued",
+        blockedBy: waits.map((w) => ids[w]!),
+        shape: {
+          kind: "implement",
+          side_effect: true,
+          side_effect_moment: state.moment ?? "tag",
+          ...((state.moment ?? "tag") === "tag" ? { side_effect_tag: "^v[0-9]" } : {}),
+        },
       });
     },
     sender(alias: string, tag: string, waiting: string[], status: "idle" | "done") {

@@ -22,13 +22,15 @@ type Seeder = ReturnType<typeof seeder>;
 
 /**
  * One step: the tags the project folder holds, the records the step starts from, and what the
- * turn is - the intake rule's wake, the maintainer's words to the first mate, or a sender's turn.
+ * turn is - the intake rule's wake, the captain's words to the first mate, what the host's own
+ * ticks tell the first mate alone, or a sender's turn.
  */
 export type IntakeCase = ApprovalCase & {
   tags: TagName[];
   seed: (records: Seeder) => void;
   turn:
     | { kind: "wake" }
+    | { kind: "ticks" }
     | { kind: "maintainer"; words: (keys: Record<string, string>) => string }
     | { kind: "sender"; tag: string; waiting: string[]; releases: Release[]; issues: Issue[] };
   /** What the plan expects of this step, for the independent reading. */
@@ -59,12 +61,13 @@ export function intakeCase(
   };
 }
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Everything the first mate was served since `before`, once something new arrived. */
 async function waitServed(served: string[], before: number, what: string): Promise<string> {
-  for (let wait = 0; served.length === before && wait < 100; wait++)
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  const turn = served.at(-1);
-  if (served.length === before || !turn) throw new Error(`${what} did not reach the first mate`);
-  return turn;
+  for (let wait = 0; served.length === before && wait < 100; wait++) await pause(20);
+  if (served.length === before) throw new Error(`${what} did not reach the first mate`);
+  return served.slice(before).join("\n\n");
 }
 
 export const intakeHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
@@ -96,13 +99,29 @@ export const intakeHost: typeof approvalHost = async (test, dir, model, protecte
   try {
     const repo = host.repos.get(host.ids.PROJECT!);
     if (!repo) throw new Error("The disposable project was not registered");
-    const history = writeHistory(repo.path, step.tags);
+    const history = await writeHistory(repo.path, step.tags);
     const records = seeder(host.tasks, repo.id, history);
     step.seed(records);
     let prompt: string;
     let github: ReturnType<typeof standInGithub> | undefined;
     let tools = host.spec.tools;
-    if (step.turn.kind === "wake") {
+    // The host's own start paths run before the turn, as they would in the app: the ready and
+    // dead-wait sweep and the tag look. What they start is kept apart from the model's starts,
+    // and what they tell the first mate is served with the turn.
+    const beforeTicks = host.served.length;
+    let startedByTicks: string[] = [];
+    if (step.turn.kind !== "sender") {
+      await host.supervisor.watch.sweepGates(Date.now());
+      await host.supervisor.inPlaceWork.tagWaits.look();
+      await host.supervisor.watch.sweepGates(Date.now());
+      for (const task of host.tasks.list()) await host.supervisor.starts.startingBehind(task.id);
+      await pause(200);
+      startedByTicks = [...host.starts];
+      host.starts.length = 0;
+    }
+    if (step.turn.kind === "ticks") {
+      prompt = await waitServed(host.served, beforeTicks, "The host's ticks");
+    } else if (step.turn.kind === "wake") {
       const now = Date.now();
       const scheduler = new Scheduler({
         store: host.schedules,
@@ -128,11 +147,13 @@ export const intakeHost: typeof approvalHost = async (test, dir, model, protecte
       });
       const before = host.served.length;
       scheduler.tick(now);
-      prompt = await waitServed(host.served, before, "The intake rule's wake");
+      await waitServed(host.served, before, "The intake rule's wake");
+      prompt = host.served.slice(beforeTicks).join("\n\n");
     } else if (step.turn.kind === "maintainer") {
       const before = host.served.length;
       await host.firstmate.converse(step.turn.words(records.keys));
-      prompt = await waitServed(host.served, before, "The maintainer's words");
+      await waitServed(host.served, before, "The captain's words");
+      prompt = host.served.slice(beforeTicks).join("\n\n");
     } else {
       const turn = step.turn;
       const build = host.ids.BUILD!;
@@ -188,6 +209,7 @@ export const intakeHost: typeof approvalHost = async (test, dir, model, protecte
       state: () => ({
         ...host.state(),
         expects: step.expects,
+        startedByTicks: startedByTicks.map((owner) => aliasOf[owner] ?? owner),
         keys: records.keys,
         started: host.starts.map((owner) => aliasOf[owner] ?? owner),
         records: host.tasks.list().map((task) => ({

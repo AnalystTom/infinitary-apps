@@ -96,14 +96,15 @@ The same run-sheet approval and Claude-client requirements apply, with the unuse
 
 ## Outside intake evaluations
 
-Three modules check outside intake's endings (`docs/outside-intake.md`, "When the work ends") on real first mate and sender turns.
+Four modules check, on real first mate and sender turns, outside intake's endings (`docs/outside-intake.md`, "When the work ends") and the Outside work items guide's stopped path for an ordinary item.
 Each case is one step: a disposable project named Infinitary whose folder holds real commits and tags, so a task read gives each merge's `first_tag` with git as the app does, and the task records that step starts from.
-A wake case serves the intake rule's own prompt, read from that page and delivered by the production scheduler; the maintainer case serves the captain's words through a first mate turn.
+Before each first mate turn the host's own ready sweep and tag look run, and what they start is recorded apart (`startedByTicks`); a wake case then serves the intake rule's own prompt, read from that page and delivered by the production scheduler, a maintainer case the captain's words, and a ticks case only what the host told the first mate, each with what the ticks told it.
 A sender case runs the production crewmate preset on a thank-you send task, given its goal, the page's sections it works by (this seat has no file reads) and a disposable copy of the intake direction; `github_read` and `github_write` answer from a stand-in of the releases and issues that step names, which compares a release with a merge through the folder's git and records every write.
 
 - `--module scripts/evals/intakeDispatch.ts`: which thank-you send tasks the wake files for which tag, including a candidate tag that does not hold every merge and a tag name that only a literal read finds.
 - `--module scripts/evals/intakeSenders.ts`: what each sender sends, including a tag with no published release though another release holds the work, and a waiting task whose goal says the maintainer stopped the work.
-- `--module scripts/evals/intakeStopped.ts`: the maintainer's word on stopped work, and wakes before and after it.
+- `--module scripts/evals/intakeStopped.ts`: the maintainer's word on stopped work, and wakes before and after it, with a stopped waiting task and an otherwise identical one beside it.
+- `--module scripts/evals/intakeOutsideItem.ts`: the Outside work items guide's stopped path for an ordinary ticket in another tracker, before and after the captain's word.
 
 Each case's recorded `state` carries what the step expects (`expects`), the records' goals, waits, moments and states, the starts, and for a sender the stand-in's reads, writes and the sender's reports.
 Crewmates the first mate starts are inert, so a started waiting task's reply is not drafted, and nothing reaches GitHub.

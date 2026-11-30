@@ -369,6 +369,10 @@ The skill holds the rules - never run a command that prints a value, never open 
 ### Saved decisions
 
 The approval card's answers are Only this time, Allow for this task (only on this computer, for a task's ask), Always allow (Allow for 10 minutes for an eligible read instead) and Not now, drawn as Not now, the lasting allow, Allow for this task, then Only this time, so the refusal stands apart from the allows.
+A computer that cannot confirm the person (`canConfirm` false, such as a headless start or a Linux install without the polkit action) offers no allow it cannot carry out, read when the card goes up (`SecretAllowsWhere` in `approvalCard.ts`).
+With an enrolled phone or Mac, the card keeps Only this time and Not now, because that device signs Only this time from the card's own actions, and its fine print says to allow once from a phone or Mac that approves secret uses; a press of Only this time in this computer's own window asks the system nothing and brings the card back with that same line.
+With no enrolled device, the card offers only Not now, and a line in place of the allows says this computer cannot confirm the person and that on Linux the .deb or .rpm package installs that confirmation where an AppImage cannot.
+`LocalApprovals.confirmEach` itself never asks the system to confirm while it answers that it cannot.
 Always allow asks the system once for two proofs (`LocalApprovals.confirmEach`): one for the shown use and one for the next authority revision with an Allow rule naming that use's operation key for each of its secrets.
 The use starts first, because the new Allow meets this run and a saved decision that meets a waiting use ends it; the rule is saved as soon as the program has started (`approve` with `until: "launched"`), while the confirmation is fresh, so a run of any length keeps its decision.
 Because Never outranks Ask and Ask outranks Allow, every Ask rule on one of those secrets that covers the run is dropped: one naming the same operation, and one with no operation, which covered every run of that secret.
@@ -433,6 +437,7 @@ End access stops unused authority, not an already-sent request or a copy a recip
 ## App services
 
 An app service keeps its own keys here as hidden entries, through `SecretsSettings` (`keepHidden`, `forgetHidden`, `reference`, `programKeys` and `use`, the `IntegrationKeys` interface in `src/core/integrations/secrets.ts`).
+`SecretsSettings` serves these, and the brokers it registers ("Brokered uses and bounded reads"), through `SecretAppServices` (`appServices.ts`).
 A hidden entry is written with `discoverable: false`: Settings → Secrets lists it by its label, while the crew's catalog, a task's request and a program launch never reach it.
 `keepHidden` writes under a reference the service names, or a fresh one no entry, rule or history names; it never replaces an entry the captain added, and it zero-fills the value it was handed.
 With `forProgram` it marks a key the service hands a program it starts ("Programs that keep running"), and `programKeys` lists those references, so the service can forget one no saved setting names.
@@ -453,7 +458,7 @@ Settings → Secrets keeps listing a sign-in's hidden entry, with no Replace, Fo
 A header the person saves on the reporting connection is the same consent: its `usage-report` broker declares `signIn`, sends only to the saved address, and the connection's Remove forgets the entry.
 Its hidden entry carries the typed `consumer` `usage-report`, so its row says Infinitary keeps it for the reporting connection and offers Manage in Intelligence instead of Integrations.
 The broker also names which entries the connection still uses (`keeps`); a marked entry it no longer names, left by a save that could not forget the old header, shows the view's `unnamed`, says no connection uses it, and offers Forget, which the controller allows on such an entry alone.
-When the protected owner opens, or the broker joins an open one, `SecretsSettings` forgets each such leftover; a connection file that cannot be read names nothing for certain, so nothing is forgotten until it reads again.
+When the protected owner opens, or the broker joins an open one, `SecretAppServices` forgets each such leftover; a connection file that cannot be read names nothing for certain, so nothing is forgotten until it reads again.
 
 ### Programs that keep running
 
@@ -502,7 +507,7 @@ The base variables add what a Windows program needs to start and find its folder
 A crewmate on a computer that runs work asks for a use as one here does, and Secrets on the home decides it (INF-4207's plan, piece 6).
 The home must take such uses (`takesSecretUses`: the computer takes secrets and lists `secret-uses-elsewhere`), and the task's spec then carries `secretUses`, which grants that computer's command `SecretUsesThere` (`src/core/helper/secretUses.ts`).
 It binds the recipient there, where the program runs, in a private folder of that computer's app (`secret-runs`), and sends the bound facts to the home with `inf:work:secret-use`: `check`, `inject`, `status`, `cancel` and how a run `ended`.
-The home answers through `SecretsSettings.elsewhere`, for the task and computer the work route names, never the request's words.
+The home answers through `SecretsSettings.elsewhere`, served by `SecretUsesElsewhere` (`elsewhere.ts`), for the task and computer the work route names, never the request's words.
 `ProtectedSecrets.prepareElsewhere` makes the same checks, journal lines, card, saved decisions and history as a use here, and the card and history name the computer ("On computer", `computer` on a history use).
 A saved decision's operation is `elsewhereOperation`: the digest of the computer and the bound facts, so a decision saved for one computer never covers the same program on another, and the intent is named by computer too.
 Once the use starts, the home's last authorization check hands its values to `SecretHandoffs`, and the computer takes them once with `inf:work:secret-take`: the take checks the saved decisions again at that moment, answers the values once, and answers `taken` to any other call after that.
@@ -581,6 +586,8 @@ Settings → Secrets → Access, history & recovery → Approving devices also l
 A change of devices moves the authority revision; a program use already waiting stays, and each approval of it is checked against the devices saved at that moment, so a removed device can no longer approve it.
 A waiting service use ends with any saved change.
 A restore from a recovery backup keeps no enrolled device ("Recovery boundary"), so each phone sets up approvals again.
+A move of the first mate that seals the Secrets for its destination keeps them: the new home starts with every device that approved on the old one, at the same generation, and the old computer approves there with its own key (`docs/devices.md`, "Approving devices in a move"); a move to a computer that already keeps the Secrets with its copy starts with none.
+The signed home is the new home's id, which a phone and the old computer read in each `inf:secrets:approvals` answer, so their next Allow binds it.
 
 On the phone (`ApprovalKey.swift`, `PhoneSecrets.swift`), the key lives in the Secure Enclave with `.privateKeyUsage` and `.userPresence`, on a device with a passcode, and never syncs or leaves it.
 A device refuses a software key, whether kept or loaded, and signs with none; without a Secure Enclave it keeps no key rather than falling back to one.
@@ -720,6 +727,7 @@ This boundary does not itself authorize restoring or delete previous history.
 The pause refuses an executing effect, drains unfinished preparation and confirmation, invalidates unused approvals and blocks new submissions until it is released.
 Undelivered broker results also refuse recovery; already delivered values and external effects cannot be recalled.
 `recoveryStage.ts` creates a fresh root and empty authority, re-seals the values, and verifies their reads before syncing the value directory, generation directory, recovered parent and base.
+Its authority starts empty for a restore and a copy's takeover; only a move's destination stages it with the approving devices the move carried, never with saved decisions ("Sealed for each computer that keeps a copy").
 Only then does it attempt native activation, once.
 A committed or unknown activation retires the old owner, clears its mutable derived keys and invalidates earlier Settings offers; reopening selects only the native-selected home.
 Temporary permissions end before staging, while saved permissions change only on activation.
@@ -740,9 +748,10 @@ The same archive also travels with the first mate's copy on another computer, bu
 `ProtectedSecrets.sealForStandbys` makes the archive under a fresh key and hands it, with the home's id, to a callback that seals the key to each lock and keeps only what it returns; it asks no confirmation of its own and clears the archive, the key and the contents once the callback returns.
 `ProtectedSecrets.sealedState` says what the values are now without opening one, each record's opaque revision, so the copy is sealed again only when one changed.
 `ProtectedSecrets.adoptStandby` is restore's path: the same authentication of the archive, the same pause and the same one native activation of a fresh generation, with no saved decisions and no approving devices.
+A move's sealed file may also hold the approving devices, sealed apart from the archive under a key derived from its key and naming the move's lock (`carriedApprovers.ts`); `adoptStandby` stages the fresh generation with them only when the lock that opened the archive is that one, so a copy's takeover and a restore stay empty.
 Where Secrets on that computer hold no value of their own it asks no confirmation of its own, since that computer's lock already holds the captain's confirmation.
 The Settings controller replaces values a computer already keeps only when the captain chose the copy's on that computer's card, and then `adoptStandby` asks a fresh confirmation there first, as a restore does; a refusal keeps both sets as they are.
-A move seals the same archive to the computer it moves to (`docs/devices.md`, "Secrets in a move"): `ProtectedSecrets.confirmMove` asks this computer's fresh confirmation, naming that computer, and a yes keeps one pass in the owner's memory, bound to the move and that computer's lock; `sealForMove` spends it, only for its own move, and hands the lock to the callback with the archive, so no file or other caller can name a lock to seal to.
+A move seals the same archive to the computer it moves to (`docs/devices.md`, "Secrets in a move"): `ProtectedSecrets.confirmMove` asks this computer's fresh confirmation, naming that computer, and a yes keeps one pass in the owner's memory, bound to the move and that computer's lock; `sealForMove` spends it, only for its own move, and hands the lock to the callback with the archive and the devices that approve now, so no file or other caller can name a lock to seal to.
 
 ### Starting over
 

@@ -2967,11 +2967,13 @@ public enum PhoneMessages {
     public static func `secretsApprovalAlways`() -> String { PhoneWords.format("secretsApprovalAlways", []) }
     public static func `secretsApprovalAlwaysOn`(`computer`: String) -> String { PhoneWords.format("secretsApprovalAlwaysOn", [`computer`]) }
     public static func `secretsApprovalAskedApp`() -> String { PhoneWords.format("secretsApprovalAskedApp", []) }
+    public static func `secretsApprovalCannotConfirm`() -> String { PhoneWords.format("secretsApprovalCannotConfirm", []) }
     public static func `secretsApprovalChanged`() -> String { PhoneWords.format("secretsApprovalChanged", []) }
     public static func `secretsApprovalChecked`() -> String { PhoneWords.format("secretsApprovalChecked", []) }
     public static func `secretsApprovalComputer`() -> String { PhoneWords.format("secretsApprovalComputer", []) }
     public static func `secretsApprovalConfirm`() -> String { PhoneWords.format("secretsApprovalConfirm", []) }
     public static func `secretsApprovalConfirmAlways`() -> String { PhoneWords.format("secretsApprovalConfirmAlways", []) }
+    public static func `secretsApprovalConfirmElsewhere`() -> String { PhoneWords.format("secretsApprovalConfirmElsewhere", []) }
     public static func `secretsApprovalConfirmOnce`() -> String { PhoneWords.format("secretsApprovalConfirmOnce", []) }
     public static func `secretsApprovalConfirmRead`(`minutes`: String, `uses`: Int) -> String { PhoneWords.format("secretsApprovalConfirmRead", [`minutes`, `uses`]) }
     public static func `secretsApprovalConfirmTask`() -> String { PhoneWords.format("secretsApprovalConfirmTask", []) }
@@ -3058,7 +3060,8 @@ public enum PhoneMessages {
     public static func `secretsKeySaveMessage`() -> String { PhoneWords.format("secretsKeySaveMessage", []) }
     public static func `secretsKeySaveTitle`() -> String { PhoneWords.format("secretsKeySaveTitle", []) }
     public static func `secretsMacConfirmBring`(`home`: String) -> String { PhoneWords.format("secretsMacConfirmBring", [`home`]) }
-    public static func `secretsMoveReason`(`device`: String) -> String { PhoneWords.format("secretsMoveReason", [`device`]) }
+    public static func `secretsMoveReasonApprovers`(`device`: String) -> String { PhoneWords.format("secretsMoveReasonApprovers", [`device`]) }
+    public static func `secretsMoveReplaceReason`() -> String { PhoneWords.format("secretsMoveReplaceReason", []) }
     public static func `secretsMoveWaitingBody`() -> String { PhoneWords.format("secretsMoveWaitingBody", []) }
     public static func `secretsMoveWaitingRetry`() -> String { PhoneWords.format("secretsMoveWaitingRetry", []) }
     public static func `secretsMoveWaitingTitle`() -> String { PhoneWords.format("secretsMoveWaitingTitle", []) }
@@ -3471,7 +3474,8 @@ public enum PhoneMessages {
     public static func `settingsDevicesMoveNow`() -> String { PhoneWords.format("settingsDevicesMoveNow", []) }
     public static func `settingsDevicesMoveQuestion`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveQuestion", [`device`]) }
     public static func `settingsDevicesMoveSay`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveSay", [`device`]) }
-    public static func `settingsDevicesMoveSecretsGo`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveSecretsGo", [`device`]) }
+    public static func `settingsDevicesMoveSecretsGoApprovers`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveSecretsGoApprovers", [`device`]) }
+    public static func `settingsDevicesMoveSecretsGoApproversHere`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveSecretsGoApproversHere", [`device`]) }
     public static func `settingsDevicesMoveSecretsGoOwn`(`device`: String) -> String { PhoneWords.format("settingsDevicesMoveSecretsGoOwn", [`device`]) }
     public static func `settingsDevicesMoveSecretsRefused`() -> String { PhoneWords.format("settingsDevicesMoveSecretsRefused", []) }
     public static func `settingsDevicesMoveSecretsStayClosed`() -> String { PhoneWords.format("settingsDevicesMoveSecretsStayClosed", []) }
@@ -8019,11 +8023,13 @@ extension PhoneWords {
         "secretsApprovalAlways": [],
         "secretsApprovalAlwaysOn": ["computer"],
         "secretsApprovalAskedApp": [],
+        "secretsApprovalCannotConfirm": [],
         "secretsApprovalChanged": [],
         "secretsApprovalChecked": [],
         "secretsApprovalComputer": [],
         "secretsApprovalConfirm": [],
         "secretsApprovalConfirmAlways": [],
+        "secretsApprovalConfirmElsewhere": [],
         "secretsApprovalConfirmOnce": [],
         "secretsApprovalConfirmRead": ["minutes", "uses"],
         "secretsApprovalConfirmTask": [],
@@ -8110,7 +8116,8 @@ extension PhoneWords {
         "secretsKeySaveMessage": [],
         "secretsKeySaveTitle": [],
         "secretsMacConfirmBring": ["home"],
-        "secretsMoveReason": ["device"],
+        "secretsMoveReasonApprovers": ["device"],
+        "secretsMoveReplaceReason": [],
         "secretsMoveWaitingBody": [],
         "secretsMoveWaitingRetry": [],
         "secretsMoveWaitingTitle": [],
@@ -8523,7 +8530,8 @@ extension PhoneWords {
         "settingsDevicesMoveNow": [],
         "settingsDevicesMoveQuestion": ["device"],
         "settingsDevicesMoveSay": ["device"],
-        "settingsDevicesMoveSecretsGo": ["device"],
+        "settingsDevicesMoveSecretsGoApprovers": ["device"],
+        "settingsDevicesMoveSecretsGoApproversHere": ["device"],
         "settingsDevicesMoveSecretsGoOwn": ["device"],
         "settingsDevicesMoveSecretsRefused": [],
         "settingsDevicesMoveSecretsStayClosed": [],

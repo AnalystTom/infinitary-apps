@@ -2829,11 +2829,13 @@
 "secretsApprovalAlways" = "Esta execução exata, de qualquer tarefa, até você remover nos Ajustes";
 "secretsApprovalAlwaysOn" = "Esta execução exata em %1$@, de qualquer tarefa, até você remover nos Ajustes";
 "secretsApprovalAskedApp" = "Pedido pelo próprio Infinitary, não por uma tarefa.";
+"secretsApprovalCannotConfirm" = "Este computador não consegue confirmar que é você, então não oferece Permitir, e nenhum telefone ou Mac aprova usos de segredos. No Linux, o pacote .deb ou .rpm instala essa confirmação; um AppImage não consegue.";
 "secretsApprovalChanged" = "Algo que este pedido usaria mudou, então nada foi executado. O tripulante pode pedir de novo.";
 "secretsApprovalChecked" = "Tudo o que foi verificado";
 "secretsApprovalComputer" = "No computador";
 "secretsApprovalConfirm" = "Cada sim pede sua impressão digital ou senha.";
 "secretsApprovalConfirmAlways" = "Permitir o uso exato de Segredos mostrado no Infinitary agora e sempre que for pedido de novo.";
+"secretsApprovalConfirmElsewhere" = "Este computador não consegue confirmar que é você, então permita esta vez em um telefone ou Mac que aprova usos de segredos.";
 "secretsApprovalConfirmOnce" = "Permitir uma vez o uso exato de Segredos mostrado no Infinitary.";
 "secretsApprovalConfirmTask" = "Permitir que o programa mostrado no Infinitary use estes segredos pelo resto da tarefa.";
 "secretsApprovalGoesIn" = "entra como";
@@ -2915,7 +2917,8 @@
 "secretsKeySaveMessage" = "Guarde esta chave separada do arquivo. Quem tiver os dois pode ler os segredos salvos. Não há como redefinir a chave.";
 "secretsKeySaveTitle" = "Salvar a chave de recuperação separada";
 "secretsMacConfirmBring" = "entregar chaves guardadas a um programa uma vez para trazer segredos em %1$@";
-"secretsMoveReason" = "Mudar os Segredos do seu imediato para %1$@, selados para que só %1$@ possa abri-los.";
+"secretsMoveReasonApprovers" = "Mudar os Segredos e os dispositivos que aprovam do seu imediato para %1$@, selados para que só %1$@ possa abri-los.";
+"secretsMoveReplaceReason" = "Usar os Segredos que seu imediato trouxe do computador anterior, substituir os valores guardados neste computador, redefinir todas as permissões salvas e manter os dispositivos que aprovam que ele trouxe.";
 "secretsMoveWaitingBody" = "Seus Segredos chegaram com seu imediato, selados para que só este computador possa abri-los. O chaveiro dele estava bloqueado ou ocupado, então eles ainda não foram abertos. Desbloqueie-o neste computador e toque em Tentar de novo.";
 "secretsMoveWaitingRetry" = "Tentar de novo";
 "secretsMoveWaitingTitle" = "Seus Segredos esperam o chaveiro deste computador";
@@ -3321,7 +3324,8 @@
 "settingsDevicesMoveNow" = "Mudar agora";
 "settingsDevicesMoveQuestion" = "Mudar seu imediato para %1$@?";
 "settingsDevicesMoveSay" = "Seu imediato pausa por um momento enquanto todo o registro passa e depois roda em %1$@. Este computador passa a controlá-lo e continua executando trabalho, e seus outros dispositivos o seguem sozinhos.";
-"settingsDevicesMoveSecretsGo" = "Seus Segredos vão junto, selados com o próprio cadeado de %1$@, assim que você confirmar neste computador em Mudar agora. Escolhas salvas e dispositivos que aprovam começam vazios lá.";
+"settingsDevicesMoveSecretsGoApprovers" = "Seus Segredos vão junto, selados com o próprio cadeado de %1$@, assim que você confirmar neste computador em Mudar agora. Seus dispositivos que aprovam também vão junto. Escolhas salvas começam vazias lá.";
+"settingsDevicesMoveSecretsGoApproversHere" = "Seus Segredos vão junto, selados com o próprio cadeado de %1$@, assim que você confirmar neste computador em Mudar agora. Seus dispositivos que aprovam vão junto, e este computador passa a ser um deles. Escolhas salvas começam vazias lá.";
 "settingsDevicesMoveSecretsGoOwn" = "Seus Segredos vão junto, selados com o próprio cadeado de %1$@, assim que você confirmar neste computador em Mudar agora. %1$@ tem Segredos próprios, então seu imediato lá pergunta quais usar.";
 "settingsDevicesMoveSecretsRefused" = "Você não confirmou neste computador, então seu imediato fica aqui. Pressione Mudar agora para tentar de novo.";
 "settingsDevicesMoveSecretsStayClosed" = "Seus Segredos ficam neste computador porque não estão abertos aqui. Abra Segredos neste computador antes de tocar em Mudar agora, e eles vão junto.";

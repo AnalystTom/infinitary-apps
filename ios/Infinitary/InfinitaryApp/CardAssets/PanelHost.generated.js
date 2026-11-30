@@ -116961,6 +116961,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Find the first release of merged work`;
   }
+  function taskStartWaitsTag(input2) {
+    const task = input2.task;
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يمكن بدء ${task} بعد: تبدأ حين يحمل أحد وسوم مشروعها كل العمل المدمج الذي تنتظره.`;
+      case "de":
+        return `${task} kann noch nicht starten: Sie startet, sobald eines der Tags ihres Projekts die gesamte zusammengeführte Arbeit enthält, auf die sie wartet.`;
+      case "es":
+        return `Todavía no se puede iniciar ${task}: se inicia cuando uno de los tags de su proyecto contiene todo el trabajo fusionado que espera.`;
+      case "fr":
+        return `Impossible de démarrer ${task} pour l’instant : elle démarre dès qu’un des tags de son projet contient tout le travail fusionné qu’elle attend.`;
+      case "ja":
+        return `${task} はまだ開始できません。待っているマージ済みの作業すべてをプロジェクトのいずれかのタグが含んだときに開始します。`;
+      case "ko":
+        return `${task}은(는) 아직 시작할 수 없어요. 기다리는 병합된 일을 프로젝트의 태그 하나가 모두 담게 되면 시작해요.`;
+      case "pt-BR":
+        return `Ainda não é possível iniciar ${task}: ela começa quando uma das tags do projeto contém todo o trabalho mesclado que ela aguarda.`;
+      case "zh-Hans":
+        return `暂时无法开始 ${task}：当其项目的某个标签包含它所等待的全部已合并工作时，它才会开始。`;
+      case "zh-Hant":
+        return `暫時無法開始 ${task}：當其專案的某個標籤包含它所等待的全部已合併工作時，它才會開始。`;
+      case "en-XA":
+        return `[Çáññöţ šţáŕţ ${task} ýéţ: îţ šţáŕţš öñçé öñé öƒ îţš þŕöĵéçţ'š ţáĝš ĥöļðš áļļ ţĥé ɱéŕĝéð ŵöŕķ îţ ŵáîţš öñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Cannot start ‬${task}‮ yet: it starts once one of its project's tags holds all the merged work it waits on.‬`;
+    }
+    return `Cannot start ${task} yet: it starts once one of its project's tags holds all the merged work it waits on.`;
+  }
   function taskStatusComputerUpdating(input2) {
     const computer = input2.computer;
     switch (currentLanguage()) {
@@ -127311,6 +127339,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     taskReleaseCheckClosed,
     taskReleaseCheckReported,
     taskReleaseCheckTitle,
+    taskStartWaitsTag,
     taskStatusComputerUpdating,
     taskTabActivity,
     taskTabCards,
@@ -131287,6 +131316,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "taskReleaseCheckClosed": [],
     "taskReleaseCheckReported": [],
     "taskReleaseCheckTitle": [],
+    "taskStartWaitsTag": ["task"],
     "taskStatusComputerUpdating": ["computer"],
     "taskTabActivity": [],
     "taskTabCards": [],

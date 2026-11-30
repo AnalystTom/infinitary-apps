@@ -4732,6 +4732,7 @@
 "taskReleaseCheckClosed" = "die Versionsprüfung hat gemeldet";
 "taskReleaseCheckReported" = "Die Versionsprüfung hat gemeldet, was sie gefunden hat.";
 "taskReleaseCheckTitle" = "Erste Version mit der zusammengeführten Arbeit finden";
+"taskStartWaitsTag" = "%1$@ kann noch nicht starten: Sie startet, sobald eines der Tags ihres Projekts die gesamte zusammengeführte Arbeit enthält, auf die sie wartet.";
 "taskStatusComputerUpdating" = "%1$@ wird aktualisiert";
 "taskTabActivity" = "Aktivität";
 "taskTabCards" = "Karten";

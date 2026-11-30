@@ -1,15 +1,41 @@
 import { existsSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { TAG_LOOK_MINUTES } from "@shared/tagExpression";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskGraph } from "../tasks/taskGraph";
 import { TaskService } from "../tasks/taskService";
-import { fetchTagCommits, heldCommitTimes, holds, projectTags } from "../workspace/projectTags";
+import {
+  fetchTagCommits,
+  heldCommitTimes,
+  holds,
+  type ProjectTag,
+  projectTags,
+} from "../workspace/projectTags";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 
 export const TAG_LOOK_MS = TAG_LOOK_MINUTES * 60 * 1000;
 
-/** The tag that first holds a wait's merged work in one project. */
+/** The tag that first holds a wait's merged work, and its project. */
 export type TagHolding = { repoId: string; project: string; tag: string };
+
+/**
+ * How long one expression may take over a project's tag names. An expression
+ * is the person's or an agent's, and a slow one would otherwise hold the
+ * host's event loop; past this the look fails and is tried at the next one.
+ */
+const MATCH_MS = 1000;
+
+/** The names of `tags` that `expression` matches, run with a time limit. */
+function matching(tags: readonly ProjectTag[], expression: string): Set<string> {
+  const names = tags.map((tag) => tag.name);
+  const matched: unknown = runInNewContext(
+    // i18n-exempt: code run in the time-limited context
+    "names.filter((name) => new RegExp(expression).test(name))",
+    { names, expression },
+    { timeout: MATCH_MS },
+  );
+  return new Set(Array.isArray(matched) ? matched.map(String) : []);
+}
 
 /** What the tag waits reach of the supervisor beyond its options. */
 export type TagWaitsHost = {
@@ -31,6 +57,12 @@ export type TagWaitsHost = {
  */
 export class TagWaits {
   private looking = false;
+  /**
+   * Each folder's tag listing while it is being read, which every wait read
+   * meanwhile shares: the waits of one look, and the rules one tick looks
+   * at. It is dropped once read, so the next look lists the tags again.
+   */
+  private readonly listings = new Map<string, Promise<ProjectTag[]>>();
 
   constructor(
     private readonly options: Pick<CrewSupervisorOptions, "tasks" | "repos" | "workspace">,
@@ -38,15 +70,16 @@ export class TagWaits {
   ) {}
 
   /**
-   * The tag in each project that first holds every merged part of the named
-   * tasks, matching `expression` when one is given. Undefined while a named
-   * task is open, while some merged part is in no such tag yet, and for
-   * work with nothing merged, which no tag can ever hold.
+   * The tag that first holds every merged part of the named tasks, matching
+   * `expression` when one is given. Undefined while a named task is open,
+   * while some merged part is in no such tag yet, for work with nothing
+   * merged, and for work merged in more than one project, since one tag
+   * belongs to one project and can never hold it all.
    */
   async holding(
     named: readonly TaskRecord[],
     expression?: string,
-  ): Promise<TagHolding[] | undefined> {
+  ): Promise<TagHolding | undefined> {
     if (named.length === 0 || named.some((task) => !TaskService.isClosed(task))) return undefined;
     const merged = named.flatMap((task) => this.options.tasks.graph.mergedWork(task));
     return this.holdingMerged(merged, expression);
@@ -55,25 +88,28 @@ export class TagWaits {
   private async holdingMerged(
     merged: readonly TaskRecord[],
     expression?: string,
-  ): Promise<TagHolding[] | undefined> {
-    if (merged.length === 0) return undefined;
-    const byProject = new Map<string, Set<string>>();
+  ): Promise<TagHolding | undefined> {
+    const repoId = merged[0]?.repoId;
+    const commits = new Set<string>();
     for (const task of merged) {
       const commit = task.delivery?.mergedSha;
       // A merge the record names no commit for can never be found in a tag.
-      if (!task.repoId || !commit) return undefined;
-      byProject.set(task.repoId, (byProject.get(task.repoId) ?? new Set()).add(commit));
+      if (!repoId || task.repoId !== repoId || !commit) return undefined;
+      commits.add(commit);
     }
-    const matches = new RegExp(expression?.trim() ?? "");
-    const found: TagHolding[] = [];
-    for (const [repoId, commits] of byProject) {
-      const repo = this.options.repos.get(repoId);
-      if (!repo || !existsSync(repo.path)) return undefined;
-      const tag = await this.firstTag(repo.path, [...commits], matches);
-      if (!tag) return undefined;
-      found.push({ repoId, project: repo.name, tag });
-    }
-    return found;
+    const repo = repoId ? this.options.repos.get(repoId) : undefined;
+    if (!repoId || !repo || !existsSync(repo.path)) return undefined;
+    const tag = await this.firstTag(repo.path, [...commits], expression?.trim() ?? "");
+    return tag ? { repoId, project: repo.name, tag } : undefined;
+  }
+
+  /** The folder's tags, listed once for the waits read at the same time. */
+  private listing(folder: string): Promise<ProjectTag[]> {
+    const reading = this.listings.get(folder);
+    if (reading) return reading;
+    const tags = projectTags(folder).finally(() => this.listings.delete(folder));
+    this.listings.set(folder, tags);
+    return tags;
   }
 
   /**
@@ -83,9 +119,11 @@ export class TagWaits {
   private async firstTag(
     folder: string,
     commits: readonly string[],
-    matches: RegExp,
+    expression: string,
   ): Promise<string | undefined> {
-    const tags = (await projectTags(folder)).filter((tag) => matches.test(tag.name));
+    const listed = await this.listing(folder);
+    const names = matching(listed, expression);
+    const tags = listed.filter((tag) => names.has(tag.name));
     if (tags.length === 0) return undefined;
     const all = [...commits, ...tags.map((tag) => tag.commit)];
     let times = await heldCommitTimes(folder, all);
@@ -122,22 +160,30 @@ export class TagWaits {
     this.looking = true;
     try {
       const graph = this.options.tasks.graph;
-      const tagged = new Map<string, ReadonlySet<string>>();
-      for (const record of this.options.tasks.listOpen()) {
-        if (!TaskGraph.startsAtTag(record)) continue;
-        if (graph.blockers(record.id).some((wait) => !TaskService.blockerCleared(wait))) continue;
-        const merged = graph.mergedWaits(record);
-        const holding = await this.holdingMerged(merged, record.shape?.side_effect_tag).catch(
-          (caught) => {
+      const waiting = this.options.tasks
+        .listOpen()
+        .filter(
+          (record) =>
+            TaskGraph.startsAtTag(record) &&
+            graph.blockers(record.id).every((wait) => TaskService.blockerCleared(wait)),
+        );
+      const answers = await Promise.all(
+        waiting.map(async (record) => {
+          const merged = graph.mergedWaits(record);
+          const expression = record.shape?.side_effect_tag;
+          // Read before the git reads, so the graph can tell a changed wait from the one read.
+          const inputs = TaskGraph.tagInputs(expression, merged);
+          const holding = await this.holdingMerged(merged, expression).catch((caught) => {
             console.warn(
               `[crew] the tags for ${record.key || record.id} could not be read:`,
               caught,
             );
             return undefined;
-          },
-        );
-        if (holding) tagged.set(record.id, new Set(merged.map((task) => task.id)));
-      }
+          });
+          return holding ? ([record.id, inputs] as const) : undefined;
+        }),
+      );
+      const tagged = new Map(answers.filter((answer) => answer !== undefined));
       graph.holdTagged(tagged);
       if (tagged.size > 0) await this.host.sweepGates(this.host.now());
     } finally {

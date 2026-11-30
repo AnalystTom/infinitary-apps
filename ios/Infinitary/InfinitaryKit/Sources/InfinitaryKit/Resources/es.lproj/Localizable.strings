@@ -4732,6 +4732,7 @@
 "taskReleaseCheckClosed" = "la comprobación de versiones informó";
 "taskReleaseCheckReported" = "La comprobación de versiones informó de lo que encontró.";
 "taskReleaseCheckTitle" = "Encontrar la primera versión con el trabajo fusionado";
+"taskStartWaitsTag" = "Todavía no se puede iniciar %1$@: se inicia cuando uno de los tags de su proyecto contiene todo el trabajo fusionado que espera.";
 "taskStatusComputerUpdating" = "%1$@ se está actualizando";
 "taskTabActivity" = "Actividad";
 "taskTabCards" = "Tarjetas";

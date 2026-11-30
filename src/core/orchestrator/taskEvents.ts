@@ -60,6 +60,8 @@ function taskEvent(tasks: TaskReader, spec: IntegrationEventSpec): ListenedEvent
     every: spec.every,
     filters: [...(spec.filters ?? [])],
     atOnce: true,
+    // One tag holding the work is the whole event: its rule completes once it ran.
+    ...(spec === TASK_TAGGED_SPEC ? { once: true as const } : {}),
     // A task key that names no task could only fire at once: refuse it.
     checkFilter: (filter) => {
       if (spec.name === TASK_TAGGED_SPEC.name) return taggedFilterRefusal(tasks, filter);
@@ -83,7 +85,7 @@ const TASK_EVENT_SPECS = [TASK_CLOSED_SPEC, TASK_RELEASED_SPEC, TASK_TAGGED_SPEC
  * the next one, and the item's id is carried once, so it never fires twice.
  * A tag look, offered only with the host's tag waits, answers once one tag
  * holds every merged part of the named tasks (`TagWaits.holding`), read
- * again from git on every look.
+ * again from git on every look; its rule completes after that one run.
  */
 export function taskEvents(tasks: TaskReader, tagged?: Pick<TagWaits, "holding">): SchedulerEvents {
   return {
@@ -101,15 +103,15 @@ export function taskEvents(tasks: TaskReader, tagged?: Pick<TagWaits, "holding">
             ? await tagged.holding(known, filter?.tag)
             : undefined;
         const keys = known.map((task) => task.key || task.id).join(", ");
-        const tags = holding?.map((found) => found.tag).join(", ");
         return {
           cursor: "looked",
           items: holding
             ? [
                 {
-                  id: `tagged:${known.map((task) => task.id).join(",")}:${tags}`,
+                  // The tasks alone, never the tag: another tag later found first is the same event.
+                  id: `tagged:${known.map((task) => task.id).join(",")}`,
                   // i18n-exempt: the event's item, served to the first mate in the rule's prompt
-                  summary: `${keys} reached tag ${holding.map((found) => `${found.tag} in ${found.project}`).join(", ")}`,
+                  summary: `${keys} reached tag ${holding.tag} in ${holding.project}`,
                 },
               ]
             : [],

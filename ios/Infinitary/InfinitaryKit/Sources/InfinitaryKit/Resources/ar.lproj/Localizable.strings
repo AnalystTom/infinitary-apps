@@ -4732,6 +4732,7 @@
 "taskReleaseCheckClosed" = "أبلغ فحص الإصدار";
 "taskReleaseCheckReported" = "أبلغ فحص الإصدار بما وجده.";
 "taskReleaseCheckTitle" = "البحث عن أول إصدار يضم العمل المدمج";
+"taskStartWaitsTag" = "لا يمكن بدء %1$@ بعد: تبدأ حين يحمل أحد وسوم مشروعها كل العمل المدمج الذي تنتظره.";
 "taskStatusComputerUpdating" = "%1$@ قيد التحديث";
 "taskTabActivity" = "النشاط";
 "taskTabCards" = "البطاقات";

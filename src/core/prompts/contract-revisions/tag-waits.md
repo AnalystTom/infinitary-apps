@@ -8,6 +8,7 @@ What the first mate is now told:
 - `create_task`'s `moment` gains `tag`: the task stays unstarted until one of the project's tags, matching `moment_tag` when given, holds every merge its waits shipped. Home: that parameter's description.
 - `create_task` and `update_task` gain `moment_tag`, a regular expression the tag's name must match, never a predicted tag name; one that does not compile is refused. Home: the new parameter.
 - The Tasks events gain `task_tagged`, "Work reaches a tag", with a required `tasks` filter and an optional `tag` expression; it runs once and names the earliest such tag. Home: the event's description, served where the agents read events.
+- A Start or `start_now` on a tag-moment task no matching tag holds yet, or one with nothing merged, is refused with a line saying it starts once such a tag holds its merged work. Home: that refusal, beside the existing start-wait refusal.
 
 What a crewmate is now told: a tag-moment side-effect task's brief says Infinitary started it once a tag, matching the expression when one was given, held every merged wait or part, and to name that tag in its work and report. Home: the builder's brief.
 

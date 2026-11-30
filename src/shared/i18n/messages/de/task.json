@@ -48,6 +48,7 @@
   "taskReleaseCheckClosed": "die Versionsprüfung hat gemeldet",
   "taskReleaseCheckReported": "Die Versionsprüfung hat gemeldet, was sie gefunden hat.",
   "taskReleaseCheckTitle": "Erste Version mit der zusammengeführten Arbeit finden",
+  "taskStartWaitsTag": "{task} kann noch nicht starten: Sie startet, sobald eines der Tags ihres Projekts die gesamte zusammengeführte Arbeit enthält, auf die sie wartet.",
   "taskStatusComputerUpdating": "{computer} wird aktualisiert",
   "taskTabActivity": "Aktivität",
   "taskTabCards": "Karten",

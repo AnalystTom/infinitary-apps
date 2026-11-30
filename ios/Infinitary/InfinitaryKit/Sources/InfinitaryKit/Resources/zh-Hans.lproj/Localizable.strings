@@ -4732,6 +4732,7 @@
 "taskReleaseCheckClosed" = "版本检查已报告";
 "taskReleaseCheckReported" = "版本检查已报告它的发现。";
 "taskReleaseCheckTitle" = "查找首个包含已合并工作的版本";
+"taskStartWaitsTag" = "暂时无法开始 %1$@：当其项目的某个标签包含它所等待的全部已合并工作时，它才会开始。";
 "taskStatusComputerUpdating" = "%1$@ 正在更新";
 "taskTabActivity" = "动态";
 "taskTabCards" = "卡片";

@@ -20,8 +20,9 @@ import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
 import { WorkspaceService } from "../workspace/workspaceService";
 import { Scheduler } from "./scheduler";
-import { TagWaits } from "./tagWaits";
+import { TAG_LOOK_MS, TagWaits } from "./tagWaits";
 import { TASK_EVENTS_ID, TASK_TAGGED_EVENT, withTaskEvents } from "./taskEvents";
+import { Ticker } from "./ticker";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -167,39 +168,140 @@ describe("a tag wait (INF-7716 Part 1)", () => {
     expect(fired[0]).toContain("reached tag v0.8.14-alpha.89 in shop");
   });
 
-  // Plan: "It keeps no memory of seen tags: a tag that arrived while the app was closed fires
-  // its wait at the first look."
-  it("fires at the first look after a restart for a tag that came while nothing was reading", async () => {
+  // Plan: "The app's watcher looks every 5 minutes ... It keeps no memory of seen tags: a tag
+  // that arrived while the app was closed fires its wait at the first look"; "It fires once".
+  it("keeps a saved rule across a restart, fires it on the five-minute tick, then completes it for good", async () => {
     const h = shop();
     h.merge("fix", "Fix the negative reading");
-    h.tag("v0.8.14-alpha.88");
-    // The app starts again: a new tag reader and a new scheduler over the same record and folder.
-    const reader = new TagWaits(
-      { tasks: h.tasks, repos: h.repos, workspace: new WorkspaceService(h.paths) },
-      { now: () => Date.now(), sweepGates: async () => {} },
-    );
-    const notify = vi.fn();
-    const scheduler = new Scheduler({
-      store: new ScheduleStore(freshDatabase()),
-      notify,
+    const db = freshDatabase();
+    const before = new Scheduler({
+      store: new ScheduleStore(db),
+      notify: () => {},
       broadcastEvent: () => {},
       now: () => Date.now(),
-      events: withTaskEvents(h.tasks, undefined, reader),
+      events: withTaskEvents(h.tasks, undefined, h.supervisor.inPlaceWork.tagWaits),
     });
-    scheduler.create(
+    const rule = before.create(
       {
         kind: "event",
         integration: TASK_EVENTS_ID,
         event: TASK_TAGGED_EVENT,
-        filter: { tasks: "fix" },
+        filter: { tasks: "fix", tag: "^v[0-9]" },
       },
       "Tell the issue which tag holds the fix.",
       true,
     );
-    scheduler.lookNow(TASK_EVENTS_ID);
-    await scheduler.settled();
+    before.lookNow(TASK_EVENTS_ID);
+    await before.settled();
+    before.stop();
+    // The tag comes while the app is closed.
+    h.tag("v0.8.14-alpha.88");
+
+    // The app starts again: a new tag reader and scheduler over the same saved rules, on a manual clock.
+    let clock = Date.now();
+    const reader = new TagWaits(
+      { tasks: h.tasks, repos: h.repos, workspace: new WorkspaceService(h.paths) },
+      { now: () => clock, sweepGates: async () => {} },
+    );
+    const notify = vi.fn();
+    const store = new ScheduleStore(db);
+    const after = new Scheduler({
+      store,
+      notify,
+      broadcastEvent: () => {},
+      now: () => clock,
+      events: withTaskEvents(h.tasks, undefined, reader),
+    });
+    const ticker = new Ticker({ now: () => clock, timers: { repeat: () => 0, cancel: () => {} } });
+    after.start(ticker);
+    const minutes = async (count: number) => {
+      for (let minute = 0; minute < count; minute++) {
+        clock += 60_000;
+        ticker.tick();
+        await after.settled();
+      }
+    };
+    await minutes(5);
     expect(notify).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(notify.mock.calls[0]?.[0])).toContain("reached tag v0.8.14-alpha.88");
+    expect(JSON.stringify(notify.mock.calls[0]?.[0])).toContain(
+      "reached tag v0.8.14-alpha.88 in shop",
+    );
+    expect(store.get(rule.id)?.state).toBe("completed");
+
+    // The tag it named goes and a later one holds the fix: the completed rule says nothing more.
+    git(h.upstream, "push", "--quiet", "origin", ":refs/tags/v0.8.14-alpha.88");
+    h.tag("v0.8.14-alpha.90");
+    await minutes(10);
+    expect(notify).toHaveBeenCalledTimes(1);
+    after.stop();
+  });
+
+  // Plan: "a folder with no origin reads its own tags".
+  it("reads a project folder's own tags when it has no origin", async () => {
+    const h = setup(fakeCrewmate(), { realWorkspace: true });
+    const folder = scratchDir("infinitary-tag-local-");
+    git(folder, "init", "--quiet", "--initial-branch=main");
+    git(folder, "commit", "--allow-empty", "-m", "init");
+    seedProject(h.db, { id: "notes", name: "notes", path: folder, delivery: "direct-pr" });
+    git(folder, "commit", "--allow-empty", "-m", "Keep the notes sorted");
+    seedTask(h.tasks, {
+      id: "sort",
+      title: "Keep the notes sorted",
+      status: "queued",
+      repoId: "notes",
+    });
+    seedDelivery(h.tasks, "sort", { mergedSha: git(folder, "rev-parse", "HEAD") });
+    h.tasks.close("sort", { status: "done", reason: "merged", actor: "host" });
+    const sort = h.tasks.get("sort");
+    if (!sort) throw new Error("the task is gone");
+    const reader = h.supervisor.inPlaceWork.tagWaits;
+    expect(await reader.holding([sort], "^v[0-9]")).toBeUndefined();
+    git(folder, "tag", "v1.0.0");
+    // A tag belongs to one project, so work merged in two never reaches one, though each has a v1.0.0.
+    const pad = scratchDir("infinitary-tag-pad-");
+    git(pad, "init", "--quiet", "--initial-branch=main");
+    git(pad, "commit", "--allow-empty", "-m", "Open the pad");
+    git(pad, "tag", "v1.0.0");
+    seedProject(h.db, { id: "pad", name: "pad", path: pad, delivery: "direct-pr" });
+    seedTask(h.tasks, { id: "open", title: "Open the pad", status: "queued", repoId: "pad" });
+    seedDelivery(h.tasks, "open", { mergedSha: git(pad, "rev-parse", "HEAD") });
+    h.tasks.close("open", { status: "done", reason: "merged", actor: "host" });
+    const open = h.tasks.get("open");
+    if (!open) throw new Error("the task is gone");
+    expect(await reader.holding([sort, open], "^v[0-9]")).toBeUndefined();
+    expect(await reader.holding([sort], "^v[0-9]")).toEqual({
+      repoId: "notes",
+      project: "notes",
+      tag: "v1.0.0",
+    });
+  });
+
+  // Review of the plan's Part 1: a slow expression over remote tag names must not hold the app.
+  it("stops an expression that runs too long over the tag names and fails that look", async () => {
+    const h = shop();
+    h.merge("fix", "Fix the negative reading");
+    h.tag(`${"a".repeat(40)}!`);
+    const fix = h.tasks.get("fix");
+    if (!fix) throw new Error("the task is gone");
+    await expect(h.supervisor.inPlaceWork.tagWaits.holding([fix], "^(a+)+$")).rejects.toThrow(
+      /timed out/,
+    );
+  });
+
+  // Plan: "A part closed with nothing merged adds nothing"; a wait with nothing merged never fires.
+  it("never fires for work that closed with nothing merged", async () => {
+    const h = shop();
+    seedTask(h.tasks, {
+      id: "look",
+      title: "Look into the reading",
+      status: "queued",
+      repoId: "shop",
+    });
+    h.tasks.close("look", { status: "done", reason: "finished", actor: "host" });
+    h.wait({ tasks: "look" });
+    await h.look();
+    h.tag("v0.8.14-alpha.88");
+    expect(await h.look()).toEqual([]);
   });
 });
 
@@ -250,14 +352,69 @@ describe("a tag-moment side-effect task (INF-7716 Part 1)", () => {
     await h.supervisor.watch.sweepGates(Date.now());
     expect(status()).toBe("open");
 
+    expect(await h.supervisor.starts.startQueuedNow("tell-item")).toContain("its moment is a tag");
+    expect(status()).toBe("open");
+
     h.tag("v0.8.15-alpha.1");
-    // The look itself runs the ready sweep, which starts it.
-    await h.supervisor.inPlaceWork.tagWaits.look();
-    expect(status()).toBe("active");
+    // The watcher looks on the host's tick, every five minutes; its look runs the ready sweep.
+    let clock = Date.now();
+    const ticker = new Ticker({ now: () => clock, timers: { repeat: () => 0, cancel: () => {} } });
+    ticker.register("tag-waits", TAG_LOOK_MS, () => h.supervisor.inPlaceWork.tagWaits.look());
+    for (let minute = 0; minute < 4; minute++) {
+      clock += 60_000;
+      ticker.tick();
+    }
+    expect(status()).toBe("open");
+    clock += 60_000;
+    ticker.tick();
+    await vi.waitFor(() => expect(status()).toBe("active"));
     await vi.waitFor(() =>
       expect(h.crewmate.promptCalls.join("\n")).toContain(
         "Its moment is a tag: Infinitary started this task once one of the project's tags whose name matches the regular expression ^v[0-9] held every merged wait",
       ),
     );
+  });
+});
+
+describe("a tag-moment task's match (INF-7716 Part 1)", () => {
+  // Plan: the task starts "once a matching tag holds every merged part"; a match read for
+  // other inputs, or a wait with nothing merged, never lets it start.
+  it("drops a match once its expression changes, and never starts with nothing merged", async () => {
+    const h = shop();
+    h.merge("fix", "Fix the negative reading");
+    const sideEffect = (id: string, blockedBy: string[]) =>
+      seedTask(h.tasks, {
+        id,
+        title: "Tell the issue how the fix ended",
+        status: "queued",
+        startPolicy: "on-request",
+        repoId: "shop",
+        blockedBy,
+        shape: {
+          kind: "unclear",
+          side_effect: true,
+          side_effect_moment: "tag",
+          side_effect_tag: "^v[0-9]",
+        },
+      });
+    sideEffect("tell-item", ["fix"]);
+    sideEffect("tell-nothing", []);
+    h.tag("v0.8.15-alpha.1");
+    await h.supervisor.inPlaceWork.tagWaits.look();
+    const startable = (id: string) => {
+      const record = h.tasks.get(id);
+      if (!record) throw new Error(`${id} is gone`);
+      return h.tasks.graph.tagStartable(record);
+    };
+    expect(startable("tell-item")).toBe(true);
+    expect(startable("tell-nothing")).toBe(false);
+    expect(await h.supervisor.starts.startQueuedNow("tell-nothing")).toContain(
+      "its moment is a tag",
+    );
+
+    h.tasks.updateFields("tell-item", { momentTag: "^phone-v" }, "firstmate");
+    expect(startable("tell-item")).toBe(false);
+    await h.supervisor.inPlaceWork.tagWaits.look();
+    expect(startable("tell-item")).toBe(false);
   });
 });

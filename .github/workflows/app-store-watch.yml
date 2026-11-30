@@ -2,8 +2,9 @@ name: App Store watch
 
 # Watches Apple's review of the version app-store.yml last submitted, which it names in the APP_STORE_REVIEW_VERSION
 # variable (docs/ios.md, "App Store releases"). Every four hours it reads App Store Connect through the shared tool,
-# GET only; an approval, a rejection or a review it cannot read opens one public issue per version and outcome, which
-# wakes the first mate. With nothing submitted the variable is empty and the run reads nothing.
+# GET only; an approval, a rejection or a review it cannot read opens one public issue per version and outcome. The
+# issue names the outcome, and a rejection's also the version and which items Apple rejected; Apple's own words stay in
+# App Store Connect. With nothing submitted the variable is empty and the job, which holds the release secrets, skips.
 
 on:
   schedule:
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   watch:
     name: ${{ github.event_name == 'workflow_dispatch' && 'Manual request' || 'Every four hours' }} · Read Apple's review
-    if: github.repository == 'infinitary-labs/infinitary-apps' && github.ref == 'refs/heads/main'
+    if: github.repository == 'infinitary-labs/infinitary-apps' && github.ref == 'refs/heads/main' && vars.APP_STORE_REVIEW_VERSION != ''
     environment: ios-release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -52,7 +53,6 @@ jobs:
           COMPANY_API_KEY: ${{ secrets.COMPANY_APP_STORE_CONNECT_API_KEY }}
         run: |
           set -euo pipefail
-          # Only the outcome's name is printed: the tool keeps the version and Apple's words in the issue alone.
           APP_STORE_CONNECT_KEY_ID="$COMPANY_KEY_ID" APP_STORE_CONNECT_ISSUER_ID="$COMPANY_ISSUER_ID" \
             APP_STORE_CONNECT_API_KEY="$(printf %s "$COMPANY_API_KEY" | tr -d '[:space:]')" \
             node .app-review-submit/app_review_pipeline.js monitor

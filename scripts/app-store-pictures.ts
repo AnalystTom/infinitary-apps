@@ -6,11 +6,11 @@
  *   node scripts/app-store-pictures.ts --evidence <folder outside the working copy>
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 const ROOT = resolve(import.meta.dirname, "..");
 export const APP_STORE_CONFIG = join(ROOT, "packaging/app-store/app-review.config.json");
@@ -33,66 +33,21 @@ export function storePictureSource(displayType: string, file: string): { device:
   return { device, picture: `sample-${name}` };
 }
 
-const SIGNATURE = Buffer.from("89504e470d0a1a0a", "hex");
-
-function chunks(png: Buffer) {
-  if (!png.subarray(0, 8).equals(SIGNATURE)) throw new Error("Not a PNG");
-  const found: { kind: string; data: Buffer }[] = [];
-  for (let offset = 8; offset < png.length; ) {
-    const size = png.readUInt32BE(offset);
-    found.push({ kind: png.toString("ascii", offset + 4, offset + 8), data: png.subarray(offset + 8, offset + 8 + size) });
-    offset += 12 + size;
-  }
-  return found;
+/** A Swift script's run. The interpreter leaves its build folders in its temporary folder, so it gets one of its own,
+ * removed after. */
+export function swiftScript(script: string, args: string[]) {
+  const scratch = mkdtempSync(join(tmpdir(), "app-store-swift-"));
+  try { return spawnSync("xcrun", ["swift", script, ...args], { encoding: "utf8", env: { ...process.env, TMPDIR: scratch } }); }
+  finally { rmSync(scratch, { recursive: true, force: true }); }
 }
 
-const paeth = (a: number, b: number, c: number) => {
-  const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-};
-
-/** A simulator picture (8-bit RGB or RGBA, not interlaced) as an opaque RGB PNG: Apple refuses a store picture with an
- * alpha channel, even one whose every pixel is opaque, and a pixel that is not opaque has no right colour to keep. */
-export function opaqueRgbPng(png: Buffer): { png: Buffer; width: number; height: number } {
-  const all = chunks(png);
-  const header = all.find((chunk) => chunk.kind === "IHDR")!.data;
-  const width = header.readUInt32BE(0), height = header.readUInt32BE(4);
-  const [depth, colour, , , interlace] = [header[8], header[9], header[10], header[11], header[12]];
-  if (depth !== 8 || (colour !== 2 && colour !== 6) || interlace !== 0) throw new Error(`The picture is not 8-bit RGB or RGBA (depth ${depth}, colour type ${colour}, interlace ${interlace})`);
-  const channels = colour === 6 ? 4 : 3;
-  const stride = width * channels;
-  const raw = inflateSync(Buffer.concat(all.filter((chunk) => chunk.kind === "IDAT").map((chunk) => chunk.data)));
-  const pixels = Buffer.alloc(stride * height);
-  for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)]!;
-    if (filter > 4) throw new Error(`The picture uses an unknown PNG filter ${filter}`);
-    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
-    for (let x = 0; x < stride; x++) {
-      const left = x >= channels ? pixels[y * stride + x - channels]! : 0;
-      const up = y > 0 ? pixels[(y - 1) * stride + x]! : 0;
-      const corner = y > 0 && x >= channels ? pixels[(y - 1) * stride + x - channels]! : 0;
-      const value = line[x]!;
-      pixels[y * stride + x] = (filter === 0 ? value : filter === 1 ? value + left : filter === 2 ? value + up
-        : filter === 3 ? value + ((left + up) >> 1) : value + paeth(left, up, corner)) & 0xff;
-    }
-  }
-  const rows = Buffer.alloc(height * (1 + width * 3));
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const input = y * stride + x * channels;
-      if (channels === 4 && pixels[input + 3] !== 255) throw new Error(`The picture is not opaque at ${x}, ${y}`);
-      pixels.copy(rows, y * (1 + width * 3) + 1 + x * 3, input, input + 3);
-    }
-  }
-  const chunk = (kind: string, data: Buffer) => {
-    const body = Buffer.concat([Buffer.from(kind, "ascii"), data]);
-    const size = Buffer.alloc(4); size.writeUInt32BE(data.length);
-    const checksum = Buffer.alloc(4); checksum.writeUInt32BE(crc32(body));
-    return Buffer.concat([size, body, checksum]);
-  };
-  const out = Buffer.alloc(13);
-  out.writeUInt32BE(width, 0); out.writeUInt32BE(height, 4); out[8] = 8; out[9] = 2;
-  return { png: Buffer.concat([SIGNATURE, chunk("IHDR", out), chunk("IDAT", deflateSync(rows, { level: 9 })), chunk("IEND", Buffer.alloc(0))]), width, height };
+/** Apple's form of a store picture, through ImageIO (scripts/app-store-opaque.swift): an opaque PNG with no alpha
+ * channel, the same size and colours; it refuses a picture with a pixel that is not opaque. */
+export function opaqueRgbPng(source: string, out: string): { width: number; height: number } {
+  const run = swiftScript(join(ROOT, "scripts/app-store-opaque.swift"), [source, out]);
+  if (run.status !== 0) throw new Error(run.stderr.trim() || `${source} could not be made opaque`);
+  const png = readFileSync(out);
+  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
 }
 
 type Attachment = { exportedFileName?: string; suggestedHumanReadableName?: string };
@@ -142,10 +97,9 @@ async function main() {
       const { device, picture } = storePictureSource(spec.displayType, file);
       const source = exported.get(device)?.get(picture);
       if (!source) throw new Error(`The ${device}'s sample part kept no ${picture} picture`);
-      const converted = opaqueRgbPng(readFileSync(source));
+      const converted = opaqueRgbPng(source, join(target, file));
       if (converted.width !== spec.width || converted.height !== spec.height)
         throw new Error(`${picture} on the ${device} is ${converted.width} x ${converted.height}, not the App Store's ${spec.width} x ${spec.height}`);
-      writeFileSync(join(target, file), converted.png);
       kept.add(file);
       console.log(`${file} from the ${device}'s ${picture}`);
     }

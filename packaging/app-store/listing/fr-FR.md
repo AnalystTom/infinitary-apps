@@ -28,7 +28,7 @@ Depuis votre téléphone, vous pouvez :
 - Voir chaque tâche et ce que fait chaque équipier, et suivre l’activité de votre ordinateur en direct.
 - Garder plusieurs ordinateurs, par exemple un à la maison et un au travail, et passer de l’un à l’autre.
 
-Votre travail reste le vôtre. Le téléphone ne parle qu’à votre propre ordinateur, par une connexion chiffrée qui ne fait confiance qu’à la clé de votre ordinateur. Il n’envoie rien aux fournisseurs d’IA, ne demande aucun compte et n’affiche aucune publicité.
+Votre travail reste le vôtre. Vos messages et vos réponses ne vont qu’à votre propre ordinateur, par une connexion chiffrée qui ne fait confiance qu’à la clé de votre ordinateur. Pour que les cartes de votre ordinateur vous parviennent quand l’app est fermée, le téléphone s’inscrit aussi auprès du relais de notifications d’Infinitary, qui transmet des cartes scellées qu’il ne peut pas lire. Il n’envoie rien aux fournisseurs d’IA, ne demande aucun compte et n’affiche aucune publicité.
 
 Pour commencer : installez Infinitary sur votre ordinateur Mac, Windows ou Linux depuis getinfinitary.com, ouvrez Réglages, Appareils, Un téléphone, puis scannez le code avec cette app.
 

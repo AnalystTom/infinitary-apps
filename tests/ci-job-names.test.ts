@@ -153,6 +153,8 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
         repository: releaseConfig.repository,
         ref: "refs/heads/main",
       },
+      // The watch runs only while a submitted version arms it.
+      vars: { APP_STORE_REVIEW_VERSION: "1.0.0" },
     },
   },
   {
@@ -164,6 +166,7 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
         repository: releaseConfig.repository,
         ref: "refs/heads/main",
       },
+      vars: { APP_STORE_REVIEW_VERSION: "1.0.0" },
     },
   },
   ...[{ suite: "full" }, { suite: "alone" }].map((inputs) => ({

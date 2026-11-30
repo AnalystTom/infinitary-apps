@@ -29,7 +29,7 @@ From your phone you can:
 - See every task and what each crewmate is doing, and follow your computer's activity as it happens.
 - Keep several computers, such as one at home and one at work, and switch between them.
 
-Your work stays yours. The phone talks only to your own computer, over an encrypted connection that trusts only your computer's key. It sends nothing to AI providers, needs no account and shows no ads.
+Your work stays yours. Your messages and answers go only to your own computer, over an encrypted connection that trusts only your computer's key. So your computer's cards reach you while the app is closed, the phone also registers with Infinitary's notification relay, which passes on sealed cards it cannot read. It sends nothing to AI providers, needs no account and shows no ads.
 
 Getting started: install Infinitary on your Mac, Windows or Linux computer from getinfinitary.com, then open Settings, Devices, A phone, and scan the code with this app.
 

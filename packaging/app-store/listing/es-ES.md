@@ -28,7 +28,7 @@ Desde tu teléfono puedes:
 - Ver cada tarea y lo que hace cada tripulante, y seguir la actividad de tu computadora en el momento.
 - Guardar varias computadoras, como una en casa y otra en el trabajo, y cambiar entre ellas.
 
-Tu trabajo sigue siendo tuyo. El teléfono solo habla con tu propia computadora, mediante una conexión cifrada que solo confía en la clave de tu computadora. No envía nada a proveedores de IA, no necesita cuenta y no muestra anuncios.
+Tu trabajo sigue siendo tuyo. Tus mensajes y respuestas van solo a tu propia computadora, mediante una conexión cifrada que solo confía en la clave de tu computadora. Para que las tarjetas de tu computadora te lleguen con la app cerrada, el teléfono también se registra en el relé de notificaciones de Infinitary, que reenvía tarjetas selladas que no puede leer. No envía nada a proveedores de IA, no necesita cuenta y no muestra anuncios.
 
 Para empezar: instala Infinitary en tu computadora Mac, Windows o Linux desde getinfinitary.com, abre Configuración, Dispositivos, Un teléfono, y escanea el código con esta app.
 

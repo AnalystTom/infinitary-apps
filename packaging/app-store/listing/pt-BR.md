@@ -28,7 +28,7 @@ No seu celular você pode:
 - Ver cada tarefa e o que cada tripulante está fazendo, e acompanhar a atividade do seu computador em tempo real.
 - Guardar vários computadores, como um em casa e outro no trabalho, e alternar entre eles.
 
-O seu trabalho continua seu. O celular fala só com o seu próprio computador, por uma conexão criptografada que confia apenas na chave do seu computador. Ele não envia nada a provedores de IA, não precisa de conta e não mostra anúncios.
+O seu trabalho continua seu. As suas mensagens e respostas vão só para o seu próprio computador, por uma conexão criptografada que confia apenas na chave do seu computador. Para que os cartões do seu computador cheguem com o app fechado, o celular também se registra no relé de notificações do Infinitary, que repassa cartões lacrados que não consegue ler. Ele não envia nada a provedores de IA, não precisa de conta e não mostra anúncios.
 
 Para começar: instale o Infinitary no seu computador Mac, Windows ou Linux pelo getinfinitary.com, abra Ajustes, Dispositivos, Um celular, e leia o código com este app.
 

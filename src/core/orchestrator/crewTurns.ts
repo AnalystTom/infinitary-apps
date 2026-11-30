@@ -1100,9 +1100,12 @@ export class CrewTurns {
 
   /**
    * The turn is over, wherever it goes idle: a build whose browser stopped
-   * during it stops now (docs/task-browser.md, "Starting a page again").
+   * during it stops now (docs/task-browser.md, "Starting a page again"),
+   * and a waiting client counts from here (`letGoIdleClients`).
    */
   private turnEnded(taskId: string): void {
+    const task = this.core.tasks.get(taskId);
+    if (task) task.turnEndedAt = this.core.now();
     this.core.options.browsers?.turn?.(taskId, false);
   }
 

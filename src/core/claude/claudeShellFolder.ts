@@ -1,5 +1,5 @@
 import { closeSync, fstatSync, openSync, readSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, relative } from "node:path";
+import { isAbsolute, relative, sep } from "node:path";
 import type { HookCallback } from "@anthropic-ai/claude-agent-sdk";
 
 /**
@@ -60,7 +60,9 @@ export function folderToRestore(recorded: string | undefined, cwd: string): stri
     return undefined;
   }
   const inside = relative(root, folder);
-  if (inside === "" || inside.startsWith("..") || isAbsolute(inside)) return undefined;
+  // A folder named like `..build` is inside; only the parent component leaves.
+  const leaves = inside === ".." || inside.startsWith(`..${sep}`);
+  if (inside === "" || leaves || isAbsolute(inside)) return undefined;
   return folder;
 }
 
@@ -79,9 +81,11 @@ function isFolder(path: string): boolean {
 /**
  * A PreToolUse hook that puts `cd '<folder>' &&` before the first
  * foreground Bash command of the attachment, once; the transcript keeps the
- * model's own command. A background command runs in a shell of its own, so
- * it neither takes the restore nor spends it. A folder removed since the
- * attach is skipped, and the command runs where it would have.
+ * model's own command. A background command starts its own shell where the
+ * client's shell is, so one before that first foreground command gets the
+ * folder too, and leaves the restore for the foreground command. A folder
+ * removed since the attach is skipped, and the command runs where it would
+ * have.
  */
 export function shellFolderRestore(folder: string): HookCallback {
   let spent = false;
@@ -89,8 +93,7 @@ export function shellFolderRestore(folder: string): HookCallback {
     const call = input as { tool_name?: unknown; tool_input?: Record<string, unknown> };
     const command = call.tool_input?.command;
     if (spent || call.tool_name !== "Bash" || typeof command !== "string") return {};
-    if (call.tool_input?.run_in_background === true) return {};
-    spent = true;
+    if (call.tool_input?.run_in_background !== true) spent = true;
     if (!isFolder(folder)) return {};
     return {
       hookSpecificOutput: {

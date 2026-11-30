@@ -13,6 +13,7 @@ import {
   intentOf,
 } from "../../../tests/helpers/crewHarness";
 import { idleLadderHarness, minutes, settle } from "../../../tests/helpers/idleLadderHarness";
+import { Ticker } from "./ticker";
 
 fakeCrewTimersEachTest();
 
@@ -70,6 +71,54 @@ describe("a waiting Claude crewmate's client", () => {
     await settle();
     expect(crewmate.promptCalls.at(-1)).toContain("Count the port side too.");
     expect(crewmate.disposed).toBe(false);
+  });
+
+  it("is let go by the watchdog's own job once a minute", async () => {
+    const { supervisor, crewmate } = await waiting();
+    const ticker = new Ticker({ now: () => clock.now });
+    supervisor.watch.startWatchdog(ticker);
+    const ended = clock.now;
+    try {
+      clock.now = ended + minutes(5);
+      ticker.tick();
+      await settle();
+      expect(crewmate.detaches).toBe(1);
+    } finally {
+      supervisor.watch.stopWatchdog();
+    }
+  });
+
+  it("counts from the turn's end when the turn settles after its last event", async () => {
+    const crewmate = claudeCrewmate();
+    const harness = clockedSetup(crewmate, {
+      alsoServes: ["claude"],
+      bind: async (accountId) => ({ backend: "claude", accountId: accountId ?? "acct" }),
+    });
+    const { taskId } = await harness.supervisor.intake.commission({
+      title: "Count the rivets",
+      intent: intentOf("Count the rivets"),
+    });
+    await settle();
+    crewmate.emit({ type: "turn_end", taskId });
+    await settle();
+    const lastEvent = clock.now;
+    clock.now = lastEvent + minutes(6);
+    crewmate.finishPrompt();
+    await settle();
+    harness.supervisor.sessions.letGoIdleClients(clock.now + minutes(1));
+    await settle();
+    expect(crewmate.detaches).toBe(0);
+    harness.supervisor.sessions.letGoIdleClients(lastEvent + minutes(11));
+    await settle();
+    expect(crewmate.detaches).toBe(1);
+  });
+
+  it("keeps the client while the task moves to another model", async () => {
+    const { supervisor, taskId, crewmate, tickAt } = await waiting();
+    const moving = supervisor.moves.runMove(taskId, { model: "openai/gpt-5", by: "captain" });
+    await tickAt(minutes(60));
+    expect(crewmate.detaches).toBe(0);
+    await moving.catch(() => undefined);
   });
 
   it("is let go again after the next turn's wait", async () => {

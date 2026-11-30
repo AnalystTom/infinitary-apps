@@ -42,4 +42,35 @@ describe("the idle detach order", () => {
       if (!claude.released()) claude.endClient();
     }
   });
+
+  it("keeps a client whose conversation carries on by itself", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const claude = await scriptedClaudeWorld({ beforeToolRecord: () => held });
+    const at = await placed({ claude });
+    const spec: PlacedSpec = { ...at.spec, binding: { backend: "claude" }, model: claude.model };
+    try {
+      claude.answer({ text: "The suite runs in the background." });
+      await at.order("inf:session:open", [{ orderId: "open:1", task: TASK, spec }]);
+      await at.order("inf:session:prompt", [
+        { orderId: "prompt:1", task: TASK, text: "Run the suite in the background." },
+      ]);
+      await at.ended(1);
+      claude.answer({ tool: "note_progress", answer: "The suite passed." });
+      claude.continueTurn();
+      await expect
+        .poll(() => at.home.events.some(({ event }) => event.type === "tool_start"))
+        .toBe(true);
+
+      expect(
+        await at.order("inf:session:detach", [{ orderId: "detach:1", task: TASK, idle: true }]),
+      ).toEqual({ ok: true, letGo: false });
+      expect(claude.released()).toBe(false);
+    } finally {
+      release();
+      if (!claude.released()) claude.endClient();
+    }
+  });
 });

@@ -224,6 +224,8 @@ export type TaskRuntime = {
    * it is not asked again until a turn begins and reattaches it.
    */
   clientLetGo?: true;
+  /** When its last turn ended: a turn can settle well after its last event. */
+  turnEndedAt?: number;
   /**
    * When its model last answered in this runtime: a word or a tool call it
    * streamed, which only an answering provider sends. The still-down wake

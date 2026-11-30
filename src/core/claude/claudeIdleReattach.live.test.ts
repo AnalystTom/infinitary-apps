@@ -10,9 +10,11 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { codingSpec } from "../../../tests/helpers/codingSession";
+import { crewmateToolDelegate } from "../../../tests/helpers/crewmateToolDelegate";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import type { ModelSession, SessionEvent } from "../session/session";
+import { crewmateSessionSpec } from "../orchestrator/crewSession";
+import { appPathsFor } from "../paths";
+import { LOCAL_MACHINE_ID, type ModelSession, type SessionEvent } from "../session/session";
 import { SessionRecordStore } from "../storage/sessionRecordStore";
 import { CLAUDE_MODEL_PROVIDER } from "./claudeQueryCore";
 import { defaultClaudeConfigDir } from "./claudeQuota";
@@ -24,7 +26,8 @@ import { createClaudeSessionFactory } from "./session";
  * "A waiting client lets go"): the captain asked for live proof that the
  * reopen disrupts nothing, prompt caching included, before the change is
  * done. It runs the production factory unchanged - the installed client,
- * the default login, the crewmates' model - against Anthropic.
+ * the default login, the crewmates' model, a crewmate's own prompt and
+ * tools with callbacks that only answer - against Anthropic.
  *
  * OPT-IN ONLY (`INFINITARY_CLAUDE_REATTACH_LIVE=1`), never in CI: it spends
  * about a dozen turns of the person's plan and waits past the 5-minute
@@ -39,9 +42,6 @@ const OUT = process.env.INFINITARY_CLAUDE_REATTACH_OUT;
 const WAIT_MS = 6 * 60 * 1000;
 const MODEL = "claude-opus-5-5";
 const CODE_WORD = "TEAL-HINGE";
-const INSTRUCTIONS =
-  "You are a crewmate checking a ship's hatch. Keep every answer to one short line.";
-
 vi.setConfig({ testTimeout: 20 * 60 * 1000 });
 
 type Usage = { input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
@@ -110,17 +110,31 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
     const cwd = realpathSync(folder);
     writeFileSync(join(cwd, "notes.txt"), "hatch: port\nrivets: 40\n");
     const configDir = defaultClaudeConfigDir();
+    const stores: SessionRecordStore[] = [];
     const factory = createClaudeSessionFactory({
       configDir,
-      records: (dir) => new SessionRecordStore(dir),
+      records: (dir) => {
+        const store = new SessionRecordStore(dir);
+        stores.push(store);
+        return store;
+      },
       clock: { now: () => Date.now(), register: () => () => {} },
     });
-    const spec = codingSpec({
-      binding: { backend: "claude", accountId: "live" },
-      cwd,
-      model: { provider: CLAUDE_MODEL_PROVIDER, id: MODEL },
-      instructions: INSTRUCTIONS,
-    });
+    const crewmate = (folder: string) =>
+      crewmateSessionSpec(
+        appPathsFor(scratchDir("infinitary-claude-reattach-live-app-")),
+        {
+          ...crewmateToolDelegate(),
+          machineId: LOCAL_MACHINE_ID,
+          cwd: folder,
+          model: { provider: CLAUDE_MODEL_PROVIDER, id: MODEL },
+        },
+        { backend: "claude", accountId: "live" },
+      );
+    const spec = crewmate(cwd);
+    /** How many entries the app's copy of the session's record holds. */
+    const recorded = (id: string) =>
+      stores.reduce((most, store) => Math.max(most, store.entries(id).length), 0);
     const session = await factory.open(spec);
     const events: SessionEvent[] = [];
     session.subscribe((event) => events.push(event));
@@ -168,6 +182,7 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
       );
       const sessionId = session.sessionId;
       await session.detach();
+      const copiedAtLetGo = recorded(sessionId);
       const after = clientProcesses();
       log(
         `client processes after letting go: ${after.length}, ${after.reduce((sum, row) => sum + row.rssKiB, 0)} KiB resident`,
@@ -188,11 +203,19 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
       );
       expect(session.sessionId).toBe(sessionId);
       expect(reattached.said).toContain(CODE_WORD);
-      const keptContext = (kept.usage.cacheRead ?? 0) + (kept.usage.cacheWrite ?? 0);
-      // The reattached request reads the kept conversation from the cache:
-      // what it writes is only the newest exchange, never the history again.
+      // Everything the kept request sent, cached or not, is the history the
+      // reattached request must read back from the cache; what it writes is
+      // only the newest exchange.
+      const keptContext =
+        (kept.usage.input ?? 0) + (kept.usage.cacheRead ?? 0) + (kept.usage.cacheWrite ?? 0);
       expect(reattached.usage.cacheRead ?? 0).toBeGreaterThanOrEqual(keptContext * 0.95);
-      expect(reattached.usage.cacheWrite ?? 0).toBeLessThan(keptContext * 0.1);
+      expect((reattached.usage.cacheWrite ?? 0) + (reattached.usage.input ?? 0)).toBeLessThan(
+        keptContext * 0.1,
+      );
+      log(
+        `app's record copy: ${copiedAtLetGo} entries at the let-go, ${recorded(sessionId)} after the reattached turn`,
+      );
+      expect(recorded(sessionId)).toBeGreaterThan(copiedAtLetGo);
 
       const where = await turn(
         session,
@@ -213,23 +236,22 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
       expect(edit.tools).toContainEqual({ toolName: "Edit", isError: false });
       expect(readFileSync(join(cwd, "notes.txt"), "utf8")).toContain("rivets: 41");
 
-      // The control opens once the reattached client is gone, as a crewmate
-      // starting over would: the same rules and tools, none of the history.
+      // The control opens once the reattached client is gone: a crewmate
+      // starting over in another working copy, so none of this
+      // conversation's history can come from the cache.
       session.dispose();
       await session.closed();
-      control.session = await factory.open(
-        codingSpec({
-          binding: spec.binding,
-          cwd,
-          model: { provider: CLAUDE_MODEL_PROVIDER, id: MODEL },
-          instructions: INSTRUCTIONS,
-        }),
-      );
+      const elsewhere = join(home, "elsewhere");
+      mkdirSync(elsewhere, { recursive: true });
+      control.session = await factory.open(crewmate(realpathSync(elsewhere)));
       const controlEvents: SessionEvent[] = [];
       control.session.subscribe((event) => controlEvents.push(event));
       const fresh = await turn(control.session, controlEvents, "Answer with exactly: ready.");
       log(`fresh conversation, first text-only turn (control): ${cached(fresh.usage)}`);
-      expect(reattached.usage.cacheRead ?? 0).toBeGreaterThan(fresh.usage.cacheRead ?? 0);
+      expect(control.session.sessionId).not.toBe(sessionId);
+      // Cold for the conversation: what it reads from the cache falls short of
+      // the history the reattached request read back.
+      expect(fresh.usage.cacheRead ?? 0).toBeLessThan((reattached.usage.cacheRead ?? 0) * 0.9);
     } finally {
       session.dispose();
       await session.closed();

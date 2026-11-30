@@ -8,7 +8,7 @@
  * client the product would run (the installed one, else the SDK's own copy),
  * boxed, against a local stub API: no sign-in, no network.
  */
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { writeMockClaudeClient } from "../../../tests/e2e/mockClaudeClient";
@@ -29,6 +29,14 @@ import { CLAUDE_MODEL_PROVIDER } from "./claudeQueryCore";
 import { hasActiveSession, resetStoreLeasesForTest } from "./claudeStoreLease";
 import { createClaudeSessionFactory } from "./session";
 
+// Windows keeps the working-copy start (`shellFolder`); the boxed client
+// still runs this machine's shell, so only the app's choice is read as Windows.
+const on = vi.hoisted(() => ({ platform: process.platform as NodeJS.Platform }));
+vi.mock("../platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../platform")>()),
+  hostPlatform: () => on.platform,
+}));
+
 // Each case starts the client two or three times.
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -47,6 +55,7 @@ afterAll(async () => {
 });
 
 afterEach(async () => {
+  on.platform = process.platform;
   resetStoreLeasesForTest();
   await Promise.all(stores.splice(0).map((store) => store.flushed()));
 });
@@ -86,7 +95,11 @@ function box() {
   return { cwd, configDir, factory, spec };
 }
 
-/** Runs one prompt's Bash commands in order, then answers in text; `first` runs as its first request arrives. */
+/**
+ * Runs one prompt's Bash commands in order (`&` at the end: in the
+ * background), then answers in text; `first` runs as its first request
+ * arrives.
+ */
 function script(commands: string[], first?: () => void) {
   let step = 0;
   api.answer((request: StubRequest, res) => {
@@ -96,11 +109,16 @@ function script(commands: string[], first?: () => void) {
       answerText(request, res, "Done.");
       return;
     }
+    const background = command.endsWith(" &");
     beginAnthropicStream(res, 42, request.n);
     writeAnthropicToolUse(res, 0, {
       id: `toolu_${request.n}`,
       name: "Bash",
-      args: { command, description: "Shell" },
+      args: {
+        command: background ? command.slice(0, -2) : command,
+        description: "Shell",
+        ...(background ? { run_in_background: true } : {}),
+      },
     });
     finishAnthropicStream(res, "tool_use", 7);
   });
@@ -204,6 +222,29 @@ describe("a crewmate's Claude client let go while it waits", () => {
     }
   });
 
+  it("starts a background command before the first foreground one in that folder too", async () => {
+    const b = box();
+    const session = await b.factory.open(b.spec);
+    try {
+      script(["mkdir -p sub && cd sub && pwd"]);
+      const into = api.requests.length;
+      await session.prompt("Go to the sub folder.");
+      const sub = toolResult(api.requests[into + 1]);
+
+      await session.detach();
+      script(["pwd > background.txt &", "pwd"]);
+      const at = api.requests.length;
+      await session.prompt("Note the folder in the background, then say where you are.");
+      expect(toolResult(api.requests[at + 2])).toBe(sub);
+      await vi.waitFor(() =>
+        expect(readFileSync(join(sub, "background.txt"), "utf8").trim()).toBe(sub),
+      );
+    } finally {
+      session.dispose();
+      await session.closed();
+    }
+  });
+
   it("runs the first command in the working copy when that folder is gone", async () => {
     const b = box();
     const session = await b.factory.open(b.spec);
@@ -220,6 +261,72 @@ describe("a crewmate's Claude client let go while it waits", () => {
       const at = api.requests.length;
       await session.prompt("Where are you?");
       expect(toolResult(api.requests[at + 1])).toBe(late.replace(/\/late$/, ""));
+    } finally {
+      session.dispose();
+      await session.closed();
+    }
+  });
+
+  it("leaves the shell at the working copy on Windows, as a plain reattach does", async () => {
+    const b = box();
+    const session = await b.factory.open(b.spec);
+    try {
+      script(["mkdir -p sub && cd sub && pwd"]);
+      const into = api.requests.length;
+      await session.prompt("Go to the sub folder.");
+      const sub = toolResult(api.requests[into + 1]);
+
+      await session.detach();
+      on.platform = "win32";
+      script(["pwd"]);
+      const at = api.requests.length;
+      await session.prompt("Where are you?");
+      expect(toolResult(api.requests[at + 1])).toBe(sub.replace(/\/sub$/, ""));
+    } finally {
+      session.dispose();
+      await session.closed();
+    }
+  });
+
+  it("keeps the recorded personal instructions after a reattach, and lists a skill changed meanwhile after the history", async () => {
+    const b = box();
+    // The box's HOME is the personal root a crewmate reads.
+    const home = join(b.cwd, "..");
+    const skill = (description: string) => {
+      mkdirSync(join(home, ".agents", "skills", "rivet-tally"), { recursive: true });
+      writeFileSync(
+        join(home, ".agents", "skills", "rivet-tally", "SKILL.md"),
+        `---\nname: rivet-tally\ndescription: ${description}\n---\nThe body.\n`,
+      );
+    };
+    writeFileSync(join(home, "AGENTS.md"), "Personal tone: first.");
+    skill("Tally rivets the first way.");
+    const session = await b.factory.open({ ...b.spec, personalResources: true });
+    try {
+      script([]);
+      await session.prompt("Count the port hatch rivets.");
+      writeFileSync(join(home, "AGENTS.md"), "Personal tone: second.");
+      skill("Tally rivets the second way.");
+      script([]);
+      const kept = api.requests.length;
+      await session.prompt("Count the starboard hatch rivets.");
+      const keptRequest = api.requests[kept];
+      await session.detach();
+      script([]);
+      const at = api.requests.length;
+      await session.prompt("Count the keel rivets.");
+      const reattached = api.requests[at];
+
+      expect(JSON.stringify(keptRequest?.body)).not.toContain("second way");
+      expect(withoutCacheMarks(reattached?.body.system)).toEqual(
+        withoutCacheMarks(keptRequest?.body.system),
+      );
+      expect(JSON.stringify(reattached?.body.system)).toContain("Personal tone: first.");
+      const history = withoutCacheMarks(keptRequest?.body.messages) as unknown[];
+      const messages = withoutCacheMarks(reattached?.body.messages) as unknown[];
+      expect(messages.slice(0, history.length)).toEqual(history);
+      expect(JSON.stringify(messages.slice(history.length))).toContain("second way");
+      expect(session.takeRenewal?.()).toBeUndefined();
     } finally {
       session.dispose();
       await session.closed();

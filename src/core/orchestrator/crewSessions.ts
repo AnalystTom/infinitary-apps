@@ -1406,8 +1406,11 @@ export class CrewSessions {
    * reattaches the same conversation. Kept while a turn, an opening, a
    * move or a settle runs, while its client runs background work, while a
    * job of the task's runs in the app's runner and while a message waits
-   * on its lane. Where the client runs on a computer that runs work, that
-   * computer decides again from its live session (`letGoIdle`).
+   * on its lane (a steer queued for the next turn is one of its rows). It
+   * counts from the later of the turn's end and its last event: a turn can
+   * settle well after its last event. Where the client runs on a computer
+   * that runs work, that computer decides again from its live session
+   * (`letGoIdle`).
    */
   letGoIdleClients(now: number): void {
     for (const runtime of this.core.tasks.values()) {
@@ -1431,9 +1434,9 @@ export class CrewSessions {
   private idleClient(runtime: TaskRuntime, now: number): boolean {
     const session = runtime.session;
     if (!session || runtime.clientLetGo || runtime.backend !== "claude") return false;
-    if (now - runtime.lastEventAt < IDLE_CLIENT_MS) return false;
+    if (now - Math.max(runtime.lastEventAt, runtime.turnEndedAt ?? 0) < IDLE_CLIENT_MS)
+      return false;
     if (this.conversationBusy(runtime.id) || (runtime.clientJobs ?? 0) > 0) return false;
-    if (runtime.queuedSteers.length > 0) return false;
     const options = this.core.options;
     if (options.hasRunningJobs?.(runtime.id) === true) return false;
     return options.inbox.deliverable(runtime.id, INBOX_ATTEMPT_MAX).length === 0;

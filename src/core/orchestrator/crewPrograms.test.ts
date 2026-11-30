@@ -9,6 +9,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { englishOf, said } from "@shared/i18n/said";
+import { placementSnapshotSchema } from "@shared/placement";
 import type { WorkShapeAsk } from "@shared/routingPolicy";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -26,6 +27,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { modelReasonOf } from "../routing/modelReason";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { DecisionStore } from "../storage/decisionStore";
+import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
 import type { ReportDeclaration } from "../tasks/taskTurns";
 import { NO_WORDS_FOR_THIS_TASK } from "./intentBrief";
@@ -331,22 +333,40 @@ describe("programs (INF-799 piece 2)", () => {
       expect(h.sessionSpecs.find((spec) => spec.owner === part.id)?.model).toEqual(named);
     });
 
-    it("holds a part on Automatic whose model reaches premium, before a computer is chosen and while its working copy is prepared", async () => {
+    it("holds a part on Automatic whose model reaches premium, before a computer is chosen and while its session is set up", async () => {
       const served: { provider: string; id: string }[] = [usual];
       const levels = new Map<string, readonly ("premium" | "high" | "medium" | "low")[]>([
         [named.id, ["low"]],
       ]);
-      // Automatic compares no computers here: it places the part on this
-      // computer once asked to, on the model its script named.
+      // As Automatic does once asked: commit a pending reservation on this
+      // computer, on the model the part's script named.
       let places = false;
-      const choose = vi.fn(async () =>
-        places
-          ? {
-              computerId: null,
-              routed: { choice: named, bucket: "low" as const, rule: "R0" as const },
-            }
-          : undefined,
-      );
+      let order = 0;
+      const choose = vi.fn(async (record: TaskRecord) => {
+        if (!places) return undefined;
+        h.tasks.placement.commitPlacement(record.id, () =>
+          placementSnapshotSchema.parse({
+            version: 1,
+            at: Date.parse("2026-11-29T18:00:00Z"),
+            computerId: null,
+            computerName: "This Mac",
+            physicalComputerId: "c".repeat(64),
+            orderId: `order-${++order}`,
+            demand: { cpu: 0.5, memoryBytes: 2 * 1024 ** 3 },
+            model: named,
+            acceptedFallback: false,
+            requirements: { tools: [] },
+            candidateCount: 1,
+            candidates: [],
+          }),
+        );
+        return {
+          computerId: null,
+          routed: { choice: named, bucket: "low" as const, rule: "R0" as const },
+        };
+      });
+      // The session's setup can be held at its last step before the open.
+      let setup: { reached: () => void; held: Promise<void> } | undefined;
       const h = await programHarness(
         `await task("Read the meter.", { model: "openrouter/meter-1" }); return "read";`,
         1,
@@ -356,7 +376,16 @@ describe("programs (INF-799 piece 2)", () => {
               catalogLessRouter(db, served, {
                 slotsFor: (model) => levels.get(model.id) ?? slotsFor(model),
               }),
-            automatic: { choose },
+            automatic: { choose } as unknown as SetupExtras["automatic"],
+            commitName: async () => {
+              const holding = setup;
+              setup = undefined;
+              if (holding) {
+                holding.reached();
+                await holding.held;
+              }
+              return { name: "Crew", email: "crew@example.com" };
+            },
           },
           remote: "https://github.com/o/meterlab.git",
           model: named,
@@ -367,15 +396,9 @@ describe("programs (INF-799 piece 2)", () => {
         if (!found?.shape?.placement_wait) throw new Error("the part is not waiting yet");
         return found;
       }, PROGRAM_WAIT);
-      const waiting = {
-        status: "open",
-        placement: null,
-        shape: {
-          placement_wait: {
-            kind: "model",
-            words: englishOf(said("placePremiumModelWait", { model: "openrouter/meter-1" })),
-          },
-        },
+      const premiumWait = {
+        kind: "model",
+        words: englishOf(said("placePremiumModelWait", { model: "openrouter/meter-1" })),
       };
       // At premium before the start: Automatic is never asked for a computer to reserve.
       served.push(named);
@@ -384,34 +407,41 @@ describe("programs (INF-799 piece 2)", () => {
       const asked = choose.mock.calls.length;
       await h.supervisor.starts.startQueuedNow(part.key);
       await tick();
-      expect(choose.mock.calls.length).toBe(asked);
-      expect(h.tasks.get(part.id)).toMatchObject(waiting);
+      expect(choose).toHaveBeenCalledTimes(asked);
+      expect(h.tasks.get(part.id)).toMatchObject({
+        status: "open",
+        placement: null,
+        shape: { placement_wait: premiumWait },
+      });
       expect(h.sessionSpecs.filter((spec) => spec.owner === part.id)).toEqual([]);
-      // Placed at premium while the part's working copy is made: no session opens.
+      // Placed at premium while its session is set up, after Automatic
+      // reserved this computer: nothing opens and the reservation ends.
       levels.set(named.id, ["low"]);
-      let preparing!: () => void;
-      const reached = new Promise<void>((resolve) => {
-        preparing = resolve;
+      let reached!: () => void;
+      const atSetup = new Promise<void>((resolve) => {
+        reached = resolve;
       });
-      let prepared!: () => void;
-      const held = new Promise<void>((resolve) => {
-        prepared = resolve;
-      });
-      const make = vi.mocked(h.workspace.createTaskWorktree);
-      const made = make.getMockImplementation();
-      make.mockImplementationOnce(async (...args) => {
-        preparing();
-        await held;
-        return (made as NonNullable<typeof made>)(...args);
-      });
+      let release!: () => void;
+      setup = {
+        reached,
+        held: new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      };
       const starting = h.supervisor.starts.startQueuedNow(part.key);
-      await reached;
+      await atSetup;
+      expect(h.tasks.get(part.id)?.placement?.reservation).toBe("pending");
       levels.set(named.id, ["premium"]);
-      prepared();
+      release();
       await starting;
       await tick();
-      expect(choose.mock.calls.length).toBe(asked + 1);
-      expect(h.tasks.get(part.id)).toMatchObject(waiting);
+      expect(choose).toHaveBeenCalledTimes(asked + 1);
+      expect(h.tasks.get(part.id)).toMatchObject({
+        status: "open",
+        placement: { reservation: "ended" },
+        shape: { placement_wait: premiumWait },
+      });
+      expect(h.tasks.placement.pendingPlacements()).toEqual([]);
       expect(h.sessionSpecs.filter((spec) => spec.owner === part.id)).toEqual([]);
       expect(h.workspace.removeTaskWorktree).toHaveBeenCalledWith(
         expect.objectContaining({ taskId: part.id }),

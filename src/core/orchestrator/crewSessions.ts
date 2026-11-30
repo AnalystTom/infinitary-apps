@@ -103,6 +103,8 @@ export class CrewSessions {
     accountId: string | undefined,
     servedModel?: string,
     movedTo?: string,
+    /** The start's last say, with the model the factory is about to receive; it throws to open nothing. */
+    beforeOpen?: (model: SessionSpec["model"]) => void,
   ): Promise<ModelSession> {
     const binding =
       crewmate.machineId === LOCAL_MACHINE_ID
@@ -186,6 +188,7 @@ export class CrewSessions {
     if (commitName && crewmate.machineId === LOCAL_MACHINE_ID && !spec.fenced)
       spec.shell = withCommitName(spec.shell, await commitName(spec.cwd));
     if (this.core.disposed()) throw new Error("This computer is stopping.");
+    beforeOpen?.(spec.model);
     const session = await factory.open(spec);
     if (spec.personalResources) await this.notePersonal(task.id, crewmate.machineId);
     // Unopenable: the backend could not take the recorded conversation, or

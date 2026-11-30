@@ -27,7 +27,7 @@ import { namedPremiumUnasked } from "../program/programScript";
 import { KIND_SOURCE, kindEstablished } from "../routing/kindClassifier";
 import { legacyShapeFromDifficulty, tierFor } from "../routing/policy";
 import { type RouteResult, requiresReasoningWait } from "../routing/router";
-import { isDowngrade } from "../routing/routingEngine";
+import { isDowngrade, type PiModelRef } from "../routing/routingEngine";
 import { OpenReads } from "../session/openReads";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
@@ -622,10 +622,6 @@ export class CrewStarts {
         (elsewhere ? await this.core.options.workspace.ensureDefaultRepo() : "");
       // A close during the workspace lookup must not send an open to another computer.
       this.core.sessions.endIfLetGo(task);
-      // The captain may have placed the part's model at premium while its
-      // working copy and account were prepared: the last read before the open.
-      const premium = this.premiumUnasked(taskId);
-      if (premium) throw new PremiumUnasked(premiumWaitWords(premium));
       step = "conversation";
       const session = await this.core.sessions.openCrewmate(
         task,
@@ -643,6 +639,11 @@ export class CrewStarts {
           ...this.core.toolHooks.crewmateHooks(task, personal),
         },
         accountId,
+        undefined,
+        undefined,
+        // The captain may have placed the part's model at premium while its
+        // working copy, account and session were prepared: read last, at the open.
+        (model) => this.stopUnaskedPremium(taskId, model),
       );
       task.session = session;
       // Done can close the task while its session opens. Check before the
@@ -1163,6 +1164,17 @@ export class CrewStarts {
       { model: shape?.program_part?.model, override_model_id: shape?.override_model_id?.trim() },
       record?.parentId ? this.core.options.tasks.get(record.parentId) : undefined,
     );
+  }
+
+  /** Throws `PremiumUnasked` when the model about to open is a part's named model now at premium without its program's ask. */
+  private stopUnaskedPremium(taskId: string, model: PiModelRef | undefined): void {
+    const premium = this.premiumUnasked(taskId);
+    if (!premium) return;
+    // Without a model in the spec its backend picks one, so the name decides.
+    const at = model
+      ? this.core.options.router?.namedSlots(`${model.provider}/${model.id}`)
+      : ["premium"];
+    if (at?.includes("premium")) throw new PremiumUnasked(premiumWaitWords(premium));
   }
 
   /**

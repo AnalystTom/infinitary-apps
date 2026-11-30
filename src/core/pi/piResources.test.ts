@@ -835,6 +835,7 @@ it("keeps the full authoring and handoff sources word for word", () => {
   // INF-7341 part 4 (the captain's "Build it now, as a fourth part") has a planner name a part's outside event, and approval words change it.
   // INF-7851's approved plan (the captain's "Approve and build") has a planner check its plan's fit before the card goes up
   // and fold it under How this fits, with a finding the captain must decide on in the open.
-  // Its search reaches closed tasks by several of the ask's words, after the plan fit evaluation's live run missed merged work.
-  expect(hash(HANDOFF)).toBe("8720f93f58ef34db5fbc431cd302faec94098694ffaf47f6fd8a6f21c6be87ea");
+  // Its search reaches closed tasks by several of the ask's words, after the plan fit evaluation's live run missed merged work;
+  // How this fits is the first folded part and names only the closest tasks, as that plan specifies.
+  expect(hash(HANDOFF)).toBe("645638e644c71ab12a585575cb0e5aa6fa7def564bd450b5aa14386d181dcf28");
 });

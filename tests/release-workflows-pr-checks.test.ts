@@ -727,39 +727,70 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
  * ("we simply rely on them being covered by the batch's checks run") has the
  * step name that version as its `batch` output, which every later step skips
  * on. The real step's script runs against a scratch clone whose origin holds
- * main and the batch branches, as a pushed branch's full checkout fetches
- * them, and a stand-in for GitHub's list of the batch workflow's runs.
+ * main and the batch branches, as the full checkout of a pushed branch or a
+ * request naming branch_check fetches them, and a stand-in for GitHub's list
+ * of the batch workflow's runs and each run's jobs.
  */
 describe("the change's base (ci.yml)", () => {
-  // The three jobs share one composite action; its script is what runs.
+  // The four jobs of the branch check share one composite action; its script
+  // is what runs.
   const action = loadYamlFile(".github/actions/change-base/action.yml") as {
     runs: { steps: { run?: string }[] };
   };
   const step = action.runs.steps[0];
   const repository = "infinitary-labs/infinitary-apps";
 
-  /** A batch-pull-request.yml run as GitHub lists it, with the fields the step reads. */
-  type Run = { head_sha: string; head_branch: string; head_repository: { full_name: string } };
-  const batchRun = (sha: string, branch = "infinitary-batch/94722bef", from = repository): Run => ({
-    head_sha: sha,
-    head_branch: branch,
-    head_repository: { full_name: from },
+  /**
+   * A batch-pull-request.yml run as GitHub lists it, with the fields the step
+   * reads, and the jobs GitHub lists for it.
+   */
+  type Run = {
+    id: number;
+    head_sha: string;
+    head_branch: string;
+    head_repository: { full_name: string };
+  };
+  type Job = { name: string; conclusion: string };
+  let nextRun = 46_190_936_933;
+  // A run whose batch job started lists its called workflow's jobs under the
+  // batch job's name; one whose `if` refused it lists that job alone, skipped,
+  // as runs 46190936933 and 46107047379 read.
+  const ranJobs: Job[] = [
+    { name: "Merge batch · Batch checks / Merge batch · Read the batch", conclusion: "success" },
+  ];
+  const skippedJobs: Job[] = [{ name: "Merge batch · Batch checks", conclusion: "skipped" }];
+  const batchRun = (
+    sha: string,
+    { branch = "infinitary-batch/94722bef", from = repository, jobs = ranJobs } = {},
+  ) => ({
+    run: {
+      id: nextRun++,
+      head_sha: sha,
+      head_branch: branch,
+      head_repository: { full_name: from },
+    },
+    jobs,
   });
 
   /**
-   * GitHub's runs list, answering each page with the runs given, or failing
-   * with the status given; it records each path it was asked for.
+   * GitHub's runs list and each run's jobs, answered from the runs given, or
+   * failing with the status given; it records each path it was asked for.
    */
-  async function standIn(answer: { runs: Run[] } | { status: number }) {
+  async function standIn(answer: { runs: { run: Run; jobs: Job[] }[] } | { status: number }) {
     const asked: { path: string; authorization?: string }[] = [];
     const server = createServer((request, response) => {
-      asked.push({ path: request.url ?? "", authorization: request.headers.authorization });
+      const path = request.url ?? "";
+      asked.push({ path, authorization: request.headers.authorization });
       if ("status" in answer) {
         response.writeHead(answer.status).end();
         return;
       }
+      const jobsOf = /\/actions\/runs\/(\d+)\/jobs\?/.exec(path);
+      const body = jobsOf
+        ? { jobs: answer.runs.find(({ run }) => String(run.id) === jobsOf[1])?.jobs ?? [] }
+        : { total_count: answer.runs.length, workflow_runs: answer.runs.map(({ run }) => run) };
       response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ total_count: answer.runs.length, workflow_runs: answer.runs }));
+      response.end(JSON.stringify(body));
     });
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
     const { port } = server.address() as AddressInfo;
@@ -975,10 +1006,38 @@ describe("the change's base (ci.yml)", () => {
     // request runs the same workflow; neither is a batch version.
     const api = await standIn({
       runs: [
-        batchRun(fork, "infinitary-batch/94722bef", "contributor/infinitary-apps"),
-        batchRun(task, "inf/copy-on-select-setting-10dc"),
+        batchRun(fork, { from: "contributor/infinitary-apps" }),
+        batchRun(task, { branch: "inf/copy-on-select-setting-10dc" }),
       ],
     });
+    expect(await changeBase(api)).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
+  });
+
+  it("counts no run whose batch job did not start", async () => {
+    const { git, commit, changeBase } = scratch();
+    const left = commit("main.txt");
+    git("checkout", "-q", "-b", "inf/built-on-a-refused-run");
+    const refused = commit("refused-version.txt");
+    commit("own.txt");
+    // A branch of this repository under the batch prefix whose pull request
+    // targets another branch starts the workflow, and its batch job skips.
+    const api = await standIn({ runs: [batchRun(refused, { jobs: skippedJobs })] });
+    expect(await changeBase(api)).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
+  });
+
+  it("counts no earlier batch version merged in from the side", async () => {
+    const { git, commit, changeBase } = scratch();
+    const left = commit("main.txt");
+    git("checkout", "-q", "-b", "infinitary-batch/94722bef");
+    const earlier = commit("change-1.txt");
+    git("checkout", "-q", "-B", "infinitary-batch/94722bef", left);
+    commit("change-1-again.txt");
+    git("checkout", "-q", "-b", "inf/merged-a-batch", left);
+    commit("own.txt");
+    // The branch is built on main and merges the earlier version in, so the
+    // version is its second parent's, never the branch's own line.
+    git("merge", "-q", "--no-ff", "-m", "merge", earlier);
+    const api = await standIn({ runs: [batchRun(earlier)] });
     expect(await changeBase(api)).toMatchObject({ env: `CHANGE_BASE=${left}`, output: "" });
   });
 

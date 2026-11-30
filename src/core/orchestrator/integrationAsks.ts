@@ -10,7 +10,12 @@ import {
 } from "@shared/writeAsk";
 import type { IntegrationAskTaken } from "../integrations";
 import { TaskService } from "../tasks/taskService";
-import { addressesRowIssue, heldBehindDontFileWhy, withdrawnBuildWhy } from "./buildRows";
+import {
+  addressesRowIssue,
+  duplicateBuildWhy,
+  heldBehindDontFileWhy,
+  withdrawnBuildWhy,
+} from "./buildRows";
 import type { CardService } from "./cardService";
 import type { CrewSupervisorOptions, FirstmateHooks } from "./crewSupervisorOptions";
 import type { WriteAnswered } from "./deliveryWakes";
@@ -161,7 +166,12 @@ export class IntegrationAsks {
    * and Aside with it, and one that changed keeps Aside, as a restart left
    * it before.
    */
-  showAsks(taskId: string, cardId: string, joined?: ReadonlySet<string>, restart = false): void {
+  showAsks(
+    taskId: string,
+    cardId: string,
+    joined?: ReadonlySet<string>,
+    restart = this.starting,
+  ): void {
     const task = this.options.tasks.get(taskId);
     const listed = task ? waitingOn(task.delivery?.writeAsks, cardId) : [];
     if (!task || TaskService.isClosed(task) || listed.length === 0) {
@@ -232,6 +242,17 @@ export class IntegrationAsks {
    * short of what a click would now do.
    */
   showWaiting(taskId: string, redraw = false): void {
+    if (redraw && !this.starting) {
+      // Every card drawn while start reconciles, an ask a stop left without
+      // its card joining its chain included, keeps Aside as it was saved.
+      this.starting = true;
+      try {
+        this.showWaiting(taskId, true);
+      } finally {
+        this.starting = false;
+      }
+      return;
+    }
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return;
     const reader = task.shape?.unsafe_data_reader === true;
@@ -261,7 +282,7 @@ export class IntegrationAsks {
       const pages = pagesOf(chain);
       const shown = shownPage(pages, this.up);
       if (shown !== undefined) {
-        if (redraw) this.showAsks(taskId, shown, undefined, true);
+        if (redraw) this.showAsks(taskId, shown);
         continue;
       }
       const next = [...pages.keys()][0];
@@ -326,16 +347,38 @@ export class IntegrationAsks {
   }
 
   /**
-   * A card its crewmate withdrew: every write waiting on another card for
-   * the pick on one of its Build rows is withdrawn with it, nothing sent,
-   * since a withdrawal is no pick for the row (`CrewSupervisor.closeCard`).
+   * A card closed with none of its choices made, by its crewmate's
+   * withdrawal or as a duplicate: `close` runs what it is handed in the
+   * close's own write, where every write waiting on another card for the
+   * pick on one of the card's Build rows is withdrawn with it, nothing sent,
+   * since a close is no pick for the row; then the next card of its chain
+   * comes up.
    */
-  withdrawDependents(taskId: string, cardId: string): { ask: WriteAsk; why: string }[] {
+  closeUnchosen<T>(
+    taskId: string | undefined,
+    cardId: string,
+    by: "crewmate" | "duplicate",
+    close: (within: () => void) => T,
+  ): { result: T; withdrawn: { ask: WriteAsk; why: string }[] } {
+    let withdrawn: { ask: WriteAsk; why: string }[] = [];
+    const why = by === "crewmate" ? withdrawnBuildWhy : duplicateBuildWhy;
+    const result = close(() => {
+      if (taskId) withdrawn = this.withdrawDependents(taskId, cardId, why);
+    });
+    if (taskId) this.showWaiting(taskId);
+    return { result, withdrawn };
+  }
+
+  withdrawDependents(
+    taskId: string,
+    cardId: string,
+    why: (issue: number) => string,
+  ): { ask: WriteAsk; why: string }[] {
     if (!this.isReader(taskId)) return [];
     const rows = waitingOn(this.options.tasks.get(taskId)?.delivery?.writeAsks, cardId).filter(
       (ask): ask is BuildRowAsk => ask.kind === "build",
     );
-    return this.refuseDependents(taskId, cardId, rows, withdrawnBuildWhy);
+    return this.refuseDependents(taskId, cardId, rows, why);
   }
 
   private refuseDependents(
@@ -352,6 +395,9 @@ export class IntegrationAsks {
     });
     return this.options.tasks.delivery.refuseWriteAsks(taskId, refusals);
   }
+
+  /** Set while start reconciles a task's cards (`showWaiting` with `redraw`). */
+  private starting = false;
 
   private readonly up = (card: string): boolean => this.host.cards.get(card) !== undefined;
 

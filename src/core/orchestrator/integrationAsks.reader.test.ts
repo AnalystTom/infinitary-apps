@@ -523,6 +523,86 @@ describe("a reword on a reader's full approval card", () => {
     await restarted.disposeAll();
   });
 
+  it("keeps a card set aside at start when a reply kept before the stop joins it then", async () => {
+    const { h, taskId, cardOf } = await fullCard();
+    h.supervisor.cards.setMinimized(cardId, true);
+    // Kept, then the app stopped before the reply named its card.
+    h.tasks.delivery.keepWriteAsk(taskId, reply("later-152", 152, "We looked into it.", 60));
+
+    const restarted = reboot({ paths: h.paths, db: h.db, workspace: h.workspace }, async () =>
+      fakeCrewmate(),
+    );
+    restarted.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+    await tick();
+
+    expect(cardOf("later-152")).toBe("write-ask-later-152");
+    expect(restarted.cards.get(cardId)?.body).toContain('data-inf-asks-more="1"');
+    expect(restarted.cards.get(cardId)?.minimized).toBe(true);
+    await restarted.disposeAll();
+  });
+
+  it("tells task listeners nothing of a withdrawal that did not commit", async () => {
+    const { h, taskId, arrive } = await fullCard();
+    arrive(reply("later-152", 152, "We looked into the stuck sync.", 60));
+    await tick();
+    const asks = h.supervisor.integrationAsks;
+    const refuse = asks.withdrawDependents.bind(asks);
+    vi.spyOn(asks, "withdrawDependents").mockImplementation((...args) => {
+      expect(refuse(...args).map(({ ask }) => ask.id)).toEqual(["later-152"]);
+      throw new Error("The app stopped.");
+    });
+    const heard: number[] = [];
+    const stop = h.tasks.onChange((change) => {
+      if (change.taskIds.includes(taskId)) heard.push(change.seq);
+    });
+
+    expect(() => h.supervisor.closeCard(cardId, { kind: "crewmate", taskId })).toThrow(
+      "The app stopped.",
+    );
+    stop();
+
+    expect(heard).toEqual([]);
+    expect(
+      h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "later-152")?.outcome,
+    ).toBeUndefined();
+  });
+
+  it("closes a Build card as a duplicate with no pick: its waiting reply is withdrawn and the next card comes up", async () => {
+    const { h, taskId, sent, arrive } = await fullCard();
+    arrive(reply("later-152", 152, "We looked into the stuck sync.", 60));
+    arrive(reply("reply-170", 170, "Thanks for issue 170.", 70));
+    await tick();
+    h.supervisor.cards.put({
+      id: "card-earlier-offer",
+      taskId,
+      author: "host",
+      title: "The same offer, raised earlier",
+      meta: "",
+      body: "<p>Issue 152.</p>",
+      actions: [],
+      priority: 30,
+      status: "ready",
+      createdAt: Date.now(),
+    });
+
+    expect(
+      h.supervisor.flagDuplicate({
+        cardId,
+        duplicateOf: "card-earlier-offer",
+        note: "raised twice",
+      }),
+    ).toMatchObject({ status: "flagged" });
+    await tick();
+
+    const why =
+      "The first mate closed the card with issue #152's Build row as a duplicate, so the app withdrew this write to issue #152, which waited for the captain's pick on that row. Nothing was sent. If the issue still needs a reply, ask again with its Build row.";
+    expect(
+      h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "later-152")?.outcome,
+    ).toEqual({ kind: "refused", why });
+    expect(rowsOn(h, "write-ask-later-152")).toEqual(["reply-170"]);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
   it("withdraws a reply waiting for the Build row's pick with the card its crewmate withdrew", async () => {
     const { h, taskId, sent, arrive, cardOf } = await fullCard();
     arrive(reply("later-152", 152, "We looked into the stuck sync.", 60));

@@ -199,7 +199,8 @@ type CardRow = {
 
 /**
  * The version of a card `card show` printed, which `card act --version` sends
- * back so the press answers the card as it was read, never one redrawn since.
+ * back as the press's offer and lifecycle, for the host's offer checks
+ * (docs/card-evidence.md) to judge the card as it was read.
  */
 function versionOf(card: CardRow): string | undefined {
   if (!card.offerId && !card.lifecycleId) return undefined;

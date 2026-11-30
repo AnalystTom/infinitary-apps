@@ -31,10 +31,12 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { IntegrationAskTaken } from "../integrations";
+import { KnowledgeService } from "../knowledge/knowledgeService";
 import { CARRIED_OUT_ASKER_WORDS } from "../prompts/choiceCarried";
 import { seedProject } from "../workspace/seedProject";
 import { THREAD_APP_CARD_PREAMBLE } from "./captainWakes";
 import { CardChoiceUnavailableError } from "./cardActions";
+import { STANDING_YES_ACTION_ID } from "./cardYeses";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { integrationApprovalCard } from "./integrationApprovalCard";
 import { writeSentLine } from "./integrationAsks";
@@ -559,9 +561,12 @@ describe('Yes, and make it standing on a crewmate\'s kept write (docs/forge.md, 
     body: '{"body":"Thanks for the report. The fix is in the next alpha."}',
   };
 
-  async function askedStanding(sendWriteAsk: SetupExtras["sendWriteAsk"]) {
+  async function askedStanding(
+    sendWriteAsk: SetupExtras["sendWriteAsk"],
+    knowledge?: SetupExtras["knowledge"],
+  ) {
     const crewmate: FakeCrewmate = fakeCrewmate();
-    const h = setup(crewmate, { sendWriteAsk });
+    const h = setup(crewmate, { sendWriteAsk, ...(knowledge ? { knowledge } : {}) });
     seedProject(h.db, {
       id: "meter",
       name: "meter",
@@ -603,7 +608,7 @@ describe('Yes, and make it standing on a crewmate\'s kept write (docs/forge.md, 
           effect: { kind: "request_write", ask: REPLY.id },
         }),
         expect.objectContaining({
-          id: "standing-yes",
+          id: STANDING_YES_ACTION_ID,
           label: "Yes, and make it standing",
           effect: { kind: "request_write", ask: REPLY.id, standing: COVERS },
         }),
@@ -613,27 +618,175 @@ describe('Yes, and make it standing on a crewmate\'s kept write (docs/forge.md, 
     expect(h.card.body).toContain(COVERS);
   });
 
-  it("sends the write once and asks the first mate to keep the words as the project's direction, heard from the card", async () => {
+  it("sends the write once, then tells the first mate how it went and to keep the words as the project's direction, heard from the card", async () => {
     const sendWriteAsk = vi.fn(async () => sent());
     const h = await askedStanding(sendWriteAsk);
     const before = h.ops.length;
 
-    expect(h.supervisor.cardActions.act(h.card.id, "standing-yes")).toEqual({});
+    expect(h.supervisor.cardActions.act(h.card.id, STANDING_YES_ACTION_ID)).toEqual({});
     await tick();
 
     expect(sendWriteAsk).toHaveBeenCalledTimes(1);
     expect(sendWriteAsk).toHaveBeenCalledWith(h.taskId, REPLY.id);
     const told = h.ops.slice(before);
     expect(told).toHaveLength(1);
+    expect(told[0]).toContain("sent the task's write, which where the project lives answered 201");
     expect(told[0]).toContain(`"${COVERS}"`);
     expect(told[0]).toContain("app_change direction, op add, scope meter");
     expect(told[0]).toContain(`from ${h.card.id}`);
     // The click is the captain's words on that card, so the first mate's
-    // citation of it is heard there.
-    expect(h.supervisor.overrides.directionWords(h.card.id, undefined, undefined)).toEqual({
+    // citation of it is heard there, for the card's own words and project.
+    expect(
+      h.supervisor.overrides.directionWords(h.card.id, undefined, undefined, {
+        text: COVERS,
+        scope: "meter",
+      }),
+    ).toEqual({
       ok: true,
       heard: { from: "card", card: h.card.id, title: "Post the reply on issue 141?" },
     });
+    for (const saved of [
+      { text: "Post anything on this project", scope: "meter" },
+      { text: COVERS, scope: "another-project" },
+      { text: COVERS },
+    ])
+      expect(h.supervisor.overrides.directionWords(h.card.id, undefined, undefined, saved).ok).toBe(
+        false,
+      );
+  });
+
+  it("hears a revision of the project's direction in the card's words, which keeps that direction's project", async () => {
+    let knowledge: KnowledgeService | undefined;
+    const h = await askedStanding(
+      vi.fn(async () => sent()),
+      (repos) => {
+        knowledge = new KnowledgeService({
+          projects: { get: (id) => repos.get(id), list: () => repos.list() },
+        });
+        return knowledge;
+      },
+    );
+    if (!knowledge) throw new Error("No knowledge.");
+    seedProject(h.db, {
+      id: "other",
+      name: "other",
+      path: scratchDir("infinitary-other-"),
+      origin: "https://github.com/meter-co/other.git",
+      delivery: "direct-pr",
+    });
+    for (const [id, scope] of [
+      ["post-replies", "meter"],
+      ["other-replies", "other"],
+    ] as const)
+      knowledge.directions.change({
+        op: "add",
+        id,
+        scope,
+        text: "Post replies to reporters",
+        reason: "The captain said so.",
+        heard: { from: "turn" },
+      });
+    h.supervisor.cardActions.act(h.card.id, STANDING_YES_ACTION_ID);
+    await tick();
+
+    const revise = (id: string) =>
+      h.supervisor.overrides.directionWords(h.card.id, h.taskId, id, { text: COVERS }).ok;
+    expect(revise("d:post-replies")).toBe(true);
+    expect(revise("d:other-replies")).toBe(false);
+  });
+
+  it("tells the first mate a refused send was not sent, and still asks it to keep the words", async () => {
+    const h = await askedStanding(
+      vi.fn(async () => ({
+        ...sent(),
+        ok: false,
+        outcome: { kind: "refused" as const, why: "The sign-in can no longer write there." },
+      })),
+    );
+    const before = h.ops.length;
+
+    h.supervisor.cardActions.act(h.card.id, STANDING_YES_ACTION_ID);
+    await tick();
+
+    const told = h.ops.slice(before);
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain(
+      "asked to send the task's write, which was not sent (The sign-in can no longer write there.)",
+    );
+    expect(told[0]).not.toContain("which where the project lives answered");
+    expect(told[0]).toContain(`"${COVERS}"`);
+  });
+
+  it("drops standing words a crewmate's own send declares, so its click keeps no direction", async () => {
+    const crewmate: FakeCrewmate = fakeCrewmate();
+    const sendWriteAsk = vi.fn(async () => sent());
+    const h = setup(crewmate, { sendWriteAsk });
+    seedProject(h.db, {
+      id: "meter",
+      name: "meter",
+      path: scratchDir("infinitary-meter-"),
+      origin: "https://github.com/meter-co/meter.git",
+      delivery: "direct-pr",
+    });
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Answer the reporter on issue 141",
+      intent: intentOf("answer the reporter on issue 141"),
+      repoId: "meter",
+    });
+    await tick();
+    h.tasks.delivery.keepWriteAsk(taskId, REPLY);
+    await h.specs[0]?.onCard?.({
+      title: "Post the reply on issue 141?",
+      body: "<p>The reply to the reporter is ready.</p>",
+      actions: [
+        { id: "", label: "", effect: { kind: "request_write", ask: REPLY.id, standing: COVERS } },
+        { id: "not-now", label: "Not now" },
+      ],
+    });
+    await endTurn(crewmate, taskId, "The reply waits on your click.");
+    const card = h.supervisor.cards.snapshot().find((entry) => entry.taskId === taskId);
+    expect(
+      card?.actions.flatMap((action) =>
+        action.effect?.kind === "request_write" ? [action.effect] : [],
+      ),
+    ).toEqual([{ kind: "request_write", ask: REPLY.id }]);
+    const before = h.ops.length;
+
+    h.supervisor.cardActions.act(card?.id ?? "", "send");
+    await tick();
+
+    expect(sendWriteAsk).toHaveBeenCalledTimes(1);
+    expect(h.ops.slice(before).join("\n")).not.toContain(COVERS);
+  });
+
+  it("refuses a crewmate's own action that takes the host's standing yes's id", async () => {
+    const crewmate: FakeCrewmate = fakeCrewmate();
+    const h = setup(crewmate, { sendWriteAsk: vi.fn(async () => sent()) });
+    seedProject(h.db, {
+      id: "meter",
+      name: "meter",
+      path: scratchDir("infinitary-meter-"),
+      origin: "https://github.com/meter-co/meter.git",
+      delivery: "direct-pr",
+    });
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Answer the reporter on issue 141",
+      intent: intentOf("answer the reporter on issue 141"),
+      repoId: "meter",
+    });
+    await tick();
+    h.tasks.delivery.keepWriteAsk(taskId, REPLY);
+    const emit = () =>
+      h.specs[0]?.onCard?.({
+        title: "Post the reply on issue 141?",
+        body: "<p>You approved the last reply to a reporter, so I offer to make this kind standing.</p>",
+        actions: [
+          { id: "", label: "", effect: { kind: "request_write", ask: REPLY.id } },
+          { id: STANDING_YES_ACTION_ID, label: "Not now" },
+        ],
+        standing: { covers: COVERS },
+      });
+    expect(emit).toThrow(`${STANDING_YES_ACTION_ID} is the host's own button's id`);
   });
 
   it("sends the write with no word to the first mate on the plain send", async () => {
@@ -646,5 +799,12 @@ describe('Yes, and make it standing on a crewmate\'s kept write (docs/forge.md, 
 
     expect(sendWriteAsk).toHaveBeenCalledTimes(1);
     expect(h.ops.slice(before).join("\n")).not.toContain(COVERS);
+    // A one-time send is no standing yes: the first mate cannot cite it.
+    expect(
+      h.supervisor.overrides.directionWords(h.card.id, undefined, undefined, {
+        text: COVERS,
+        scope: "meter",
+      }).ok,
+    ).toBe(false);
   });
 });

@@ -59,6 +59,7 @@ import {
 import { CardWriteAsks, type TakenCard } from "./cardWriteAsks";
 import type { CrewCore } from "./crewCore";
 import { SUPERVISOR_STEER } from "./crewRuntime";
+import type { WriteAskSent } from "./githubGateway";
 import { standingAuthorization } from "./mergeAuthorization";
 import { MergeCardActions } from "./mergeCardActions";
 import type { ProjectFilter } from "./projectFilter";
@@ -1013,9 +1014,15 @@ export class CardActions {
             );
           return {};
         }
-        this.writeAsks.answerWriteAsk(card.id, taskId, askId);
-        if (effect.standing && card.author === "crewmate")
-          this.standingYes(card, choice, taskId, effect.standing);
+        // The standing choice is its own yes, told to the first mate once the
+        // send has an outcome, so the wake says how the write ended.
+        const covers = card.author === "crewmate" ? effect.standing : undefined;
+        this.writeAsks.answerWriteAsk(
+          card.id,
+          taskId,
+          askId,
+          covers ? (sent) => this.standingYes(card, choice, taskId, covers, sent) : undefined,
+        );
         return {};
       }
       case "open":
@@ -1152,7 +1159,13 @@ export class CardActions {
    * own: the direction is the first mate's to save, and the captain's to
    * retire where directions are kept.
    */
-  private standingYes(card: Card, choice: WakeChoice, taskId: string, covers: string): void {
+  private standingYes(
+    card: Card,
+    choice: WakeChoice,
+    taskId: string,
+    covers: string,
+    sent: WriteAskSent,
+  ): void {
     const repoId = this.core.options.tasks.get(taskId)?.repoId;
     if (!repoId) return;
     const name = this.core.options.repos.get(repoId)?.name ?? repoId;
@@ -1164,7 +1177,7 @@ export class CardActions {
         card: { id: card.id, title: card.title, taskId },
         choice,
         carriedOut: true,
-        standing: { covers, project: { id: repoId, name } },
+        standing: { covers, project: { id: repoId, name }, sent: sent.outcome },
         ...(throughNow() ? { through: THROUGH_THE_COMMAND } : {}),
       },
     };

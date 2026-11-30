@@ -36,6 +36,14 @@ export function allowsRefusal(input: DeclaredCardInput): void {
     );
 }
 
+/** The host's standing yes's action id, which no declared action may take. */
+export const STANDING_YES_ACTION_ID = "inf-standing-yes";
+
+/** Why `standing` is refused on a card that sends no kept write. */
+// i18n-exempt: a refusal served to the crewmate, never shown to a person
+export const STANDING_WITHOUT_WRITE =
+  "standing rides only a card that asks to send a write github_write kept.";
+
 /**
  * Refuses `standing` unless the card sends one kept write where the task's own
  * project lives, from a task that is no unsafe data reader, with room for the
@@ -48,18 +56,20 @@ export function standingRefusal(
 ): void {
   // i18n-exempt: refusals served to the crewmate, never shown to a person
   const why = !ask
-    ? "standing rides only a card that asks to send a write github_write kept."
+    ? STANDING_WITHOUT_WRITE
     : ask.kind === "integration" || ask.kind === "web" || ask.kind === "build" || ask.feedback
       ? "standing rides only a write github_write kept on your project, never an integration's, a page read, a Build row or a feedback report."
       : ask.via !== "project" || !record?.repoId
         ? "standing rides only a write on your task's own project; a project direction cannot cover another place."
         : record.shape?.unsafe_data_reader === true
           ? "an unsafe data reader's writes always wait for the captain's tick; leave standing out."
-          : input.actions.length > 2
-            ? "the host adds Yes, and make it standing as a third button, so the card declares at most its send and one other action."
-            : !input.standing?.covers.trim()
-              ? "standing needs covers, the project direction's words in the captain's voice."
-              : undefined;
+          : input.actions.some((action) => action.id === STANDING_YES_ACTION_ID)
+            ? `${STANDING_YES_ACTION_ID} is the host's own button's id; give your actions other ids.`
+            : input.actions.length > 2
+              ? "the host adds Yes, and make it standing as a third button, so the card declares at most its send and one other action."
+              : !input.standing?.covers.trim()
+                ? "standing needs covers, the project direction's words in the captain's voice."
+                : undefined;
   if (why) throw new CardRefusedError(`Card refused: ${why}`, "shape", why);
 }
 
@@ -72,7 +82,7 @@ export function standingAction(
   if (!input.standing || !sendEffect) return [];
   return [
     {
-      id: "standing-yes",
+      id: STANDING_YES_ACTION_ID,
       label: m.cardStandingYes(),
       effect: { ...sendEffect, standing: input.standing.covers.trim() },
     },

@@ -18,6 +18,7 @@ import { COMPUTER, HERE } from "@shared/deviceNames";
 import type { ProjectSetupOutcome } from "@shared/projectSetup";
 import { SAVED_SIGN_IN_FAILED_WORDS, UNKNOWN_OUTCOME_WORDS } from "@shared/taskBrowser";
 import type { Through } from "@shared/through";
+import type { WriteAskOutcome } from "@shared/writeAsk";
 import { browserCommand } from "../browser/commandWords";
 import { FROM_THE_COMMAND } from "../integrations/commandWords";
 import { appCardThreadPreamble } from "../prompts/appCardThread";
@@ -107,10 +108,15 @@ export type CaptainFacts =
       declinedStep?: { waiting: { key: string; title: string }[] };
       /**
        * The captain's Yes, and make it standing beside a crewmate's kept
-       * write (docs/forge.md, "A yes that still stands"): the write went, and
-       * these words, shown on the card, are the project direction to keep.
+       * write (docs/forge.md, "A yes that still stands"): how the write's send
+       * ended, and these words, shown on the card, are the project direction
+       * to keep, whatever the send's outcome.
        */
-      standing?: { covers: string; project: { id: string; name: string } };
+      standing?: {
+        covers: string;
+        project: { id: string; name: string };
+        sent: WriteAskOutcome;
+      };
     }
   | {
       /**
@@ -474,6 +480,21 @@ function renderDeviceAdd(facts: Extract<WakeFacts, { kind: "device-add" }>): str
   return `[fm-op] the captain chose on your card to add the ${COMPUTER.one} at ${facts.address}, and it was not added. The app said: ${said} Tell the captain in full what happened and what it says to do, and offer the next step on one card: what those words say to try, or another way to add it.`;
 }
 
+/** How the standing yes's own send ended, in the wake's words. */
+function standingSendWords(sent: WriteAskOutcome): string {
+  // i18n-exempt: served to the first mate
+  if (sent.kind === "answered")
+    return `sent the task's write, which where the project lives answered ${sent.status}`;
+  // i18n-exempt: served to the first mate
+  if (sent.kind === "unknown")
+    return `sent the task's write, whose outcome is unknown (${sent.why})`;
+  // i18n-exempt: served to the first mate
+  if (sent.kind === "refused")
+    return `asked to send the task's write, which was not sent (${sent.why})`;
+  // i18n-exempt: served to the first mate
+  return "sent the task's write";
+}
+
 /**
  * What the first mate does with a standing yes (docs/forge.md, "A yes that
  * still stands"): keep the card's words as the project's direction, heard
@@ -482,7 +503,7 @@ function renderDeviceAdd(facts: Extract<WakeFacts, { kind: "device-add" }>): str
 function standingText(facts: Extract<WakeFacts, { kind: "card-choice" }>): string {
   if (!facts.standing || !facts.card.id) return "";
   // i18n-exempt: served to the first mate
-  return ` The captain's click sent the task's write and asked to make that yes standing for project ${facts.standing.project.name} (${facts.standing.project.id}), in the words the card showed: "${facts.standing.covers}". Keep them now as one of that project's directions: app_change direction, op add, scope ${facts.standing.project.id}, those words as text, from ${facts.card.id}. Revise a direction of that project that already says the same instead of adding a second.`;
+  return ` The captain's click ${standingSendWords(facts.standing.sent)} and asked to make that yes standing for project ${facts.standing.project.name} (${facts.standing.project.id}), in the words the card showed: "${facts.standing.covers}". Keep them now as one of that project's directions: app_change direction, op add, scope ${facts.standing.project.id}, those words as text, from ${facts.card.id}. Revise a direction of that project that already says the same instead of adding a second.`;
 }
 
 function renderBrowserGone(facts: Extract<WakeFacts, { kind: "card-choice" }>): string {

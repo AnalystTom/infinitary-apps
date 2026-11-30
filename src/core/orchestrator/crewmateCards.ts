@@ -1389,8 +1389,10 @@ export class CrewmateCards {
       // Submit feedback for a /feedback report; the crewmate's own Not now
       // stays beside it.
       const labeled = actions.map((action) => {
-        const effect = requestWriteEffectOf(action);
-        if (!effect) return action;
+        const declared = requestWriteEffectOf(action);
+        if (!declared) return action;
+        // Only the host's own standing yes carries words to keep.
+        const { standing: _words, ...effect } = declared;
         const ask = this.writeAskOf(taskId, effect.ask);
         return {
           ...action,

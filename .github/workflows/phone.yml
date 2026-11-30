@@ -109,6 +109,10 @@ on:
         description: "Observe the cards launch in a separate guest process without changing the journey"
         type: boolean
         default: false
+      site_visit:
+        description: "Let the sample part's iPad check press Return on General and visit the public privacy policy page (captain-approved proof runs only)"
+        type: boolean
+        default: false
       evidence_run:
         description: "Export native scene attachments from an existing phone run without starting simulators"
         required: false
@@ -438,6 +442,7 @@ jobs:
           INFINITARY_PERF_BUDGETS: ${{ inputs.perf && '1' || '0' }}
           PHONE_RECORDING: ${{ inputs.recording && '1' || '' }}
           INFINITARY_PHONE_GUEST_OBSERVER: ${{ inputs.guest_observer && '1' || '0' }}
+          INFINITARY_PHONE_SITE_VISIT: ${{ inputs.site_visit && '1' || '0' }}
           INFINITARY_PHONE_STOP_EARLY: ${{ needs.request.outputs.stop_early == 'true' && '1' || '0' }}
           INFINITARY_PHONE_PACKAGE_CACHE: ${{ runner.temp }}/swift-packages
       # A failed attempt keeps the run's passes for a rerun of this job; a save that fails never fails the check. A dealt

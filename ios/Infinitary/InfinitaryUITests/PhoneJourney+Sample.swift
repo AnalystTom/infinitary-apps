@@ -78,18 +78,28 @@ extension PhoneJourney {
         XCTAssertTrue(app.links["privacy-policy"].waitForPresence(timeout: 10), app.debugDescription)
         picture("sample-settings-general")
         // The approved plan: every control works from the keyboard. With no update offered, Return on General opens the
-        // privacy policy in the browser, with nothing focused first. The captain allowed this disposable simulator to
-        // visit the public policy page, so the browser's address and the page it loads are read: the address bar shows
-        // only the site, and the page's heading shows it is the policy (src/shared/sitePages.ts, PRIVACY_POLICY_PAGE).
-        if pad {
+        // privacy policy in the browser, with nothing focused first. That visits the public policy page, which only an
+        // approved proof run may do, so it runs only when the run asks for the visit (phone.yml's
+        // site_visit input); an ordinary run stays off the site. Safari's address field in the active tab shows the
+        // site, then, once pressed, the whole address, and the page's heading shows it loaded the policy.
+        if pad && ProcessInfo.processInfo.environment["INFINITARY_PHONE_SITE_VISIT"] == "1" {
+            // src/shared/sitePages.ts, PRIVACY_POLICY_PAGE.
+            let policyPage = "https://getinfinitary.com/privacy/"
             app.typeKey("\n", modifierFlags: [])
             let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
             XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Return on General opens the privacy policy")
-            let site = safari.descendants(matching: .any)
-                .matching(NSPredicate(format: "value CONTAINS 'getinfinitary.com' OR label CONTAINS 'getinfinitary.com'")).firstMatch
-            XCTAssertTrue(site.waitForPresence(timeout: 20), "The browser shows Infinitary's site: \(safari.debugDescription)")
-            let policy = safari.webViews.staticTexts.matching(NSPredicate(format: "label == 'Privacy policy'")).firstMatch
-            XCTAssertTrue(policy.waitForPresence(timeout: 30), "The page is the privacy policy: \(safari.debugDescription)")
+            let addressBar = safari.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier IN {'TabBarItemTitle', 'URL'} OR label == 'Address'")).firstMatch
+            XCTAssertTrue(addressBar.waitForPresence(timeout: 20), "Safari shows its address field: \(safari.debugDescription)")
+            XCTAssertTrue(waitForPhonePredicate(NSPredicate(format: "value CONTAINS 'getinfinitary.com'"), object: addressBar,
+                                                timeout: 20) == .completed, "The address field shows Infinitary's site: \(safari.debugDescription)")
+            let heading = safari.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == 'Privacy policy'")).firstMatch
+            XCTAssertTrue(heading.waitForPresence(timeout: 30), "The page's heading is the privacy policy: \(safari.debugDescription)")
+            XCTAssertFalse(safari.webViews.firstMatch.staticTexts["Page not found"].exists, safari.debugDescription)
+            tapOnPhone(addressBar)
+            let field = safari.textFields.matching(NSPredicate(format: "identifier == 'URL' OR label == 'Address'")).firstMatch
+            XCTAssertTrue(field.waitForPresence(timeout: 10), "Pressing the address field shows the whole address: \(safari.debugDescription)")
+            XCTAssertEqual(field.value as? String, policyPage, safari.debugDescription)
             app.activate()
             XCTAssertTrue(app.links["privacy-policy"].waitForPresence(timeout: 10), app.debugDescription)
         }

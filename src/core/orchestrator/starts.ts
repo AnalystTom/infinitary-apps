@@ -698,7 +698,6 @@ export class CrewStarts {
         spec.repoId,
         pictures.section,
         fromSource,
-        spec.captainStart === true,
       );
       if (this.core.tasks.get(taskId) !== task)
         throw new Error("The task closed while its source work was being copied.");
@@ -825,16 +824,32 @@ export class CrewStarts {
     // here, origin-labeled (stage 0 / Q5).
     // The captain's pictures ride the row by reference, so a retried or
     // re-presented first turn still carries them (docs/inbox.md).
-    // The captain's start clears the host's mark in the same synchronous
-    // step that hands the brief to the inbox, never before it is ready.
-    if (spec.captainStart) this.core.options.tasks.capture.captainStarted(taskId);
-    const briefRowId = this.core.options.inbox.enqueue(
-      taskId,
-      pictures.riding.length > 0
-        ? withAttachmentsKept(briefText(minted), pictures.riding)
-        : briefText(minted),
-    );
-    this.core.options.inbox.markDelivered([briefRowId]);
+    // Who the answer is for is decided, worded and saved in the one write
+    // that hands the brief to the inbox: a captain's start clears the
+    // host's mark only there (`TaskCapture.commitBrief`).
+    let briefRowId: number;
+    try {
+      briefRowId = this.core.options.tasks.capture.commitBrief(
+        taskId,
+        spec.captainStart === true,
+        (crewAnswer) => {
+          minted = this.core.briefs.withAudience(taskId, minted, crewAnswer);
+          const rowId = this.core.options.inbox.enqueue(
+            taskId,
+            pictures.riding.length > 0
+              ? withAttachmentsKept(briefText(minted), pictures.riding)
+              : briefText(minted),
+          );
+          this.core.options.inbox.markDelivered([rowId]);
+          return rowId;
+        },
+      );
+    } catch (caught) {
+      // The write rolled back, so the mark stands: the captain's start
+      // waits for the next start, as one whose brief failed does.
+      if (spec.captainStart) this.captainStarts.add(taskId);
+      throw caught;
+    }
     void this.core.turns.prepareFirstTurn(task, minted, [briefRowId], pictures.images);
     return { taskId, crewmate };
   }

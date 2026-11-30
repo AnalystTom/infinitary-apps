@@ -316,16 +316,21 @@ export class TaskCapture {
   }
 
   /**
-   * The captain's start of this task hands its crewmate's brief to the inbox, by
-   * message or by its Start: a mark the host set from an automation's
-   * origin is cleared, so its answer is theirs again (INF-7712 part 1). The
-   * first mate's own declaration stays, and the run stays kept.
+   * A crewmate's first brief enters its inbox (`enqueue`) in the write that
+   * decides who its answer is for, so the row and the brief always agree. A
+   * captain's start, by message or by its Start, clears a mark the host set
+   * from an automation's origin, so its answer is theirs again (INF-7712
+   * part 1); the first mate's own declaration stays, and the run stays kept.
+   * A brief that never enters the inbox leaves the row as it was.
    */
-  captainStarted(id: string): void {
-    this.writer.write(() => {
+  commitBrief<T>(id: string, captainStart: boolean, enqueue: (crewAnswer: boolean) => T): T {
+    return this.writer.write(() => {
       const record = this.writer.store.get(id);
-      if (record?.shape?.internal_step === true && this.hostMarked(id))
+      const marked = record?.shape?.internal_step === true;
+      const clear = captainStart && marked && this.hostMarked(id);
+      if (clear && record?.shape)
         this.writer.patch(id, { shape: withShapeKey(record.shape, "internal_step", undefined) });
+      return enqueue(marked && !clear);
     })();
   }
 

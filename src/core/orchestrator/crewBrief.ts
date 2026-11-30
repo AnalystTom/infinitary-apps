@@ -57,6 +57,11 @@ import {
   taskContributesUpstream,
 } from "./workShape";
 
+// Where `mintBrief` leaves who the answer is for, worded only as the brief
+// enters the inbox (`withAudience`).
+const ANSWER_AUDIENCE = "\u0000answer-audience\u0000";
+const CHANGE_AUDIENCE = "\u0000change-audience\u0000";
+
 /**
  * The tasks whose messages' pictures and files a fresh crewmate's brief
  * carries, in order: the task itself, then the work its brief carries
@@ -237,9 +242,6 @@ export class CrewBrief {
     // Whether this start's working copy begins at its branch_from source,
     // the base the start chose: an approved base or a review's version wins.
     fromSource = false,
-    // The captain's start: worded for the captain while the host's mark
-    // stays on the row until the brief enters the inbox (`TaskStarts`).
-    captainStart = false,
   ): Promise<BriefPart[]> {
     const sections: BriefPart[][] = [];
     // The captain's pictures sit right under the captain's words.
@@ -270,14 +272,11 @@ export class CrewBrief {
         : undefined;
     if (inherited) sections.push([inheritedOverrideWords(inherited.override, inherited.from)]);
     const deliverable = deliverableOf(record);
-    const crewAnswer =
-      record?.shape?.internal_step === true &&
-      !(captainStart && this.options.tasks.capture.hostMarked(taskId));
     let base = brief;
     // Whatever the brief was rendered from: a crewmate's follow-up has no
     // intent, and its tools follow the deliverable all the same (FI3-598).
     if (deliverable === "answer") {
-      sections.push([renderAnswerShapeSection(crewAnswer, record?.shape?.kind)]);
+      sections.push([ANSWER_AUDIENCE]);
     }
     if (record?.shape?.unsafe_data_reader) {
       sections.push([UNSAFE_DATA_READER_WORDS]);
@@ -356,7 +355,7 @@ export class CrewBrief {
         }),
       ]);
     }
-    if (deliverable === "change" && crewAnswer) sections.push([FLEET_STARTED_CHANGE_WORDS]);
+    if (deliverable === "change") sections.push([CHANGE_AUDIENCE]);
     if (deliverable === "change") {
       if (record?.delivery?.publicationOrigin && record.branch)
         sections.push([
@@ -436,6 +435,24 @@ export class CrewBrief {
       sections.push([renderReferenceImport()]);
     }
     return joinParts([[base], ...sections], "\n\n");
+  }
+
+  /**
+   * The brief with who its answer is for worded in: `crewAnswer` is decided
+   * in the same write that hands the brief to the inbox
+   * (`TaskCapture.commitBrief`), after every wait `mintBrief` makes.
+   */
+  withAudience(taskId: string, parts: readonly BriefPart[], crewAnswer: boolean): BriefPart[] {
+    const kind = this.options.tasks.get(taskId)?.shape?.kind;
+    const worded: BriefPart[] = [];
+    for (const part of parts) {
+      if (part === ANSWER_AUDIENCE) worded.push(renderAnswerShapeSection(crewAnswer, kind));
+      else if (part === CHANGE_AUDIENCE && crewAnswer) worded.push(FLEET_STARTED_CHANGE_WORDS);
+      // No words: the separator joined before it goes too.
+      else if (part === CHANGE_AUDIENCE) worded.pop();
+      else worded.push(part);
+    }
+    return worded;
   }
 
   /**

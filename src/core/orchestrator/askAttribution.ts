@@ -71,10 +71,10 @@ function severalRunsRefusal(runs: ReturnType<AskCapture["runNames"]>): string {
   return `This turn read several automation runs: name the one this work answers with origin, one of ${named.join(", ")}, or name the captain's message with ask_id.`;
 }
 
-/** Names each read report of one run by its task's key, which `origin` accepts. */
-function severalReportsRefusal(keys: string[]): string {
+/** Names each source read beside an automation's run by a name `origin` accepts. */
+function unnamedRunRefusal(names: string[]): string {
   // i18n-exempt: a refusal served to the first mate, never shown to a person
-  return `This turn read several crewmate reports of one automation run: name the one this work answers with origin, one of ${keys.join(", ")}, or name the captain's message with ask_id.`;
+  return `This turn read several sources, an automation's run among them: name the one this work answers with origin, one of ${names.join(", ")}, or name the captain's message with ask_id.`;
 }
 
 // spawn_crewmate's points at create_task's, as its title does, so the rule is said once.
@@ -159,8 +159,8 @@ export function withAskAttribution<Tool extends BoundTool>(
       if (named === undefined || named === "") {
         const runs = filing && !askId ? capture.severalRuns() : [];
         if (runs.length > 0) throw new Error(severalRunsRefusal(capture.runNames()));
-        const reports = filing && !askId ? capture.severalReports() : [];
-        if (reports.length > 0) throw new Error(severalReportsRefusal(reports));
+        const sources = filing && !askId ? capture.unnamedRunSources() : [];
+        if (sources.length > 0) throw new Error(unnamedRunRefusal(sources));
         return capture.withAsk(
           askId,
           () => tool.run(filing ? input : rest, signal),

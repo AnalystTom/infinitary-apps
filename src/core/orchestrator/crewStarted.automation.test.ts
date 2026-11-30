@@ -13,6 +13,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { InboxStore } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
 import type { SavedOrigin } from "../tasks/taskOrigin";
 import { CrewBrief } from "./crewBrief";
@@ -222,6 +223,61 @@ describe("work an automation leads to", () => {
     mint.mockRestore();
     expect(tasks.get(taskId)?.shape?.internal_step).toBeUndefined();
     expect(crewmate.promptCalls[0] ?? "").toContain("it lands as one card");
+  });
+
+  it("keeps the row and its brief agreeing on whose answer it is", async () => {
+    // The first mate tries to mark it itself while the captain's Start prepares its brief.
+    const crewmate = fakeCrewmate();
+    const { supervisor, tasks } = setup(crewmate);
+    const { taskId } = await supervisor.intake.commission({
+      title: "Post the round's replies",
+      intent: answer("post the round's replies"),
+      origin: RUN,
+      startAfter: { at: Date.now() + 3_600_000 },
+    });
+    const remarks: string[] = [];
+    const mintBrief = CrewBrief.prototype.mintBrief;
+    const mint = vi.spyOn(CrewBrief.prototype, "mintBrief").mockImplementation(function (
+      this: CrewBrief,
+      ...args
+    ) {
+      try {
+        tasks.updateFields(taskId, { internalStep: true }, "firstmate");
+        remarks.push("taken");
+      } catch (refused) {
+        remarks.push(String(refused));
+      }
+      return mintBrief.apply(this, args);
+    });
+    await supervisor.starts.startQueuedNow(taskId, { audience: "captain" });
+    await tick();
+    mint.mockRestore();
+    expect(remarks).toEqual([expect.stringContaining("open work that has not started")]);
+    expect(tasks.get(taskId)?.shape?.internal_step).toBeUndefined();
+    expect(crewmate.promptCalls[0] ?? "").toContain("it lands as one card");
+
+    // The brief's inbox row fails to write: the mark stays with no brief.
+    const second = fakeCrewmate();
+    const failing = setup(second);
+    const { taskId: sendId } = await failing.supervisor.intake.commission({
+      title: "Thank the round's reporters",
+      intent: answer("thank the round's reporters"),
+      origin: RUN,
+      startAfter: { at: Date.now() + 3_600_000 },
+    });
+    const enqueue = InboxStore.prototype.enqueue;
+    const insert = vi.spyOn(InboxStore.prototype, "enqueue").mockImplementation(function (
+      this: InboxStore,
+      ...args
+    ) {
+      if (args[0] === sendId) throw new Error("The database is busy.");
+      return enqueue.apply(this, args);
+    });
+    await failing.supervisor.starts.startQueuedNow(sendId, { audience: "captain" }).catch(() => "");
+    await tick();
+    insert.mockRestore();
+    expect(failing.tasks.get(sendId)?.shape?.internal_step).toBe(true);
+    expect(second.promptCalls).toHaveLength(0);
   });
 
   it("carries its run and whose mark it is to the task Start again files", async () => {

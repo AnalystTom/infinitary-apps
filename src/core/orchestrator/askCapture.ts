@@ -278,17 +278,20 @@ export class AskCapture {
   }
 
   /**
-   * The keys of the reporting tasks when this turn read several word-less
-   * reports of one run: work filed without naming one would keep neither
-   * report nor run, and the host never guesses which report it answers.
+   * One name `origin` accepts per source this turn read, when an
+   * automation's run is among several and no one origin answers them all,
+   * such as two reports of one run or a run's report beside an unrelated
+   * card choice: work filed without naming one would keep neither its
+   * source nor its run, and the host never guesses which it answers.
    */
-  severalReports(): string[] {
+  unnamedRunSources(): string[] {
     const read = this.readOrigins();
-    const runs = read.map(({ origin }) => this.runOf(origin));
-    const first = runs[0];
-    if (!first || runs.some((run) => !run || !sameRun(run, first))) return [];
-    const reports = read.filter(({ origin }) => origin.kind === "report");
-    return reports.length > 1 ? reports.map(({ refs }) => refs[refs.length - 1] ?? "") : [];
+    if (read.length < 2 || this.actionOrigin()) return [];
+    if (!read.some(({ origin }) => this.runOf(origin))) return [];
+    const names = read.map(({ origin, refs }) =>
+      origin.kind === "automation" ? runSelector(origin) : (refs[refs.length - 1] ?? ""),
+    );
+    return [...new Set(names)];
   }
 
   /**

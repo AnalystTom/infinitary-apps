@@ -370,7 +370,7 @@ describe("work an automation leads to is the crew's own", () => {
         );
     const drafts = tasks.get("drafts")?.key ?? "";
     const refused = await file();
-    expect(refused).toContain("several crewmate reports of one automation run");
+    expect(refused).toContain("an automation's run among them");
     expect(refused).toContain(drafts);
     expect(refused).toContain(tasks.get("triage")?.key ?? "");
     expect(tasks.list().some((task) => task.title === "Send the drafted replies")).toBe(false);

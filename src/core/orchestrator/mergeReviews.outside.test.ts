@@ -343,7 +343,7 @@ describe("an outside pull request a batched project's click puts in line", () =>
         true,
       ],
       ["a change with no pull request", { ...EMPTY_BATCH_RECORD, line: [change] }, false],
-      // A left-out record saved by an older build, ended by an approval with no saved time.
+      // A left-out record an older build saved: neither pull request's approval names it.
       [
         "a left-out record saved without its pull request",
         { ...EMPTY_BATCH_RECORD, leftOut: [left] },
@@ -365,27 +365,6 @@ describe("an outside pull request a batched project's click puts in line", () =>
       const once = [repoId, at.task.id];
       expect(withdrawn, name).toEqual(ours ? [once, once] : []);
     }
-  });
-
-  it("names a left-out record saved without its pull request only by an approval that stood when its batch formed", async () => {
-    const { at, guard, batches } = await batched();
-    await at.service.checkTool.checkForCrew(at.task.id, { pull: 23 });
-    const review = at.reviews().find((item) => !item.skips) as MergeReview;
-    await at.service.reviews.mergeReview(at.task.id, review.id, guard);
-    // A newer review of another pull request at the same version is the only one left on file.
-    await at.service.checkTool.checkForCrew(at.task.id, { pull: 24 });
-    const formed = 5_000;
-    const left = { taskId: at.task.id, head: HEAD, reason: "it clashes", at: formed };
-    const withdrawn = stubWithdraw(batches, { ...EMPTY_BATCH_RECORD, leftOut: [left] });
-    const ended = (number: number, approvedAt: number) => ({
-      ...removal(at, review, HEAD, number),
-      approvedAt,
-    });
-    await at.service.merges.removeQueuedApproval(at.task.id, ended(24, formed + 1));
-    await at.service.merges.removeQueuedApproval(at.task.id, ended(23, formed + 1));
-    expect(withdrawn).toEqual([]);
-    await at.service.merges.removeQueuedApproval(at.task.id, ended(23, formed));
-    expect(withdrawn).toEqual([[at.task.repoId as string, at.task.id]]);
   });
 
   type Harness = Awaited<ReturnType<typeof batched>>["at"];

@@ -299,8 +299,6 @@ export type LinePlace = {
   place: "batch" | "line" | "left-out";
   number?: number;
   fork?: string;
-  /** When the batch that left it out formed (`BatchLeftOut.at`); only on a left-out place. */
-  since?: number;
 };
 
 /** The task's place in the line or open batch at any version; undefined when it holds none. */
@@ -313,9 +311,7 @@ export function placeOf(record: BatchRecord, taskId: string): LinePlace | undefi
   const waiting = record.line.find(mine);
   if (waiting) return { taskId, head: waiting.head, place: "line", ...named(waiting) };
   const left = record.leftOut.findLast(mine);
-  return left
-    ? { taskId, head: left.head, place: "left-out", since: left.at, ...named(left) }
-    : undefined;
+  return left ? { taskId, head: left.head, place: "left-out", ...named(left) } : undefined;
 }
 
 /**

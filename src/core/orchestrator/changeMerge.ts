@@ -16,7 +16,6 @@ import {
   samePresentationDestination,
 } from "@shared/presentationDestination";
 import { deliveryForRecord, opensPullRequest, type RepoView } from "@shared/repos";
-import type { LinePlace } from "../batches/line";
 import {
   BATCH_WAITING_WORDS,
   type Forge,
@@ -1122,16 +1121,18 @@ export class ChangeMerge {
     if (!outside || outside.id !== removal.target.repoId) return;
     const number = removal.review?.number ?? removal.target.prNumber;
     const fork = removal.review?.headRepo;
-    // Only the place still holding this pull request at this version leaves.
-    await batches.withdraw(outside.id, taskId, (found) => {
-      const place = recordedPull(found, removal);
-      return (
+    // Only the place still holding this pull request at this version leaves. A left-out
+    // record an older build saved keeps no pull request, and nothing saved says which
+    // pull request held it, so no ended approval takes it.
+    await batches.withdraw(
+      outside.id,
+      taskId,
+      (place) =>
         number !== undefined &&
         place.head === removal.head &&
         place.number === number &&
-        (fork === undefined || place.fork === fork)
-      );
-    });
+        (fork === undefined || place.fork === fork),
+    );
   }
 
   /**
@@ -1769,20 +1770,4 @@ export function readinessStop(
     plain,
     stop,
   };
-}
-
-/**
- * A left-out record saved before it kept its pull request names it only by
- * version. The ended approval names it when that approval already stood
- * when the batch that left it out formed: a task holds one approval at a
- * time and a batch carries only what its approval covers, so the change
- * left out was this approval's. Otherwise it stays unnamed, and no ended
- * approval matches it.
- */
-function recordedPull(place: LinePlace, removal: QueueApprovalRemoval): LinePlace {
-  if (place.number !== undefined || place.since === undefined) return place;
-  if (removal.approvedAt === undefined || removal.approvedAt > place.since) return place;
-  const number = removal.review?.number ?? removal.target.prNumber;
-  const fork = removal.review?.headRepo;
-  return number === undefined ? place : { ...place, number, ...(fork ? { fork } : {}) };
 }

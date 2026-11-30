@@ -985,7 +985,7 @@ describe("an approval withdrawn", () => {
       seen.push(place);
       return false;
     });
-    expect(seen).toMatchObject([
+    expect(seen).toEqual([
       { taskId: "t-export", head: EXPORT.head, place: "left-out", number: 111, fork: "lin/meter" },
     ]);
   });

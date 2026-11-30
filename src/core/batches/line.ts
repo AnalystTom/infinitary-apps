@@ -303,14 +303,14 @@ export type LinePlace = {
 /** The task's place in the line or open batch at any version; undefined when it holds none. */
 export function placeOf(record: BatchRecord, taskId: string): LinePlace | undefined {
   const mine = (entry: { taskId: string }) => entry.taskId === taskId;
-  const named = ({ number, fork }: BatchChange) =>
+  const named = ({ number, fork }: Pick<BatchChange, "number" | "fork">) =>
     number === undefined ? {} : { number, ...(fork ? { fork } : {}) };
   const member = record.open?.members.find(mine);
   if (member) return { taskId, head: member.head, place: "batch", ...named(member) };
   const waiting = record.line.find(mine);
   if (waiting) return { taskId, head: waiting.head, place: "line", ...named(waiting) };
   const left = record.leftOut.findLast(mine);
-  return left ? { taskId, head: left.head, place: "left-out" } : undefined;
+  return left ? { taskId, head: left.head, place: "left-out", ...named(left) } : undefined;
 }
 
 /**
@@ -658,6 +658,8 @@ export function combined(
         head: entry.change.head,
         reason: entry.reason,
         at: batch.at,
+        ...(entry.change.number !== undefined ? { number: entry.change.number } : {}),
+        ...(entry.change.fork ? { fork: entry.change.fork } : {}),
         ...(entry.ahead ? { ahead: entry.ahead } : {}),
         ...(entry.alone ? { alone: true as const } : {}),
       })),

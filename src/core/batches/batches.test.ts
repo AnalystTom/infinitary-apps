@@ -19,6 +19,7 @@ import {
 } from "../../../tests/helpers/batchesHarness";
 import { BATCH_WORDS } from "./batches";
 import { LEFT_OUT_WORDS } from "./combine";
+import type { LinePlace } from "./line";
 
 // Intent: the captain's approved plan for batches of their own, piece 1. Its done-when list
 // asks for the formation rule, a change left out, the merge-way choice from host facts,
@@ -965,6 +966,28 @@ describe("an approval withdrawn", () => {
     expect(home.open().head).toBe(head);
     await home.batches.withdraw(REPO, "t-export", (place) => place.place === "batch");
     expect(home.members()).toEqual(["t-parser"]);
+  });
+
+  // Review finding on INF-7714: an ended approval names a left-out outside pull request by its
+  // number and source, so another pull request at the same version leaves it in place.
+  it("keeps a left-out outside pull request's number and source for the removal to match", async () => {
+    const home = setup();
+    const outside: BatchChange = { ...EXPORT, number: 111, fork: "lin/meter" };
+    home.approve(PARSER);
+    home.approve(outside);
+    await home.pass();
+    home.host.ways = { squash: true, rebase: true, merge: false };
+    home.host.report([passed("build")]);
+    home.host.ready("clean");
+    await home.pass();
+    const seen: LinePlace[] = [];
+    await home.batches.withdraw(REPO, outside.taskId, (place) => {
+      seen.push(place);
+      return false;
+    });
+    expect(seen).toEqual([
+      { taskId: "t-export", head: EXPORT.head, place: "left-out", number: 111, fork: "lin/meter" },
+    ]);
   });
 
   it("carries no further a change whose approval ended since it joined", async () => {

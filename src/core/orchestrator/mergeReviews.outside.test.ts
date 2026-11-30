@@ -303,7 +303,15 @@ describe("an outside pull request a batched project's click puts in line", () =>
     const review = at.reviews().find((item) => !item.skips) as MergeReview;
     await at.service.reviews.mergeReview(at.task.id, review.id, guard);
     const repoId = at.task.repoId as string;
-    const leftOut = { taskId: at.task.id, head: HEAD, reason: "it clashes", at: 1, ahead: "t9" };
+    const leftOut = {
+      taskId: at.task.id,
+      head: HEAD,
+      reason: "it clashes",
+      at: 1,
+      ahead: "t9",
+      number: 23,
+      fork: CONTRIBUTOR,
+    };
     const withdrawn = stubWithdraw(batches, { ...EMPTY_BATCH_RECORD, leftOut: [leftOut] });
     await at.service.merges.removeQueuedApproval(at.task.id, removal(at, review, MERGED, 23));
     expect(withdrawn).toEqual([]);
@@ -311,37 +319,60 @@ describe("an outside pull request a batched project's click puts in line", () =>
     expect(withdrawn).toEqual([[repoId, at.task.id]]);
   });
 
-  it("leaves an outside pull request in line when the ended approval named another pull request at the same version", async () => {
+  it("leaves the task's change in place when the ended approval named another pull request, source or project at the same version", async () => {
     const { at, guard, batches } = await batched();
     await at.service.checkTool.checkForCrew(at.task.id, { pull: 23 });
     const review = at.reviews().find((item) => !item.skips) as MergeReview;
     await at.service.reviews.mergeReview(at.task.id, review.id, guard);
     const repoId = at.task.repoId as string;
-    const entry = {
+    const change = {
       taskId: at.task.id,
       branch: review.branch,
       head: HEAD,
       title: "feat(report): add a total row",
       body: "",
       at: 1,
-      number: 23,
-      fork: CONTRIBUTOR,
     };
-    const withdrawn = stubWithdraw(batches, { ...EMPTY_BATCH_RECORD, line: [entry] });
-    await at.service.merges.removeQueuedApproval(at.task.id, removal(at, review, HEAD, 24));
-    expect(withdrawn).toEqual([]);
-    const elsewhere = { ...review, number: 23, headRepo: "someone/else" };
-    await at.service.merges.removeQueuedApproval(at.task.id, removal(at, elsewhere, HEAD, 23));
-    expect(withdrawn).toEqual([]);
-    await at.service.merges.removeQueuedApproval(at.task.id, removal(at, review, HEAD, 23));
-    expect(withdrawn).toEqual([[repoId, at.task.id]]);
+    const outside = { ...change, number: 23, fork: CONTRIBUTOR };
+    const left = { taskId: at.task.id, head: HEAD, reason: "it clashes", at: 1 };
+    const records: [string, BatchRecord, boolean][] = [
+      ["in line", { ...EMPTY_BATCH_RECORD, line: [outside] }, true],
+      [
+        "left out",
+        { ...EMPTY_BATCH_RECORD, leftOut: [{ ...left, number: 23, fork: CONTRIBUTOR }] },
+        true,
+      ],
+      ["a change with no pull request", { ...EMPTY_BATCH_RECORD, line: [change] }, false],
+      ["a left-out change with no pull request", { ...EMPTY_BATCH_RECORD, leftOut: [left] }, false],
+    ];
+    for (const [name, record, ours] of records) {
+      const withdrawn = stubWithdraw(batches, record);
+      await at.service.merges.removeQueuedApproval(at.task.id, removal(at, review, HEAD, 24));
+      const elsewhere = { ...review, headRepo: "someone/else" };
+      await at.service.merges.removeQueuedApproval(at.task.id, removal(at, elsewhere, HEAD, 23));
+      const other = removal(at, review, HEAD, 23, "another-project");
+      await at.service.merges.removeQueuedApproval(at.task.id, other);
+      expect(withdrawn, name).toEqual([]);
+      await at.service.merges.removeQueuedApproval(at.task.id, removal(at, review, HEAD, 23));
+      // An approval whose review names no source still needs the pull request's number.
+      const unsourced = { ...review, headRepo: undefined } as unknown as MergeReview;
+      await at.service.merges.removeQueuedApproval(at.task.id, removal(at, unsourced, HEAD, 23));
+      const once = [repoId, at.task.id];
+      expect(withdrawn, name).toEqual(ours ? [once, once] : []);
+    }
   });
 
   type Harness = Awaited<ReturnType<typeof batched>>["at"];
   type Removal = Parameters<Harness["service"]["merges"]["removeQueuedApproval"]>[1];
-  // The ended approval's target names the contributor's branch and its pull request.
-  function removal(at: Harness, review: MergeReview, head: string, number: number): Removal {
-    const target = { repoId: at.task.repoId as string, branch: review.branch, prNumber: number };
+  // The ended approval's target names its project, the contributor's branch and its pull request.
+  function removal(
+    at: Harness,
+    review: MergeReview,
+    head: string,
+    number: number,
+    repoId = at.task.repoId as string,
+  ): Removal {
+    const target = { repoId, branch: review.branch, prNumber: number };
     return { head, target, review: { ...review, number } } as Removal;
   }
 

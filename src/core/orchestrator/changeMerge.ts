@@ -1115,19 +1115,21 @@ export class ChangeMerge {
     const batches = this.context.batches;
     if (!record || !batches) return;
     const own = this.context.ownBatch(taskId);
-    if (own && removal.target.branch === record.branch) return batches.withdraw(own.id, taskId);
+    if (own?.id === removal.target.repoId && removal.target.branch === record.branch)
+      return batches.withdraw(own.id, taskId);
     const outside = this.context.ownBatch(taskId, "own");
-    if (!outside) return;
+    if (!outside || outside.id !== removal.target.repoId) return;
     const number = removal.review?.number ?? removal.target.prNumber;
     const fork = removal.review?.headRepo;
-    // A left-out record keeps no pull request, so its version alone names it.
+    // Only the place still holding this pull request at this version leaves.
     await batches.withdraw(
       outside.id,
       taskId,
       (place) =>
+        number !== undefined &&
         place.head === removal.head &&
-        (place.number === undefined || place.number === number) &&
-        (place.fork === undefined || fork === undefined || place.fork === fork),
+        place.number === number &&
+        (fork === undefined || place.fork === fork),
     );
   }
 

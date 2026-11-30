@@ -2644,6 +2644,7 @@
 "placeOther" = "The other computer";
 "placePremiumModelWait" = "Waiting: %1$@, the model named for this task, is now at Premium, and premium was not asked for. Existing work stays where it started.";
 "placeRunningAs" = "Running as %1$@";
+"placeTaskWait" = "\"%1$@\": %2$@";
 "placeThisComputer" = "this computer";
 "planNeedPartApproved" = "part %1$@ is approved to merge";
 "planNeedPartDone" = "part %1$@ is done";

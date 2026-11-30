@@ -2644,6 +2644,7 @@
 "placeOther" = "別のコンピューター";
 "placePremiumModelWait" = "待機中: このタスクに指定されたモデル %1$@ が今はプレミアムに置かれていますが、プレミアムは頼まれていません。既存の作業は始まった場所に残ります。";
 "placeRunningAs" = "%1$@ として実行";
+"placeTaskWait" = "「%1$@」: %2$@";
 "placeThisComputer" = "このコンピューター";
 "planNeedPartApproved" = "パート%1$@のマージが承認される";
 "planNeedPartDone" = "パート%1$@が完了する";

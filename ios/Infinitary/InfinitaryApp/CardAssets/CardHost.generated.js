@@ -53709,6 +53709,35 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Running as ${user}`;
   }
+  function placeTaskWait(input2) {
+    const title = input2.title;
+    const wait = input2.wait;
+    switch (currentLanguage()) {
+      case "ar":
+        return `«${title}»: ${wait}`;
+      case "de":
+        return `„${title}“: ${wait}`;
+      case "es":
+        return `«${title}»: ${wait}`;
+      case "fr":
+        return `« ${title} » : ${wait}`;
+      case "ja":
+        return `「${title}」: ${wait}`;
+      case "ko":
+        return `"${title}": ${wait}`;
+      case "pt-BR":
+        return `“${title}”: ${wait}`;
+      case "zh-Hans":
+        return `“${title}”：${wait}`;
+      case "zh-Hant":
+        return `「${title}」：${wait}`;
+      case "en-XA":
+        return `["${title}": ${wait} ~~]`;
+      case "ar-XB":
+        return `‮"‬${title}‮": ‬${wait}`;
+    }
+    return `"${title}": ${wait}`;
+  }
   function placeThisComputer() {
     switch (currentLanguage()) {
       case "ar":
@@ -125537,6 +125566,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     placeOther,
     placePremiumModelWait,
     placeRunningAs,
+    placeTaskWait,
     placeThisComputer,
     planNeedPartApproved,
     planNeedPartDone,
@@ -129527,6 +129557,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "placeOther": [],
     "placePremiumModelWait": ["model"],
     "placeRunningAs": ["user"],
+    "placeTaskWait": ["title", "wait"],
     "placeThisComputer": [],
     "planNeedPartApproved": ["part"],
     "planNeedPartDone": ["part"],
@@ -146882,6 +146913,11 @@ ${startersHtml()}`;
   const placementWaitSchema = object({
     kind: placementWaitKindSchema,
     words: string(),
+    /**
+     * The words as a fact, worded where they are shown; `words` is its English
+     * (docs/i18n.md, "Saved facts"). Only the premium-model wait carries one yet.
+     */
+    said: saidPartSchema.optional(),
     /** When this kind of placement wait began; unchanged by fresh resource readings. */
     since: number().optional()
   });

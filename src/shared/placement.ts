@@ -8,6 +8,7 @@ import {
   deviceSystemSchema,
   servedAwayWord,
 } from "./devices";
+import { saidPartSchema } from "./i18n/said";
 import { computerResourceReadingSchema, RESOURCE_READ_TIMEOUT_MS } from "./resources";
 import { computerSignInsSchema } from "./signIns";
 
@@ -255,6 +256,11 @@ export type PlacementWaitKind = z.infer<typeof placementWaitKindSchema>;
 export const placementWaitSchema = z.object({
   kind: placementWaitKindSchema,
   words: z.string(),
+  /**
+   * The words as a fact, worded where they are shown; `words` is its English
+   * (docs/i18n.md, "Saved facts"). Only the premium-model wait carries one yet.
+   */
+  said: saidPartSchema.optional(),
   /** When this kind of placement wait began; unchanged by fresh resource readings. */
   since: z.number().optional(),
 });

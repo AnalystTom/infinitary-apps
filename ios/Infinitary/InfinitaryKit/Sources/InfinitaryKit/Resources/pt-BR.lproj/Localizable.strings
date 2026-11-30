@@ -2644,6 +2644,7 @@
 "placeOther" = "O outro computador";
 "placePremiumModelWait" = "Aguardando: %1$@, o modelo indicado para esta tarefa, agora está em Premium, e Premium não foi pedido. O trabalho existente fica onde começou.";
 "placeRunningAs" = "Rodando como %1$@";
+"placeTaskWait" = "“%1$@”: %2$@";
 "placeThisComputer" = "este computador";
 "planNeedPartApproved" = "a parte %1$@ for aprovada para mesclagem";
 "planNeedPartDone" = "a parte %1$@ estiver concluída";

@@ -8,7 +8,8 @@
  */
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { englishOf, said } from "@shared/i18n/said";
+import { inLanguage } from "@shared/i18n/current";
+import { englishOf, said, wordSaid } from "@shared/i18n/said";
 import { placementSnapshotSchema } from "@shared/placement";
 import type { WorkShapeAsk } from "@shared/routingPolicy";
 import { describe, expect, it, vi } from "vitest";
@@ -28,6 +29,7 @@ import { modelReasonOf } from "../routing/modelReason";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { DecisionStore } from "../storage/decisionStore";
 import type { TaskRecord } from "../storage/taskRecords";
+import { queueWaitOf } from "../tasks/queueWait";
 import { TaskService } from "../tasks/taskService";
 import type { ReportDeclaration } from "../tasks/taskTurns";
 import { NO_WORDS_FOR_THIS_TASK } from "./intentBrief";
@@ -442,6 +444,33 @@ describe("programs (INF-799 piece 2)", () => {
         shape: { placement_wait: premiumWait },
       });
       expect(h.tasks.placement.pendingPlacements()).toEqual([]);
+      // The captain's choice on the review: the wait reads in the person's
+      // language on the tile, in Activity and on the timeline.
+      const fact = { m: "placePremiumModelWait", a: { model: "openrouter/meter-1" } };
+      const german =
+        "Wartet: openrouter/meter-1, das für diese Aufgabe genannte Modell, liegt jetzt auf Premium, und Premium wurde nicht angefragt. Bestehende Arbeit bleibt, wo sie begonnen hat.";
+      const held = h.tasks.get(part.id) as TaskRecord;
+      expect(held.shape?.placement_wait?.said).toEqual(fact);
+      expect(inLanguage("de", () => queueWaitOf(held, [], [])?.line)).toMatch(
+        new RegExp(`^${german.replace(/[.]/g, "\\.")} · `),
+      );
+      const note = h.events.findLast(
+        (event) => event.type === "firstmate_note" && event.taskId === part.id,
+      );
+      expect(note?.type === "firstmate_note" && note.said).toEqual({
+        m: "placeTaskWait",
+        a: { title: part.title, wait: fact },
+      });
+      expect(
+        inLanguage("de", () => note?.type === "firstmate_note" && note.said && wordSaid(note.said)),
+      ).toBe(`„${part.title}“: ${german}`);
+      expect(
+        h.tasks
+          .timeline(part.id)
+          .findLast(
+            (event) => event.kind === "status" && event.text === held.shape?.placement_wait?.words,
+          )?.data,
+      ).toMatchObject({ said: fact });
       expect(h.sessionSpecs.filter((spec) => spec.owner === part.id)).toEqual([]);
       expect(h.workspace.removeTaskWorktree).toHaveBeenCalledWith(
         expect.objectContaining({ taskId: part.id }),

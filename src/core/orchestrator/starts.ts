@@ -4,9 +4,9 @@ import type { AttachmentRef } from "@shared/attachments";
 import { isClientIssueReason } from "@shared/claudeClient";
 import { preparedPublicationRemote } from "@shared/contributions";
 import { COMPUTER, HERE } from "@shared/deviceNames";
-import { englishOf, said } from "@shared/i18n/said";
+import { englishOf, saidPart } from "@shared/i18n/said";
 import { levelModel, levelModels, levelName } from "@shared/levelWords";
-import { placementNamedModelWait, UNCOMPARED_WAIT } from "@shared/placement";
+import { type PlacementWait, placementNamedModelWait, UNCOMPARED_WAIT } from "@shared/placement";
 import { TASK_CARD_VIA } from "@shared/provenance";
 import { catalogEntry } from "@shared/providers";
 import { opensPullRequest } from "@shared/repos";
@@ -164,10 +164,16 @@ type DispatchOptions = {
  * started crewmate runs. Shares the crew's state through `CrewCore`.
  */
 /** A start stopped just before its session opened, for a premium ask its program lacks. */
-class PremiumUnasked extends Error {}
+class PremiumUnasked extends Error {
+  constructor(readonly wait: PlacementWait) {
+    super(wait.words);
+  }
+}
 
-function premiumWaitWords(model: string): string {
-  return englishOf(said("placePremiumModelWait", { model }));
+/** The premium-model wait, saved as a fact beside its English (docs/i18n.md, "Saved facts"). */
+function premiumWait(model: string): PlacementWait {
+  const fact = saidPart("placePremiumModelWait", { model });
+  return { kind: "model", words: englishOf(fact), said: fact };
 }
 
 export class CrewStarts {
@@ -798,7 +804,13 @@ export class CrewStarts {
         await this.core.options.workspace.removeTaskWorktree(task.workspace).catch(() => {});
       if (held) {
         // Nothing began: it goes back in line, its reservation let go above, and waits.
-        this.core.options.tasks.starts.returnStart(taskId, { kind: "retry", text: message });
+        this.core.options.tasks.starts.returnStart(taskId, {
+          kind: "retry",
+          text: message,
+          ...(caught instanceof PremiumUnasked && caught.wait.said
+            ? { said: caught.wait.said }
+            : {}),
+        });
         const now = this.core.options.tasks.get(taskId);
         if (now) this.heldForPremium(taskId, now, false);
         return { taskId, crewmate: "queued" };
@@ -1174,7 +1186,7 @@ export class CrewStarts {
     const at = model
       ? this.core.options.router?.namedSlots(`${model.provider}/${model.id}`)
       : ["premium"];
-    if (at?.includes("premium")) throw new PremiumUnasked(premiumWaitWords(premium));
+    if (at?.includes("premium")) throw new PremiumUnasked(premiumWait(premium));
   }
 
   /**
@@ -1187,8 +1199,8 @@ export class CrewStarts {
   private heldForPremium(taskId: string, before: TaskRecord, ignoreAsk: boolean): boolean {
     const premium = this.premiumUnasked(taskId);
     if (!premium) return false;
-    const wait = { kind: "model", words: premiumWaitWords(premium) } as const;
-    this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words);
+    const wait = premiumWait(premium);
+    this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words, wait.said);
     if (before.shape?.placement_wait?.words === wait.words)
       this.core.options.tasks.placement.setPlacementWait(taskId, before.shape.placement_wait);
     else this.core.placement.sayAutomaticWait(before, wait);

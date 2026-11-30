@@ -6,5 +6,6 @@
   "placeOther": "L’autre ordinateur",
   "placePremiumModelWait": "En attente : {model}, le modèle indiqué pour cette tâche, est désormais en Premium, et Premium n’a pas été demandé. Le travail existant reste là où il a commencé.",
   "placeRunningAs": "Sous l’utilisateur {user}",
+  "placeTaskWait": "« {title} » : {wait}",
   "placeThisComputer": "cet ordinateur"
 }

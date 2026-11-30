@@ -2644,6 +2644,7 @@
 "placeOther" = "다른 컴퓨터";
 "placePremiumModelWait" = "대기 중: 이 작업에 지정된 모델 %1$@이(가) 지금 프리미엄에 있지만, 프리미엄은 요청되지 않았어요. 기존 작업은 시작한 곳에 그대로 있어요.";
 "placeRunningAs" = "%1$@(으)로 실행";
+"placeTaskWait" = "\"%1$@\": %2$@";
 "placeThisComputer" = "이 컴퓨터";
 "planNeedPartApproved" = "%1$@번 부분의 병합이 승인되면";
 "planNeedPartDone" = "%1$@번 부분이 끝나면";

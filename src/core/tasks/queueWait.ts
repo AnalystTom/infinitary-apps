@@ -1,6 +1,7 @@
 import { regionalLocale } from "@shared/i18n/current";
 import { dateTimeFormat, formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import { wordSaid } from "@shared/i18n/said";
 import { providerLabel } from "@shared/modelSlots";
 import type { TaskView } from "@shared/tasks";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -151,7 +152,7 @@ export function queueWaitOf(
   const placement = record.shape?.placement_wait;
   if (placement)
     return dated(
-      placement.words,
+      (placement.said && wordSaid(placement.said)) || placement.words,
       placement.since === undefined ? undefined : Math.max(since, placement.since),
     );
   return dated("Waiting for a computer to start it", since);

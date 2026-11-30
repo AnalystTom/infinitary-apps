@@ -1749,6 +1749,7 @@
   {"said":{"m":"placeOther"},"words":"The other computer"},
   {"said":{"m":"placePremiumModelWait","a":{"model":"‹model›"}},"words":"Waiting: ‹model›, the model named for this task, is now at Premium, and premium was not asked for. Existing work stays where it started."},
   {"said":{"m":"placeRunningAs","a":{"user":"‹user›"}},"words":"Running as ‹user›"},
+  {"said":{"m":"placeTaskWait","a":{"title":"‹title›","wait":"‹wait›"}},"words":"\"‹title›\": ‹wait›"},
   {"said":{"m":"placeThisComputer"},"words":"this computer"},
   {"said":{"m":"planNeedPartApproved","a":{"part":"‹part›"}},"words":"part ‹part› is approved to merge"},
   {"said":{"m":"planNeedPartDone","a":{"part":"‹part›"}},"words":"part ‹part› is done"},

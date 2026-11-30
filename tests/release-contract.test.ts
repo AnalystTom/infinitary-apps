@@ -1430,7 +1430,9 @@ describe("the Linux packages", () => {
     const optdepends = /^optdepends=\(([^)]*)\)/m.exec(pkgbuild)?.[1] ?? "";
     const stores = ["gnome-keyring", "kwallet", "keepassxc"];
     expect(
-      [...optdepends.matchAll(/'([^:']+):/g)].map((match) => match[1]).filter((name) => stores.includes(name)),
+      [...optdepends.matchAll(/'([^:']+):/g)]
+        .map((match) => match[1] ?? "")
+        .filter((name) => stores.includes(name)),
     ).toEqual(stores);
   });
 

@@ -65,7 +65,7 @@ export class IntegrationAsks {
       this.showAsks(taskId, card);
       return false;
     }
-    const chain = this.live(connectionChain(task.delivery?.writeAsks, ask.connection)).filter(
+    const chain = this.live(connectionChain(task.delivery?.writeAsks, ask)).filter(
       (kept) => kept.id !== ask.id,
     );
     return this.joinPage(taskId, ask, chain, `integration-ask-${ask.id}`);
@@ -130,7 +130,15 @@ export class IntegrationAsks {
     const shown = shownPage(pages, this.up);
     this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
     if (shown !== undefined) {
-      this.showAsks(taskId, shown, card === shown ? new Set([ask.id]) : undefined);
+      this.showAsks(
+        taskId,
+        shown,
+        card !== shown
+          ? undefined
+          : ask.kind === "integration"
+            ? this.joinedWith(taskId, shown, ask)
+            : new Set([ask.id]),
+      );
       return true;
     }
     this.showAsks(taskId, [...pagesOf([...chain, { ...ask, card }]).keys()][0] ?? card);
@@ -189,7 +197,7 @@ export class IntegrationAsks {
         : reader
           ? readerChain(task.delivery?.writeAsks)
           : first.kind === "integration" && !first.confirm
-            ? connectionChain(task.delivery?.writeAsks, first.connection)
+            ? connectionChain(task.delivery?.writeAsks, first)
             : [],
     );
     const more = chain.filter((ask) => cardOf(ask) !== cardId && !this.up(cardOf(ask))).length;
@@ -272,12 +280,12 @@ export class IntegrationAsks {
     const chains = reader
       ? [readerChain(asks)]
       : [
-          ...new Set(
+          ...new Map(
             inArrival(asks)
-              .filter((ask) => ask.kind === "integration" && !ask.confirm)
-              .map((ask) => (ask.kind === "integration" ? ask.connection : undefined)),
-          ),
-        ].map((connection) => connectionChain(asks, connection));
+              .filter((ask): ask is IntegrationAsk => ask.kind === "integration" && !ask.confirm)
+              .map((ask) => [`${ask.ahead !== undefined}\n${ask.connection ?? ""}`, ask]),
+          ).values(),
+        ].map((ask) => connectionChain(asks, ask));
     for (const chain of chains.map((one) => this.live(one))) {
       const pages = pagesOf(chain);
       const shown = shownPage(pages, this.up);
@@ -628,10 +636,14 @@ function readerChain(asks: readonly WriteAsk[] | undefined): WriteAsk[] {
   );
 }
 
-/** A crewmate's waiting asks for one connection that cards join, in arrival order. */
+/**
+ * A crewmate's waiting asks for the connection of `like` that cards join, in
+ * arrival order. Rows asked ahead keep a yes and run nothing, so they and
+ * calls make two chains and never share a card.
+ */
 function connectionChain(
   asks: readonly WriteAsk[] | undefined,
-  connection: string | undefined,
+  like: Pick<IntegrationAsk, "connection" | "ahead">,
 ): IntegrationAsk[] {
   return inArrival(asks).filter(
     (ask): ask is IntegrationAsk =>
@@ -639,7 +651,8 @@ function connectionChain(
       ask.by === undefined &&
       ask.sentAt === undefined &&
       !ask.confirm &&
-      ask.connection === connection,
+      ask.connection === like.connection &&
+      (ask.ahead === undefined) === (like.ahead === undefined),
   );
 }
 

@@ -128,8 +128,8 @@ export async function askAhead(
     request ??= at;
     const ask: IntegrationAsk = { ...asked, at, ahead: { signature: call.signature, request } };
     try {
-      const dropped = asks.keep(taskId, ask) ?? [];
-      asks.present?.(taskId, ask, dropped);
+      asks.keep(taskId, ask);
+      asks.present?.(taskId, ask);
     } catch (error) {
       answered.push({
         ...line,

@@ -148873,7 +148873,7 @@ ${startersHtml()}`;
       sent: sentPicturesSchema.optional(),
       /**
        * The text files the captain sent with it, by name and size; `text` is
-       * then his words alone, without their previews.
+       * then their words alone, without their previews.
        */
       files: sentFilesSchema.optional()
     }),

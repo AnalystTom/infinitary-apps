@@ -1,5 +1,5 @@
 ---
-source: a3f9e45c511974e7
+source: 4a15f59bdaf24ab1
 title: Secretos
 description: Guarda las contraseñas y claves que necesita tu tripulación, permite cada uso en una tarjeta y mira qué las usó.
 ---

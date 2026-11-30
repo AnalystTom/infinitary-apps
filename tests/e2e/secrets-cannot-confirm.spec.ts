@@ -42,7 +42,7 @@ test("a computer that cannot confirm the person turns off the crew's part of Sec
   const launched = await launchSecrets();
   const { app, page } = launched;
   try {
-    const shell = await app.evaluate(
+    const { shell, versions } = await app.evaluate(
       async (_electron, { task, secret, token }) => {
         const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
         const services = fixture.core.services;
@@ -56,7 +56,9 @@ test("a computer that cannot confirm the person turns off the crew's part of Sec
         fixture.canConfirm = false;
         // Replacing a kept value still works here, and is a Secrets change
         // the window follows, as it follows every one.
-        const kept = (await services.secrets.view()).entries.find(({ ref }) => ref === secret.ref);
+        const version = async () =>
+          (await services.secrets.view()).entries.find(({ ref }) => ref === secret.ref);
+        const kept = await version();
         if (!kept) throw new Error("Secrets kept no secret.");
         await services.secrets.put({
           ...secret,
@@ -65,14 +67,20 @@ test("a computer that cannot confirm the person turns off the crew's part of Sec
           expectedRevision: kept.revision,
           environment: "",
         });
+        const replaced = await version();
         if (!services.taskCommands) throw new Error("No task channel in the isolated app.");
         services.tasks.create({ ...task, prompt: task.title, repoId: null });
-        return services.taskCommands.grant("secrets-cannot-confirm", {
-          secrets: services.secrets.commandFor({ task: task.id }),
-        });
+        return {
+          shell: services.taskCommands.grant("secrets-cannot-confirm", {
+            secrets: services.secrets.commandFor({ task: task.id }),
+          }),
+          versions: { kept: kept.version, replaced: replaced?.version },
+        };
       },
       { task: TASK, secret: SECRET, token: TOKEN },
     );
+    // A refused replacement would still be a Secrets change; this one was kept.
+    expect(versions).toEqual({ kept: 1, replaced: 2 });
 
     // The keyboard's Move from another tool is refused with the same reason,
     // from home, before Settings -> Secrets was ever opened.

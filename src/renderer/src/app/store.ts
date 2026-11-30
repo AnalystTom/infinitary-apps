@@ -247,7 +247,11 @@ function readDevicesShown(): void {
     .catch(() => {});
 }
 
-/** Whether Settings -> Secrets is offered (`inf:secrets:shown`); unanswered, the last known stays. */
+/**
+ * Whether Settings -> Secrets is offered, and whether the crew's part is off
+ * (`inf:secrets:shown`), at start and on each Secrets change; unanswered, the
+ * last known stays.
+ */
 function readSecretsShown(): void {
   void window.infinitary.secrets
     .shown()

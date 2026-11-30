@@ -218,4 +218,26 @@ describe("a waiting crewmate hears its secret run start", () => {
       { task: TASK, ended: { request: waiting.request, state: "invalidated" }, restarted: true },
     ]);
   });
+
+  // Review INF-7772's finding on INF-7715's change: the window's start asks
+  // whether the crew's part is off, and that open, which nobody asked for,
+  // keeps no store that read locked, as the launch open keeps none.
+  it("answers whether the crew's part is off from a locked store without keeping it", async () => {
+    const f = fixture();
+    const { run } = await f.deploy(true);
+    const waiting = await run("deploy-waiting");
+    const crashed = scratchDir("secrets-started-crew-off-");
+    await cp(f.dir, crashed, { recursive: true });
+
+    f.custody.state = "locked";
+    const later = f.make(crashed);
+    expect(await later.crewOff()).toBe(false);
+    expect(f.told).toEqual([]);
+
+    f.custody.state = "open";
+    expect((await later.view()).availability).toBe("available");
+    expect(f.told).toEqual([
+      { task: TASK, ended: { request: waiting.request, state: "invalidated" }, restarted: true },
+    ]);
+  });
 });

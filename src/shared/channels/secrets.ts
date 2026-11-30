@@ -64,8 +64,9 @@ export const secretsChannels = {
     response: secretBringSchema,
   },
   // Whether this build keeps protected storage at all: a build without it offers no Secrets
-  // tab, and the answer opens nothing (docs/secrets.md, "A build without protected storage").
-  // crewOff (`secrets-crew-off-shown.md`) is `secretsCrewOff` of the view, without reading it.
+  // tab (docs/secrets.md, "A build without protected storage"). Where it is offered, crewOff
+  // (`secrets-crew-off-shown.md`) is `secretsCrewOff` of the view, read without the view: it
+  // opens Secrets with no dialog and keeps no store that reads locked or unavailable.
   "inf:secrets:shown": {
     effect: "read",
     surface: "core",

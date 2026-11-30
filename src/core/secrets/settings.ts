@@ -294,12 +294,19 @@ export class SecretsSettings {
     return !!this.options.open;
   }
 
-  /** `secretsCrewOff` of the view, from only the two facts it reads. */
+  /**
+   * `secretsCrewOff` of the view, from only the two facts it reads. It opens
+   * Secrets as `resumeUses` does, showing no dialog, and likewise keeps no
+   * store that reads locked or unavailable: nobody asked for this open.
+   */
   async crewOff(): Promise<boolean> {
     const owner = await this.ready().catch(() => undefined);
     if (!owner) return false;
     const availability = await owner.protected.status().catch(() => "unavailable" as const);
-    return secretsCrewOff({ availability, allows: await secretAllowsWhere(owner.protected) });
+    const off = secretsCrewOff({ availability, allows: await secretAllowsWhere(owner.protected) });
+    if (owner.protected.availability !== "available" && this.owner === owner)
+      this.owner = undefined;
+    return off;
   }
 
   async view(): Promise<SecretsView> {

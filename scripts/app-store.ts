@@ -136,7 +136,8 @@ export async function phoneCheckLayer(read: GitHubRead, readLog: ReadLog, reposi
     return deal ? [{ job, place: Number(deal[1]), of: Number(deal[2]) }] : [];
   });
   const of = dealt[0]?.of ?? 0;
-  if (!of || dealt.some((each) => each.of !== of) || new Set(dealt.map((each) => each.place)).size !== of || dealt.length !== of)
+  const places = dealt.map((each) => (each.of === of ? each.place : 0)).sort((a, b) => a - b).join();
+  if (!of || places !== Array.from({ length: of }, (_, index) => index + 1).join())
     return fail("The TestFlight run's first attempt does not hold every dealt phone check job");
   const failed = dealt.filter((each) => each.job.conclusion !== "success");
   if (failed.length) return fail(`The phone check did not pass: ${failed.map((each) => each.job.name).join(", ")}`);

@@ -45,9 +45,12 @@ extension PhoneJourney {
         tapOnPhone(open)
         let bubble = app.staticTexts.matching(NSPredicate(format: "identifier == 'conversation-you' AND label == %@", words)).firstMatch
         XCTAssertTrue(bubble.waitForPresence(timeout: 10), "The message's own words show above what it sent\n\(app.debugDescription)")
-        waitUntilEnabled(sentTile(north))
+        // The card's reply below sends pictures of the same names, so this message's are found within its round.
+        let message = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'conversation-round-'"))
+            .containing(NSPredicate(format: "identifier == 'conversation-you' AND label == %@", words)).firstMatch
+        waitUntilEnabled(sentTile(north, in: message))
         _ = try await home("sent-reads", body: sentRead("ask", 2, which: "words", atLeast: 1))
-        XCTAssertFalse(sentTile(south).isEnabled, "A picture whose read is held back waits unread")
+        XCTAssertFalse(sentTile(south, in: message).isEnabled, "A picture whose read is held back waits unread")
         sentPasteRow(logLine)
         // The picture alone shows its row alone: no bubble names it as a picture.
         XCTAssertTrue(sentTile(alone).waitForPresence(timeout: 10), app.debugDescription)
@@ -57,7 +60,7 @@ extension PhoneJourney {
         picture("1-conversation-rows")
 
         // The second picture joins after the first, and the first stays shown.
-        tapOnPhone(sentTile(north))
+        tapOnPhone(sentTile(north, in: message))
         sentViewerShows(north)
         XCTAssertFalse(sentPosition("1 of 2").exists, "One picture read, the viewer counts no pages")
         _ = try await sentGate("ask", 2, "release", which: "words")
@@ -250,8 +253,8 @@ extension PhoneJourney {
     }
 
     /// A sent picture's small copy, by the name its row gives it.
-    private func sentTile(_ name: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sent-picture-' AND label == %@", name)).firstMatch
+    private func sentTile(_ name: String, in scope: XCUIElement? = nil) -> XCUIElement {
+        (scope ?? app).buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sent-picture-' AND label == %@", name)).firstMatch
     }
 
     private func sentPosition(_ words: String) -> XCUIElement { app.staticTexts[words] }

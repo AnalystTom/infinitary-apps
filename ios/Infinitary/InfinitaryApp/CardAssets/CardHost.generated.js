@@ -69020,6 +69020,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `${percent}% opacity`;
   }
+  function settingsAutomationAddTime() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إضافة وقت`;
+      case "de":
+        return `Uhrzeit hinzufügen`;
+      case "es":
+        return `Añadir una hora`;
+      case "fr":
+        return `Ajouter une heure`;
+      case "ja":
+        return `時刻を追加`;
+      case "ko":
+        return `시간 추가`;
+      case "pt-BR":
+        return `Adicionar horário`;
+      case "zh-Hans":
+        return `添加时间`;
+      case "zh-Hant":
+        return `新增時間`;
+      case "en-XA":
+        return `[Åðð á ţîɱé ~~~~]`;
+      case "ar-XB":
+        return `‮Add a time‬`;
+    }
+    return `Add a time`;
+  }
   function settingsAutomationBack() {
     switch (currentLanguage()) {
       case "ar":
@@ -72154,6 +72181,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Review my open tasks and suggest this week's priorities.`;
   }
+  function settingsAutomationRemoveTime(input2) {
+    const time2 = input2.time;
+    switch (currentLanguage()) {
+      case "ar":
+        return `إزالة ${time2}`;
+      case "de":
+        return `${time2} entfernen`;
+      case "es":
+        return `Quitar ${time2}`;
+      case "fr":
+        return `Retirer ${time2}`;
+      case "ja":
+        return `${time2} を削除`;
+      case "ko":
+        return `${time2} 삭제`;
+      case "pt-BR":
+        return `Remover ${time2}`;
+      case "zh-Hans":
+        return `移除 ${time2}`;
+      case "zh-Hant":
+        return `移除 ${time2}`;
+      case "en-XA":
+        return `[Ŕéɱöṽé ${time2} ~~~]`;
+      case "ar-XB":
+        return `‮Remove ‬${time2}`;
+    }
+    return `Remove ${time2}`;
+  }
   function settingsAutomationRemovedProject() {
     switch (currentLanguage()) {
       case "ar":
@@ -73064,6 +73119,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Time of day‬`;
     }
     return `Time of day`;
+  }
+  function settingsAutomationTimeTwice() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `اذكر كل وقت مرة واحدة فقط.`;
+      case "de":
+        return `Jede Uhrzeit nur einmal angeben.`;
+      case "es":
+        return `Indica cada hora solo una vez.`;
+      case "fr":
+        return `Indiquez chaque heure une seule fois.`;
+      case "ja":
+        return `同じ時刻は一度だけ指定してください。`;
+      case "ko":
+        return `같은 시간은 한 번만 넣어 주세요.`;
+      case "pt-BR":
+        return `Informe cada horário só uma vez.`;
+      case "zh-Hans":
+        return `每个时间只能填写一次。`;
+      case "zh-Hant":
+        return `每個時間只能填寫一次。`;
+      case "en-XA":
+        return `[Ĝîṽé éáçĥ ţîɱé öñļý öñçé. ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Give each time only once.‬`;
+    }
+    return `Give each time only once.`;
   }
   function settingsAutomationTimeZone() {
     switch (currentLanguage()) {
@@ -127354,6 +127436,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsAppearanceWash,
     settingsAppearanceWashDescription,
     settingsAppearanceWashValue,
+    settingsAutomationAddTime,
     settingsAutomationBack,
     settingsAutomationBroughtNote,
     settingsAutomationCancelCleared,
@@ -127469,6 +127552,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsAutomationPrompt,
     settingsAutomationPromptAsSent,
     settingsAutomationPromptPlaceholder,
+    settingsAutomationRemoveTime,
     settingsAutomationRemovedProject,
     settingsAutomationRepeatsAtMost,
     settingsAutomationResume,
@@ -127495,6 +127579,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsAutomationThu,
     settingsAutomationThursday,
     settingsAutomationTimeOfDay,
+    settingsAutomationTimeTwice,
     settingsAutomationTimeZone,
     settingsAutomationTitle,
     settingsAutomationTue,
@@ -131390,6 +131475,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsAppearanceWash": [],
     "settingsAppearanceWashDescription": [],
     "settingsAppearanceWashValue": ["percent"],
+    "settingsAutomationAddTime": [],
     "settingsAutomationBack": [],
     "settingsAutomationBroughtNote": [],
     "settingsAutomationCancelCleared": [],
@@ -131505,6 +131591,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsAutomationPrompt": [],
     "settingsAutomationPromptAsSent": [],
     "settingsAutomationPromptPlaceholder": [],
+    "settingsAutomationRemoveTime": ["time"],
     "settingsAutomationRemovedProject": [],
     "settingsAutomationRepeatsAtMost": ["minutes"],
     "settingsAutomationResume": [],
@@ -131531,6 +131618,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsAutomationThu": [],
     "settingsAutomationThursday": [],
     "settingsAutomationTimeOfDay": [],
+    "settingsAutomationTimeTwice": [],
     "settingsAutomationTimeZone": [],
     "settingsAutomationTitle": [],
     "settingsAutomationTue": [],

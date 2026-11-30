@@ -411,6 +411,7 @@ export class CrewStarts {
     let cwd: string | undefined;
     let elsewhere: PlacedCopy | undefined;
     let minted: BriefPart[];
+    let briefRowId: number;
     let pictures: Awaited<ReturnType<CrewBrief["briefPictures"]>>;
     // Where the start is, so a start that loses a computer names the step (INF-5142 part 4).
     let step: StartStep = "checks";
@@ -701,6 +702,34 @@ export class CrewStarts {
       );
       if (this.core.tasks.get(taskId) !== task)
         throw new Error("The task closed while its source work was being copied.");
+      // The brief rides the durable inbox as the task's first row (captain
+      // refinement on review): the first turn gets the same retry ladder and
+      // boot re-presentation as every later steer. Queued rows keep their
+      // brief in tasks.prompt while gated; this row is minted only here, at
+      // dispatch, so nothing is bookkept twice. Active repo notes append
+      // here, origin-labeled (stage 0 / Q5).
+      // The captain's pictures ride the row by reference, so a retried or
+      // re-presented first turn still carries them (docs/inbox.md).
+      // Who the answer is for is decided, worded and saved in the one write
+      // that hands the brief to the inbox: a captain's start clears the
+      // host's mark only there (`TaskCapture.commitBrief`). A failed write
+      // rolls back and is a failed start like any other here.
+      const ready = minted;
+      briefRowId = this.core.options.tasks.capture.commitBrief(
+        taskId,
+        spec.captainStart === true,
+        (crewAnswer) => {
+          minted = this.core.briefs.withAudience(taskId, ready, crewAnswer);
+          const rowId = this.core.options.inbox.enqueue(
+            taskId,
+            pictures.riding.length > 0
+              ? withAttachmentsKept(briefText(minted), pictures.riding)
+              : briefText(minted),
+          );
+          this.core.options.inbox.markDelivered([rowId]);
+          return rowId;
+        },
+      );
       personal?.beginLiveTask(taskId);
     } catch (caught) {
       // No crewmate took the brief: the task stays the crew's until a later
@@ -816,40 +845,6 @@ export class CrewStarts {
       crewmate,
     });
     this.core.facts.broadcastCrewCounts();
-    // The brief rides the durable inbox as the task's first row (captain
-    // refinement on review): the first turn gets the same retry ladder and
-    // boot re-presentation as every later steer. Queued rows keep their
-    // brief in tasks.prompt while gated; this row is minted only here, at
-    // dispatch, so nothing is bookkept twice. Active repo notes append
-    // here, origin-labeled (stage 0 / Q5).
-    // The captain's pictures ride the row by reference, so a retried or
-    // re-presented first turn still carries them (docs/inbox.md).
-    // Who the answer is for is decided, worded and saved in the one write
-    // that hands the brief to the inbox: a captain's start clears the
-    // host's mark only there (`TaskCapture.commitBrief`).
-    let briefRowId: number;
-    try {
-      briefRowId = this.core.options.tasks.capture.commitBrief(
-        taskId,
-        spec.captainStart === true,
-        (crewAnswer) => {
-          minted = this.core.briefs.withAudience(taskId, minted, crewAnswer);
-          const rowId = this.core.options.inbox.enqueue(
-            taskId,
-            pictures.riding.length > 0
-              ? withAttachmentsKept(briefText(minted), pictures.riding)
-              : briefText(minted),
-          );
-          this.core.options.inbox.markDelivered([rowId]);
-          return rowId;
-        },
-      );
-    } catch (caught) {
-      // The write rolled back, so the mark stands: the captain's start
-      // waits for the next start, as one whose brief failed does.
-      if (spec.captainStart) this.captainStarts.add(taskId);
-      throw caught;
-    }
     void this.core.turns.prepareFirstTurn(task, minted, [briefRowId], pictures.images);
     return { taskId, crewmate };
   }

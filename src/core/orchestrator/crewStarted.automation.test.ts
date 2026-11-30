@@ -256,7 +256,9 @@ describe("work an automation leads to", () => {
     expect(tasks.get(taskId)?.shape?.internal_step).toBeUndefined();
     expect(crewmate.promptCalls[0] ?? "").toContain("it lands as one card");
 
-    // The brief's inbox row fails to write: the mark stays with no brief.
+    // The brief's inbox row fails to write: the start fails as any brief
+    // failure does, the mark stays, and the next start carries the
+    // captain's Start to a brief worded for them.
     const second = fakeCrewmate();
     const failing = setup(second);
     const { taskId: sendId } = await failing.supervisor.intake.commission({
@@ -276,8 +278,14 @@ describe("work an automation leads to", () => {
     await failing.supervisor.starts.startQueuedNow(sendId, { audience: "captain" }).catch(() => "");
     await tick();
     insert.mockRestore();
+    expect(failing.tasks.get(sendId)?.status).toBe("open");
     expect(failing.tasks.get(sendId)?.shape?.internal_step).toBe(true);
     expect(second.promptCalls).toHaveLength(0);
+    await failing.supervisor.starts.startQueuedNow(sendId);
+    await tick();
+    expect(failing.tasks.get(sendId)?.status).toBe("active");
+    expect(failing.tasks.get(sendId)?.shape?.internal_step).toBeUndefined();
+    expect(second.promptCalls[0] ?? "").toContain("it lands as one card");
   });
 
   it("carries its run and whose mark it is to the task Start again files", async () => {

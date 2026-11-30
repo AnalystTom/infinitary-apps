@@ -4,6 +4,7 @@
   "placeOn": "en {computer}",
   "placeOnOther": "en la otra computadora",
   "placeOther": "La otra computadora",
+  "placePremiumModelWait": "Esperando: {model}, el modelo indicado para esta tarea, ahora está en Premium, y no se pidió Premium. El trabajo existente se queda donde empezó.",
   "placeRunningAs": "Se ejecuta como {user}",
   "placeThisComputer": "esta computadora"
 }

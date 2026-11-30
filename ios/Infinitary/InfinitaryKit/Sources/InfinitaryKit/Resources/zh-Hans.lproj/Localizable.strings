@@ -2642,6 +2642,7 @@
 "placeOn" = "在 %1$@ 上";
 "placeOnOther" = "在另一台电脑上";
 "placeOther" = "另一台电脑";
+"placePremiumModelWait" = "等待中：为此任务指定的模型 %1$@ 现在位于顶级，但没有请求顶级。已有的工作留在开始的地方。";
 "placeRunningAs" = "以 %1$@ 身份运行";
 "placeThisComputer" = "这台电脑";
 "planNeedPartApproved" = "第 %1$@ 部分获准合并";

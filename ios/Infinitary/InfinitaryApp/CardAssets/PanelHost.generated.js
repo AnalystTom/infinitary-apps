@@ -53860,6 +53860,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `The other computer`;
   }
+  function placePremiumModelWait(input2) {
+    const model = input2.model;
+    switch (currentLanguage()) {
+      case "ar":
+        return `في الانتظار: ${model}، النموذج المسمّى لهذه المهمة، صار الآن في مستوى ممتاز، ولم يُطلب ممتاز. يبقى العمل الحالي حيث بدأ.`;
+      case "de":
+        return `Wartet: ${model}, das für diese Aufgabe genannte Modell, liegt jetzt auf Premium, und Premium wurde nicht angefragt. Bestehende Arbeit bleibt, wo sie begonnen hat.`;
+      case "es":
+        return `Esperando: ${model}, el modelo indicado para esta tarea, ahora está en Premium, y no se pidió Premium. El trabajo existente se queda donde empezó.`;
+      case "fr":
+        return `En attente : ${model}, le modèle indiqué pour cette tâche, est désormais en Premium, et Premium n’a pas été demandé. Le travail existant reste là où il a commencé.`;
+      case "ja":
+        return `待機中: このタスクに指定されたモデル ${model} が今はプレミアムに置かれていますが、プレミアムは頼まれていません。既存の作業は始まった場所に残ります。`;
+      case "ko":
+        return `대기 중: 이 작업에 지정된 모델 ${model}이(가) 지금 프리미엄에 있지만, 프리미엄은 요청되지 않았어요. 기존 작업은 시작한 곳에 그대로 있어요.`;
+      case "pt-BR":
+        return `Aguardando: ${model}, o modelo indicado para esta tarefa, agora está em Premium, e Premium não foi pedido. O trabalho existente fica onde começou.`;
+      case "zh-Hans":
+        return `等待中：为此任务指定的模型 ${model} 现在位于顶级，但没有请求顶级。已有的工作留在开始的地方。`;
+      case "zh-Hant":
+        return `等待中：為此任務指定的模型 ${model} 現在位於頂級，但沒有要求頂級。現有的工作留在開始的地方。`;
+      case "en-XA":
+        return `[Ŵáîţîñĝ: ${model}, ţĥé ɱöðéļ ñáɱéð ƒöŕ ţĥîš ţášķ, îš ñöŵ áţ Þŕéɱîûɱ, áñð þŕéɱîûɱ ŵáš ñöţ ášķéð ƒöŕ. Éẋîšţîñĝ ŵöŕķ šţáýš ŵĥéŕé îţ šţáŕţéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Waiting: ‬${model}‮, the model named for this task, is now at Premium, and premium was not asked for. Existing work stays where it started.‬`;
+    }
+    return `Waiting: ${model}, the model named for this task, is now at Premium, and premium was not asked for. Existing work stays where it started.`;
+  }
   function placeRunningAs(input2) {
     const user = input2.user;
     switch (currentLanguage()) {
@@ -125714,6 +125742,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     placeOn,
     placeOnOther,
     placeOther,
+    placePremiumModelWait,
     placeRunningAs,
     placeThisComputer,
     planNeedPartApproved,
@@ -129703,6 +129732,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "placeOn": ["computer"],
     "placeOnOther": [],
     "placeOther": [],
+    "placePremiumModelWait": ["model"],
     "placeRunningAs": ["user"],
     "placeThisComputer": [],
     "planNeedPartApproved": ["part"],

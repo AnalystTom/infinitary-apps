@@ -4,6 +4,7 @@ import type { AttachmentRef } from "@shared/attachments";
 import { isClientIssueReason } from "@shared/claudeClient";
 import { preparedPublicationRemote } from "@shared/contributions";
 import { COMPUTER, HERE } from "@shared/deviceNames";
+import { englishOf, said } from "@shared/i18n/said";
 import { levelModel, levelModels, levelName } from "@shared/levelWords";
 import { placementNamedModelWait, UNCOMPARED_WAIT } from "@shared/placement";
 import { TASK_CARD_VIA } from "@shared/provenance";
@@ -22,6 +23,7 @@ import { DeviceOutOfReachError } from "../connection/connection";
 import { capWithOverflow, type MessageFile } from "../overflow";
 import { crewmateReaderDir } from "../paths";
 import { type PlacedCopy, PreparationUnknown } from "../placed/placedCopies";
+import { namedPremiumUnasked } from "../program/programScript";
 import { KIND_SOURCE, kindEstablished } from "../routing/kindClassifier";
 import { legacyShapeFromDifficulty, tierFor } from "../routing/policy";
 import { type RouteResult, requiresReasoningWait } from "../routing/router";
@@ -649,6 +651,8 @@ export class CrewStarts {
         model: session.modelRef() ?? routedModel,
         reasoning: session.reasoning(),
       });
+      if (accountless && routed)
+        this.core.options.router?.recordNamedAccountless(taskId, accountless, routed);
       this.core.sessions.recordCrewSession(task, session, task.conversationBegan ?? "start");
       // Right after `dispatched`, so the timeline reads in a fixed order:
       // where the working copy came from and the commit it starts at.
@@ -1325,6 +1329,29 @@ export class CrewStarts {
             "agent",
             taskId,
           );
+        this.core.facts.broadcastCrewCounts();
+        return;
+      }
+      // A model its program's script named that the captain has since moved
+      // to premium waits for the program's premium ask, never starting
+      // without it (INF-7694); filing refused it already when it sat there.
+      const premium = namedPremiumUnasked(
+        this.core.options.router,
+        {
+          model: shape.program_part?.model,
+          override_model_id: shape.override_model_id?.trim(),
+        },
+        record.parentId ? this.core.options.tasks.get(record.parentId) : undefined,
+      );
+      if (premium) {
+        const wait = {
+          kind: "model",
+          words: englishOf(said("placePremiumModelWait", { model: premium })),
+        } as const;
+        this.core.options.tasks.placement.waitForPlacement(taskId, ignoreAsk, wait.words);
+        if (record.shape?.placement_wait?.words === wait.words)
+          this.core.options.tasks.placement.setPlacementWait(taskId, record.shape.placement_wait);
+        else this.core.placement.sayAutomaticWait(record, wait);
         this.core.facts.broadcastCrewCounts();
         return;
       }

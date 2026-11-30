@@ -17,7 +17,7 @@ import { resultRefusal } from "../tasks/taskResult";
 import { TaskService } from "../tasks/taskService";
 import { askJson } from "./programAsk";
 import type { ProgramChildMessage, ProgramParentMessage } from "./programProtocol";
-import { callDigest, programRefusal } from "./programScript";
+import { callDigest, namedPremiumUnasked, programRefusal } from "./programScript";
 
 /**
  * The program runner (INF-799 piece 2, docs/programs.md). A program is a
@@ -690,9 +690,11 @@ export class CrewPrograms {
       };
     }
     if (
-      part.model &&
-      !program.shape?.premium_ask &&
-      this.options.router?.namedSlots(part.model).includes("premium")
+      namedPremiumUnasked(
+        this.options.router,
+        { model: part.model, override_model_id: part.model },
+        program,
+      )
     ) {
       return {
         // i18n-exempt: a refusal the script's await throws, read by the crewmate's model.

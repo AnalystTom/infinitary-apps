@@ -665,6 +665,25 @@ export class Router {
     return held.find((model) => model.provider === choice.provider && model.id === choice.id);
   }
 
+  /**
+   * Records the named model this Mac's account-less runtime serves when
+   * routing placed the task on none (`TaskPlacement.accountlessNamed`), so
+   * its routing record names what it runs on as R0's own choice does and
+   * its model reason reads named.
+   */
+  recordNamedAccountless(taskId: string, ref: PiModelRef, routed: RouteResult): void {
+    this.options.decisions.recordRouting({
+      taskId,
+      provider: ref.provider,
+      model: ref.id,
+      bucket: routed.bucket,
+      rule: "R0",
+      served: routed.servedBucket ?? routed.bucket,
+      // i18n-exempt: a routing record's reason, read by the first mate's model, never shown as is.
+      reasons: [`rule R0: the captain named ${ref.provider}/${ref.id}, served without an account`],
+    });
+  }
+
   /** Every slot a named model is placed at (`ModelSlots.namedSlots`); empty with no slot record. */
   namedSlots(model: string): Slot[] {
     return this.options.slots?.namedSlots(model) ?? [];

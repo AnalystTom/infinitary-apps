@@ -8,6 +8,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { englishOf, said } from "@shared/i18n/said";
 import type { WorkShapeAsk } from "@shared/routingPolicy";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -199,6 +200,7 @@ describe("programs (INF-799 piece 2)", () => {
           keyOf: (ref) => h.tasks.resolve(ref)?.key,
         });
         expect(reason).toMatchObject({ rule: "R0", named: true });
+        expect(h.sessionSpecs.find((spec) => spec.owner === part.id)?.model).toEqual(named);
         await h.report(call, "Read it.");
       }
       await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
@@ -228,11 +230,82 @@ describe("programs (INF-799 piece 2)", () => {
       expect(
         new DecisionStore(allowed.db).routing({ taskIds: [part.id], chosen: true }).at(-1),
       ).toMatchObject({ rule: "R0", provider: premium.provider, model: premium.id });
+      expect(allowed.sessionSpecs.find((spec) => spec.owner === part.id)?.model).toEqual(premium);
       await allowed.report(0, "Checked the meter.");
       await vi.waitFor(
         () => expect(allowed.tasks.get(allowed.program.id)?.status).toBe("done"),
         PROGRAM_WAIT,
       );
+    });
+
+    it("names a model only this Mac's account-less runtime serves in the part's routing record", async () => {
+      const standalone = { provider: "fm-mock", id: "mock-1" };
+      const h = await programHarness(
+        `await task("Read the meter.", { model: "fm-mock/mock-1" }); return "read";`,
+        1,
+        {
+          extras: { ...router([]), accountlessModels: () => [standalone] },
+          model: standalone,
+        },
+      );
+      const part = await h.part(0);
+      expect(h.sessionSpecs.find((spec) => spec.owner === part.id)?.model).toEqual(standalone);
+      expect(
+        modelReasonOf(part, {
+          decisions: new DecisionStore(h.db),
+          pins: () => [],
+          keyOf: (ref) => h.tasks.resolve(ref)?.key,
+        }),
+      ).toMatchObject({ rule: "R0", named: true });
+      await h.report(0, "Read it.");
+      await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
+    });
+
+    it("never starts a waiting part whose model was moved to premium without the program's premium ask", async () => {
+      // Filed while no computer serves its model, so it waits; then the
+      // captain signs in to it and places it at premium.
+      const served: { provider: string; id: string }[] = [usual];
+      const levels = new Map<string, readonly ("premium" | "high" | "medium" | "low")[]>([
+        [named.id, ["low"]],
+      ]);
+      const h = await programHarness(
+        `await task("Read the meter.", { model: "openrouter/meter-1" }); return "read";`,
+        1,
+        {
+          extras: {
+            realRouter: (db) =>
+              catalogLessRouter(db, served, {
+                slotsFor: (model) => levels.get(model.id) ?? slotsFor(model),
+              }),
+          },
+          model: named,
+        },
+      );
+      const part = await vi.waitFor(() => {
+        const found = h.tasks.graph.children(h.program.id)[0];
+        if (!found?.shape?.placement_wait) throw new Error("the part is not waiting yet");
+        return found;
+      }, PROGRAM_WAIT);
+      served.push(named);
+      levels.set(named.id, ["premium"]);
+      await h.supervisor.starts.startQueuedNow(part.key);
+      await tick();
+      expect(h.tasks.get(part.id)).toMatchObject({
+        status: "open",
+        shape: {
+          placement_wait: {
+            kind: "model",
+            words: englishOf(said("placePremiumModelWait", { model: "openrouter/meter-1" })),
+          },
+        },
+      });
+      expect(h.sessionSpecs.filter((spec) => spec.owner === part.id)).toEqual([]);
+      // Back below premium, the same part starts on its model.
+      levels.set(named.id, ["low"]);
+      await h.supervisor.starts.startQueuedNow(part.key);
+      await tick();
+      expect(h.tasks.get(part.id)?.status).toBe("active");
+      expect(h.sessionSpecs.find((spec) => spec.owner === part.id)?.model).toEqual(named);
     });
 
     it("waits for a named model no computer serves, never starting the part on another", async () => {

@@ -2762,6 +2762,7 @@ public enum PhoneMessages {
     public static func `placeOn`(`computer`: String) -> String { PhoneWords.format("placeOn", [`computer`]) }
     public static func `placeOnOther`() -> String { PhoneWords.format("placeOnOther", []) }
     public static func `placeOther`() -> String { PhoneWords.format("placeOther", []) }
+    public static func `placePremiumModelWait`(`model`: String) -> String { PhoneWords.format("placePremiumModelWait", [`model`]) }
     public static func `placeRunningAs`(`user`: String) -> String { PhoneWords.format("placeRunningAs", [`user`]) }
     public static func `placeThisComputer`() -> String { PhoneWords.format("placeThisComputer", []) }
     public static func `planNeedPartApproved`(`part`: String) -> String { PhoneWords.format("planNeedPartApproved", [`part`]) }
@@ -7914,6 +7915,7 @@ extension PhoneWords {
         "placeOn": ["computer"],
         "placeOnOther": [],
         "placeOther": [],
+        "placePremiumModelWait": ["model"],
         "placeRunningAs": ["user"],
         "placeThisComputer": [],
         "planNeedPartApproved": ["part"],

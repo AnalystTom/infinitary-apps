@@ -2642,6 +2642,7 @@
 "placeOn" = "auf %1$@";
 "placeOnOther" = "auf dem anderen Computer";
 "placeOther" = "Der andere Computer";
+"placePremiumModelWait" = "Wartet: %1$@, das für diese Aufgabe genannte Modell, liegt jetzt auf Premium, und Premium wurde nicht angefragt. Bestehende Arbeit bleibt, wo sie begonnen hat.";
 "placeRunningAs" = "Läuft als %1$@";
 "placeThisComputer" = "diesem Computer";
 "planNeedPartApproved" = "Teil %1$@ zum Zusammenführen freigegeben ist";

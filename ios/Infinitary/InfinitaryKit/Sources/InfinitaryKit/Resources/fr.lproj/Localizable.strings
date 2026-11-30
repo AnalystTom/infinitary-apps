@@ -2642,6 +2642,7 @@
 "placeOn" = "sur %1$@";
 "placeOnOther" = "sur l’autre ordinateur";
 "placeOther" = "L’autre ordinateur";
+"placePremiumModelWait" = "En attente : %1$@, le modèle indiqué pour cette tâche, est désormais en Premium, et Premium n’a pas été demandé. Le travail existant reste là où il a commencé.";
 "placeRunningAs" = "Sous l’utilisateur %1$@";
 "placeThisComputer" = "cet ordinateur";
 "planNeedPartApproved" = "la partie %1$@ est approuvée pour la fusion";

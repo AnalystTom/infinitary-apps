@@ -274,7 +274,9 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
       expect(readFileSync(join(cwd, "sub", "again.txt"), "utf8").trim()).toBe(join(cwd, "sub"));
       log(`edit turn tools: ${JSON.stringify(edit.tools)}`);
       expect(edit.tools.map((tool) => tool.toolName)).not.toContain("Read");
-      expect(edit.tools).toContainEqual({ toolName: "Edit", isError: false });
+      expect(edit.tools).toContainEqual(
+        expect.objectContaining({ toolName: "Edit", isError: false }),
+      );
       expect(readFileSync(join(cwd, "notes.txt"), "utf8")).toContain("rivets: 41");
 
       // The control opens once the reattached client is gone: a crewmate

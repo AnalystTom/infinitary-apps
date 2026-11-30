@@ -293,6 +293,30 @@ export const THREAD_CHANNELS = new Set([
   "inf:cards:reply",
 ]);
 
+function readsEveryLineField(reads: CardReads, sharedCards: boolean): boolean {
+  return (
+    sharedCards && reads.annotations && reads.through && reads.skipped && reads.places && reads.sent
+  );
+}
+
+/** An answer or push on `channel` with each card line as this view reads it. */
+export function threadAnswerFor(
+  channel: string,
+  value: unknown,
+  reads: CardReads,
+  sharedCards: boolean,
+): unknown {
+  if (!THREAD_CHANNELS.has(channel) || readsEveryLineField(reads, sharedCards)) return value;
+  return threadLinesFor(value, {
+    sharing: sharedCards,
+    annotations: reads.annotations,
+    through: reads.through,
+    skipped: reads.skipped,
+    places: reads.places,
+    sent: reads.sent,
+  });
+}
+
 export function cardPushFor(
   entry: JournalEntry,
   spelling: Spelling,
@@ -305,26 +329,11 @@ export function cardPushFor(
   const text = entry.channel.startsWith("inf:cards")
     ? frameWithoutUnreadActions(spelled, actionReads)
     : spelled;
-  if (
-    (!sharedCards ||
-      !reads.annotations ||
-      !reads.through ||
-      !reads.skipped ||
-      !reads.places ||
-      !reads.sent) &&
-    THREAD_CHANNELS.has(entry.channel)
-  ) {
+  if (!readsEveryLineField(reads, sharedCards) && THREAD_CHANNELS.has(entry.channel)) {
     const frame = JSON.parse(text);
     return JSON.stringify({
       ...frame,
-      payload: threadLinesFor(frame.payload, {
-        sharing: sharedCards,
-        annotations: reads.annotations,
-        through: reads.through,
-        skipped: reads.skipped,
-        places: reads.places,
-        sent: reads.sent,
-      }),
+      payload: threadAnswerFor(entry.channel, frame.payload, reads, sharedCards),
     });
   }
   if (readsEveryCardField(reads) || entry.channel !== "inf:cards") return text;

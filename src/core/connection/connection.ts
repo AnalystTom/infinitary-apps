@@ -79,8 +79,7 @@ import {
   lookFor,
   pastCardFor,
   SENT_PICTURES,
-  THREAD_CHANNELS,
-  threadLinesFor,
+  threadAnswerFor,
 } from "./cardCompatibility";
 import { type CatchUpWatch, describeCatchUp, watchCatchUp } from "./catchUpLog";
 import type {
@@ -1004,22 +1003,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           value:
             channel === "inf:cards:list"
               ? legacyCardSnapshot(value, client.cardReads)
-              : THREAD_CHANNELS.has(channel) &&
-                  (!client.sharedCards ||
-                    !client.cardReads.annotations ||
-                    !client.cardReads.through ||
-                    !client.cardReads.skipped ||
-                    !client.cardReads.places ||
-                    !client.cardReads.sent)
-                ? threadLinesFor(value, {
-                    sharing: client.sharedCards,
-                    annotations: client.cardReads.annotations,
-                    through: client.cardReads.through,
-                    skipped: client.cardReads.skipped,
-                    places: client.cardReads.places,
-                    sent: client.cardReads.sent,
-                  })
-                : value,
+              : threadAnswerFor(channel, value, client.cardReads, client.sharedCards),
         });
       } catch (error) {
         reply({ ok: false, error: error instanceof Error ? error.message : String(error) });

@@ -117,6 +117,16 @@ export class CrewSessions {
   }
 
   /**
+   * `premiumWaitAt` for the model routing serves the task now, read by a
+   * reopen on another computer before routing again: a reattach-only
+   * computer is asked to keep what it holds before this, and the ordinary
+   * resume holds the rest.
+   */
+  premiumWaitServed(taskId: string): PlacementWait | undefined {
+    return this.premiumWaitAt(taskId, this.core.options.router?.servedChoice(taskId)?.model);
+  }
+
+  /**
    * Open a crewmate's session: its account's binding, the crewmate preset on
    * it, and the factory of that binding's backend. A recorded conversation
    * its backend cannot reopen (a token of another backend's shape) starts

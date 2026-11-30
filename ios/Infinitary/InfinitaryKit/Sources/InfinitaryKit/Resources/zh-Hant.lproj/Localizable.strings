@@ -4738,6 +4738,8 @@
 "taskQueueWaitEvent" = "正在等待 %1$@";
 "taskQueueWaitPlanParts" = "正在等待建立計畫的各個部分";
 "taskQueueWaitRelease" = "正在等待 %1$@ 隨版本發布";
+"taskQueueWaitSince" = "%2$@ · 自 %1$@ 起";
+"taskQueueWaitSinceUnrecorded" = "%1$@ · 未記錄等待開始時間";
 "taskQueueWaitTag" = "正在等待包含 %1$@ 的標籤";
 "taskReleaseCheckClosed" = "版本檢查已回報";
 "taskReleaseCheckReported" = "版本檢查已回報它的發現。";

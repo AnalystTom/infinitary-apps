@@ -4738,6 +4738,8 @@
 "taskQueueWaitEvent" = "Aguardando %1$@";
 "taskQueueWaitPlanParts" = "Aguardando a criação das partes do plano";
 "taskQueueWaitRelease" = "Aguardando %1$@ sair em uma versão";
+"taskQueueWaitSince" = "%2$@ · desde %1$@";
+"taskQueueWaitSinceUnrecorded" = "%1$@ · início da espera não registrado";
 "taskQueueWaitTag" = "Aguardando uma tag que contenha %1$@";
 "taskReleaseCheckClosed" = "a verificação de versões informou";
 "taskReleaseCheckReported" = "A verificação de versões informou o que encontrou.";

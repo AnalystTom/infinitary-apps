@@ -4111,6 +4111,8 @@
   {"said":{"m":"taskQueueWaitEvent","a":{"event":"‹event›"}},"words":"Waiting for ‹event›"},
   {"said":{"m":"taskQueueWaitPlanParts"},"words":"Waiting for the plan's parts to be filed"},
   {"said":{"m":"taskQueueWaitRelease","a":{"tasks":"‹tasks›"}},"words":"Waiting for ‹tasks› to ship in a release"},
+  {"said":{"m":"taskQueueWaitSince","a":{"since":"‹since›","wait":"‹wait›"}},"words":"‹wait› · since ‹since›"},
+  {"said":{"m":"taskQueueWaitSinceUnrecorded","a":{"wait":"‹wait›"}},"words":"‹wait› · start of wait not recorded"},
   {"said":{"m":"taskQueueWaitTag","a":{"tasks":"‹tasks›"}},"words":"Waiting for a tag holding ‹tasks›"},
   {"said":{"m":"taskReleaseCheckClosed"},"words":"the release check reported"},
   {"said":{"m":"taskReleaseCheckReported"},"words":"The release check reported what it found."},

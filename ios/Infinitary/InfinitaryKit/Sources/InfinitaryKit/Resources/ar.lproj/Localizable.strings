@@ -4738,6 +4738,8 @@
 "taskQueueWaitEvent" = "بانتظار %1$@";
 "taskQueueWaitPlanParts" = "بانتظار إنشاء أجزاء الخطة";
 "taskQueueWaitRelease" = "بانتظار صدور %1$@ في إصدار";
+"taskQueueWaitSince" = "%2$@ · منذ %1$@";
+"taskQueueWaitSinceUnrecorded" = "%1$@ · لم يُسجَّل بدء الانتظار";
 "taskQueueWaitTag" = "بانتظار وسم يتضمن %1$@";
 "taskReleaseCheckClosed" = "أبلغ فحص الإصدار";
 "taskReleaseCheckReported" = "أبلغ فحص الإصدار بما وجده.";

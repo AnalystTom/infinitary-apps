@@ -117230,6 +117230,63 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Waiting for ${tasks} to ship in a release`;
   }
+  function taskQueueWaitSince(input2) {
+    const since = input2.since;
+    const wait = input2.wait;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${wait} · منذ ${since}`;
+      case "de":
+        return `${wait} · seit ${since}`;
+      case "es":
+        return `${wait} · desde ${since}`;
+      case "fr":
+        return `${wait} · depuis ${since}`;
+      case "ja":
+        return `${wait} · ${since} から`;
+      case "ko":
+        return `${wait} · ${since}부터`;
+      case "pt-BR":
+        return `${wait} · desde ${since}`;
+      case "zh-Hans":
+        return `${wait} · 自 ${since} 起`;
+      case "zh-Hant":
+        return `${wait} · 自 ${since} 起`;
+      case "en-XA":
+        return `[${wait} · šîñçé ${since} ~~~]`;
+      case "ar-XB":
+        return `${wait}‮ · since ‬${since}`;
+    }
+    return `${wait} · since ${since}`;
+  }
+  function taskQueueWaitSinceUnrecorded(input2) {
+    const wait = input2.wait;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${wait} · لم يُسجَّل بدء الانتظار`;
+      case "de":
+        return `${wait} · Beginn der Wartezeit nicht erfasst`;
+      case "es":
+        return `${wait} · inicio de la espera no registrado`;
+      case "fr":
+        return `${wait} · début de l’attente non enregistré`;
+      case "ja":
+        return `${wait} · 待機開始時刻は記録されていません`;
+      case "ko":
+        return `${wait} · 대기 시작 시각이 기록되지 않음`;
+      case "pt-BR":
+        return `${wait} · início da espera não registrado`;
+      case "zh-Hans":
+        return `${wait} · 未记录等待开始时间`;
+      case "zh-Hant":
+        return `${wait} · 未記錄等待開始時間`;
+      case "en-XA":
+        return `[${wait} · šţáŕţ öƒ ŵáîţ ñöţ ŕéçöŕðéð ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${wait}‮ · start of wait not recorded‬`;
+    }
+    return `${wait} · start of wait not recorded`;
+  }
   function taskQueueWaitTag(input2) {
     const tasks = input2.tasks;
     switch (currentLanguage()) {
@@ -127727,6 +127784,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     taskQueueWaitEvent,
     taskQueueWaitPlanParts,
     taskQueueWaitRelease,
+    taskQueueWaitSince,
+    taskQueueWaitSinceUnrecorded,
     taskQueueWaitTag,
     taskReleaseCheckClosed,
     taskReleaseCheckReported,
@@ -131718,6 +131777,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "taskQueueWaitEvent": ["event"],
     "taskQueueWaitPlanParts": [],
     "taskQueueWaitRelease": ["tasks"],
+    "taskQueueWaitSince": ["since", "wait"],
+    "taskQueueWaitSinceUnrecorded": ["wait"],
     "taskQueueWaitTag": ["tasks"],
     "taskReleaseCheckClosed": [],
     "taskReleaseCheckReported": [],
@@ -150351,7 +150412,12 @@ ${startersHtml()}`;
     /** Confirmed manual start failure. Absent once cleared. */
     startNotice: startNoticeSchema.optional(),
     /** One dated start wait, shared with the first mate. Absent after starting. */
-    queueWait: object({ line: string(), since: number().optional() }).optional(),
+    queueWait: object({
+      line: string(),
+      since: number().optional(),
+      /** The wait's saved fact, which a display in another language words with `since`. Absent on older waits. */
+      said: saidPartSchema.optional()
+    }).optional(),
     /**
      * Started work that went back to the backlog (INF-2062): when it went.
      * It waits there for Start with its work kept. Absent otherwise, and on an older home.

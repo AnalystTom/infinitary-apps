@@ -4738,6 +4738,8 @@
 "taskQueueWaitEvent" = "%1$@ を待っています";
 "taskQueueWaitPlanParts" = "計画のパートの作成待ち";
 "taskQueueWaitRelease" = "%1$@ のリリース待ち";
+"taskQueueWaitSince" = "%2$@ · %1$@ から";
+"taskQueueWaitSinceUnrecorded" = "%1$@ · 待機開始時刻は記録されていません";
 "taskQueueWaitTag" = "%1$@ を含むタグ待ち";
 "taskReleaseCheckClosed" = "リリース確認が報告しました";
 "taskReleaseCheckReported" = "リリース確認が見つけた内容を報告しました。";

@@ -4738,6 +4738,8 @@
 "taskQueueWaitEvent" = "Waiting for %1$@";
 "taskQueueWaitPlanParts" = "Waiting for the plan's parts to be filed";
 "taskQueueWaitRelease" = "Waiting for %1$@ to ship in a release";
+"taskQueueWaitSince" = "%2$@ · since %1$@";
+"taskQueueWaitSinceUnrecorded" = "%1$@ · start of wait not recorded";
 "taskQueueWaitTag" = "Waiting for a tag holding %1$@";
 "taskReleaseCheckClosed" = "the release check reported";
 "taskReleaseCheckReported" = "The release check reported what it found.";

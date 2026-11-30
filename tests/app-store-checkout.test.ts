@@ -10,6 +10,9 @@ import { loadYamlFile } from "./helpers/releaseWorkflows";
 
 type Workflow = { jobs: Record<string, { steps: { name?: string; run?: string }[] }> };
 const workflow = loadYamlFile(".github/workflows/app-store.yml") as Workflow;
+// Fixture commits and the workflow's own checkout read no global or system git settings, so this computer's signing or
+// hooks never run.
+const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 const scratch: string[] = [];
 afterAll(() => {
   for (const folder of scratch) rmSync(folder, { recursive: true, force: true });
@@ -26,6 +29,7 @@ describe("the App Store step's checkout", () => {
     const git = (...args: string[]) =>
       execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
         cwd: repo,
+        env: gitEnv,
         encoding: "utf8",
       }).trim();
     git("init", "-q", "-b", "main");
@@ -41,7 +45,7 @@ describe("the App Store step's checkout", () => {
       spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", checkout?.run ?? ""], {
         cwd: repo,
         encoding: "utf8",
-        env: { ...process.env, APP_STORE_VERSION: version },
+        env: { ...gitEnv, APP_STORE_VERSION: version },
       });
     const missing = run("9.9.9");
     expect(missing.status).toBe(1);

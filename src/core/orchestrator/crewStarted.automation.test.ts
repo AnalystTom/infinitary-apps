@@ -17,6 +17,7 @@ import { InboxStore } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
 import type { SavedOrigin } from "../tasks/taskOrigin";
 import { CrewBrief } from "./crewBrief";
+import { CrewSessions } from "./crewSessions";
 import { FLEET_STARTED_ANSWER_WORDS, type SpawnIntent } from "./intentBrief";
 
 fakeCrewTimersEachTest();
@@ -286,6 +287,29 @@ describe("work an automation leads to", () => {
     expect(failing.tasks.get(sendId)?.status).toBe("active");
     expect(failing.tasks.get(sendId)?.shape?.internal_step).toBeUndefined();
     expect(second.promptCalls[0] ?? "").toContain("it lands as one card");
+
+    // The start fails before its working copy and session, as a project
+    // check that rejects does: the next start still carries the captain's Start.
+    const third = fakeCrewmate();
+    const early = setup(third);
+    const { taskId: sortId } = await early.supervisor.intake.commission({
+      title: "Sort the round's reports",
+      intent: answer("sort the round's reports"),
+      origin: RUN,
+      startAfter: { at: Date.now() + 3_600_000 },
+    });
+    const name = vi.spyOn(CrewSessions.prototype, "nameCrewmate").mockImplementationOnce(() => {
+      throw new Error("The project could not be read.");
+    });
+    await early.supervisor.starts.startQueuedNow(sortId, { audience: "captain" }).catch(() => "");
+    await tick();
+    name.mockRestore();
+    expect(early.tasks.get(sortId)?.shape?.internal_step).toBe(true);
+    expect(third.promptCalls).toHaveLength(0);
+    await early.supervisor.starts.startQueuedNow(sortId);
+    await tick();
+    expect(early.tasks.get(sortId)?.shape?.internal_step).toBeUndefined();
+    expect(third.promptCalls[0] ?? "").toContain("it lands as one card");
   });
 
   it("carries its run and whose mark it is to the task Start again files", async () => {

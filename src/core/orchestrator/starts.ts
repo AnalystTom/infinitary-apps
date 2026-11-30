@@ -172,8 +172,9 @@ export class CrewStarts {
    * Starts the captain asked for that were accepted and wait to reach a
    * crewmate, such as for room on a computer or after a start that went
    * back in line: the brief makes a mark the host set the captain's answer
-   * again, and until then the task stays the crew's (INF-7712 part 1). Lost
-   * on restart, as a pending Start is; the task then stays the crew's.
+   * again, and until then the task stays the crew's (INF-7712 part 1); only
+   * that brief's write uses one up. Lost on restart, as a pending Start is;
+   * the task then stays the crew's.
    */
   private readonly captainStarts = new Set<string>();
   /**
@@ -730,11 +731,9 @@ export class CrewStarts {
           return rowId;
         },
       );
+      this.captainStarts.delete(taskId);
       personal?.beginLiveTask(taskId);
     } catch (caught) {
-      // No crewmate took the brief: the task stays the crew's until a later
-      // start of the captain's reaches one.
-      if (spec.captainStart) this.captainStarts.add(taskId);
       const message = caught instanceof Error ? caught.message : String(caught);
       const current = this.core.tasks.get(taskId) === task;
       // A start that lost a computer it needs - the one it runs on, or the
@@ -1387,7 +1386,9 @@ export class CrewStarts {
         )
       )
         return;
-      const captainStart = this.captainStarts.delete(taskId);
+      // Kept until its brief is written (`startTask`): any failure before
+      // that, the project's checks included, leaves it for the next start.
+      const captainStart = this.captainStarts.has(taskId);
       const start = await this.startTask({
         taskId,
         title: record.title,

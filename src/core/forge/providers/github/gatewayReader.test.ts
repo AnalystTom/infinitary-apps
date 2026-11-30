@@ -90,6 +90,34 @@ describe("the GitHub gateway for an unsafe data reader", () => {
     ]);
   });
 
+  // INF-7712's approved plan, part 5: "When the captain asks to reword a
+  // waiting row, the new ask names the row it replaces and takes its place."
+  it("keeps a reword in the place of the waiting write it names, and refuses one naming no waiting write", async () => {
+    const { writeAs, seen, presentReaderAsk, tasks } = await fixture();
+    const reader = writeAs("task-reader");
+    const reply = (words: string) => ({
+      method: "POST" as const,
+      path: "/repos/octo/meter/issues/147/comments",
+      body: JSON.stringify({ body: words }),
+    });
+    await reader.run(reply("We will add this."));
+    const old = presentReaderAsk.mock.calls[0]?.[1].id ?? "";
+
+    const kept = (await reader.run({ ...reply("We will not add this."), replaces: old })).text;
+
+    expect(kept).toContain(`It replaces ask ${old}, which is never sent.`);
+    const asks = tasks.get("task-reader")?.delivery?.writeAsks ?? [];
+    expect(asks.map((ask) => (ask.kind === "github" ? ask.body : ""))).toEqual([
+      JSON.stringify({ body: "We will not add this." }),
+    ]);
+    expect(asks[0]?.id).not.toBe(old);
+
+    const refused = (await reader.run({ ...reply("Maybe later."), replaces: old })).text;
+    expect(refused).toContain(`Refused: replaces names ask ${old}, which is no write of this task`);
+    expect(tasks.get("task-reader")?.delivery?.writeAsks).toHaveLength(1);
+    expect(seen).toEqual([]);
+  });
+
   // INF-6427's piece 4: a reader with no project never falls back to the
   // captain's own github.com sign-in, which an ordinary task with none uses.
   it("refuses every read and write of an unsafe data reader with no project, sending nothing", async () => {

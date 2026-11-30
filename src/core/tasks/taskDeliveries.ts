@@ -38,9 +38,10 @@ import { cutText } from "@shared/textCut";
 import {
   type IntegrationAllowance,
   NEVER_SENT_AGAIN,
-  WRITE_ASK_CAP,
+  replacesRefusal,
   type WriteAsk,
   type WriteAskOutcome,
+  withWriteAsk,
 } from "@shared/writeAsk";
 import { renderFollowupBrief } from "../orchestrator/intentBrief";
 import {
@@ -594,41 +595,26 @@ export class TaskDeliveries {
   }
 
   /**
-   * Keep a write the crewmate asked to send (FI3-1571 piece 4), newest
-   * first, at most `WRITE_ASK_CAP`. Past it the oldest answered ask drops
-   * first, and a waiting one only when no answered one is left (INF-2993
-   * piece 2); it answers the waiting asks it dropped, which their owner
-   * refuses at once. A closed task keeps none.
+   * Keep a write the crewmate asked to send (FI3-1571 piece 4), or a reword
+   * in the place of the waiting write it `replaces` (`withWriteAsk`). A
+   * closed task keeps none.
    */
-  keepWriteAsk(id: string, ask: WriteAsk): WriteAsk[] {
+  keepWriteAsk(id: string, ask: WriteAsk, replaces?: string): void {
     const at = this.writer.now();
-    let dropped: WriteAsk[] = [];
     const run = this.writer.write(() => {
       const record = this.writer.mustGet(id);
       if (TaskService.isClosed(record)) {
         throw new TaskGraphRefusal(`Refused: ${keyOrId(record)} is closed.`);
       }
-      const writeAsks = [
-        ask,
-        ...(record.delivery?.writeAsks ?? []).filter((kept) => kept.id !== ask.id),
-      ];
-      dropped = [];
-      for (const answered of [true, false]) {
-        for (let index = writeAsks.length - 1; index >= 0; index--) {
-          if (writeAsks.length <= WRITE_ASK_CAP) break;
-          const kept = writeAsks[index] as WriteAsk;
-          if ((kept.sentAt !== undefined) !== answered) continue;
-          writeAsks.splice(index, 1);
-          if (!answered) dropped.push(kept);
-        }
-      }
+      const writeAsks = withWriteAsk(record.delivery?.writeAsks ?? [], ask, replaces);
+      // i18n-exempt: served to the crewmate as a tool answer
+      if (!writeAsks) throw new TaskGraphRefusal(`Refused: ${replacesRefusal(replaces ?? "")}`);
       this.writer.patch(id, {
         delivery: this.writer.mergeDelivery(record, { writeAsks }),
         updatedAt: at,
       });
     });
     run();
-    return dropped;
   }
 
   /**

@@ -17,7 +17,6 @@ import {
 } from "@shared/i18n/messages.generated";
 import { INTEGRATION_APPROVAL_WORDS, integrationApprovalsTitle } from "@shared/integrations";
 import {
-  DROPPED_ASK_WHY,
   type ForgeWriteAsk,
   type IntegrationAsk,
   type WebReadAsk,
@@ -463,8 +462,9 @@ describe("the approval card's Always allow here (INF-7339 piece 2)", () => {
 
 // INF-2993 piece 2, the captain's pick "Every ask that arrives while the card
 // waits": a crewmate's asks to one connection share its waiting card. On the
-// run that prompted it eight asks waited at once, exactly the cap; a ninth
-// drops the oldest waiting ask, which leaves the card and is refused at once.
+// run that prompted it eight asks waited at once, exactly the cap. INF-7712's
+// approved plan, part 5: "The cap never drops an unanswered ask. A ninth
+// waits in a fold and shows after an answer."
 describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", () => {
   const ask = (n: number): IntegrationAsk => ({
     id: `pr-${n}`,
@@ -516,9 +516,28 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     expect(still([ask(1), removal])).toBe("Anything else still asks.");
   });
 
-  it("drops the oldest waiting ask from the card past the cap and tells the crewmate it never ran", async () => {
+  it("keeps a ninth waiting ask under the card's fold, refuses none, and shows it on a card of its own after the click", async () => {
     const crewmate = fakeCrewmate();
-    const h = setup(crewmate);
+    const sent: string[] = [];
+    const h = setup(crewmate, {
+      sendTakenIntegrationAsk: async (_taskId, taken) => {
+        if (!("ask" in taken))
+          return {
+            ok: false,
+            call: "",
+            place: "",
+            outcome: { kind: "refused", why: taken.refused },
+          };
+        sent.push(taken.ask.id);
+        return {
+          ok: true,
+          ask: taken.ask,
+          call: "write",
+          place: "GitHub",
+          outcome: { kind: "ran" },
+        };
+      },
+    });
     const { taskId } = await h.supervisor.intake.commission({
       title: "Ship the queue's GitHub part",
       intent: intentOf("ship the queue's GitHub part"),
@@ -526,7 +545,7 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     await tick();
     for (let n = 1; n <= WRITE_ASK_CAP; n++) {
       const kept = ask(n);
-      expect(h.tasks.delivery.keepWriteAsk(taskId, kept)).toEqual([]);
+      h.tasks.delivery.keepWriteAsk(taskId, kept);
       h.supervisor.integrationAsks.askIntegration(taskId, kept);
     }
     await endTurn(crewmate, taskId, "The pull requests wait on the captain's click.");
@@ -535,17 +554,24 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     expect(card()?.body).toContain('data-inf-ask-row="pr-1"');
 
     const ninth = ask(WRITE_ASK_CAP + 1);
-    const dropped = h.tasks.delivery.keepWriteAsk(taskId, ninth);
-    expect(dropped.map((one) => one.id)).toEqual(["pr-1"]);
-    expect(h.supervisor.integrationAsks.askIntegration(taskId, ninth, dropped)).toBe(true);
+    h.tasks.delivery.keepWriteAsk(taskId, ninth);
+    expect(h.supervisor.integrationAsks.askIntegration(taskId, ninth)).toBe(true);
     await tick();
 
     expect(card()?.title).toBe(integrationApprovalsTitle(WRITE_ASK_CAP, "GitHub"));
-    expect(card()?.body).not.toContain('data-inf-ask-row="pr-1"');
-    expect(card()?.body).toContain(`data-inf-ask-row="pr-${WRITE_ASK_CAP + 1}"`);
-    const heard = crewmate.promptCalls.slice(prompts).join("\n");
-    expect(heard).toContain("ask pr-1");
-    expect(heard).toContain(DROPPED_ASK_WHY);
+    expect(card()?.body).toContain('data-inf-ask-row="pr-1"');
+    expect(card()?.body).not.toContain(`data-inf-ask-row="pr-${WRITE_ASK_CAP + 1}"`);
+    expect(card()?.body).toContain('data-inf-asks-more="1"');
+    expect(crewmate.promptCalls.slice(prompts).join("\n")).not.toContain("ask pr-1");
+
+    h.supervisor.cardActions.act("integration-ask-pr-1", "once", "chrome", { answers: [] });
+    await tick();
+    await tick();
+
+    expect(sent).toEqual(Array.from({ length: WRITE_ASK_CAP }, (_, n) => `pr-${n + 1}`));
+    const rest = h.supervisor.cards.get(`integration-ask-pr-${WRITE_ASK_CAP + 1}`);
+    expect(rest?.body).toContain(`throwaway pull request ${WRITE_ASK_CAP + 1} for`);
+    expect(rest?.body).not.toContain("data-inf-asks-more");
   });
 });
 

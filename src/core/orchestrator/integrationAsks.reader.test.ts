@@ -166,6 +166,93 @@ describe("an unsafe data reader's one approval card", () => {
   });
 });
 
+// INF-7712's approved plan, part 5: on the 8 PM intake round the captain's
+// reword of the reply on #147 became a ninth ask on an 8-row card, so the app
+// dropped the oldest row, #152's offer. "Accepted when rewording #147 on an
+// 8-row card keeps #152's row and removes the old #147 reply."
+describe("a reword on a reader's full approval card", () => {
+  it("keeps #152's row and shows the reworded #147 reply in the old one's row", async () => {
+    const crewmate = fakeCrewmate();
+    const h = setup(crewmate);
+    const folder = join(h.paths.fleetDir, "meter");
+    mkdirSync(join(folder, ".git"), { recursive: true });
+    const repo = seedProject(h.db, { id: "meter", name: "meter", path: folder, setupKind: "init" });
+    h.repos.configure(repo.id, { origin: "https://github.com/octo/meter.git" });
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Read the waiting issues",
+      intent: {
+        ...intentOf("read the waiting issues and draft a reply to each"),
+        constraints: [{ kind: "read-only" as const }],
+      },
+      repoId: repo.id,
+      shape: { unsafe_data_reader: true },
+    });
+    await tick();
+    const offer: BuildRowAsk = {
+      id: "offer-152",
+      kind: "build",
+      place: "GitHub",
+      issue: 152,
+      issueUrl: "https://github.com/octo/meter/issues/152",
+      start: "reproduce",
+      title: "Reproduce the stuck sync on issue 152",
+      goal: "Issue 152's stuck sync is reproduced or ruled out.",
+      why: "The reporter says sync stops after sleep.",
+      at: 1,
+    };
+    const reply = (id: string, issue: number, words: string, at: number): ForgeWriteAsk => ({
+      ...comment,
+      id,
+      path: `/repos/octo/meter/issues/${issue}/comments`,
+      body: JSON.stringify({ body: words }),
+      at,
+    });
+    const rows: (BuildRowAsk | ForgeWriteAsk)[] = [
+      offer,
+      reply("reply-147", 147, "We will add this soon.", 2),
+      ...[148, 149, 150, 151, 153, 154].map((issue, n) =>
+        reply(`reply-${issue}`, issue, `Thanks for issue ${issue}.`, n + 3),
+      ),
+    ];
+    for (const ask of rows) {
+      h.tasks.delivery.keepWriteAsk(taskId, ask);
+      h.supervisor.integrationAsks.askForge(taskId, ask);
+    }
+    await tick();
+    const cardId = "write-ask-offer-152";
+    expect(h.supervisor.cards.get(cardId)?.body.match(/data-inf-(ask|build)-row=/g)).toHaveLength(
+      8,
+    );
+
+    const reworded = reply(
+      "reworded-147",
+      147,
+      "We will not add this, because it duplicates #120.",
+      40,
+    );
+    h.tasks.delivery.keepWriteAsk(taskId, reworded, "reply-147");
+    expect(h.supervisor.integrationAsks.askForge(taskId, reworded)).toBe(true);
+    await tick();
+
+    const body = h.supervisor.cards.get(cardId)?.body ?? "";
+    const shown = [...body.matchAll(/data-inf-(?:ask|build)-row="([^"]+)"/g)].map((m) => m[1]);
+    expect(shown).toEqual([
+      "reworded-147",
+      "reply-148",
+      "reply-149",
+      "reply-150",
+      "reply-151",
+      "reply-153",
+      "reply-154",
+      "offer-152",
+    ]);
+    expect(body).toContain("because it duplicates #120.");
+    expect(body).not.toContain("We will add this soon.");
+    expect(body).not.toContain("data-inf-asks-more");
+    expect(body).not.toContain("Joined while this card waited");
+  });
+});
+
 describe("Don't file on a reader's Build row", () => {
   it("holds back the same click's reply to that issue and sends the reply to another", async () => {
     const sent = vi.fn(

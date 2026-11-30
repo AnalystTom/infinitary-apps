@@ -47,6 +47,12 @@
   "cardAskedYouAsked": "You asked",
   "cardAskedYouChose": "You chose",
   "cardAskedYouSaid": "You said",
+  "cardAsksMoreHow": "They come up on a card of their own once you answer this one. None is dropped before you see it.",
+  "cardAsksMoreWaiting": {
+    "plural": "count",
+    "one": "{count} more call waits",
+    "other": "{count} more calls wait"
+  },
   "cardBodyDrawingsOff": "This card is too large to run its drawings, so they are off. Its words and pictures are below.",
   "cardBodyFailed": "Too many cards with drawings are open to draw this one.",
   "cardBodyFrameTitle": "{title} body",

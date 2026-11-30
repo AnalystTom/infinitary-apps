@@ -415,6 +415,7 @@
 "cardAskedYouAsked" = "Preguntaste";
 "cardAskedYouChose" = "Elegiste";
 "cardAskedYouSaid" = "Dijiste";
+"cardAsksMoreHow" = "Aparecen en una tarjeta propia en cuanto respondas esta. Ninguna se descarta antes de que la veas.";
 "cardBodyDrawingsOff" = "Esta tarjeta es demasiado grande para ejecutar sus dibujos, así que están desactivados. Sus palabras e imágenes están abajo.";
 "cardBodyFailed" = "Hay demasiadas tarjetas con dibujos abiertas para dibujar esta.";
 "cardBodyFrameTitle" = "Cuerpo de %1$@";

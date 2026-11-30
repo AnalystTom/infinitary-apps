@@ -440,6 +440,8 @@ public enum PhoneMessages {
     public static func `cardAskedYouAsked`() -> String { PhoneWords.format("cardAskedYouAsked", []) }
     public static func `cardAskedYouChose`() -> String { PhoneWords.format("cardAskedYouChose", []) }
     public static func `cardAskedYouSaid`() -> String { PhoneWords.format("cardAskedYouSaid", []) }
+    public static func `cardAsksMoreHow`() -> String { PhoneWords.format("cardAsksMoreHow", []) }
+    public static func `cardAsksMoreWaiting`(`count`: Int) -> String { PhoneWords.format("cardAsksMoreWaiting", [`count`]) }
     public static func `cardBodyDrawingsOff`() -> String { PhoneWords.format("cardBodyDrawingsOff", []) }
     public static func `cardBodyFailed`() -> String { PhoneWords.format("cardBodyFailed", []) }
     public static func `cardBodyFrameTitle`(`title`: String) -> String { PhoneWords.format("cardBodyFrameTitle", [`title`]) }
@@ -5656,6 +5658,8 @@ extension PhoneWords {
         "cardAskedYouAsked": [],
         "cardAskedYouChose": [],
         "cardAskedYouSaid": [],
+        "cardAsksMoreHow": [],
+        "cardAsksMoreWaiting": ["count"],
         "cardBodyDrawingsOff": [],
         "cardBodyFailed": [],
         "cardBodyFrameTitle": ["title"],
@@ -10455,6 +10459,7 @@ extension PhoneWords {
         "cardAnswersDefaults": "count",
         "cardAnswersToAnswer": "count",
         "cardAskedThrough": "count",
+        "cardAsksMoreWaiting": "count",
         "cardCarriedNotes": "count",
         "cardCarriedPictures": "count",
         "cardCarriedWithChoice": "count",

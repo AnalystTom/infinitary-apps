@@ -81,6 +81,12 @@ export type GithubWriteInput = {
    * project direction's `d:` id, a card on Already allowed, or `standing`.
    */
   allowance?: string;
+  /**
+   * The waiting kept write this one rewords, when the captain asked for a
+   * change to it (`TaskDeliveries.keepWriteAsk`): the new ask takes its row,
+   * and the old one is never sent.
+   */
+  replaces?: string;
 };
 
 /** A release file the gateway streams. The caller owns the stream until `upload` reads it. */

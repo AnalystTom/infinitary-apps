@@ -13,7 +13,7 @@ import { readerDataAnswer, readerDataLine } from "./readerData";
 /** What Build rows reach of the supervisor beyond its options. */
 export type BuildRowsHost = {
   /** Put the kept row on its task's approval card (`IntegrationAsks.askForge`). */
-  present: (taskId: string, ask: BuildRowAsk, dropped: WriteAsk[]) => void;
+  present: (taskId: string, ask: BuildRowAsk) => void;
   /** The captain's Start on a filed task, as the task record's Start sends it. */
   startNow: (key: string) => Promise<string>;
   /** Queue an operational message for the first mate (`FirstmateHooks.notifyOp`). */
@@ -218,8 +218,8 @@ export class BuildRows {
       why,
       at: this.host.now(),
     };
-    const dropped = this.options.tasks.delivery.keepWriteAsk(taskId, ask);
-    this.host.present(taskId, ask, dropped);
+    this.options.tasks.delivery.keepWriteAsk(taskId, ask);
+    this.host.present(taskId, ask);
     // i18n-exempt: a tool answer served to the crewmate's model
     return [
       `Not filed: kept as Build row ${ask.id} for issue #${issue}, to start as a ${input.startAs === "reproduce" ? "reproduce step" : "plan"}.`,

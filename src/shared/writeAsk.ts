@@ -340,14 +340,61 @@ export type WriteAskOutcome =
     };
 
 /**
- * How many asks a task keeps, newest first. Past it the oldest answered ask
- * drops first, and a waiting one only when none answered is left; a waiting
- * ask that drops is refused at once (INF-2993 piece 2).
+ * How many rows one approval card shows, its oldest waiting asks; the rest
+ * wait under the card's fold and come up on a card of their own once the
+ * captain answers it. A task keeps every waiting ask: past this many kept
+ * asks only the oldest answered ones drop, so no ask the captain has not
+ * answered is ever dropped.
  */
 export const WRITE_ASK_CAP = 8;
 
-/** What the crewmate hears of a waiting ask the cap dropped. */
-export const DROPPED_ASK_WHY = `more than ${WRITE_ASK_CAP} asks waited on this task, so the app dropped this one, the oldest, before the captain answered it. Nothing ran; ask again if it is still needed.`;
+/**
+ * Whether a kept ask is one a reword may replace (`GithubWriteInput.replaces`):
+ * a write where a project lives that the captain has not answered.
+ */
+export function replaceableAsk(ask: WriteAsk): ask is ForgeWriteAsk {
+  return (
+    ask.kind !== "integration" &&
+    ask.kind !== "web" &&
+    ask.kind !== "build" &&
+    ask.sentAt === undefined
+  );
+}
+
+/**
+ * A task's kept asks with one more, newest first. Past `WRITE_ASK_CAP` kept
+ * asks the oldest answered ones drop; a waiting ask never drops, since the
+ * captain has not answered it. With `replaces`, the captain asked to reword
+ * that waiting write: the new ask takes its place - its spot in the list,
+ * its time and its card, so it holds the same row - and the old one is gone,
+ * never sent. Undefined when `replaces` names no waiting write.
+ */
+export function withWriteAsk(
+  asks: readonly WriteAsk[],
+  ask: WriteAsk,
+  replaces?: string,
+): WriteAsk[] | undefined {
+  const kept = asks.filter((one) => one.id !== ask.id);
+  const old = kept.find((one) => one.id === replaces);
+  if (replaces !== undefined && (!old || !replaceableAsk(old))) return undefined;
+  const next = old
+    ? kept.map((one) =>
+        one === old
+          ? ({ ...ask, at: old.at, ...(old.card ? { card: old.card } : {}) } as WriteAsk)
+          : one,
+      )
+    : [ask, ...kept];
+  for (let index = next.length - 1; index >= 0 && next.length > WRITE_ASK_CAP; index--) {
+    if ((next[index] as WriteAsk).sentAt !== undefined) next.splice(index, 1);
+  }
+  return next;
+}
+
+/** What the crewmate hears when `replaces` names no waiting write of its task. */
+export function replacesRefusal(askId: string): string {
+  // i18n-exempt: served to the crewmate as a tool answer
+  return `replaces names ask ${askId}, which is no write of this task still waiting for the captain, so nothing was kept or sent.`;
+}
 
 /** What a refusal says about a send the captain's click already took: it is never sent again. */
 export const NEVER_SENT_AGAIN = "never sent again";

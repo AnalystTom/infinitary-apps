@@ -18,7 +18,7 @@ import {
 } from "@shared/writeAsk";
 import { escapeCardText } from "./cardText";
 import { HOST_CARD_PRIORITY } from "./hostCards";
-import { APPROVAL_CARD_META, inputLines } from "./integrationApprovalCard";
+import { APPROVAL_CARD_META, inputLines, moreWaitingFold } from "./integrationApprovalCard";
 
 /**
  * The host's one approval card for an unsafe data reader's held calls
@@ -39,7 +39,7 @@ import { APPROVAL_CARD_META, inputLines } from "./integrationApprovalCard";
 export function readerApprovalCard(
   listed: readonly WriteAsk[],
   task: { id: string; title: string },
-  options: { id?: string; joined?: ReadonlySet<string> } = {},
+  options: { id?: string; joined?: ReadonlySet<string>; more?: number } = {},
 ): Card {
   const first = listed[0];
   if (!first) throw new Error("An approval card lists at least one ask.");
@@ -137,6 +137,7 @@ export function readerApprovalCard(
             `<ol class="inf-asks inf-builds" start="${writes.length + 1}">${buildRows.join("")}</ol>`,
           ]
         : []),
+      moreWaitingFold(options.more),
       '<dl class="inf-asks-buttons">',
       ...legend.map(
         ({ choice, words }) => `<dt>${INTEGRATION_APPROVAL_WORDS[choice]}</dt><dd>${words}</dd>`,

@@ -415,6 +415,7 @@
 "cardAskedYouAsked" = "You asked";
 "cardAskedYouChose" = "You chose";
 "cardAskedYouSaid" = "You said";
+"cardAsksMoreHow" = "They come up on a card of their own once you answer this one. None is dropped before you see it.";
 "cardBodyDrawingsOff" = "This card is too large to run its drawings, so they are off. Its words and pictures are below.";
 "cardBodyFailed" = "Too many cards with drawings are open to draw this one.";
 "cardBodyFrameTitle" = "%1$@ body";

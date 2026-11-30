@@ -43,6 +43,11 @@
   "cardAskedYouAsked": "你问了",
   "cardAskedYouChose": "你选择了",
   "cardAskedYouSaid": "你说了",
+  "cardAsksMoreHow": "你回答这张卡片后，它们会出现在一张单独的卡片上。在你看到之前，不会丢弃任何一个。",
+  "cardAsksMoreWaiting": {
+    "plural": "count",
+    "other": "还有 {count} 个调用在等待"
+  },
   "cardBodyDrawingsOff": "这张卡片太大，无法运行其中的绘图，所以绘图已关闭。它的文字和图片在下方。",
   "cardBodyFailed": "打开的带绘图卡片太多，无法绘制这张卡片。",
   "cardBodyFrameTitle": "{title} 正文",

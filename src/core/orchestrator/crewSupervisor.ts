@@ -656,8 +656,8 @@ export class CrewSupervisor {
       steer: (taskId, wake) => this.steer.steerInternal(taskId, wake, SUPERVISOR_STEER),
     });
     this.buildRows = new BuildRows(options, {
-      present: (taskId, ask, dropped) => {
-        this.integrationAsks.askForge(taskId, ask, dropped);
+      present: (taskId, ask) => {
+        this.integrationAsks.askForge(taskId, ask);
       },
       startNow: (key) => this.starts.startQueuedNow(key, { audience: "captain" }),
       notifyOp: (wake, origin, ref) => this.hooks.notifyOp(wake, origin, ref),

@@ -43,6 +43,11 @@
   "cardAskedYouAsked": "내가 요청함",
   "cardAskedYouChose": "내가 고름",
   "cardAskedYouSaid": "내가 말함",
+  "cardAsksMoreHow": "이 카드에 답하면 별도의 카드에 나타납니다. 보기 전에 버려지는 호출은 없습니다.",
+  "cardAsksMoreWaiting": {
+    "plural": "count",
+    "other": "호출 {count}개가 더 기다립니다"
+  },
   "cardBodyDrawingsOff": "이 카드는 너무 커서 그림을 실행할 수 없어 그림을 껐어요. 글과 사진은 아래에 있어요.",
   "cardBodyFailed": "그림이 있는 카드가 너무 많이 열려 있어서 이 카드를 그릴 수 없어요.",
   "cardBodyFrameTitle": "{title} 본문",

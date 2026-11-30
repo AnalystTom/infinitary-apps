@@ -2,10 +2,10 @@ import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationApprovalChoice } from "@shared/integrations";
 import {
   type BuildRowAsk,
-  DROPPED_ASK_WHY,
   type ForgeWriteAsk,
   type IntegrationAsk,
   type WebReadAsk,
+  WRITE_ASK_CAP,
   type WriteAsk,
 } from "@shared/writeAsk";
 import type { IntegrationAskTaken } from "../integrations";
@@ -46,17 +46,14 @@ export class IntegrationAsks {
    * The held integration call is presented immediately by its owner, not
    * the agent. A crewmate's ask joins the card of its task already waiting
    * for the same connection, revised in place to list it, or raises its own
-   * (INF-2993 piece 2); it answers whether it joined one. The waiting asks
-   * the cap dropped to keep it are refused first. A place's question
+   * (INF-2993 piece 2); it answers whether it joined one. A place's question
    * (`IntegrationAsk.confirm`) always raises its own card, which no later
    * ask joins, a reader's too.
    */
-  askIntegration(taskId: string, ask: IntegrationAsk, dropped: readonly WriteAsk[] = []): boolean {
+  askIntegration(taskId: string, ask: IntegrationAsk): boolean {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return false;
-    if (task.shape?.unsafe_data_reader === true && !ask.confirm)
-      return this.askReader(taskId, ask, dropped);
-    this.refuseDropped(taskId, dropped);
+    if (task.shape?.unsafe_data_reader === true && !ask.confirm) return this.askReader(taskId, ask);
     const open = ask.confirm
       ? undefined
       : waitingIntegrationAsks(task.delivery?.writeAsks).find(
@@ -80,12 +77,8 @@ export class IntegrationAsks {
    * waits to open, or a Build row (docs/agents-reach.md, "A reader's Build
    * rows"): each joins the reader's one approval card (`askReader`).
    */
-  askForge(
-    taskId: string,
-    ask: ForgeWriteAsk | WebReadAsk | BuildRowAsk,
-    dropped: readonly WriteAsk[] = [],
-  ): boolean {
-    return this.askReader(taskId, ask, dropped);
+  askForge(taskId: string, ask: ForgeWriteAsk | WebReadAsk | BuildRowAsk): boolean {
+    return this.askReader(taskId, ask);
   }
 
   /**
@@ -93,12 +86,18 @@ export class IntegrationAsks {
    * integration call or a web page it waits to open - joins the one approval
    * card of its task still waiting, whatever it reaches, revised in place to
    * list it, or raises its own (docs/agents-reach.md, "An unsafe data
-   * reader"). The waiting asks the cap dropped to keep it are refused first.
+   * reader"). A reword keeps the card of the row it replaced
+   * (`TaskDeliveries.keepWriteAsk`), so it is drawn in that row, not as one
+   * that joined.
    */
-  private askReader(taskId: string, ask: WriteAsk, dropped: readonly WriteAsk[]): boolean {
+  private askReader(taskId: string, ask: WriteAsk): boolean {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return false;
-    this.refuseDropped(taskId, dropped);
+    const kept = task.delivery?.writeAsks?.find((one) => one.id === ask.id)?.card;
+    if (kept !== undefined && this.host.cards.get(kept) !== undefined) {
+      this.showAsks(taskId, kept);
+      return true;
+    }
     const open = [
       ...waitingForgeCardAsks(task.delivery?.writeAsks),
       ...waitingIntegrationAsks(task.delivery?.writeAsks).filter((kept) => !kept.confirm),
@@ -140,14 +139,16 @@ export class IntegrationAsks {
    */
   showAsks(taskId: string, cardId: string, joined?: ReadonlySet<string>): void {
     const task = this.options.tasks.get(taskId);
-    const listed = task ? listedOn(task.delivery?.writeAsks, cardId) : [];
+    const waiting = task ? waitingOn(task.delivery?.writeAsks, cardId) : [];
+    const listed = waiting.slice(0, WRITE_ASK_CAP);
     if (!task || TaskService.isClosed(task) || listed.length === 0) {
       this.host.cards.takeDown(cardId, "no-asks-left");
       return;
     }
     const revise = this.host.cards.get(cardId) !== undefined;
     const owner = { id: taskId, title: task.title };
-    const options = { id: cardId, ...(joined ? { joined } : {}) };
+    const more = waiting.length - listed.length;
+    const options = { id: cardId, ...(joined ? { joined } : {}), ...(more > 0 ? { more } : {}) };
     // A reader's one card lists every kind of call it makes; any other
     // crewmate's card lists asks of one kind, each joining only its own.
     const integration = listed.filter((ask): ask is IntegrationAsk => ask.kind === "integration");
@@ -164,36 +165,22 @@ export class IntegrationAsks {
   }
 
   /**
-   * A waiting ask the cap dropped leaves its card and is refused at once
-   * (INF-2993 piece 2): its crewmate hears it never ran.
+   * After the captain's click answered a card, the asks still waiting on it -
+   * those past the rows it showed (`WRITE_ASK_CAP`) - come up on a card of
+   * their own, named after the oldest, as a first ask's card is.
    */
-  private refuseDropped(taskId: string, dropped: readonly WriteAsk[]): void {
-    const cards = new Set<string>();
-    for (const ask of dropped) {
-      const card =
-        ask.kind === "integration"
-          ? ask.by === undefined
-            ? (ask.card ?? `integration-ask-${ask.id}`)
-            : undefined
-          : ask.card;
-      if (card === undefined) continue;
-      cards.add(card);
-      void this.host
-        .steer(taskId, {
-          facts: writeAnsweredFacts(ask.id, {
-            ok: false,
-            ask,
-            call: askCall(ask),
-            place: ask.place,
-            outcome: { kind: "refused", why: DROPPED_ASK_WHY },
-          }),
-          once: `write-answered:${ask.id}`,
-        })
-        .catch((caught: unknown) => {
-          console.warn("[crew] dropped ask's refusal not delivered:", caught);
-        });
-    }
-    for (const card of cards) this.showAsks(taskId, card);
+  showRest(taskId: string, cardId: string): void {
+    const task = this.options.tasks.get(taskId);
+    if (!task || TaskService.isClosed(task)) return;
+    const rest = waitingOn(task.delivery?.writeAsks, cardId);
+    const first = rest[0];
+    if (!first) return;
+    const card =
+      first.kind === "integration" && task.shape?.unsafe_data_reader !== true
+        ? `integration-ask-${first.id}`
+        : `write-ask-${first.id}`;
+    for (const ask of rest) this.options.tasks.delivery.listWriteAsk(taskId, ask.id, card);
+    this.showAsks(taskId, card);
   }
 
   /**
@@ -341,10 +328,18 @@ export function waitingForgeCardAsks(
 }
 
 /**
- * The waiting asks a crewmate's approval card lists, oldest first: those
- * naming it, or, on a card raised before cards listed several, its one ask.
+ * The waiting asks a crewmate's approval card lists as rows, and its click
+ * answers: the oldest `WRITE_ASK_CAP` of those waiting on it (`waitingOn`).
  */
 export function listedOn(asks: readonly WriteAsk[] | undefined, cardId: string): WriteAsk[] {
+  return waitingOn(asks, cardId).slice(0, WRITE_ASK_CAP);
+}
+
+/**
+ * Every ask still waiting on a crewmate's approval card, oldest first: those
+ * naming it, or, on a card raised before cards listed several, its one ask.
+ */
+function waitingOn(asks: readonly WriteAsk[] | undefined, cardId: string): WriteAsk[] {
   return [
     ...waitingIntegrationAsks(asks).filter(
       (ask) => (ask.card ?? `integration-ask-${ask.id}`) === cardId,

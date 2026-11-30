@@ -63,6 +63,16 @@
   "cardAskedYouAsked": "طلبت",
   "cardAskedYouChose": "اخترت",
   "cardAskedYouSaid": "قلت",
+  "cardAsksMoreHow": "تظهر على بطاقة خاصة بها بمجرد أن تجيب على هذه البطاقة. لا يُسقَط أي منها قبل أن تراه.",
+  "cardAsksMoreWaiting": {
+    "plural": "count",
+    "zero": "لا تنتظر استدعاءات أخرى",
+    "one": "ينتظر استدعاء واحد آخر",
+    "two": "ينتظر استدعاءان آخران",
+    "few": "تنتظر {count} استدعاءات أخرى",
+    "many": "ينتظر {count} استدعاءً آخر",
+    "other": "ينتظر {count} استدعاء آخر"
+  },
   "cardBodyDrawingsOff": "هذه البطاقة أكبر من أن تُشغَّل رسومها، لذا أُوقفت. كلماتها وصورها في الأسفل.",
   "cardBodyFailed": "توجد بطاقات مفتوحة كثيرة فيها رسوم، فلا يمكن رسم هذه البطاقة.",
   "cardBodyFrameTitle": "نص {title}",

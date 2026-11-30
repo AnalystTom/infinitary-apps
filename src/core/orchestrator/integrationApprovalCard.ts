@@ -1,4 +1,5 @@
 import type { Card } from "@shared/cards";
+import * as m from "@shared/i18n/messages.generated";
 import {
   ASK_ROW_WORDS,
   allowFieldOf,
@@ -28,7 +29,7 @@ export const APPROVAL_CARD_META = "Integration approval";
 export function integrationApprovalCard(
   asked: IntegrationAsk | readonly IntegrationAsk[],
   task?: { id: string; title: string },
-  options: { id?: string; joined?: ReadonlySet<string> } = {},
+  options: { id?: string; joined?: ReadonlySet<string>; more?: number } = {},
 ): Card {
   const listed: readonly IntegrationAsk[] = Array.isArray(asked)
     ? asked
@@ -119,6 +120,16 @@ function alwaysParagraph(ask: IntegrationAsk): string {
   if (ask.always === "place" && ask.scope)
     return `<dl class="inf-asks-buttons" data-inf-ask-reach><dt>${text(INTEGRATION_ASK_WORDS.alwaysHere)}</dt><dd>${text(INTEGRATION_ASK_WORDS.alwaysPlaceLine(placeWords(ask.scope)))}</dd></dl>`;
   return `<p>Always allow lasts until you change it in Settings, replace the connection, or the action changes.</p>`;
+}
+
+/**
+ * The fold under a card's rows naming the asks still waiting past the rows
+ * it shows (`WRITE_ASK_CAP`), which come up on a card of their own once the
+ * captain answers it (`IntegrationAsks.showRest`); empty when none waits.
+ */
+export function moreWaitingFold(more: number | undefined): string {
+  if (!more) return "";
+  return `<details class="inf-asks-more" data-inf-asks-more="${more}"><summary>${escapeCardText(m.cardAsksMoreWaiting({ count: more }))}</summary><p>${escapeCardText(m.cardAsksMoreHow())}</p></details>`;
 }
 
 /**
@@ -216,7 +227,7 @@ export function withMono(sentence: (fill: string) => string, value: string): str
 function integrationApprovalsCard(
   listed: readonly IntegrationAsk[],
   task: { id: string; title: string },
-  options: { id?: string; joined?: ReadonlySet<string> },
+  options: { id?: string; joined?: ReadonlySet<string>; more?: number },
 ): Card {
   const text = escapeCardText;
   const first = listed[0] as IntegrationAsk;
@@ -279,6 +290,7 @@ function integrationApprovalsCard(
       `<p>The crewmate on “${text(task.title)}” asks to run these on ${place}. ${effect} ${descriptions.map((description) => text(description)).join(" ")}</p>`,
       `<p>Each row is one call: the input it runs, then the crewmate's reason. Every row comes ticked; untick ${ASK_ROW_WORDS.allow} on any you do not want to run.</p>`,
       `<ol class="inf-asks">${rows.join("")}<li class="inf-asks-tally" data-of="${ASK_ROW_WORDS.of}" data-ticked="${ASK_ROW_WORDS.ticked}"></li></ol>`,
+      moreWaitingFold(options.more),
       '<dl class="inf-asks-buttons">',
       ...legend.map(
         ({ choice, words }) =>

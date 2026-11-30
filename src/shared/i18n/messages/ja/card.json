@@ -43,6 +43,11 @@
   "cardAskedYouAsked": "あなたの依頼",
   "cardAskedYouChose": "あなたの選択",
   "cardAskedYouSaid": "あなたの発言",
+  "cardAsksMoreHow": "このカードに答えると、別のカードに表示されます。あなたが見る前に取り下げられるものはありません。",
+  "cardAsksMoreWaiting": {
+    "plural": "count",
+    "other": "ほかに {count} 件の呼び出しが待っています"
+  },
   "cardBodyDrawingsOff": "このカードは大きすぎて描画を実行できないため、描画はオフになっています。言葉と画像は下にあります。",
   "cardBodyFailed": "描画のあるカードが多く開いているため、このカードを描画できません。",
   "cardBodyFrameTitle": "{title} の本文",

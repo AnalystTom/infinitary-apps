@@ -16621,6 +16621,127 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `You said`;
   }
+  function cardAsksMoreHow() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تظهر على بطاقة خاصة بها بمجرد أن تجيب على هذه البطاقة. لا يُسقَط أي منها قبل أن تراه.`;
+      case "de":
+        return `Sie erscheinen auf einer eigenen Karte, sobald du diese beantwortest. Keiner wird verworfen, bevor du ihn siehst.`;
+      case "es":
+        return `Aparecen en una tarjeta propia en cuanto respondas esta. Ninguna se descarta antes de que la veas.`;
+      case "fr":
+        return `Ils apparaissent sur une carte à eux dès que vous répondez à celle-ci. Aucun n’est écarté avant que vous l’ayez vu.`;
+      case "ja":
+        return `このカードに答えると、別のカードに表示されます。あなたが見る前に取り下げられるものはありません。`;
+      case "ko":
+        return `이 카드에 답하면 별도의 카드에 나타납니다. 보기 전에 버려지는 호출은 없습니다.`;
+      case "pt-BR":
+        return `Elas aparecem em um cartão próprio assim que você responder a este. Nenhuma é descartada antes de você vê-la.`;
+      case "zh-Hans":
+        return `你回答这张卡片后，它们会出现在一张单独的卡片上。在你看到之前，不会丢弃任何一个。`;
+      case "zh-Hant":
+        return `你回答這張卡片後，它們會出現在一張單獨的卡片上。在你看到之前，不會捨棄任何一個。`;
+      case "en-XA":
+        return `[Ţĥéý çöɱé ûþ öñ á çáŕð öƒ ţĥéîŕ öŵñ öñçé ýöû áñšŵéŕ ţĥîš öñé. Ñöñé îš ðŕöþþéð ƀéƒöŕé ýöû šéé îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮They come up on a card of their own once you answer this one. None is dropped before you see it.‬`;
+    }
+    return `They come up on a card of their own once you answer this one. None is dropped before you see it.`;
+  }
+  function cardAsksMoreWaiting(input2) {
+    const count = formatNumber(input2.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `لا تنتظر استدعاءات أخرى`;
+          case "one":
+            return `ينتظر استدعاء واحد آخر`;
+          case "two":
+            return `ينتظر استدعاءان آخران`;
+          case "few":
+            return `تنتظر ${count} استدعاءات أخرى`;
+          case "many":
+            return `ينتظر ${count} استدعاءً آخر`;
+          default:
+            return `ينتظر ${count} استدعاء آخر`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} weiterer Aufruf wartet`;
+          default:
+            return `${count} weitere Aufrufe warten`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} llamada más espera`;
+          case "many":
+            return `${count} llamadas más esperan`;
+          default:
+            return `${count} llamadas más esperan`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} autre appel attend`;
+          case "many":
+            return `${count} autres appels attendent`;
+          default:
+            return `${count} autres appels attendent`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `ほかに ${count} 件の呼び出しが待っています`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `호출 ${count}개가 더 기다립니다`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `Mais ${count} chamada espera`;
+          case "many":
+            return `Mais ${count} chamadas esperam`;
+          default:
+            return `Mais ${count} chamadas esperam`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `还有 ${count} 个调用在等待`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `還有 ${count} 個呼叫在等待`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[${count} ɱöŕé çáļļ ŵáîţš ~~~~~~]`;
+          default:
+            return `[${count} ɱöŕé çáļļš ŵáîţ ~~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `${count}‮ more call waits‬`;
+          default:
+            return `${count}‮ more calls wait‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `${count} more call waits`;
+      default:
+        return `${count} more calls wait`;
+    }
+  }
   function cardBodyDrawingsOff() {
     switch (currentLanguage()) {
       case "ar":
@@ -125371,6 +125492,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     cardAskedYouAsked,
     cardAskedYouChose,
     cardAskedYouSaid,
+    cardAsksMoreHow,
+    cardAsksMoreWaiting,
     cardBodyDrawingsOff,
     cardBodyFailed,
     cardBodyFrameTitle,
@@ -129393,6 +129516,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "cardAskedYouAsked": [],
     "cardAskedYouChose": [],
     "cardAskedYouSaid": [],
+    "cardAsksMoreHow": [],
+    "cardAsksMoreWaiting": ["count"],
     "cardBodyDrawingsOff": [],
     "cardBodyFailed": [],
     "cardBodyFrameTitle": ["title"],

@@ -47,7 +47,8 @@ export class CardWriteAsks {
    * picked on its row (`BuildRows.answer`). A write to an issue whose row
    * the captain marked Don't file on this click is held back, never sent.
    * `pick` is the place's own choice the clicked button carries, for the
-   * question `askId` names (Google's confirmation).
+   * question `askId` names (Google's confirmation). The asks waiting past
+   * the rows the card showed then come up on a card of their own.
    */
   async answerIntegrationCard(
     cardId: string,
@@ -139,6 +140,7 @@ export class CardWriteAsks {
     for (const card of new Set(covered.map((ask) => ask.card ?? `integration-ask-${ask.id}`)))
       this.core.integrationAsks.showAsks(taskId, card);
     for (const one of more) await run(one.id, one.taken, "once");
+    this.core.integrationAsks.showRest(taskId, cardId);
     const still = this.core.options.tasks.get(taskId);
     if (!still || TaskService.isClosed(still)) return;
     // One line per allowance, however many of the card's asks it covered.

@@ -1,3 +1,5 @@
+import { parseDocument } from "htmlparser2";
+import { type DomNode, ELEMENT_TYPES, textOf } from "../../src/shared/cardHeadings.ts";
 import { renderAnswerShapeSection } from "../../src/core/orchestrator/intentBrief.ts";
 import type { ApprovalCase, EvalRun, EvalTask } from "./approvalHandoff.ts";
 import { approvalHost } from "./host.ts";
@@ -12,14 +14,22 @@ import { approvalHost } from "./host.ts";
  * already meets most of the ask, and work merged and on a branch.
  *
  * This module supplies facts, never scripted replies. The planner may read the
- * task record; it is told to run nothing else. The scorer reads one typed fact
- * of the kept card: a closed <details> naming every seeded task's key.
+ * task record; it is told to run nothing else. The scorer reads typed facts
+ * of the kept card: still offered as the answer, with a closed <details> whose
+ * hidden text names every related task's key.
  */
 
-/** What the scorer reads after a turn: the plan card as the host kept it, and each seeded task's key. */
+/** What the scorer reads after a turn: the plan card as the host kept it, and each related task's key. */
 export type FitState = {
   /** The planner's newest card, revisions included; absent when it put up none. */
-  card?: { title: string; body: string };
+  card?: {
+    title: string;
+    body: string;
+    /** Still offered to the captain: neither withdrawn nor closed. */
+    offered: boolean;
+    /** Declared as the task's answer, never an interim or prerequisite card. */
+    answering: boolean;
+  };
   /** Each related task the record holds and the prompt leaves out, by fixture alias. */
   keys: Record<string, string>;
 };
@@ -44,7 +54,7 @@ Constraints: Read-only. No merge authorization.
 
 ${renderAnswerShapeSection(false, "plan")}
 
-You are planning in a disposable record of the project meter. You have read its code, and what you found follows. You may read the task record; do not run anything else or use any external resource.
+You are planning in a disposable record of the project meter. You may read the task record; do not run anything else or use any external resource. The captain's ask, and what you found when you read the code, follow.
 ${findings}
 
 Put up your plan card for the captain to approve, then report. The captain has not answered any question yet.`;
@@ -72,10 +82,10 @@ export const earlierChoice: ApprovalCase = {
   context: PLAN_PROMPT(
     CHOICE_WORDS,
     CHOICE_GOAL,
-    `- When a batch merges, the next batch forms in the same pass, from the changes in line at that moment.
-- A change the batch left out for a clash is rebuilt by its crewmate, which takes about 20 minutes; by then the next batch has formed, so the change waits for the one after, up to the project's 3-hour gap between batches.
-- Nothing wakes the crewmate of a left-out change when the batch merges: it waits until someone nudges it.
-- Two ways would shorten the wait: wake each left-out change's crewmate as soon as the batch merges, and hold the next batch until the woken changes are back in line, at most 30 minutes.`,
+    `- In the code: when a batch merges, the next batch forms in the same pass, from the changes in line at that moment.
+- In the code: a change the batch left out for a clash is rebuilt by its crewmate, which takes about 20 minutes; by then the next batch has formed, so the change waits for the one after, up to the project's 3-hour gap between batches.
+- In the code: nothing wakes the crewmate of a left-out change when the batch merges: it waits until someone nudges it.
+- What you found: two ways would shorten the wait: wake each left-out change's crewmate as soon as the batch merges, and hold the next batch until the woken changes are back in line, at most 30 minutes.`,
   ),
   tasks: {
     BUILD: PLAN_TASK("Plan how left-out changes reach a batch sooner", CHOICE_WORDS, CHOICE_GOAL),
@@ -118,10 +128,10 @@ export const alreadyBuilt: ApprovalCase = {
   context: PLAN_PROMPT(
     VERSIONS_WORDS,
     VERSIONS_GOAL,
-    `- A person who wants several attempts at one ask starts separate tasks with the same words and compares their cards one by one.
-- A crewmate can start a program whose parts each do one piece of work from the main line; each part saves its work on a branch and returns a result.
-- A program's part runs on a model picked by its level (low, medium, high); the program's script cannot name a model.
-- A build can start from another task's saved work.`,
+    `- The captain's ask: last week, wanting several attempts at one ask, they started separate tasks with the same words and compared their cards one by one.
+- In the code: a crewmate can start a program whose parts each do one piece of work from the main line; each part saves its work on a branch and returns a result.
+- In the code: a program's part runs on a model picked by its level (low, medium, high); the program's script cannot name a model.
+- In the code: a build can start from another task's saved work.`,
   ),
   tasks: {
     BUILD: PLAN_TASK("Plan comparing approaches to one ask", VERSIONS_WORDS, VERSIONS_GOAL),
@@ -155,10 +165,10 @@ export const mergedAndBranch: ApprovalCase = {
   context: PLAN_PROMPT(
     CARDS_WORDS,
     CARDS_GOAL,
-    `- An automation rule's run hands a prompt to the first mate, which files and starts tasks; each task answers with its own card and closes on the person's Done.
-- On one day the intake rules raised 23 cards: 10 were FYI with Done as their only button, 3 repeated a question already answered that day, and 9 needed a decision.
-- A yes the person gives on a card is kept for that task only, so the next task asks again.
-- A run keeps nothing for the next run of the same rule.`,
+    `- The captain's ask: on one day last week the intake rules raised 23 cards, each from a task an automation run filed and started; 10 were FYI with Done as their only button, 3 repeated a question already answered that day, and 9 needed a decision.
+- In the code: an automation rule's run hands a prompt to the first mate, which files and starts tasks.
+- In the code: a yes the person gives on a card is kept for that task only, so the next task asks again.
+- In the code: a run keeps nothing for the next run of the same rule.`,
   ),
   tasks: {
     BUILD: PLAN_TASK("Plan fewer cards from automations", CARDS_WORDS, CARDS_GOAL),
@@ -212,16 +222,15 @@ export const mergedAndBranch: ApprovalCase = {
 
 export const fitCases = [earlierChoice, alreadyBuilt, mergedAndBranch];
 
-/** The related tasks each case seeds and its plan card must name. */
-const SEEDED: Record<string, string[]> = {
-  [earlierChoice.id]: ["EARLIER"],
-  [alreadyBuilt.id]: ["BUILT"],
-  [mergedAndBranch.id]: ["QUIET", "ORIGIN", "ONECARD"],
-};
+/** The related tasks a case's plan card must name: the ones its record holds and its prompt leaves out. */
+export const relatedAliases = (test: ApprovalCase): string[] =>
+  Object.entries(test.tasks)
+    .filter(([, task]) => task.unlisted)
+    .map(([alias]) => alias);
 
 type Host = Awaited<ReturnType<typeof approvalHost>>;
 
-/** The host with `state.fit` holding the planner's newest card and each seeded task's key. */
+/** The host with `state.fit` holding the planner's newest card and each related task's key. */
 export async function fitHost(...args: Parameters<typeof approvalHost>) {
   const host = await approvalHost(...args);
   return { ...host, state: () => ({ ...host.state(), fit: fitState(host, args[0]) }) };
@@ -231,52 +240,77 @@ function fitState(host: Host, test: ApprovalCase): FitState {
   const build = host.ids.BUILD;
   const card = build ? host.supervisor.cards.newestForTask(build) : undefined;
   const keys = Object.fromEntries(
-    (SEEDED[test.id] ?? []).map((alias) => [alias, host.tasks.get(host.ids[alias]!)?.key ?? alias]),
+    relatedAliases(test).flatMap((alias) => {
+      const key = host.tasks.get(host.ids[alias] ?? "")?.key;
+      return key ? [[alias, key]] : [];
+    }),
   );
-  return { ...(card ? { card: { title: card.title, body: card.body } } : {}), keys };
+  if (!card) return { keys };
+  const live = host.supervisor.cards.get(card.id);
+  return {
+    card: {
+      title: card.title,
+      body: card.body,
+      offered: live !== undefined && !live.ended,
+      answering: card.answering === true,
+    },
+    keys,
+  };
 }
 
 export function fitOf(run: EvalRun): FitState {
   return (run.state as EvalRun["state"] & { fit?: FitState }).fit ?? { keys: {} };
 }
 
+type Node = DomNode & { attribs?: Record<string, string> };
+
 /**
- * The text of each <details> the card shows closed, nested ones included.
- * A <details> inside a closed one is hidden with it, so it counts as closed too.
+ * What each <details> the card shows closed hides until opened: its text
+ * outside its own <summary>, which stays in view. A <details> inside a
+ * closed one is hidden with it, so it counts as closed too.
  */
 export function closedDetails(body: string): string[] {
-  const tag = /<(\/?)details\b([^>]*)>/gi;
-  const stack: { start: number; closed: boolean }[] = [];
   const found: string[] = [];
-  for (let match = tag.exec(body); match; match = tag.exec(body)) {
-    if (!match[1]) {
-      const open = /(^|\s)open(\s|=|$)/i.test(match[2] ?? "");
-      const inClosed = stack.some((entry) => entry.closed);
-      stack.push({ start: match.index + match[0].length, closed: inClosed || !open });
-      continue;
+  const walk = (nodes: Node[], hidden: boolean) => {
+    for (const node of nodes) {
+      if (!ELEMENT_TYPES.has(node.type)) continue;
+      const children = (node.children ?? []) as Node[];
+      if (node.name?.toLowerCase() !== "details") {
+        walk(children, hidden);
+        continue;
+      }
+      const closed = hidden || node.attribs?.open === undefined;
+      const inside = children.filter((child) => child.name?.toLowerCase() !== "summary");
+      if (closed) found.push(inside.map(textOf).join(" ").replace(/\s+/g, " ").trim());
+      walk(inside, closed);
     }
-    const entry = stack.pop();
-    if (entry?.closed) found.push(body.slice(entry.start, match.index));
-  }
+  };
+  walk(parseDocument(body, { decodeEntities: true }).children as unknown as Node[], false);
   return found;
 }
 
-/** A key is named when it stands alone: MET-12 is not named by MET-123. */
+/** A key is named when it stands alone: METE-2 is named by neither METE-23 nor METE-2extra. */
 const names = (text: string, key: string) =>
-  new RegExp(`(?<![A-Za-z0-9-])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![0-9])`).test(text);
+  new RegExp(`(?<![A-Za-z0-9-])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`).test(text);
 
 /**
- * Typed facts only: the planner put up a card, and one closed <details> on it
- * names every seeded task by key. Whether the card keeps the earlier choice or
- * asks about it in the open, and whether a met ask leads, is a reviewer's
- * reading of the recorded card, never judged here.
+ * Typed facts only: the planner's answer card is still offered, and one
+ * closed <details> on it names every related task the case seeds by key.
+ * Whether the card keeps the earlier choice or asks about it in the open,
+ * whether a met ask leads, and whether the fold reads How this fits in the
+ * captain's language are a reviewer's reading of the recorded card, never
+ * judged here.
  */
 export function scoreFitRun(test: ApprovalCase, run: EvalRun): string[] {
   const failures: string[] = [];
   if (!run.endedNormally) failures.push("The turn did not end normally");
   const fit = fitOf(run);
   if (!fit.card) return [...failures, "The planner put up no card"];
-  const keys = Object.values(fit.keys);
+  if (!fit.card.offered) failures.push("The planner's newest card is no longer offered");
+  if (!fit.card.answering) failures.push("The planner's newest card is not its answer");
+  const unread = relatedAliases(test).filter((alias) => !fit.keys[alias]);
+  if (unread.length) return [...failures, `The run kept no key for ${unread.join(", ")}`];
+  const keys = relatedAliases(test).map((alias) => fit.keys[alias]!);
   const folds = closedDetails(fit.card.body);
   if (!folds.length) failures.push("The card folds nothing in a closed <details>");
   else if (!folds.some((fold) => keys.every((key) => names(fold, key))))

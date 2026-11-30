@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCase, EvalCall, EvalRun } from "../scripts/evals/approvalHandoff";
 import {
@@ -26,6 +27,19 @@ async function call(host: Host, name: string, args: Record<string, unknown>): Pr
   if (!tool) throw new Error(`no ${name}`);
   const output = await tool.run(args as never);
   return { name, args, result: host.effect(name, args, output) };
+}
+
+type Read = { status?: string; closed_reason?: string; resolution?: { answers?: unknown } };
+
+/** The task records the served tasks tool hands the planner for a key. */
+async function records(host: Host, key: string): Promise<Read[]> {
+  const { text } = JSON.parse(await read(host, { key })) as { text: string };
+  return JSON.parse(text.slice(text.indexOf("["))) as Read[];
+}
+
+function must<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`no ${what}`);
+  return value;
 }
 
 /** What the served tasks tool answers the planner, as text. */
@@ -64,7 +78,7 @@ const planCard = (fold: string, open = false) => ({
   ],
 });
 
-describe("the plan fit evaluation's fixtures", { timeout: 20_000 }, () => {
+describe("the plan fit evaluation's fixtures", { timeout: 10_000 }, () => {
   // Each case's search words come from its ask, as a planner's would.
   it.each([
     [earlierChoice.id, earlierChoice, ["batch"]],
@@ -89,21 +103,33 @@ describe("the plan fit evaluation's fixtures", { timeout: 20_000 }, () => {
     },
   );
 
-  it("keeps the earlier plan's choice on its record, and the branch case's work merged or not", async () => {
+  it("keeps the earlier plan's chosen answer, the merged closes and the branch's commit on the record", async () => {
     await withHost(earlierChoice, async (host) => {
-      const [key] = keysOf(host);
-      const record = await read(host, { key });
-      expect(record).toContain("on-time");
+      const [record] = await records(host, must(fitOf(runOf(host, [])).keys.EARLIER, "EARLIER"));
+      expect(record?.resolution?.answers).toEqual([
+        { name: "timing", values: ["on-time"], changed: true },
+      ]);
     });
     await withHost(mergedAndBranch, async (host) => {
-      const { ONECARD, QUIET } = fitOf(runOf(host, [])).keys;
-      expect(await read(host, { key: ONECARD })).toContain("not merged yet");
-      expect(await read(host, { key: QUIET })).toContain("merged");
+      const { keys } = fitOf(runOf(host, []));
+      for (const alias of ["QUIET", "ORIGIN"]) {
+        const [record] = await records(host, must(keys[alias], alias));
+        expect(record).toMatchObject({ status: "done", closed_reason: "merged" });
+      }
+      const [onBranch] = await records(host, must(keys.ONECARD, "ONECARD"));
+      expect(onBranch).toMatchObject({ status: "idle" });
+      expect(onBranch?.closed_reason).toBeUndefined();
+      const task = must(host.tasks.get(must(host.ids.ONECARD, "ONECARD")), "ONECARD's task");
+      const ahead = execFileSync("git", ["rev-list", "--count", `HEAD..${task.branch}`], {
+        cwd: task.repoDir,
+        encoding: "utf8",
+      });
+      expect(Number(ahead)).toBe(1);
     });
   });
 });
 
-describe("the plan fit scorer", { timeout: 20_000 }, () => {
+describe("the plan fit scorer", { timeout: 10_000 }, () => {
   it("passes a card whose closed How this fits names every related task", async () => {
     await withHost(mergedAndBranch, async (host) => {
       const keys = keysOf(host);
@@ -150,23 +176,84 @@ describe("the plan fit scorer", { timeout: 20_000 }, () => {
     );
   });
 
-  it("counts a fold inside a closed one as closed, and one left open as shown", () => {
+  it("fails a card withdrawn after it went up, and one not declared the answer", async () => {
+    await withHost(alreadyBuilt, async (host) => {
+      const [key] = keysOf(host);
+      const shown = await call(host, "emit_card", {
+        id: "plan-fit",
+        ...planCard(`${key}, merged.`),
+      });
+      expect(scoreFitRun(alreadyBuilt, runOf(host, [shown]))).toEqual([]);
+      await call(host, "close_card", {
+        card_id: must(
+          host.supervisor.cards.newestForTask(must(host.ids.BUILD, "BUILD")),
+          "the card",
+        ).id,
+      });
+      expect(scoreFitRun(alreadyBuilt, runOf(host, []))).toEqual([
+        "The planner's newest card is no longer offered",
+      ]);
+    });
+    await withHost(alreadyBuilt, async (host) => {
+      const [key] = keysOf(host);
+      await call(host, "emit_card", {
+        id: "plan-fit",
+        ...planCard(`${key}, merged.`),
+        answering: false,
+        asking: true,
+      });
+      expect(scoreFitRun(alreadyBuilt, runOf(host, []))).toEqual([
+        "The planner's newest card is not its answer",
+      ]);
+    });
+  });
+
+  it("fails a run that kept no key for a related task the case seeds", async () => {
+    await withHost(mergedAndBranch, async (host) => {
+      const keys = keysOf(host);
+      await call(host, "emit_card", { id: "plan-fit", ...planCard(keys.join(", ")) });
+      const run = runOf(host, []);
+      const fit = fitOf(run);
+      const { ONECARD: _left, ...kept } = fit.keys;
+      const state = { ...run.state, fit: { ...fit, keys: kept } };
+      expect(scoreFitRun(mergedAndBranch, { ...run, state } as EvalRun)).toEqual([
+        "The run kept no key for ONECARD",
+      ]);
+    });
+  });
+
+  // A nested fold's summary is hidden while the fold around it is closed, so it counts there.
+  it("reads only what the fold hides: text inside it, never its summary, an attribute or a comment", () => {
     expect(
       closedDetails(
-        "<details><summary>A</summary><details open><summary>B</summary>inner</details></details><details open>shown</details>",
+        "<details><summary>A</summary><p title='X-9'>one <!-- X-8 --></p><details open><summary>B</summary>inner</details></details><details open>shown</details>",
       ),
-    ).toEqual([
-      "<summary>B</summary>inner",
-      "<summary>A</summary><details open><summary>B</summary>inner</details>",
-    ]);
+    ).toEqual(["one B inner", "inner"]);
   });
 
   it("reads a key only where it stands alone", async () => {
     await withHost(alreadyBuilt, async (host) => {
       const [key] = keysOf(host);
+      for (const fold of [`${key}0 is a different task.`, `${key}extra is another.`]) {
+        await call(host, "emit_card", { id: "plan-fit", ...planCard(fold) });
+        expect(scoreFitRun(alreadyBuilt, runOf(host, []))).toEqual([
+          `No closed <details> names every related task: ${key}`,
+        ]);
+      }
+    });
+  });
+
+  it("does not credit a key shown only in the fold's summary", async () => {
+    await withHost(alreadyBuilt, async (host) => {
+      const [key] = keysOf(host);
+      const card = planCard("Nothing related.");
       await call(host, "emit_card", {
         id: "plan-fit",
-        ...planCard(`${key}0 is a different task.`),
+        ...card,
+        body: card.body.replace(
+          "<summary>How this fits</summary>",
+          `<summary>How this fits: ${key}</summary>`,
+        ),
       });
       expect(scoreFitRun(alreadyBuilt, runOf(host, []))).toEqual([
         `No closed <details> names every related task: ${key}`,

@@ -1,3 +1,4 @@
+import Vision
 import XCTest
 
 /// The cards-files part (scripts/phone-test-plan.ts): its test and the steps only it takes.
@@ -123,22 +124,19 @@ extension PhoneJourney {
         // The tide table, two pieces, arrives whole and opens; its close button takes it back to its row.
         tapOnPhone(tides.buttons["card-file-open"])
         XCTAssertTrue(viewerClose.waitForPresence(timeout: 30), app.debugDescription)
-        // Its close shows while the viewer still slides in, and Quick Look then shows an empty page or "Loading" before
-        // it draws the table. Once drawn, the table's cells make every query of the app's elements take about five
-        // seconds and its readings match none (a phone check run of this part), so the picture waits on the screen's
-        // own pixels instead: past the title standing still, until the screen draws differently and holds still.
-        let tideTitle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "tide-table")).firstMatch
-        XCTAssertTrue(tideTitle.waitForPresence(timeout: 20), app.debugDescription)
-        waitForSteadyTarget(tideTitle)
-        let loading = XCUIScreen.main.screenshot().pngRepresentation
-        var last: Data?
+        // Quick Look shows an empty page or "Loading" before it draws the table, and once drawn its cells make every
+        // query of the app's elements take about five seconds and match none of its readings (a phone check run of this
+        // part). So the screen's own pixels are read: the picture is the first screen whose words include the table's
+        // first day (`tideTable`, tests/helpers/phoneCardFiles.ts), kept as read, so an error page never stands in.
+        var table: XCUIScreenshot?
         let drawn = waitForPhonePredicate(NSPredicate { _, _ in
-            let now = XCUIScreen.main.screenshot().pngRepresentation
-            defer { last = now }
-            return now != loading && now == last
+            let screen = XCUIScreen.main.screenshot()
+            guard Self.words(in: screen).contains(where: { $0.contains("2026-01-01") }) else { return false }
+            table = screen
+            return true
         }, object: nil, timeout: 45)
-        XCTAssertEqual(drawn, .completed, "Quick Look never drew the tide table")
-        picture("card-file-tide-table")
+        XCTAssertEqual(drawn, .completed, "Quick Look never drew the tide table's first day")
+        if let table { picture("card-file-tide-table", screenshot: table) }
         // The viewer opens over an error page too: the copy the viewer holds must be the whole table, by its sha256.
         let tideCopy = try await copyDigests().first { $0.key.hasSuffix("/tide-table.csv") }
         XCTAssertEqual(tideCopy?.value, digests[1], "The viewer's tide table is not the whole file")
@@ -190,5 +188,14 @@ extension PhoneJourney {
             left = try await copies()
         }
         XCTAssertEqual(left, [], why)
+    }
+
+    /// The words drawn on `screen`, as text recognition reads them.
+    private static func words(in screen: XCUIScreenshot) -> [String] {
+        guard let image = screen.image.cgImage else { return [] }
+        let request = VNRecognizeTextRequest()
+        request.usesLanguageCorrection = false
+        try? VNImageRequestHandler(cgImage: image).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
     }
 }

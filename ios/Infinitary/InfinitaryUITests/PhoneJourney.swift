@@ -43,7 +43,7 @@ import XCTest
         activeWindow ? app.windows.firstMatch.screenshot() : XCUIScreen.main.screenshot()
     }
 
-    private func picture(_ name: String, screenshot: XCUIScreenshot) {
+    func picture(_ name: String, screenshot: XCUIScreenshot) {
         // Capture the display, not an app-window crop computed before an iPad rotation.
         let image = XCTAttachment(screenshot: screenshot)
         image.name = name; image.lifetime = .keepAlways; add(image)

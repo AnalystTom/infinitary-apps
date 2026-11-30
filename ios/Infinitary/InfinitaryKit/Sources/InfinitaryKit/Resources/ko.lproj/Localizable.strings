@@ -2644,6 +2644,7 @@
 "placeOther" = "다른 컴퓨터";
 "placeRunningAs" = "%1$@(으)로 실행";
 "placeThisComputer" = "이 컴퓨터";
+"planNeedEvent" = "%1$@이(가) 오면";
 "planNeedPartApproved" = "%1$@번 부분의 병합이 승인되면";
 "planNeedPartDone" = "%1$@번 부분이 끝나면";
 "planNeedPartMerged" = "%1$@번 부분이 병합되면";

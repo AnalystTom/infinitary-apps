@@ -2644,6 +2644,7 @@
 "placeOther" = "الحاسوب الآخر";
 "placeRunningAs" = "التشغيل باسم %1$@";
 "placeThisComputer" = "هذا الحاسوب";
+"planNeedEvent" = "وصول %1$@";
 "planNeedPartApproved" = "الموافقة على دمج الجزء %1$@";
 "planNeedPartDone" = "اكتمال الجزء %1$@";
 "planNeedPartMerged" = "دمج الجزء %1$@";

@@ -2644,6 +2644,7 @@
 "placeOther" = "O outro computador";
 "placeRunningAs" = "Rodando como %1$@";
 "placeThisComputer" = "este computador";
+"planNeedEvent" = "%1$@ chegar";
 "planNeedPartApproved" = "a parte %1$@ for aprovada para mesclagem";
 "planNeedPartDone" = "a parte %1$@ estiver concluída";
 "planNeedPartMerged" = "a parte %1$@ for mesclada";

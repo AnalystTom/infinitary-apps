@@ -2644,6 +2644,7 @@
 "placeOther" = "Der andere Computer";
 "placeRunningAs" = "Läuft als %1$@";
 "placeThisComputer" = "diesem Computer";
+"planNeedEvent" = "%1$@ da ist";
 "planNeedPartApproved" = "Teil %1$@ zum Zusammenführen freigegeben ist";
 "planNeedPartDone" = "Teil %1$@ fertig ist";
 "planNeedPartMerged" = "Teil %1$@ zusammengeführt ist";

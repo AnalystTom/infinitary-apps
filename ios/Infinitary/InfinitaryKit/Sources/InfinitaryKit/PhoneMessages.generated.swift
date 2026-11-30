@@ -2764,6 +2764,7 @@ public enum PhoneMessages {
     public static func `placeOther`() -> String { PhoneWords.format("placeOther", []) }
     public static func `placeRunningAs`(`user`: String) -> String { PhoneWords.format("placeRunningAs", [`user`]) }
     public static func `placeThisComputer`() -> String { PhoneWords.format("placeThisComputer", []) }
+    public static func `planNeedEvent`(`event`: String) -> String { PhoneWords.format("planNeedEvent", [`event`]) }
     public static func `planNeedPartApproved`(`part`: String) -> String { PhoneWords.format("planNeedPartApproved", [`part`]) }
     public static func `planNeedPartDone`(`part`: String) -> String { PhoneWords.format("planNeedPartDone", [`part`]) }
     public static func `planNeedPartMerged`(`part`: String) -> String { PhoneWords.format("planNeedPartMerged", [`part`]) }
@@ -7916,6 +7917,7 @@ extension PhoneWords {
         "placeOther": [],
         "placeRunningAs": ["user"],
         "placeThisComputer": [],
+        "planNeedEvent": ["event"],
         "planNeedPartApproved": ["part"],
         "planNeedPartDone": ["part"],
         "planNeedPartMerged": ["part"],

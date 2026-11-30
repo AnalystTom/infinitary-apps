@@ -2644,6 +2644,7 @@
 "placeOther" = "The other computer";
 "placeRunningAs" = "Running as %1$@";
 "placeThisComputer" = "this computer";
+"planNeedEvent" = "%1$@ arrives";
 "planNeedPartApproved" = "part %1$@ is approved to merge";
 "planNeedPartDone" = "part %1$@ is done";
 "planNeedPartMerged" = "part %1$@ merges";

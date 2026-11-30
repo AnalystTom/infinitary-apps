@@ -2644,6 +2644,7 @@
 "placeOther" = "另一台电脑";
 "placeRunningAs" = "以 %1$@ 身份运行";
 "placeThisComputer" = "这台电脑";
+"planNeedEvent" = "%1$@到来";
 "planNeedPartApproved" = "第 %1$@ 部分获准合并";
 "planNeedPartDone" = "第 %1$@ 部分完成";
 "planNeedPartMerged" = "第 %1$@ 部分合并";

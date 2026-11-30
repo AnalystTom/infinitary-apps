@@ -234,48 +234,67 @@ export class TaskCapture {
    * run led to (docs/automation.md, "Deliveries").
    */
   automationStart(id: string): { ruleId: string; run?: number; at: number } | undefined {
-    for (const event of this.writer.events.listFor(id)) {
-      const saved = savedRunOf(event);
-      if (saved)
-        return {
-          ruleId: saved.ruleId,
-          ...(saved.run !== undefined ? { run: saved.run } : {}),
-          at: event.at,
-        };
-    }
-    return undefined;
-  }
-
-  /**
-   * The automation run this task's work came from (`RUN_NOTE_KEY`):
-   * provenance, never who its answer is for. A program's part, which the
-   * program files with no note, comes from its program's run.
-   */
-  automationRun(id: string): AutomationOrigin | undefined {
-    for (const event of this.writer.events.listFor(id)) {
-      const saved = savedRunOf(event);
-      if (saved) return saved;
-    }
-    const record = this.writer.store.get(id);
-    return record?.shape?.program_part && record.parentId
-      ? this.automationRun(record.parentId)
+    const saved = this.savedRun(id);
+    return saved
+      ? {
+          ruleId: saved.run.ruleId,
+          ...(saved.run.run !== undefined ? { run: saved.run.run } : {}),
+          at: saved.at,
+        }
       : undefined;
   }
 
   /**
-   * The captain's start of this task was accepted, by message or by its
-   * Start: a mark the host set from an automation's origin is cleared, so
-   * its answer is theirs again (INF-7712 part 1). The first mate's own
-   * declaration stays, and the run stays kept.
+   * The automation run this task's work came from (`RUN_NOTE_KEY`):
+   * provenance, never who its answer is for.
+   */
+  automationRun(id: string): AutomationOrigin | undefined {
+    return this.savedRun(id)?.run;
+  }
+
+  /**
+   * The one lookup rule notes and a run's history share. A program's part,
+   * which the program files with no note, comes from its program's run.
+   */
+  private savedRun(id: string): { run: AutomationOrigin; at: number } | undefined {
+    for (const event of this.writer.events.listFor(id)) {
+      const run = savedRunOf(event);
+      if (run) return { run, at: event.at };
+    }
+    const record = this.writer.store.get(id);
+    return record?.shape?.program_part && record.parentId
+      ? this.savedRun(record.parentId)
+      : undefined;
+  }
+
+  /**
+   * Whether the host set this task's current `internal_step` from an
+   * automation's origin: the newest line about the mark decides, so an
+   * explicit `update_task` edit after the host's mark makes it the first
+   * mate's declaration.
+   */
+  hostMarked(id: string): boolean {
+    const events = this.writer.events.listFor(id);
+    for (let index = events.length - 1; index >= 0; index--) {
+      const event = events[index];
+      if (event?.kind !== "note") continue;
+      if (event.data?.[HOST_MARK_KEY] === true) return true;
+      const changes = event.data?.changes as { internalStep?: unknown } | undefined;
+      if (changes?.internalStep !== undefined) return false;
+    }
+    return false;
+  }
+
+  /**
+   * The captain's start of this task reached its crewmate's brief, by
+   * message or by its Start: a mark the host set from an automation's
+   * origin is cleared, so its answer is theirs again (INF-7712 part 1). The
+   * first mate's own declaration stays, and the run stays kept.
    */
   captainStarted(id: string): void {
     this.writer.write(() => {
       const record = this.writer.store.get(id);
-      if (record?.shape?.internal_step !== true) return;
-      const marked = this.writer.events
-        .listFor(id)
-        .some((event) => event.kind === "note" && event.data?.[HOST_MARK_KEY] === true);
-      if (marked)
+      if (record?.shape?.internal_step === true && this.hostMarked(id))
         this.writer.patch(id, { shape: withShapeKey(record.shape, "internal_step", undefined) });
     })();
   }

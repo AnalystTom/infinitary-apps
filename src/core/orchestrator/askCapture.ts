@@ -11,7 +11,7 @@ import {
   askReceipt,
 } from "../storage/askStore";
 import type { TaskRecord } from "../storage/taskRecords";
-import { type AutomationOrigin, type SavedOrigin, sameRun } from "../tasks/taskOrigin";
+import { type AutomationOrigin, runSelector, type SavedOrigin, sameRun } from "../tasks/taskOrigin";
 import type { TaskService } from "../tasks/taskService";
 
 /**
@@ -235,6 +235,25 @@ export class AskCapture {
     // A run and a notice about work it led to name the same run.
     const first = runs[0];
     return first && runs.some((run) => !sameRun(run, first)) ? runs : [];
+  }
+
+  /**
+   * One name per read automation run that `origin` accepts for it: its run's
+   * own id when it has a number, else the first of its other names that
+   * names only that run, such as the key of the task a notice is about,
+   * when it was saved before runs had numbers.
+   */
+  runNames(): { id: string; run: AutomationOrigin }[] {
+    const names = new Map<string, AutomationOrigin>();
+    for (const { origin, refs } of this.readOrigins()) {
+      if (origin.kind !== "automation") continue;
+      const id = [runSelector(origin), ...[...refs].reverse()].find((ref) => {
+        const named = this.readOrigin(ref)?.origin;
+        return named?.kind === "automation" && sameRun(named, origin);
+      });
+      if (id) names.set(id, origin);
+    }
+    return [...names].map(([id, run]) => ({ id, run }));
   }
 
   /**

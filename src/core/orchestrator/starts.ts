@@ -169,6 +169,14 @@ export class CrewStarts {
   /** Hand-overs waiting for a task's next start to run (`nextStart`). */
   private readonly awaitingStart = new Map<string, Array<() => void>>();
   /**
+   * Starts the captain asked for that were accepted and wait to reach a
+   * crewmate, such as for room on a computer: the claim that mints the
+   * brief makes a mark the host set the captain's answer again, and until
+   * then the task stays the crew's (INF-7712 part 1). Lost on restart, as a
+   * pending Start is; the task then stays the crew's.
+   */
+  private readonly captainStarts = new Set<string>();
+  /**
    * Each start that went back in line after losing a computer it needs:
    * the step it lost it at and that computer, which its next start waits
    * for while the task still needs it - the one it runs on, or the source
@@ -1360,10 +1368,14 @@ export class CrewStarts {
         )
       )
         return;
+      if (this.captainStarts.delete(taskId)) {
+        this.core.options.tasks.capture.captainStarted(taskId);
+        record = this.core.options.tasks.get(taskId) ?? record;
+      }
       const start = await this.startTask({
         taskId,
         title: record.title,
-        brief: this.queuedBrief(record, shape),
+        brief: this.queuedBrief(record, this.queuedShape(record)),
         repoId: record.repoId,
         routed,
         placementAccount: selected?.accountId,
@@ -1556,11 +1568,8 @@ export class CrewStarts {
       return `${handle} is starting. Your first mate applies your standing directions first.`;
     }
     const asCaptain = audience === "captain" || pending !== undefined;
-    // An accepted start the captain asked for makes its answer theirs, before
-    // the brief is written; a refused or deferred one above changes nothing
-    // (INF-7712 part 1).
-    if (asCaptain || options.captainAsked)
-      this.core.options.tasks.capture.captainStarted(record.id);
+    // A refused or deferred start above changes nothing (INF-7712 part 1).
+    if (asCaptain || options.captainAsked) this.captainStarts.add(record.id);
     // Publish before classification and routing, so both surfaces leave
     // Backlog while that work is still going. A known refusal above never
     // publishes. startOnRequest may already hold `starting`; this is the

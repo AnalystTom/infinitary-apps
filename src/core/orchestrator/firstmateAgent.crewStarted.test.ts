@@ -248,6 +248,72 @@ describe("work an automation leads to is the crew's own", () => {
     }
   });
 
+  it("names a notice about work an unnumbered run led to by its task, beside a numbered run", async () => {
+    const { agent, session, specs, tasks, db } = setup({
+      seedTasks: [{ id: "legacy", title: "Last month's intake round", status: "idle" }],
+    });
+    // Saved before runs were kept with their origin: the rule alone.
+    const legacyRun = { kind: "automation", ruleId: RULE.id, name: RULE.name } as const;
+    tasks.capture.saveOrigin("legacy", legacyRun);
+    const inbox = new InboxStore(db);
+    inbox.enqueueWake(
+      FIRSTMATE_RECIPIENT,
+      {
+        facts: {
+          kind: "scheduled",
+          prompt: "run outside intake",
+          catchUp: false,
+          rule: RULE,
+          run: 46,
+        },
+      },
+      "scheduled",
+    );
+    const key = tasks.get("legacy")?.key ?? "";
+    inbox.enqueueWake(
+      FIRSTMATE_RECIPIENT,
+      {
+        facts: {
+          kind: "idle-stall",
+          task: { id: "legacy", title: "Last month's intake round" },
+          crewmate: "crewmate",
+          key,
+          idleMs: 2_700_000,
+          thread: false,
+          nudged: true,
+          wakes: 1,
+        },
+      } as unknown as TypedWake,
+      "agent",
+      "legacy",
+    );
+    agent.pokeInbox();
+    await tick();
+    const file = (origin?: string) =>
+      toolsOf(specs)
+        .get("create_task")
+        ?.execute("file", {
+          title: "Finish last month's round",
+          goal: "It is done.",
+          user_words: "run outside intake",
+          ...(origin ? { origin } : {}),
+        })
+        .then(
+          () => "filed",
+          (refused: Error) => refused.message,
+        );
+    const refused = await file();
+    expect(refused).toContain(`${RULE.id}#46 ("${RULE.name}")`);
+    expect(refused).toContain(`${key} ("${RULE.name}")`);
+    expect(refused).not.toContain(`${RULE.id} (`);
+    expect(await file(key)).toBe("filed");
+    const filed = tasks.list().find((task) => task.title === "Finish last month's round");
+    expect(tasks.capture.automationRun(filed?.id ?? "")).toEqual(legacyRun);
+    session.emitTurnEnd("Filed.");
+    session.resolveNextPrompt();
+    await tick();
+  });
+
   it("leaves work filed after the captain's own Start, or started by their message, theirs", async () => {
     const { agent, session, specs, tasks, db } = setup({
       seedTasks: [{ id: "round", title: "Outside intake round", status: "idle" }],
@@ -293,6 +359,7 @@ describe("work an automation leads to is the crew's own", () => {
     await tools
       .get("update_task")
       ?.execute("start", { task: tasks.get("send")?.key, start_now: true });
+    await tick();
     expect(tasks.get("send")?.shape?.internal_step).toBeUndefined();
     expect(tasks.capture.automationRun("send")).toEqual(RUN);
     session.emitTurnEnd("Started.");

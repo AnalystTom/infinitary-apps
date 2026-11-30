@@ -124,6 +124,8 @@ describe("a crewmate's start_program (INF-3022)", () => {
     // A part the program files keeps the run too, so its rule's notes reach it.
     const part = await h.part(program?.id ?? "", 0);
     expect(h.tasks.capture.automationRun(part.id)).toEqual(run);
+    // The run's history reads the same run for it.
+    expect(h.tasks.capture.automationStart(part.id)).toMatchObject({ ruleId: "r-meter", run: 7 });
   });
 
   it("files the program found on the task, which waits on it until it closes, and steers the crewmate once at its end", async () => {

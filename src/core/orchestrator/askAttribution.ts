@@ -1,6 +1,5 @@
 import { type TObject, Type } from "typebox";
 import type { BoundTool } from "../session/tools";
-import { runSelector } from "../tasks/taskOrigin";
 import type { AskCapture } from "./askCapture";
 
 // These actions reach AskCapture.attach, including operation/card filing.
@@ -65,13 +64,9 @@ const ORIGIN = Type.Optional(
   }),
 );
 
-/**
- * Names each read run once, by the id that tells it from another run of its
- * rule and the name it ran under, so the retry can copy one.
- */
-function severalRunsRefusal(runs: ReturnType<AskCapture["severalRuns"]>): string {
-  const ids = [...new Map(runs.map((run) => [runSelector(run), run.name])).entries()];
-  const named = ids.map(([id, name]) => (name ? `${id} ("${name}")` : id));
+/** Names each read run once, by a name `origin` accepts for it and the name it ran under, so the retry can copy one. */
+function severalRunsRefusal(runs: ReturnType<AskCapture["runNames"]>): string {
+  const named = runs.map(({ id, run }) => (run.name ? `${id} ("${run.name}")` : id));
   // i18n-exempt: a refusal served to the first mate, never shown to a person
   return `This turn read several automation runs: name the one this work answers with origin, one of ${named.join(", ")}, or name the captain's message with ask_id.`;
 }
@@ -157,7 +152,7 @@ export function withAskAttribution<Tool extends BoundTool>(
       const declares = declaredIds.length > 0;
       if (named === undefined || named === "") {
         const runs = filing && !askId ? capture.severalRuns() : [];
-        if (runs.length > 0) throw new Error(severalRunsRefusal(runs));
+        if (runs.length > 0) throw new Error(severalRunsRefusal(capture.runNames()));
         return capture.withAsk(
           askId,
           () => tool.run(filing ? input : rest, signal),
@@ -168,7 +163,7 @@ export function withAskAttribution<Tool extends BoundTool>(
       }
       const answered = typeof named === "string" ? capture.readOrigin(named) : undefined;
       const runs = answered || !filing ? [] : capture.severalRuns();
-      if (runs.length > 0) throw new Error(severalRunsRefusal(runs));
+      if (runs.length > 0) throw new Error(severalRunsRefusal(capture.runNames()));
       if (!answered)
         throw new Error(
           "origin must name an automation run, card choice or crewmate report this turn has read.",

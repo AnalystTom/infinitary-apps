@@ -137,7 +137,15 @@ describe("work an automation leads to", () => {
 
   it("is the captain's answer again once they press its Start", async () => {
     const crewmate = fakeCrewmate();
-    const { supervisor, tasks } = setup(crewmate);
+    // What the mark was while the start was routed, before its crewmate was claimed.
+    const routing: (boolean | undefined)[] = [];
+    let watched = "";
+    const { supervisor, tasks } = setup(crewmate, {
+      routedModel: { provider: "fm-mock", id: "mock-1" },
+      onRouteDecide: ({ taskId }) => {
+        if (taskId === watched) routing.push(tasks.get(taskId)?.shape?.internal_step);
+      },
+    });
     const { taskId } = await supervisor.intake.commission({
       title: "Post the round's replies",
       intent: answer("post the round's replies"),
@@ -145,8 +153,11 @@ describe("work an automation leads to", () => {
       startAfter: { at: Date.now() + 3_600_000 },
     });
     expect(tasks.get(taskId)?.shape?.internal_step).toBe(true);
+    watched = taskId;
     await supervisor.starts.startQueuedNow(taskId, { audience: "captain" });
     await tick();
+    // A start still waiting on routing or room keeps the crew's answer.
+    expect(routing).toEqual([true]);
     expect(tasks.get(taskId)?.shape?.internal_step).toBeUndefined();
     expect(tasks.capture.automationRun(taskId)).toEqual(RUN);
     expect(crewmate.promptCalls[0] ?? "").toContain("it lands as one card");
@@ -179,5 +190,19 @@ describe("work an automation leads to", () => {
     await tick();
     expect(tasks.get(declared.taskId)?.shape?.internal_step).toBe(true);
     expect(crewmate.promptCalls[0] ?? "").toContain(FLEET_STARTED_ANSWER_WORDS);
+
+    // The host marked it, then the first mate marked it itself: its own
+    // declaration, which the captain's Start keeps.
+    const edited = await supervisor.intake.commission({
+      title: "Thank the round's reporters",
+      intent: answer("thank the round's reporters"),
+      origin: RUN,
+      startAfter: { at: Date.now() + 3_600_000 },
+    });
+    tasks.updateFields(edited.taskId, { internalStep: true }, "firstmate");
+    await supervisor.starts.startQueuedNow(edited.taskId, { audience: "captain" });
+    await tick();
+    expect(tasks.get(edited.taskId)?.shape?.internal_step).toBe(true);
+    expect(crewmate.promptCalls[1] ?? "").toContain(FLEET_STARTED_ANSWER_WORDS);
   });
 });

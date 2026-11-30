@@ -248,6 +248,151 @@ describe("work an automation leads to is the crew's own", () => {
     }
   });
 
+  it("answers a report's run beside a scheduled run, and never mixes a report's run with another", async () => {
+    const { agent, session, specs, tasks, db } = setup({
+      seedTasks: [{ id: "round", title: "Outside intake round", status: "idle" }],
+    });
+    tasks.capture.saveOrigin("round", RUN);
+    const key = tasks.get("round")?.key ?? "";
+    const inbox = new InboxStore(db);
+    const turn = async (run: number, title: string, origin?: string) => {
+      inbox.enqueueWake(
+        FIRSTMATE_RECIPIENT,
+        {
+          facts: {
+            kind: "scheduled",
+            prompt: "run outside intake",
+            catchUp: false,
+            rule: RULE,
+            run,
+          },
+        },
+        "scheduled",
+      );
+      inbox.enqueueWake(
+        FIRSTMATE_RECIPIENT,
+        {
+          facts: {
+            kind: "report",
+            task: { id: "round", title: "Outside intake round" },
+            crewmate: "crewmate",
+            excerpt: `Round report ${run}.`,
+            filed: [],
+            cards: [],
+          },
+        } as unknown as TypedWake,
+        "crewmate-report",
+        "round",
+      );
+      agent.pokeInbox();
+      await tick();
+      const file = (named?: string) =>
+        toolsOf(specs)
+          .get("create_task")
+          ?.execute(title, {
+            title,
+            goal: "It is done.",
+            user_words: "run outside intake",
+            ...(named ? { origin: named } : {}),
+          })
+          .then(
+            () => "filed",
+            (refused: Error) => refused.message,
+          );
+      const outcomes = [await file()];
+      if (origin) outcomes.push(await file(origin));
+      session.emitTurnEnd("Done.");
+      session.resolveNextPrompt();
+      await tick();
+      return outcomes;
+    };
+
+    // The report of run 41's task beside run 41 itself is one run: the
+    // work keeps the report as its origin and run 41 beside it.
+    expect(await turn(41, "Send the drafted replies")).toEqual(["filed"]);
+    const same = tasks.list().find((task) => task.title === "Send the drafted replies");
+    expect(tasks.capture.savedOrigin(same?.id ?? "")).toEqual({ kind: "report", taskId: "round" });
+    expect(tasks.capture.automationRun(same?.id ?? "")).toEqual(RUN);
+    expect(same?.shape?.internal_step).toBe(true);
+
+    // Beside run 42 it is two runs: refused, naming each; the rule's id names neither.
+    const [refused, bare] = await turn(42, "Start the next round", RULE.id);
+    expect(refused).toContain(`${RULE.id}#42 ("${RULE.name}")`);
+    expect(refused).toContain(`${key} ("${RULE.name}")`);
+    expect(bare).toMatch(/name the one this work answers/);
+    const [, byReport] = await turn(43, "Thank the round's reporters", key);
+    expect(byReport).toBe("filed");
+    const thanks = tasks.list().find((task) => task.title === "Thank the round's reporters");
+    expect(tasks.capture.automationRun(thanks?.id ?? "")).toEqual(RUN);
+    expect(thanks?.shape?.internal_step).toBe(true);
+  });
+
+  it("leads work from a captain-chosen row's report or notice back to the run it keeps", async () => {
+    const { agent, session, specs, tasks, db } = setup({
+      seedTasks: [{ id: "round", title: "Outside intake round", status: "idle" }],
+    });
+    tasks.capture.saveOrigin("round", RUN);
+    const chosen = tasks.fileFollowup({
+      id: "chosen",
+      originId: "round",
+      title: "Reproduce issue #140",
+      goal: "Issue #140 reproduces or does not.",
+      why: "The round offered it.",
+      prompt: "Reproduce issue #140.",
+      actor: "captain",
+    }).record;
+    expect(chosen.shape?.internal_step).toBeUndefined();
+    const inbox = new InboxStore(db);
+    const fileIn = async (wake: TypedWake, origin: ServedWakeOrigin, title: string) => {
+      inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, "chosen");
+      agent.pokeInbox();
+      await tick();
+      await toolsOf(specs)
+        .get("create_task")
+        ?.execute(title, { title, goal: "It is done.", user_words: title });
+      session.emitTurnEnd("Filed.");
+      session.resolveNextPrompt();
+      await tick();
+      return tasks.list().find((task) => task.title === title);
+    };
+    const fromReport = await fileIn(
+      {
+        facts: {
+          kind: "report",
+          task: { id: "chosen", title: "Reproduce issue #140" },
+          crewmate: "crewmate",
+          excerpt: "It reproduces.",
+          filed: [],
+          cards: [],
+        },
+      } as unknown as TypedWake,
+      "crewmate-report",
+      "Fix issue #140",
+    );
+    expect(fromReport?.shape?.internal_step).toBe(true);
+    expect(tasks.capture.automationRun(fromReport?.id ?? "")).toEqual(RUN);
+    const fromNotice = await fileIn(
+      {
+        facts: {
+          kind: "idle-stall",
+          task: { id: "chosen", title: "Reproduce issue #140" },
+          crewmate: "crewmate",
+          key: chosen.key,
+          idleMs: 2_700_000,
+          thread: false,
+          nudged: true,
+          wakes: 1,
+        },
+      } as unknown as TypedWake,
+      "agent",
+      "Finish reproducing issue #140",
+    );
+    expect(fromNotice?.shape?.internal_step).toBe(true);
+    expect(tasks.capture.savedOrigin(fromNotice?.id ?? "")).toEqual(RUN);
+    // The row itself stays the captain's.
+    expect(tasks.get("chosen")?.shape?.internal_step).toBeUndefined();
+  });
+
   it("names a notice about work an unnumbered run led to by its task, beside a numbered run", async () => {
     const { agent, session, specs, tasks, db } = setup({
       seedTasks: [{ id: "legacy", title: "Last month's intake round", status: "idle" }],

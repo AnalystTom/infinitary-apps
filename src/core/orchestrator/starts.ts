@@ -170,10 +170,10 @@ export class CrewStarts {
   private readonly awaitingStart = new Map<string, Array<() => void>>();
   /**
    * Starts the captain asked for that were accepted and wait to reach a
-   * crewmate, such as for room on a computer: the claim that mints the
-   * brief makes a mark the host set the captain's answer again, and until
-   * then the task stays the crew's (INF-7712 part 1). Lost on restart, as a
-   * pending Start is; the task then stays the crew's.
+   * crewmate, such as for room on a computer or after a start that went
+   * back in line: the brief makes a mark the host set the captain's answer
+   * again, and until then the task stays the crew's (INF-7712 part 1). Lost
+   * on restart, as a pending Start is; the task then stays the crew's.
    */
   private readonly captainStarts = new Set<string>();
   /**
@@ -355,6 +355,8 @@ export class CrewStarts {
     /** Pictures the brief carries beyond those the task's messages keep (`TaskIntake.commission`). */
     messageFiles?: readonly MessageFile[];
     attachments?: readonly AttachmentRef[];
+    /** A start the captain asked for: its brief makes a mark the host set theirs (`captainStarts`). */
+    captainStart?: boolean;
   }): Promise<{ taskId: string; crewmate: string }> {
     const { taskId, title, brief } = spec;
     if (spec.repoId) await this.core.hostOps.projectChange?.inspect(spec.repoId);
@@ -414,6 +416,7 @@ export class CrewStarts {
     let step: StartStep = "checks";
     // Whether the working copy begins at its branch_from source (the brief says so).
     let fromSource = false;
+    let captainCleared = false;
     try {
       if (record && deliverableOf(record) === "change") {
         const pending = await this.core.options.prepareContribution?.(taskId);
@@ -690,6 +693,8 @@ export class CrewStarts {
         spec.attachments ?? [],
         spec.messageFiles ?? [],
       );
+      if (spec.captainStart)
+        captainCleared = this.core.options.tasks.capture.captainStarted(taskId);
       minted = await this.core.briefs.mintBrief(
         taskId,
         brief,
@@ -701,6 +706,12 @@ export class CrewStarts {
         throw new Error("The task closed while its source work was being copied.");
       personal?.beginLiveTask(taskId);
     } catch (caught) {
+      // No crewmate took the brief: the task stays the crew's until a later
+      // start of the captain's reaches one.
+      if (spec.captainStart) {
+        if (captainCleared) this.core.options.tasks.capture.keepHostMark(taskId);
+        this.captainStarts.add(taskId);
+      }
       const message = caught instanceof Error ? caught.message : String(caught);
       const current = this.core.tasks.get(taskId) === task;
       // A start that lost a computer it needs - the one it runs on, or the
@@ -1368,14 +1379,12 @@ export class CrewStarts {
         )
       )
         return;
-      if (this.captainStarts.delete(taskId)) {
-        this.core.options.tasks.capture.captainStarted(taskId);
-        record = this.core.options.tasks.get(taskId) ?? record;
-      }
+      const captainStart = this.captainStarts.delete(taskId);
       const start = await this.startTask({
         taskId,
         title: record.title,
-        brief: this.queuedBrief(record, this.queuedShape(record)),
+        brief: this.queuedBrief(record, shape),
+        ...(captainStart ? { captainStart } : {}),
         repoId: record.repoId,
         routed,
         placementAccount: selected?.accountId,

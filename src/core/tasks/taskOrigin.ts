@@ -205,11 +205,15 @@ function ownOrigin(reader: OwnOriginReader, id: string): Found | undefined {
  * words on the way (INF-7712 part 1): its own saved automation origin, or,
  * through a report that passed on none of the captain's words, the automation the
  * reporting task leads back to. A message of the captain's that started the task
- * ends the walk, since they then asked for it themselves.
+ * ends the walk, since they then asked for it themselves. A task with no
+ * origin of its own, such as a Build row the captain chose, leads back to
+ * the run it keeps (`keptRun`): who its own answer is for does not change
+ * where the work it leads to came from.
  */
 export function automationLead(
   reader: Pick<OwnOriginReader, "events">,
   id: string,
+  keptRun: (taskId: string) => AutomationOrigin | undefined = () => undefined,
 ): AutomationOrigin | undefined {
   const seen = new Set<string>();
   let at: string | undefined = id;
@@ -219,8 +223,9 @@ export function automationLead(
     if (events.some((event) => event.kind === "ask" && event.ref && startedBy(event)))
       return undefined;
     const saved = events.map(savedOriginOf).find((origin) => origin !== undefined);
-    if (saved?.kind === "automation") return saved;
-    at = saved?.kind === "report" && !saved.words ? saved.taskId : undefined;
+    if (!saved) return keptRun(at);
+    if (saved.kind === "automation") return saved;
+    at = saved.kind === "report" && !saved.words ? saved.taskId : undefined;
   }
   return undefined;
 }

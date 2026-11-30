@@ -5,7 +5,7 @@
  * (tests/helpers/crewHarness.ts) and reads the brief its crewmate got, the
  * cards and the record.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
@@ -15,6 +15,7 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { seedTask } from "../tasks/seedTask";
 import type { SavedOrigin } from "../tasks/taskOrigin";
+import { CrewBrief } from "./crewBrief";
 import { FLEET_STARTED_ANSWER_WORDS, type SpawnIntent } from "./intentBrief";
 
 fakeCrewTimersEachTest();
@@ -129,6 +130,27 @@ describe("work an automation leads to", () => {
     expect(chosen.shape?.internal_step).toBeUndefined();
     expect(tasks.capture.automationRun(chosen.id)).toEqual(RUN);
 
+    // Work a crewmate of that captain-chosen row, or of a program's part,
+    // files leads back to the run they keep: the crew's own.
+    const thanks = follow(chosen.id, "crewmate");
+    expect(thanks.shape?.internal_step).toBe(true);
+    expect(tasks.capture.savedOrigin(thanks.id)).toEqual(RUN);
+    seedTask(tasks, {
+      id: "part",
+      title: "Cap one renderer",
+      status: "running",
+      parentId: carried.id,
+      shape: {
+        kind: "unclear",
+        kind_source: "none",
+        internal_step: true,
+        program_part: { call: 0, hash: "h", label: "Cap one renderer" },
+      },
+    });
+    const fromPart = follow("part", "crewmate");
+    expect(fromPart.shape?.internal_step).toBe(true);
+    expect(tasks.capture.savedOrigin(fromPart.id)).toEqual(RUN);
+
     const fromAsked = follow("asked", "crewmate");
     expect(tasks.capture.savedOrigin(fromAsked.id)).toBeUndefined();
     expect(fromAsked.shape ?? undefined).toBeUndefined();
@@ -161,6 +183,61 @@ describe("work an automation leads to", () => {
     expect(tasks.get(taskId)?.shape?.internal_step).toBeUndefined();
     expect(tasks.capture.automationRun(taskId)).toEqual(RUN);
     expect(crewmate.promptCalls[0] ?? "").toContain("it lands as one card");
+  });
+
+  it("stays the crew's while the captain's Start reaches no crewmate, and is theirs when a later start does", async () => {
+    const crewmate = fakeCrewmate();
+    const { supervisor, tasks } = setup(crewmate);
+    const { taskId } = await supervisor.intake.commission({
+      title: "Post the round's replies",
+      intent: answer("post the round's replies"),
+      origin: RUN,
+      startAfter: { at: Date.now() + 3_600_000 },
+    });
+    // The brief fails after the claim, as a lost preparation does.
+    const mint = vi
+      .spyOn(CrewBrief.prototype, "mintBrief")
+      .mockRejectedValueOnce(new Error("The preparation was lost."));
+    await supervisor.starts.startQueuedNow(taskId, { audience: "captain" }).catch(() => "");
+    await tick();
+    expect(mint).toHaveBeenCalledTimes(1);
+    expect(tasks.get(taskId)?.status).toBe("open");
+    expect(tasks.get(taskId)?.shape?.internal_step).toBe(true);
+    expect(crewmate.promptCalls).toHaveLength(0);
+    // The next start, the first mate's own, carries the captain's Start to the brief.
+    await supervisor.starts.startQueuedNow(taskId);
+    await tick();
+    mint.mockRestore();
+    expect(tasks.get(taskId)?.shape?.internal_step).toBeUndefined();
+    expect(crewmate.promptCalls[0] ?? "").toContain("it lands as one card");
+  });
+
+  it("carries its run and whose mark it is to the task Start again files", async () => {
+    for (const audience of ["captain", "tool"] as const) {
+      const crewmate = fakeCrewmate();
+      const { supervisor, tasks } = setup(crewmate);
+      const { taskId } = await supervisor.intake.commission({
+        title: "Post the round's replies",
+        intent: answer("post the round's replies"),
+        origin: RUN,
+        startAfter: { at: Date.now() + 3_600_000 },
+      });
+      tasks.close(taskId, { status: "dropped", reason: "cancelled", actor: "captain" });
+      const again = supervisor.starts.startAgain(taskId, audience);
+      if (!again.ok) throw new Error(again.text);
+      await again.started;
+      await tick();
+      const fresh = tasks.get(again.task.id);
+      expect(tasks.capture.automationRun(again.task.id)).toEqual(RUN);
+      expect(tasks.capture.automationStart(again.task.id)).toMatchObject({ run: 41 });
+      if (audience === "captain") {
+        expect(fresh?.shape?.internal_step).toBeUndefined();
+        expect(crewmate.promptCalls[0] ?? "").toContain("it lands as one card");
+      } else {
+        expect(fresh?.shape?.internal_step).toBe(true);
+        expect(crewmate.promptCalls[0] ?? "").toContain(FLEET_STARTED_ANSWER_WORDS);
+      }
+    }
   });
 
   it("stays the crew's when the captain's Start is refused, or the first mate declared it a step", async () => {

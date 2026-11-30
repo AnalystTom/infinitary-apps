@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -95,7 +96,35 @@ async function turn(session: ModelSession, events: SessionEvent[], text: string)
   const tools = mine
     .filter((event) => event.type === "tool_end")
     .map((event) => event as { toolName: string; isError: boolean });
-  return { usage: usage?.usage ?? {}, said, tools, ms: Date.now() - started };
+  const requests = mine.filter((event) => event.type === "request_started").length;
+  return { usage: usage?.usage ?? {}, said, tools, requests, ms: Date.now() - started };
+}
+
+/**
+ * A turn whose usage is one request's: no tool ran and the client made one
+ * model request, so its counters can be compared with another such turn's.
+ */
+async function textTurn(session: ModelSession, events: SessionEvent[], text: string) {
+  const result = await turn(session, events, text);
+  expect(result.tools).toEqual([]);
+  expect(result.requests).toBe(1);
+  return result;
+}
+
+/** Everything one request sent, cached or not. */
+function context(usage: Usage): number {
+  return (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
+}
+
+/**
+ * About `tokens` tokens no request has sent before: a fresh tag, then
+ * common words, each one token with its space.
+ */
+function filler(tokens: number): string {
+  const words = ["amber", "basin", "cedar", "delta", "ember", "fjord", "grove", "harbor"];
+  const tag = randomBytes(8).toString("hex");
+  const body = Array.from({ length: tokens }, (_, i) => words[(i * 5 + (i >> 3)) % 8]);
+  return `Filler ${tag}, only to pad this request; ignore it: ${body.join(" ")}`;
 }
 
 function cached(usage: Usage): string {
@@ -172,8 +201,17 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
           { timeout: 90_000, interval: 1_000 },
         )
         .toBe(0);
+      // The finished command can wake the client for a turn of its own; the
+      // measured turn starts after it, so its usage is its own request's.
+      const open = (type: string) => events.filter((event) => event.type === type).length;
+      await expect
+        .poll(() => open("continuation_started") - open("continuation_ended"), {
+          timeout: 120_000,
+          interval: 1_000,
+        })
+        .toBe(0);
 
-      const kept = await turn(session, events, "Answer with exactly: ready.");
+      const kept = await textTurn(session, events, "Answer with exactly: ready.");
       log(`kept client, text-only turn (${kept.ms} ms): ${cached(kept.usage)}`);
 
       const before = clientProcesses();
@@ -193,7 +231,7 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
       log(`waiting ${WAIT_MS / 60_000} minutes`);
       await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
 
-      const reattached = await turn(
+      const reattached = await textTurn(
         session,
         events,
         "What is the code word I gave you? Answer with the word alone.",
@@ -206,8 +244,7 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
       // Everything the kept request sent, cached or not, is the history the
       // reattached request must read back from the cache; what it writes is
       // only the newest exchange.
-      const keptContext =
-        (kept.usage.input ?? 0) + (kept.usage.cacheRead ?? 0) + (kept.usage.cacheWrite ?? 0);
+      const keptContext = context(kept.usage);
       expect(reattached.usage.cacheRead ?? 0).toBeGreaterThanOrEqual(keptContext * 0.95);
       expect((reattached.usage.cacheWrite ?? 0) + (reattached.usage.input ?? 0)).toBeLessThan(
         keptContext * 0.1,
@@ -226,19 +263,25 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
       log(`where.txt in sub: ${existsSync(join(cwd, "sub", "where.txt"))}`);
       expect(readFileSync(join(cwd, "sub", "where.txt"), "utf8").trim()).toBe(join(cwd, "sub"));
 
+      // The next prompt after the restore: the shell must still be in the
+      // subfolder, not reset to the working copy.
       const edit = await turn(
         session,
         events,
-        `Without reading it again, use your Edit tool to change "rivets: 40" to "rivets: 41" in ${join(cwd, "notes.txt")}. Answer with the word edited.`,
+        `First run \`pwd > again.txt\` in your shell. Then, without reading it again, use your Edit tool to change "rivets: 40" to "rivets: 41" in ${join(cwd, "notes.txt")}. Answer with the word edited.`,
       );
+      log(`again.txt in sub: ${existsSync(join(cwd, "sub", "again.txt"))}`);
+      expect(readFileSync(join(cwd, "sub", "again.txt"), "utf8").trim()).toBe(join(cwd, "sub"));
       log(`edit turn tools: ${JSON.stringify(edit.tools)}`);
       expect(edit.tools.map((tool) => tool.toolName)).not.toContain("Read");
       expect(edit.tools).toContainEqual({ toolName: "Edit", isError: false });
       expect(readFileSync(join(cwd, "notes.txt"), "utf8")).toContain("rivets: 41");
 
       // The control opens once the reattached client is gone: a crewmate
-      // starting over in another working copy, so none of this
-      // conversation's history can come from the cache.
+      // starting over in another working copy, its first message padded
+      // with words never sent before to at least the reattached request's
+      // size. A request that size which nothing cached writes most of it;
+      // the reattached one read it back instead.
       session.dispose();
       await session.closed();
       const elsewhere = join(home, "elsewhere");
@@ -246,12 +289,19 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
       control.session = await factory.open(crewmate(realpathSync(elsewhere)));
       const controlEvents: SessionEvent[] = [];
       control.session.subscribe((event) => controlEvents.push(event));
-      const fresh = await turn(control.session, controlEvents, "Answer with exactly: ready.");
+      const fresh = await textTurn(
+        control.session,
+        controlEvents,
+        `${filler(keptContext)}\n\nAnswer with exactly: ready.`,
+      );
       log(`fresh conversation, first text-only turn (control): ${cached(fresh.usage)}`);
       expect(control.session.sessionId).not.toBe(sessionId);
-      // Cold for the conversation: what it reads from the cache falls short of
-      // the history the reattached request read back.
-      expect(fresh.usage.cacheRead ?? 0).toBeLessThan((reattached.usage.cacheRead ?? 0) * 0.9);
+      const freshContext = context(fresh.usage);
+      expect(freshContext).toBeGreaterThanOrEqual(context(reattached.usage) * 0.9);
+      // The filler alone is at least half of it, and only the client's shared
+      // opening (its tools, at most) can come from the cache.
+      expect(fresh.usage.cacheWrite ?? 0).toBeGreaterThan(freshContext * 0.4);
+      expect(fresh.usage.cacheRead ?? 0).toBeLessThan(freshContext * 0.6);
     } finally {
       session.dispose();
       await session.closed();

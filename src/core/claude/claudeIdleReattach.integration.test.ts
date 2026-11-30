@@ -267,7 +267,7 @@ describe("a crewmate's Claude client let go while it waits", () => {
     }
   });
 
-  it("leaves the shell at the working copy on Windows, as a plain reattach does", async () => {
+  it("adds no folder restore when the app runs on Windows, so the shell starts at the working copy", async () => {
     const b = box();
     const session = await b.factory.open(b.spec);
     try {

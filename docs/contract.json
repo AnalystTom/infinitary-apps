@@ -83803,6 +83803,22 @@
                           }
                         }
                       }
+                    },
+                    "measured": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "input",
+                          "output",
+                          "cacheRead",
+                          "cacheWrite"
+                        ]
+                      }
+                    },
+                    "observeOnly": {
+                      "type": "boolean",
+                      "const": true
                     }
                   }
                 },
@@ -102739,6 +102755,22 @@
                                           }
                                         }
                                       }
+                                    },
+                                    "measured": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "input",
+                                          "output",
+                                          "cacheRead",
+                                          "cacheWrite"
+                                        ]
+                                      }
+                                    },
+                                    "observeOnly": {
+                                      "type": "boolean",
+                                      "const": true
                                     }
                                   }
                                 }
@@ -102996,6 +103028,22 @@
                                           }
                                         }
                                       }
+                                    },
+                                    "measured": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "input",
+                                          "output",
+                                          "cacheRead",
+                                          "cacheWrite"
+                                        ]
+                                      }
+                                    },
+                                    "observeOnly": {
+                                      "type": "boolean",
+                                      "const": true
                                     }
                                   }
                                 }
@@ -107725,6 +107773,22 @@
                         }
                       }
                     }
+                  },
+                  "measured": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "input",
+                        "output",
+                        "cacheRead",
+                        "cacheWrite"
+                      ]
+                    }
+                  },
+                  "observeOnly": {
+                    "type": "boolean",
+                    "const": true
                   }
                 }
               }
@@ -107982,6 +108046,22 @@
                         }
                       }
                     }
+                  },
+                  "measured": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "input",
+                        "output",
+                        "cacheRead",
+                        "cacheWrite"
+                      ]
+                    }
+                  },
+                  "observeOnly": {
+                    "type": "boolean",
+                    "const": true
                   }
                 }
               }

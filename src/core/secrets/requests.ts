@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { SecretAskAnswer, SecretAskInput } from "./asks";
 import { type BrokeredUse, brokerInputDigest, validBrokeredUse } from "./brokers";
-import type { LaunchResult, RecipientFacts } from "./recipient";
+import { keepsHostVariable, type LaunchResult, type RecipientFacts } from "./recipient";
 
 /** Metadata only. Values never cross this contract. Task labels are not authority (INF-1093). */
 /** One listed secret: metadata only, with the captain's environment label when it has one. */
@@ -654,6 +654,25 @@ export function inputDigest(input: Injection): string {
       }),
     )
     .digest("hex");
+}
+
+/**
+ * The request a run elsewhere stands for, checked as a request here is: no
+ * variable a recipient keeps from its computer or a launcher controls, and
+ * facts that name each variable and argument as the injection would.
+ */
+export function elsewhereInjection(use: ElsewhereUse): Injection | undefined {
+  const input: Injection = {
+    id: use.id,
+    reason: use.reason,
+    env: { ...use.facts.env },
+    argv: [...use.facts.argv],
+    cwd: use.facts.cwd,
+  };
+  if (!validInjection(input)) return undefined;
+  if (Object.keys(input.env).some((name) => keepsHostVariable(name))) return undefined;
+  if (use.facts.delivery !== "environment") return undefined;
+  return input;
 }
 
 /** Typed mapping validation, not a heuristic for whether code is safe. */

@@ -22,7 +22,6 @@ import { type HistoryItem, type JournalEntry, type JournalSnapshot, UseJournal }
 import { ReadAccess, type ReadPermission, SHORT_READ_SECONDS, SHORT_READ_USES } from "./readAccess";
 import {
   elsewhereOperation,
-  keepsHostVariable,
   type PreparedRecipient,
   prepareRecipient,
   type RecipientFacts,
@@ -47,6 +46,7 @@ import {
   type ElsewhereCheck,
   type ElsewhereUse,
   type EndedUseReceipt,
+  elsewhereInjection,
   type Injection,
   inputDigest,
   type Prepared,
@@ -1783,23 +1783,4 @@ export class ProtectedSecrets implements SecretsBackend {
 
 function preparedSecret({ ref, label, version, environment }: VaultEntry): PreparedSecret {
   return { ref, label, version, ...(environment !== undefined ? { environment } : {}) };
-}
-
-/**
- * The request a run elsewhere stands for, checked as a request here is: no
- * variable a recipient keeps from its computer or a launcher controls, and
- * facts that name each variable and argument as the injection would.
- */
-function elsewhereInjection(use: ElsewhereUse): Injection | undefined {
-  const input: Injection = {
-    id: use.id,
-    reason: use.reason,
-    env: { ...use.facts.env },
-    argv: [...use.facts.argv],
-    cwd: use.facts.cwd,
-  };
-  if (!validInjection(input)) return undefined;
-  if (Object.keys(input.env).some((name) => keepsHostVariable(name))) return undefined;
-  if (use.facts.delivery !== "environment") return undefined;
-  return input;
 }

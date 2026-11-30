@@ -127,8 +127,8 @@ function filler(tokens: number): string {
   return `Filler ${tag}, only to pad this request; ignore it: ${body.join(" ")}`;
 }
 
-function cached(usage: Usage): string {
-  return `input ${usage.input ?? 0}, cache read ${usage.cacheRead ?? 0}, cache write ${usage.cacheWrite ?? 0}, output ${usage.output ?? 0}`;
+function cached({ usage, requests }: { usage: Usage; requests: number }): string {
+  return `requests ${requests}, input ${usage.input ?? 0}, cache read ${usage.cacheRead ?? 0}, cache write ${usage.cacheWrite ?? 0}, output ${usage.output ?? 0}`;
 }
 
 describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this login", () => {
@@ -212,7 +212,7 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
         .toBe(0);
 
       const kept = await textTurn(session, events, "Answer with exactly: ready.");
-      log(`kept client, text-only turn (${kept.ms} ms): ${cached(kept.usage)}`);
+      log(`kept client, text-only turn (${kept.ms} ms): ${cached(kept)}`);
 
       const before = clientProcesses();
       log(
@@ -237,7 +237,7 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
         "What is the code word I gave you? Answer with the word alone.",
       );
       log(
-        `reattached client, text-only turn (${reattached.ms} ms): ${cached(reattached.usage)}; said: ${reattached.said.trim()}`,
+        `reattached client, text-only turn (${reattached.ms} ms): ${cached(reattached)}; said: ${reattached.said.trim()}`,
       );
       expect(session.sessionId).toBe(sessionId);
       expect(reattached.said).toContain(CODE_WORD);
@@ -294,7 +294,7 @@ describe.runIf(LIVE)("a crewmate's Claude client let go while it waits, on this 
         controlEvents,
         `${filler(keptContext)}\n\nAnswer with exactly: ready.`,
       );
-      log(`fresh conversation, first text-only turn (control): ${cached(fresh.usage)}`);
+      log(`fresh conversation, first text-only turn (control): ${cached(fresh)}`);
       expect(control.session.sessionId).not.toBe(sessionId);
       const freshContext = context(fresh.usage);
       expect(freshContext).toBeGreaterThanOrEqual(context(reattached.usage) * 0.9);

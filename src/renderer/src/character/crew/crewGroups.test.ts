@@ -1,6 +1,6 @@
 import type { DeviceView } from "@shared/devices";
-import { describe, expect, it } from "vitest";
 import type { FmEvent } from "@shared/events";
+import { describe, expect, it } from "vitest";
 import { ComputerOrbits, HOME_COMPUTER } from "./computers";
 import {
   builtInProject,

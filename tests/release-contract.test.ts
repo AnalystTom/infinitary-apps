@@ -1414,6 +1414,24 @@ describe("the Linux packages", () => {
     expect(nix).toMatch(/--prefix PATH : \$\{\s*lib\.makeBinPath \[\s*git\b/);
   });
 
+  // INF-7921's plan, part 2 (issue #179): with no secret store, Secrets cannot
+  // keep a key, so a fresh install brings GNOME Keyring, and a computer with
+  // KWallet's or KeePassXC's store installed gets nothing new.
+  it("recommends a secret store, GNOME Keyring first, in the Ubuntu, Fedora and Arch packages", () => {
+    expect((linuxConfig.deb as { recommends: string[] }).recommends).toContain(
+      "gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc",
+    );
+    expect((linuxConfig.rpm as { fpm: string[] }).fpm).toContain(
+      "--rpm-tag=Recommends: (gnome-keyring or kf6-kwallet or keepassxc)",
+    );
+    const optdepends = /^optdepends=\(([^)]*)\)/m.exec(pkgbuild)?.[1] ?? "";
+    expect([...optdepends.matchAll(/'([^:']+):/g)].map((match) => match[1])).toEqual([
+      "gnome-keyring",
+      "kwallet",
+      "keepassxc",
+    ]);
+  });
+
   it("ships only Linux x64's speech library and unpacks koffi's Linux addon", () => {
     const matches = universalMinimatch();
     const bin = "node_modules/onnxruntime-node/bin/napi-v6";

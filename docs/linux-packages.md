@@ -94,6 +94,18 @@ The check leaves the package's executable, library settings, sandbox and disable
 This checks native lookup, not Secret Service custody or human authentication.
 The installed-package check parses the installed policy and checks its ownership and fresh-confirmation defaults; native custody and human confirmation have separate checks.
 
+## A secret store
+
+Secrets keeps its keys in the session's secret store (`docs/secrets.md`), and a computer with none cannot keep a secret.
+So the Ubuntu package recommends `gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc`, the Fedora package carries `(gnome-keyring or kf6-kwallet or keepassxc)` as a weak dependency, and the Arch recipe lists `gnome-keyring`, `kwallet` and `keepassxc` as optional dependencies, GNOME Keyring first in each.
+KWallet's store is `kwallet6` on Ubuntu 26.04 and Debian 13 and `libkf5wallet-bin` on Ubuntu 24.04.
+apt and dnf install recommended packages by default and take the first alternative only when none is installed, so a fresh install with no store gets GNOME Keyring and a computer with KWallet's or KeePassXC's store gets nothing new.
+pacman installs no optional dependency; it lists them after the install.
+electron-builder's `recommends` replaces its own list, so the Ubuntu package keeps that list's `libappindicator3-1` beside the store; fpm writes no rpm Recommends of its own, so the Fedora package names it with `--rpm-tag`.
+The Nix package recommends nothing, since Nix has no such relation.
+A store that is installed but turned off, such as KWallet's with its Secret Service turned off, is still the person's to turn on.
+The installed-package check reads the Ubuntu package's `Recommends`, the Fedora package's weak dependency and the Arch package's optional ones, and checks that the clean Ubuntu and Fedora containers, which hold no store, get GNOME Keyring from the install, Fedora's with weak dependencies on as a person's Fedora has them.
+
 ## The sandbox
 
 Chromium's sandbox stays on in every package: no package, desktop entry or AppImage passes `--no-sandbox`.

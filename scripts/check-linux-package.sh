@@ -80,6 +80,21 @@ OLD_PATH='for old in /opt/firstmate-3000/firstmate-3000 /usr/bin/firstmate-3000;
   [ "$to" = /opt/infinitary/infinitary ] || { echo "$old leads to ${to:-nothing}, not /opt/infinitary/infinitary" >&2; exit 1; }
 done'
 
+# Secrets keeps its keys in the session's secret store, so the Ubuntu
+# package recommends one, the Fedora package carries the same as a weak
+# dependency and the Arch recipe as an optional one, GNOME Keyring first
+# (docs/linux-packages.md, "A secret store"). The clean containers hold no
+# store, so apt and dnf, installing recommended packages as a person's
+# system does, must bring GNOME Keyring.
+DEB_STORE='gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc'
+RPM_STORE='(gnome-keyring or kf6-kwallet or keepassxc)'
+deb_recommends_store() {
+  local recommends
+  recommends="$(dpkg-deb -f "$DEB" Recommends)"
+  echo "$recommends" > "$EVIDENCE/deb-recommends.txt"
+  [[ ", $recommends," == *", $DEB_STORE,"* ]] || fail "the Ubuntu package recommends '$recommends', not '$DEB_STORE'"
+}
+
 # As a person, never root: Chromium refuses to run as root with its sandbox on.
 journey_in_box() {
   docker exec -u "$(id -u):$(id -g)" -w "$WORKSPACE" \
@@ -102,6 +117,7 @@ start_box() {
 
 case "$SYSTEM" in
   ubuntu-host)
+    deb_recommends_store
     "$WORKSPACE/scripts/apt-install.sh" "$DEB"
     [[ -f /etc/apparmor.d/infinitary ]] || fail "the package loaded no AppArmor profile"
     bash -euo pipefail -c "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
@@ -112,14 +128,22 @@ case "$SYSTEM" in
     ;;
   ubuntu)
     start_box
+    deb_recommends_store
     in_box "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y '$DEB'"
     in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
+    in_box "dpkg-query -W -f='\${Status}' gnome-keyring | grep -qx 'install ok installed'" || fail "installing the package brought no GNOME Keyring"
     in_box "command -v git"
     journey_in_box /usr/bin/infinitary
     ;;
   fedora)
     start_box
-    in_box "dnf install -y '$(one '*.rpm')'"
+    RPM="$(one '*.rpm')"
+    in_box "rpm -qp --recommends '$RPM'" | tee "$EVIDENCE/rpm-recommends.txt"
+    grep -qxF "$RPM_STORE" "$EVIDENCE/rpm-recommends.txt" || fail "the Fedora package does not recommend '$RPM_STORE'"
+    # Weak dependencies on, as a person's Fedora has them, whatever the
+    # container image sets.
+    in_box "dnf install -y --setopt=install_weak_deps=True '$RPM'"
+    in_box "rpm -q gnome-keyring" || fail "installing the package brought no GNOME Keyring"
     in_box "$OLD_PATH" || fail "the package left no link at Firstmate 3000's program path"
     in_box "command -v git"
     journey_in_box /usr/bin/infinitary
@@ -132,6 +156,7 @@ case "$SYSTEM" in
     in_box "cd /tmp/build && su builder -c 'makepkg --cleanbuild --nodeps'"
     in_box "pacman -U --noconfirm /tmp/build/*.pkg.tar.zst"
     in_box "pacman -Qi \$(pacman -Qq | grep '^infinitary')" | tee "$EVIDENCE/pacman.txt"
+    grep -q '^Optional Deps *: gnome-keyring: ' "$EVIDENCE/pacman.txt" || fail "the Arch package does not list GNOME Keyring first among its optional dependencies"
     in_box "command -v git"
     journey_in_box /usr/bin/infinitary
     ;;

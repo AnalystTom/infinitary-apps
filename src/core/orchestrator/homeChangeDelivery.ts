@@ -11,6 +11,7 @@ import {
   crewmateEvidenceDir,
   crewmateTempDir,
 } from "../paths";
+import { retakeStoryFiles } from "../pi/cardFiles";
 import type { PlacedSessions } from "../placed/placedSessions";
 import type { Runbooks } from "../runbooks/runbooks";
 import type { InboxStore } from "../storage/inboxStore";
@@ -91,6 +92,20 @@ export function startHomeChangeDelivery({
     head: (taskId) => changeDelivery.publication.presentationHead(taskId),
     branch: (taskId) => changeDelivery.publication.presentationBranch(taskId),
     mapPart: () => runbooks.mapPart(),
+    // A pushed version's files are read where its commits are here: the
+    // working copy, or the branch brought home from the computer it runs on.
+    retakeFiles: (taskId, files, toHead) =>
+      retakeStoryFiles(
+        files,
+        toHead,
+        async () => {
+          const record = tasks.get(taskId);
+          return record?.deviceId
+            ? placed.bringBranchHome(taskId, true)
+            : (record?.worktreeDir ?? undefined);
+        },
+        { dir: crewmateCardPicturesDir(paths, taskId), taskId },
+      ),
   });
   const prepareContribution = (taskId: string) =>
     later.projectContributions().prepareTask(taskId, tasks);

@@ -48,7 +48,7 @@ import {
 } from "../session/tools";
 import { parsePlanParts } from "../tasks/planChain";
 import { MAX_CARD_BODY_LENGTH, readCardBodyFile } from "./cardBodyFile";
-import { type CardFileRoot, keepCardFiles } from "./cardFiles";
+import { type CardFileRoot, cardFileRoot, keepCardFiles } from "./cardFiles";
 import { type CardPictureRoot, cardPictureRoot, verifyCardImages } from "./cardImages";
 
 /**
@@ -900,11 +900,15 @@ function savedStoryRefusedFields(params: EmitCardParams, note = false): string[]
         "design_only",
         "continues",
       ] as const
-    ).filter((field) => {
-      const value = params[field];
-      if (field === "body" || field === "body_file") return value !== undefined;
-      return Array.isArray(value) ? value.length > 0 : Boolean(value);
-    }),
+    )
+      .filter((field) => {
+        const value = params[field];
+        if (field === "body" || field === "body_file") return value !== undefined;
+        return Array.isArray(value) ? value.length > 0 : Boolean(value);
+      })
+      // The story's own files ride its merge card (`STORY_FILES_RULE`).
+      // i18n-exempt: a refusal served only to the crewmate's model
+      .map((field) => (field === "files" ? "files (name them in the story's files)" : field)),
   ];
 }
 
@@ -1185,15 +1189,7 @@ function crewmateEmitCard(
   browserButton: boolean,
 ): (params: EmitCardParams, signal?: AbortSignal) => Promise<ToolOutput> {
   const pictures = cardPictureRoot(delegate);
-  const files =
-    delegate.picturesDir && delegate.cwd && delegate.taskId
-      ? {
-          worktree: delegate.cwd,
-          dir: delegate.picturesDir,
-          taskId: delegate.taskId,
-          protectedPlaces: delegate.protectedPlaces ?? [],
-        }
-      : undefined;
+  const files = cardFileRoot(delegate);
   return async (params, signal) => {
     try {
       return {

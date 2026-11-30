@@ -148644,7 +148644,21 @@ ${startersHtml()}`;
     }).optional(),
     costSource: usageCostSourceSchema.optional()
   });
+  const USAGE_REQUEST_KINDS = ["turn", "summary", "warm"];
+  const usageRequestSchema = object({
+    kind: _enum(USAGE_REQUEST_KINDS),
+    /** Milliseconds from the end of the conversation's previous request to this one's start. */
+    pauseMs: number().optional(),
+    /**
+     * A turn that read its conversation again after a pause: the pause was
+     * longer than the model's cache lifetime and the cache served under half
+     * its prompt.
+     */
+    reread: boolean().optional()
+  });
   const usageSchema = usageCountsSchema.extend({
+    /** Set by the Pi session for each of its requests; Claude's usage leaves it out. */
+    request: usageRequestSchema.optional(),
     /**
      * Each model that served the turn, with its own share, when the session
      * names them (Claude does: a turn can call several). The counts above are
@@ -149315,10 +149329,39 @@ ${startersHtml()}`;
     title: string(),
     messages: array(cardMessageSchema)
   });
+  const observeRequestAmountSchema = object({
+    records: number(),
+    input: number(),
+    cacheRead: number(),
+    cacheWrite: number(),
+    /** The sum of positive saved estimates; absent when none was priced. */
+    cost: number().optional()
+  });
+  const observeRequestsSchema = object({
+    kinds: array(
+      observeRequestAmountSchema.extend({ kind: _enum([...USAGE_REQUEST_KINDS, "unmarked"]) })
+    ),
+    /**
+     * Turns that read the conversation again after a pause, by the kind of
+     * message that woke them; null when none was recorded, such as a pause
+     * inside a run while a tool ran.
+     */
+    rereadsBy: array(observeRequestAmountSchema.extend({ wokenBy: string().nullable() })),
+    /** The newest re-reads, newest first, at most `OBSERVE_REREADS_SHOWN`. */
+    rereads: array(
+      observeRequestAmountSchema.omit({ records: true }).extend({
+        at: number(),
+        pauseMs: number(),
+        wokenBy: string().nullable()
+      })
+    )
+  });
   observeSessionSummarySchema.extend({
     turns: array(observeTurnSchema),
     /** Open cards on this session that have a thread, oldest message first. */
-    threads: array(observeCardThreadSchema).default([])
+    threads: array(observeCardThreadSchema).default([]),
+    /** Absent on a core built before request kinds, and when the session has no records. */
+    requests: observeRequestsSchema.optional()
   });
   const observeLiveToolSchema = object({
     callId: string(),

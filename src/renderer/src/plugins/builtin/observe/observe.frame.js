@@ -551,10 +551,66 @@
     );
   }
 
+  /** @param {number} ms */
+  function formatPause(ms) {
+    const minutes = Math.floor(ms / 60_000);
+    if (minutes < 1) return `${Math.round(ms / 1000)}s`;
+    if (minutes < 60) return `${minutes}m`;
+    return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  }
+
+  /**
+   * One slice of the session's requests, by its recorded sums.
+   * @param {{ input: number, cacheRead: number, cacheWrite: number, cost?: number }} amount
+   */
+  function requestAmount(amount) {
+    const parts = [
+      `${formatTokens(amount.input)} in`,
+      `${formatTokens(amount.cacheRead)} cache read`,
+      `${formatTokens(amount.cacheWrite)} cache write`,
+    ];
+    if (amount.cost !== undefined) parts.push(`$${amount.cost.toFixed(4)}`);
+    return parts.join(" · ");
+  }
+
+  /**
+   * What each Pi request was, and the turns that read the conversation again
+   * after a pause, by what woke them (docs/dev-observe.md).
+   * @param {NonNullable<Detail["requests"]>} requests
+   */
+  function requestsBlock(requests) {
+    const rereads = requests.rereadsBy.reduce((sum, slice) => sum + slice.records, 0);
+    return el("div", { class: "header-usage", "data-observe-requests": "" }, [
+      "Requests by kind (unmarked: Claude's, or recorded before kinds):",
+      ...requests.kinds.map((slice) =>
+        el("div", { "data-observe-request-kind": slice.kind }, [
+          `${slice.kind} · ${slice.records} record${slice.records === 1 ? "" : "s"} · ${requestAmount(slice)}`,
+        ]),
+      ),
+      el("div", { "data-observe-rereads": String(rereads) }, [
+        rereads === 0
+          ? "No re-reads after a pause recorded."
+          : `Re-reads after a pause: ${rereads}, by what woke the task:`,
+      ]),
+      ...requests.rereadsBy.map((slice) =>
+        el("div", { "data-observe-reread-wake": slice.wokenBy ?? "" }, [
+          `${slice.wokenBy ?? "inside a run"} · ${slice.records} · ${requestAmount(slice)}`,
+        ]),
+      ),
+      requests.rereads.length > 0 ? el("div", null, ["Newest re-reads:"]) : null,
+      ...requests.rereads.map((reread) =>
+        el("div", { "data-observe-reread": "" }, [
+          `${formatClock(reread.at)} · after ${formatPause(reread.pauseMs)} · ${reread.wokenBy ?? "inside a run"} · ${requestAmount(reread)}`,
+        ]),
+      ),
+    ]);
+  }
+
   /** @param {Session} session
    *  @param {Detail["threads"] | undefined} threads
+   *  @param {Detail["requests"] | undefined} requests
    */
-  function detailHeader(session, threads) {
+  function detailHeader(session, threads, requests) {
     return el("div", { "data-observe-detail-header": "" }, [
       el("div", { class: "header-title" }, [
         el("span", { class: "name" }, [session.title]),
@@ -584,6 +640,7 @@
         ? el("div", { class: "header-usage" }, [`Recorded usage · ${usageLine(session.usage)}`])
         : null,
       session.usage ? modelUsage(session.usage) : null,
+      requests ? requestsBlock(requests) : null,
       session.usage
         ? el("div", { class: "header-usage" }, [
             "Coverage counts saved records, not dollars or turns. Unrecorded usage is not included.",
@@ -619,12 +676,12 @@
   function renderDetail() {
     const current = detail && detail.id === selectedId ? detail : null;
     const selected = sessions.find((session) => session.id === selectedId) || current;
-    const signature = JSON.stringify([selected, current?.threads]);
+    const signature = JSON.stringify([selected, current?.threads, current?.requests]);
     if (signature !== headerSignature) {
       headerSignature = signature;
       headerEl.replaceChildren(
         selected
-          ? detailHeader(selected, current?.threads)
+          ? detailHeader(selected, current?.threads, current?.requests)
           : el("div", { class: "detail-empty" }, ["Select a session."]),
       );
     }

@@ -338,3 +338,53 @@ test("discloses category and price coverage without turning ledger rows into tur
   expect(header()).toContain("Usage record count unavailable");
   expect(header()).not.toContain("3 turns");
 });
+
+// INF-7686's approved plan, part 0: Observe shows each Pi request's kind and the re-reads after a pause.
+test("shows a session's requests by kind and its re-reads after a pause by what woke the task", async () => {
+  const session = crew("long-task");
+  const at = new Date(2026, 10, 29, 18, 41, 2).getTime();
+  await publish("observe.sessions", [main, session]);
+  doc().querySelector<HTMLElement>('[data-observe-session="long-task"]')?.click();
+  await publish("observe.session", {
+    ...detailOf(session, []),
+    requests: {
+      kinds: [
+        { kind: "summary", records: 1, input: 96_000, cacheRead: 0, cacheWrite: 0, cost: 0.25 },
+        { kind: "turn", records: 14, input: 233_000, cacheRead: 762_000, cacheWrite: 0 },
+      ],
+      rereadsBy: [
+        { wokenBy: "checks-finished", records: 1, input: 82_000, cacheRead: 0, cacheWrite: 0 },
+        { wokenBy: null, records: 1, input: 26_000, cacheRead: 0, cacheWrite: 0 },
+      ],
+      rereads: [
+        {
+          at,
+          pauseMs: 14 * 60_000,
+          wokenBy: "checks-finished",
+          input: 82_000,
+          cacheRead: 0,
+          cacheWrite: 0,
+          cost: 0.17,
+        },
+        {
+          at: at - 3_600_000,
+          pauseMs: 65 * 60_000,
+          wokenBy: null,
+          input: 26_000,
+          cacheRead: 0,
+          cacheWrite: 0,
+        },
+      ],
+    },
+  });
+  const requests = () => words(one("[data-observe-requests]"));
+  await expect.poll(requests).toContain("turn · 14 records · 233.0k in · 762.0k cache read");
+  expect(requests()).toContain(
+    "summary · 1 record · 96.0k in · 0 cache read · 0 cache write · $0.2500",
+  );
+  expect(requests()).toContain("Re-reads after a pause: 2, by what woke the task:");
+  expect(requests()).toContain("checks-finished · 1 · 82.0k in");
+  expect(requests()).toContain("inside a run · 1 · 26.0k in");
+  expect(requests()).toContain("18:41:02 · after 14m · checks-finished · 82.0k in");
+  expect(requests()).toContain("after 1h 5m · inside a run");
+});

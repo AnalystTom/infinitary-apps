@@ -175,6 +175,8 @@ export type FirstmateAgentOptions = {
     accountId?: string;
     model?: { provider: string; id: string };
     usage: FmUsage;
+    /** The kind of message that woke the run, on its first turn request (`wakeKindOf`). */
+    wokenBy?: string;
   }) => void;
   /**
    * The supervision outcome store's query side (design B): powers the

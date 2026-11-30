@@ -83614,6 +83614,28 @@
                         "reported"
                       ]
                     },
+                    "request": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "turn",
+                            "summary",
+                            "warm"
+                          ]
+                        },
+                        "pauseMs": {
+                          "type": "number"
+                        },
+                        "reread": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
                     "models": {
                       "type": "array",
                       "items": {
@@ -84271,6 +84293,139 @@
                 "messages"
               ]
             }
+          },
+          "requests": {
+            "type": "object",
+            "properties": {
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "records": {
+                      "type": "number"
+                    },
+                    "input": {
+                      "type": "number"
+                    },
+                    "cacheRead": {
+                      "type": "number"
+                    },
+                    "cacheWrite": {
+                      "type": "number"
+                    },
+                    "cost": {
+                      "type": "number"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "turn",
+                        "summary",
+                        "warm",
+                        "unmarked"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "records",
+                    "input",
+                    "cacheRead",
+                    "cacheWrite",
+                    "kind"
+                  ]
+                }
+              },
+              "rereadsBy": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "records": {
+                      "type": "number"
+                    },
+                    "input": {
+                      "type": "number"
+                    },
+                    "cacheRead": {
+                      "type": "number"
+                    },
+                    "cacheWrite": {
+                      "type": "number"
+                    },
+                    "cost": {
+                      "type": "number"
+                    },
+                    "wokenBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "records",
+                    "input",
+                    "cacheRead",
+                    "cacheWrite",
+                    "wokenBy"
+                  ]
+                }
+              },
+              "rereads": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "input": {
+                      "type": "number"
+                    },
+                    "cacheRead": {
+                      "type": "number"
+                    },
+                    "cacheWrite": {
+                      "type": "number"
+                    },
+                    "cost": {
+                      "type": "number"
+                    },
+                    "at": {
+                      "type": "number"
+                    },
+                    "pauseMs": {
+                      "type": "number"
+                    },
+                    "wokenBy": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "input",
+                    "cacheRead",
+                    "cacheWrite",
+                    "at",
+                    "pauseMs",
+                    "wokenBy"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "kinds",
+              "rereadsBy",
+              "rereads"
+            ]
           }
         },
         "required": [
@@ -102177,6 +102332,28 @@
                                         "reported"
                                       ]
                                     },
+                                    "request": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "turn",
+                                            "summary",
+                                            "warm"
+                                          ]
+                                        },
+                                        "pauseMs": {
+                                          "type": "number"
+                                        },
+                                        "reread": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
+                                      ]
+                                    },
                                     "models": {
                                       "type": "array",
                                       "items": {
@@ -102300,6 +102477,28 @@
                                         "listed-prices",
                                         "claude",
                                         "reported"
+                                      ]
+                                    },
+                                    "request": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "turn",
+                                            "summary",
+                                            "warm"
+                                          ]
+                                        },
+                                        "pauseMs": {
+                                          "type": "number"
+                                        },
+                                        "reread": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind"
                                       ]
                                     },
                                     "models": {
@@ -106899,6 +107098,28 @@
                       "reported"
                     ]
                   },
+                  "request": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "turn",
+                          "summary",
+                          "warm"
+                        ]
+                      },
+                      "pauseMs": {
+                        "type": "number"
+                      },
+                      "reread": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  },
                   "models": {
                     "type": "array",
                     "items": {
@@ -107022,6 +107243,28 @@
                       "listed-prices",
                       "claude",
                       "reported"
+                    ]
+                  },
+                  "request": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "turn",
+                          "summary",
+                          "warm"
+                        ]
+                      },
+                      "pauseMs": {
+                        "type": "number"
+                      },
+                      "reread": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind"
                     ]
                   },
                   "models": {

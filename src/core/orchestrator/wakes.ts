@@ -463,6 +463,19 @@ export function rowAttachments(rows: readonly InboxRow[]): AttachmentRef[] {
   });
 }
 
+/**
+ * What kind of message woke a run, for the usage ledger's `woken_by`
+ * (docs/usage.md, "What a request was"): the oldest row's typed kind, else
+ * the origin its emitter stamped, else `guidance`, prose an agent wrote.
+ * The oldest row is the one whose arrival made the lane due.
+ */
+export function wakeKindOf(
+  rows: readonly Pick<WakeEnvelope, "facts" | "origin">[],
+): string | undefined {
+  const [first] = rows;
+  return first ? (first.facts?.kind ?? first.origin ?? "guidance") : undefined;
+}
+
 export function withAttachmentsDropped(body: WakeBody): TypedWake {
   if (typeof body === "string") return { facts: { kind: "attachments-dropped", guidance: body } };
   return {

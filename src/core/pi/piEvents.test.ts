@@ -405,3 +405,116 @@ describe("completed context shortening usage", () => {
     },
   );
 });
+
+/**
+ * INF-7686's approved plan, part 0: the usage ledger marks each Pi request
+ * as a turn or a summary, and a turn as a re-read after a pause when its
+ * cache read covers under half its prompt and the conversation's previous
+ * request ended more than the model's cache lifetime earlier.
+ */
+describe("what each Pi request was (INF-7686 part 0)", () => {
+  const MINUTE = 60_000;
+  const START = Date.UTC(2026, 10, 29, 18, 0, 0);
+  // A long crewmate conversation of about 150,000 tokens on a ChatGPT sign-in model.
+  const warm = { input: 1_800, output: 640, cacheRead: 148_200, cacheWrite: 0 };
+  const cold = { input: 150_000, output: 610, cacheRead: 0, cacheWrite: 0 };
+
+  function conversation(options: { lifetimeMs?: number; saved?: unknown[] } = {}) {
+    let now = START;
+    const saved = options.saved ?? [];
+    const translate = piSessionEvents("task", () => "openai-codex", {
+      cacheLifetimeMs: () => options.lifetimeMs,
+      messages: () => saved,
+      now: () => now,
+    });
+    /** One model request that starts `at` and answers in two seconds; its turn's usage. */
+    const request = (at: number, usage: object, stopReason = "stop") => {
+      now = at;
+      const message = { role: "assistant", timestamp: at, durationMs: 2_000, stopReason, usage };
+      translate({ type: "message_start", message: { role: "assistant", timestamp: at } });
+      now = at + 2_000;
+      translate({ type: "message_end", message });
+      const ended = translate({ type: "turn_end", message, toolResults: [] });
+      return ended.find((event) => event.type === "turn_end")?.usage?.request;
+    };
+    return { translate, request };
+  }
+
+  it("marks a turn after a pause longer than the cache lifetime that read under half its prompt as a re-read", () => {
+    const { request } = conversation();
+    expect(request(START, warm)).toEqual({ kind: "turn" });
+    // Checks finished 12 minutes after the run's last request ended.
+    expect(request(START + 2_000 + 12 * MINUTE, cold)).toEqual({
+      kind: "turn",
+      pauseMs: 12 * MINUTE,
+      reread: true,
+    });
+  });
+
+  it("does not call a turn the cache served a re-read, however long the pause", () => {
+    const { request } = conversation();
+    request(START, warm);
+    expect(request(START + 2_000 + 12 * MINUTE, warm)).toEqual({
+      kind: "turn",
+      pauseMs: 12 * MINUTE,
+      reread: false,
+    });
+  });
+
+  it("does not call a cold turn inside the cache lifetime a re-read", () => {
+    const { request } = conversation();
+    request(START, warm);
+    expect(request(START + 2_000 + 3 * MINUTE, cold)).toEqual({
+      kind: "turn",
+      pauseMs: 3 * MINUTE,
+      reread: false,
+    });
+  });
+
+  it("measures the pause against the model's listed lifetime, else five minutes", () => {
+    const listed = conversation({ lifetimeMs: 60 * MINUTE });
+    listed.request(START, warm);
+    expect(listed.request(START + 2_000 + 12 * MINUTE, cold)).toMatchObject({ reread: false });
+    const unlisted = conversation();
+    unlisted.request(START, warm);
+    expect(unlisted.request(START + 2_000 + 5 * MINUTE + 1_000, cold)).toMatchObject({
+      reread: true,
+    });
+  });
+
+  it("measures a reopened conversation's first turn from its newest saved request", () => {
+    const saved = [
+      { role: "user", timestamp: START - 30 * MINUTE },
+      { role: "assistant", timestamp: START - 20 * MINUTE, durationMs: 4_000, stopReason: "stop" },
+    ];
+    const { request } = conversation({ saved: [...saved] });
+    expect(request(START, cold)).toEqual({
+      kind: "turn",
+      pauseMs: 20 * MINUTE - 4_000,
+      reread: true,
+    });
+  });
+
+  it("measures a retried request from the last one that went through, not the failed attempt", () => {
+    const { request } = conversation();
+    request(START, warm);
+    request(START + 2_000 + 12 * MINUTE, { input: 0, output: 0 }, "error");
+    expect(request(START + 2_000 + 12 * MINUTE + 4_000, cold)).toEqual({
+      kind: "turn",
+      pauseMs: 12 * MINUTE + 4_000,
+      reread: true,
+    });
+  });
+
+  it("marks a finished summary as a summary", () => {
+    const { translate } = conversation();
+    translate({ type: "compaction_start", reason: "threshold" });
+    const ended = translate({
+      type: "compaction_end",
+      reason: "threshold",
+      aborted: false,
+      result: { usage: { input: 96_000, output: 4_000, cacheRead: 0, cacheWrite: 0 } },
+    });
+    expect(ended[0]).toMatchObject({ type: "tool_end", usage: { request: { kind: "summary" } } });
+  });
+});

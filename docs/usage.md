@@ -53,6 +53,28 @@ Usage subscribers refresh on these completions as well as ordinary replies.
   Custom models take a name and price stated on their line, else listed price metadata from an exact model-id match in the local catalog (`docs/custom-api.md`); unpriced ids or unreported counts stay unavailable.
   Nothing is repriced: a record keeps the estimate it was written with.
 
+## What a request was
+
+Each Pi request's usage says what the request was (`FmUsage.request`), and the ledger keeps it in `usage_events.request_kind`, `pause_ms`, `reread` and `woken_by`.
+The Pi session marks it as its events arrive (`piSessionEvents`, `src/core/pi/piEvents.ts`); every fact is typed, and nothing reads a message's words.
+
+- **Kind.**
+  `turn` is a conversation request, from `turn_end`; `summary` is a completed context-shortening call, from the progress tool's `tool_end`.
+  `warm` names a request that only keeps the provider's prompt cache alive; Pi's warm requests reach the ledger only once they are recorded at all.
+  Claude's records, and Pi's from before the columns, keep a null kind.
+- **Pause.**
+  A turn's `pause_ms` runs from the end of the conversation's previous request that went through to this request's start.
+  A reopened conversation's first turn measures from its newest saved request; a failed or cut attempt is never the previous request.
+- **Re-read after a pause.**
+  `reread` is 1 when the pause was longer than the model's cache lifetime and the cache read covered under half the request's prompt (input, cache read and cache write together).
+  The lifetime is the model's listed short retention; a model that lists none, such as the ChatGPT sign-in's, is measured against five minutes (`UNLISTED_CACHE_LIFETIME_MS`).
+  A retried attempt, whose usage arrives without its message, is a turn with no pause.
+- **What woke it.**
+  The first turn request of a run records the kind of inbox message that started the run in `woken_by` (`wakeKindOf`, `src/core/orchestrator/wakes.ts`): the oldest row's typed wake kind, else the origin its emitter stamped, else `guidance`, prose an agent wrote; the captain's live words are `captain-turn`.
+  Later requests in the run keep null, so a re-read with no wake paused inside a run, such as while a long tool ran.
+
+Settings → Usage does not read these columns; Observe's session detail shows them (`docs/dev-observe.md`).
+
 ## Claude calls during a turn
 
 Rolling Claude sessions use the client's standard OpenTelemetry request-cost export, not its experimental live usage request.

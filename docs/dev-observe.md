@@ -162,6 +162,9 @@ Sticky header:
   Provider-reported, requested and historical model labels remain distinct; historical labels may combine models and are never reconstructed.
   With no readable transcript, only a single recorded model can supply a fallback session label; mixed ledger models never choose one by timestamp.
   The published legacy `usage.turns` field remains a record count for older clients; new readers use the additive `records`, `reported`, `priced` and `models` facts.
+- What each Pi request was (`requests` on the detail, from `UsageStore.requestsOf`): records and token sums by request kind (`turn`, `summary`, `warm`, and `unmarked` for Claude's records and older ones), the re-reads after a pause grouped by the kind of message that woke the task, and the newest twenty re-reads with their clock, pause and wake (`docs/usage.md`, "What a request was").
+  A re-read with no wake paused inside a run.
+  It reads the session's ledger rows, not the daily totals, and only for the selected session.
 - Open card threads on this session (`threads` on the detail, one line per card: title, message count, who wrote last).
   Empty threads are omitted.
 - For a crewmate, how the work was routed (intelligence-bucket routing S5): the policy rule that chose the slot (`rule R5`), the tier it asked for (`tier high`), the tier the ladder actually served when that differs (`served medium`), and the kind with the stamp that established it (`fix (classifier:xai/grok-4.6)`).

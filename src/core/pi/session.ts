@@ -67,7 +67,7 @@ export { PI_CONTROL_PROFILE } from "./controlProfile";
 import { createEventBashTool, type EventBashInput } from "./bashTool";
 import { fencedPiReadTools } from "./fencedTools";
 import { LOCAL_CONTEXT_RESERVE, localInputFits } from "./ollamaStream";
-import { piSessionEvents, usageFromMessage } from "./piEvents";
+import { type PiRequestClock, piSessionEvents, usageFromMessage } from "./piEvents";
 import { createCrewmateResourceLoader } from "./piResourceLoader";
 import { piToolsOf } from "./toolSpec";
 import type { ModelRuntime } from "./types";
@@ -254,6 +254,21 @@ export function rewriteTimedOutTurn(event: unknown, cut: boolean, errorMessage: 
   };
 }
 
+/**
+ * The session's cache facts for marking its requests: the model's listed
+ * lifetime for the short retention Pi sends by default.
+ */
+function requestClock(session: AgentSession): PiRequestClock {
+  return {
+    cacheLifetimeMs: () => {
+      const seconds = session.model?.promptCache?.short;
+      return seconds === undefined ? undefined : seconds * 1000;
+    },
+    messages: () => session.messages,
+    now: Date.now,
+  };
+}
+
 /** What a second prompt, a steer, or a prompt after dispose is told. */
 const ONE_QUESTION_TEXT = "A one-shot session answers one question.";
 const ENDED_SESSION_TEXT = "This conversation has ended.";
@@ -300,7 +315,11 @@ class PiOneShotSession implements ModelSession {
   }
 
   subscribe(listener: (event: SessionEvent) => void): () => void {
-    const translate = piSessionEvents(this.owner, () => this.modelRef()?.provider);
+    const translate = piSessionEvents(
+      this.owner,
+      () => this.modelRef()?.provider,
+      requestClock(this.session),
+    );
     const deliver = holdingRecoverableAttempt((event) => {
       const reported = rewriteTimedOutTurn(event, this.failure !== undefined, this.failure ?? "");
       for (const sessionEvent of translate(reported)) listener(sessionEvent);
@@ -497,7 +516,11 @@ class PiRollingSession implements ModelSession {
   }
 
   subscribe(listener: (event: SessionEvent) => void): () => void {
-    const translate = piSessionEvents(this.options.owner, () => this.modelRef()?.provider);
+    const translate = piSessionEvents(
+      this.options.owner,
+      () => this.modelRef()?.provider,
+      requestClock(this.session),
+    );
     const deliver = holdingRecoverableAttempt((event) => {
       const rewritten = rewriteTimedOutTurn(event, this.failure !== undefined, this.failure ?? "");
       for (const sessionEvent of translate(rewritten)) {

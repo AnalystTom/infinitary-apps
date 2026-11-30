@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { cardMessageSchema } from "./cards";
-import { usageSchema } from "./events";
+import { USAGE_REQUEST_KINDS, usageSchema } from "./events";
 import { backendIdSchema } from "./providers";
 
 /**
@@ -167,10 +167,49 @@ export const observeCardThreadSchema = z.object({
 });
 export type ObserveCardThread = z.infer<typeof observeCardThreadSchema>;
 
+const observeRequestAmountSchema = z.object({
+  records: z.number(),
+  input: z.number(),
+  cacheRead: z.number(),
+  cacheWrite: z.number(),
+  /** The sum of positive saved estimates; absent when none was priced. */
+  cost: z.number().optional(),
+});
+
+/**
+ * What the session's ledger records say each Pi request was (docs/usage.md,
+ * "What a request was"). `unmarked` counts records saved without a kind:
+ * Claude's, and Pi's before kinds were recorded.
+ */
+export const observeRequestsSchema = z.object({
+  kinds: z.array(
+    observeRequestAmountSchema.extend({ kind: z.enum([...USAGE_REQUEST_KINDS, "unmarked"]) }),
+  ),
+  /**
+   * Turns that read the conversation again after a pause, by the kind of
+   * message that woke them; null when none was recorded, such as a pause
+   * inside a run while a tool ran.
+   */
+  rereadsBy: z.array(observeRequestAmountSchema.extend({ wokenBy: z.string().nullable() })),
+  /** The newest re-reads, newest first, at most `OBSERVE_REREADS_SHOWN`. */
+  rereads: z.array(
+    observeRequestAmountSchema.omit({ records: true }).extend({
+      at: z.number(),
+      pauseMs: z.number(),
+      wokenBy: z.string().nullable(),
+    }),
+  ),
+});
+export type ObserveRequests = z.infer<typeof observeRequestsSchema>;
+
+export const OBSERVE_REREADS_SHOWN = 20;
+
 export const observeSessionDetailSchema = observeSessionSummarySchema.extend({
   turns: z.array(observeTurnSchema),
   /** Open cards on this session that have a thread, oldest message first. */
   threads: z.array(observeCardThreadSchema).default([]),
+  /** Absent on a core built before request kinds, and when the session has no records. */
+  requests: observeRequestsSchema.optional(),
 });
 export type ObserveSessionDetail = z.infer<typeof observeSessionDetailSchema>;
 

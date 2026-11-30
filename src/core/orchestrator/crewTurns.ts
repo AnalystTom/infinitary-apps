@@ -52,7 +52,7 @@ import { sortReport } from "./reportSort";
 import { ReportSorting, relayRecovery } from "./reportSorting";
 import { PENDING_RESPONSES_END, PENDING_RESPONSES_OPENING } from "./reportWakes";
 import { installText, ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMoves";
-import { keptReportNote, laneTurnText, type TypedWake } from "./wakes";
+import { keptReportNote, laneTurnText, type TypedWake, wakeKindOf } from "./wakes";
 
 /**
  * The task timeline's line for a turn whose end never arrived, ended once
@@ -369,6 +369,15 @@ export class CrewTurns {
     task.lastEventAt = this.core.now();
     task.clientLetGo = undefined;
     task.turnStartedAt = this.core.now();
+    const inbox = this.core.options.inbox;
+    task.wokenBy = wakeKindOf(
+      [...inboxIds]
+        .sort((a, b) => a - b)
+        .flatMap((id) => {
+          const row = inbox.get(id);
+          return row ? [row] : [];
+        }),
+    );
     task.quietLevel = 0;
     task.wallClockEscalated = false;
     this.clearWait(task);
@@ -1678,11 +1687,14 @@ export class CrewTurns {
   ): void {
     const model = task.session?.modelRef();
     const accountId = this.servingAccount(task);
+    const wokenBy = usage.request?.kind === "turn" ? task.wokenBy : undefined;
+    if (wokenBy !== undefined) task.wokenBy = undefined;
     this.core.options.recordUsage?.({
       taskId: task.id,
       ...(accountId ? { accountId } : {}),
       ...(model ? { model } : {}),
       usage,
+      ...(wokenBy !== undefined ? { wokenBy } : {}),
     });
     // Each recorded response is where a task meets its cost limit.
     this.core.costLimits.recorded(task.id);

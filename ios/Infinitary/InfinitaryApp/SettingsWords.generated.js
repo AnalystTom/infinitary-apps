@@ -18024,7 +18024,21 @@ ${events}` : prompt;
     }).optional(),
     costSource: usageCostSourceSchema.optional()
   });
+  const USAGE_REQUEST_KINDS = ["turn", "summary", "warm"];
+  const usageRequestSchema = object({
+    kind: _enum(USAGE_REQUEST_KINDS),
+    /** Milliseconds from the end of the conversation's previous request to this one's start. */
+    pauseMs: number().optional(),
+    /**
+     * A turn that read its conversation again after a pause: the pause was
+     * longer than the model's cache lifetime and the cache served under half
+     * its prompt.
+     */
+    reread: boolean().optional()
+  });
   const usageSchema = usageCountsSchema.extend({
+    /** Set by the Pi session for each of its requests; Claude's usage leaves it out. */
+    request: usageRequestSchema.optional(),
     /**
      * Each model that served the turn, with its own share, when the session
      * names them (Claude does: a turn can call several). The counts above are

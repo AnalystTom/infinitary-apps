@@ -1,5 +1,9 @@
 import { type FmModelUsage, type FmUsage, usageCostSourceSchema } from "@shared/events";
-import type { ObserveUsageModel } from "@shared/observe";
+import {
+  OBSERVE_REREADS_SHOWN,
+  type ObserveRequests,
+  type ObserveUsageModel,
+} from "@shared/observe";
 import {
   addUsageAmounts,
   COST_WINDOW_DAYS,
@@ -44,6 +48,11 @@ export type UsageInput = {
   /** The model the session asked for. */
   model?: { provider: string; id: string };
   usage: FmUsage;
+  /**
+   * The kind of inbox message that woke the run this turn request opened
+   * (`wakeKindOf`); only on a run's first turn request.
+   */
+  wokenBy?: string;
   at: number;
 };
 
@@ -250,9 +259,11 @@ export class UsageStore {
     const insert = this.db.prepare(
       `INSERT INTO usage_events (task_id, account_id, provider, model, model_source,
          input, output, cache_read, cache_write, cost, cost_source,
-         cost_input, cost_output, cost_cache_read, cost_cache_write, reasoning, at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         cost_input, cost_output, cost_cache_read, cost_cache_write, reasoning,
+         request_kind, pause_ms, reread, woken_by, at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
+    const request = input.usage.request;
     const row = (
       model: { provider: string | null; id: string } | undefined,
       source: ModelSource | null,
@@ -288,6 +299,10 @@ export class UsageStore {
         counts.costParts?.cacheRead ?? null,
         counts.costParts?.cacheWrite ?? null,
         counts.reasoning ?? null,
+        request?.kind ?? null,
+        request?.pauseMs ?? null,
+        request?.reread === undefined ? null : request.reread ? 1 : 0,
+        input.wokenBy ?? null,
         input.at,
       );
     };
@@ -698,6 +713,63 @@ export class UsageStore {
         )
         .get(taskId) as { at: number; provider: string | null } | undefined) ?? null
     );
+  }
+
+  /**
+   * Observe's account of one session's requests (docs/dev-observe.md): its
+   * records by request kind, its re-reads after a pause by what woke them,
+   * and the newest re-reads. Reads the ledger's rows, not the daily totals,
+   * which keep no request facts.
+   */
+  requestsOf(taskId: string): ObserveRequests | undefined {
+    // i18n-exempt: SQL, never shown to a person
+    const amount = `COUNT(*) AS records, COALESCE(SUM(input), 0) AS input,
+       COALESCE(SUM(cache_read), 0) AS cacheRead, COALESCE(SUM(cache_write), 0) AS cacheWrite,
+       SUM(CASE WHEN cost > 0 THEN cost END) AS cost`;
+    type Amount = {
+      records: number;
+      input: number;
+      cacheRead: number;
+      cacheWrite: number;
+      cost: number | null;
+    };
+    const priced = <T extends { cost: number | null }>({ cost, ...rest }: T) => ({
+      ...rest,
+      ...(cost !== null ? { cost } : {}),
+    });
+    const kinds = this.db
+      .prepare(
+        // i18n-exempt: SQL, never shown to a person
+        `SELECT COALESCE(request_kind, 'unmarked') AS kind, ${amount}
+         FROM usage_events WHERE task_id = ? GROUP BY 1 ORDER BY 1`,
+      )
+      .all(taskId) as Array<Amount & { kind: ObserveRequests["kinds"][number]["kind"] }>;
+    if (kinds.length === 0) return undefined;
+    const rereadsBy = this.db
+      .prepare(
+        // i18n-exempt: SQL, never shown to a person
+        `SELECT woken_by AS wokenBy, ${amount}
+         FROM usage_events WHERE task_id = ? AND reread = 1
+         GROUP BY woken_by ORDER BY records DESC, woken_by`,
+      )
+      .all(taskId) as Array<Amount & { wokenBy: string | null }>;
+    const rereads = this.db
+      .prepare(
+        // i18n-exempt: SQL, never shown to a person
+        `SELECT at, pause_ms AS pauseMs, woken_by AS wokenBy, COALESCE(input, 0) AS input,
+                COALESCE(cache_read, 0) AS cacheRead, COALESCE(cache_write, 0) AS cacheWrite,
+                CASE WHEN cost > 0 THEN cost END AS cost
+         FROM usage_events WHERE task_id = ? AND reread = 1
+         ORDER BY at DESC, id DESC LIMIT ?`,
+      )
+      .all(taskId, OBSERVE_REREADS_SHOWN) as Array<
+      Omit<Amount, "records"> & { at: number; pauseMs: number; wokenBy: string | null }
+    >;
+    return {
+      kinds: kinds.map(priced),
+      rereadsBy: rereadsBy.map(priced),
+      rereads: rereads.map(priced),
+    };
   }
 
   /**

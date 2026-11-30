@@ -1608,6 +1608,17 @@ export const MIGRATIONS: readonly Migration[] = [
   // Changes nothing; an older build refuses the profile on this entry alone
   // (docs/saved-data-compatibility.md, "A reword and a full approval card").
   guardStableWriteAsks,
+  // What each Pi request was (docs/usage.md, "What a request was"): its
+  // kind, the pause before a turn, whether that turn read its conversation
+  // again, and the inbox message that woke the run. Null on every existing
+  // row and on Claude's. `UsageStore.record` is the only writer; no
+  // published view reads them. Dropping the four columns reverses it.
+  (db) => {
+    addColumn(db, "usage_events", "request_kind", "TEXT");
+    addColumn(db, "usage_events", "pause_ms", "INTEGER");
+    addColumn(db, "usage_events", "reread", "INTEGER");
+    addColumn(db, "usage_events", "woken_by", "TEXT");
+  },
 ];
 
 /**

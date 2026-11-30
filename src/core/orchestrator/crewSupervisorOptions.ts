@@ -396,6 +396,7 @@ export type CrewSupervisorOptions = {
     accountId?: string;
     model?: { provider: string; id: string };
     usage: NonNullable<Extract<FmEvent, { type: "turn_end" }>["usage"]>;
+    wokenBy?: string;
   }) => void;
   paths: AppPaths;
   /**

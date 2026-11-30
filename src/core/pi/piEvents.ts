@@ -5,6 +5,7 @@ import {
   type FmUsage,
   PROGRESS_TOOL_NAMES,
   UNSTATED_TURN_ERROR,
+  type UsageRequest,
 } from "@shared/events";
 import { BEDROCK_PROVIDER_ID } from "@shared/providers";
 import type { SessionEvent } from "../session/session";
@@ -274,14 +275,121 @@ export function usageFromMessage(message: unknown): FmUsage | undefined {
   return Object.keys(result).length > 0 || custom ? result : undefined;
 }
 
-/** One subscription's completed housekeeping calls, never a replay of saved history. */
+/**
+ * The cache lifetime a request is measured against when the model's catalog
+ * lists none (the ChatGPT sign-in's models list none): five minutes, the
+ * shortest default lifetime the providers document, so a longer pause is
+ * never mistaken for one the cache outlived.
+ */
+export const UNLISTED_CACHE_LIFETIME_MS = 5 * 60_000;
+
+/** What a Pi session knows of its conversation's cache, for marking its requests. */
+export type PiRequestClock = {
+  /** The model's listed cache lifetime for the requests it sends, or undefined when it lists none. */
+  cacheLifetimeMs(): number | undefined;
+  /** The conversation's saved messages, for the request before this subscription's first. */
+  messages(): readonly unknown[];
+  now(): number;
+};
+
+type TimedAssistant = {
+  role?: unknown;
+  timestamp?: unknown;
+  durationMs?: unknown;
+  stopReason?: unknown;
+};
+
+/**
+ * A request the provider failed or the app cut is not the previous request a
+ * pause is measured from: the retry after it reads what the pause left.
+ */
+function failedRequest(message: TimedAssistant): boolean {
+  return message.stopReason === "error" || message.stopReason === "aborted";
+}
+
+/** When the newest saved request that started before `start` ended. */
+function previousTurnEnd(messages: readonly unknown[], start: number): number | undefined {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index] as TimedAssistant | null;
+    if (message?.role !== "assistant" || typeof message.timestamp !== "number") continue;
+    if (failedRequest(message)) continue;
+    if (message.timestamp >= start) continue;
+    return message.timestamp + (typeof message.durationMs === "number" ? message.durationMs : 0);
+  }
+  return undefined;
+}
+
+/**
+ * A turn request's facts (docs/usage.md, "What a request was"): how long the
+ * conversation sat since its previous turn request ended, and whether the
+ * request read the conversation again because the cache had lapsed.
+ */
+function turnRequest(
+  message: unknown,
+  usage: FmUsage,
+  previousEnd: number | undefined,
+  lifetimeMs: number,
+): UsageRequest {
+  const start = (message as { timestamp?: unknown } | null)?.timestamp;
+  if (typeof start !== "number" || previousEnd === undefined || start < previousEnd)
+    return { kind: "turn" };
+  const pauseMs = start - previousEnd;
+  if (usage.input === undefined) return { kind: "turn", pauseMs };
+  const cacheRead = usage.cacheRead ?? 0;
+  const prompt = usage.input + cacheRead + (usage.cacheWrite ?? 0);
+  return { kind: "turn", pauseMs, reread: pauseMs > lifetimeMs && cacheRead * 2 < prompt };
+}
+
+/**
+ * One subscription's completed housekeeping calls, never a replay of saved
+ * history. With a clock, each request's usage says what the request was.
+ */
 export function piSessionEvents(
   taskId: string,
   provider?: () => string | undefined,
+  clock?: PiRequestClock,
 ): (event: unknown) => SessionEvent[] {
   let compactionEnded = false;
   let running = false;
-  return (event) => {
+  // When the newest finished request ended, and that end as the current request began.
+  let lastEnd: number | undefined;
+  let endBeforeCurrent: number | undefined;
+  const marked = (event: unknown, events: SessionEvent[]): SessionEvent[] => {
+    if (!clock) return events;
+    const type = (event as { type?: unknown } | null)?.type;
+    const assistant = (event as { message?: TimedAssistant } | null)?.message;
+    if (assistant?.role === "assistant" && type === "message_start") endBeforeCurrent = lastEnd;
+    if (assistant?.role === "assistant" && type === "message_end" && !failedRequest(assistant)) {
+      lastEnd =
+        typeof assistant.timestamp === "number" && typeof assistant.durationMs === "number"
+          ? assistant.timestamp + assistant.durationMs
+          : clock.now();
+    }
+    return events.map((seat) => {
+      if (seat.type === "turn_end" && seat.usage) {
+        // A retried attempt's usage arrives without its message: a turn with no pause known.
+        const usageOnly = (event as { usageOnly?: unknown }).usageOnly === true;
+        if (usageOnly) return { ...seat, usage: { ...seat.usage, request: { kind: "turn" } } };
+        const message = (event as { message?: unknown }).message;
+        const start = (message as { timestamp?: unknown } | null)?.timestamp;
+        const previousEnd =
+          endBeforeCurrent ??
+          (typeof start === "number" ? previousTurnEnd(clock.messages(), start) : undefined);
+        const request = turnRequest(
+          message,
+          seat.usage,
+          previousEnd,
+          clock.cacheLifetimeMs() ?? UNLISTED_CACHE_LIFETIME_MS,
+        );
+        return { ...seat, usage: { ...seat.usage, request } };
+      }
+      if (type === "compaction_end" && seat.type === "tool_end" && seat.usage)
+        return { ...seat, usage: { ...seat.usage, request: { kind: "summary" } } };
+      return seat;
+    });
+  };
+  return (event) => marked(event, translated(event));
+  function translated(event: unknown): SessionEvent[] {
     const type = (event as { type?: unknown } | null)?.type;
     if (type === "agent_start") running = true;
     if (type === "agent_end") running = false;
@@ -298,5 +406,5 @@ export function piSessionEvents(
     return events.map((seat) =>
       seat.type === "context_compacted" ? { ...seat, turn: "goes-on" as const } : seat,
     );
-  };
+  }
 }

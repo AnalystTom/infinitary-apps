@@ -960,3 +960,90 @@ describe("UsageStore.taskCosts, Settings → Usage → Cost per task", () => {
     expect(costs.since).toBe(first.getTime());
   });
 });
+
+describe("UsageStore, what each request was (INF-7686 part 0)", () => {
+  it("answers a session's records by request kind and its re-reads by what woke the task", () => {
+    const store = new UsageStore(openInMemoryDatabase());
+    const model = { provider: "openai-codex", id: "gpt-5.5" };
+    const at = new Date(2026, 10, 29, 18, 0).getTime();
+    const MINUTE = 60_000;
+    const record = (minute: number, usage: object, wokenBy?: string) =>
+      store.record({
+        taskId: "long-task",
+        model,
+        at: at + minute * MINUTE,
+        usage: usage as never,
+        ...(wokenBy ? { wokenBy } : {}),
+      });
+    record(0, { input: 18_000, output: 900, cost: 0.5, request: { kind: "turn" } }, "guidance");
+    record(1, {
+      input: 1_200,
+      output: 600,
+      cacheRead: 30_000,
+      cost: 0.25,
+      request: { kind: "turn", pauseMs: 4_000, reread: false },
+    });
+    record(
+      15,
+      {
+        input: 150_000,
+        output: 610,
+        cacheRead: 0,
+        cost: 0.125,
+        request: { kind: "turn", pauseMs: 12 * MINUTE, reread: true },
+      },
+      "checks-finished",
+    );
+    record(16, { input: 96_000, output: 4_000, cost: 0.75, request: { kind: "summary" } });
+    record(
+      60,
+      {
+        input: 26_000,
+        output: 400,
+        request: { kind: "turn", pauseMs: 41 * MINUTE, reread: true },
+      },
+      "card-choice",
+    );
+    // A Claude record names no request kind.
+    store.record({ taskId: "long-task", at, usage: { input: 50, output: 10 } });
+
+    expect(store.requestsOf("long-task")).toEqual({
+      kinds: [
+        { kind: "summary", records: 1, input: 96_000, cacheRead: 0, cacheWrite: 0, cost: 0.75 },
+        { kind: "turn", records: 4, input: 195_200, cacheRead: 30_000, cacheWrite: 0, cost: 0.875 },
+        { kind: "unmarked", records: 1, input: 50, cacheRead: 0, cacheWrite: 0 },
+      ],
+      rereadsBy: [
+        { wokenBy: "card-choice", records: 1, input: 26_000, cacheRead: 0, cacheWrite: 0 },
+        {
+          wokenBy: "checks-finished",
+          records: 1,
+          input: 150_000,
+          cacheRead: 0,
+          cacheWrite: 0,
+          cost: 0.125,
+        },
+      ],
+      rereads: [
+        {
+          at: at + 60 * MINUTE,
+          pauseMs: 41 * MINUTE,
+          wokenBy: "card-choice",
+          input: 26_000,
+          cacheRead: 0,
+          cacheWrite: 0,
+        },
+        {
+          at: at + 15 * MINUTE,
+          pauseMs: 12 * MINUTE,
+          wokenBy: "checks-finished",
+          input: 150_000,
+          cacheRead: 0,
+          cacheWrite: 0,
+          cost: 0.125,
+        },
+      ],
+    });
+    expect(store.requestsOf("never-ran")).toBeUndefined();
+  });
+});

@@ -75,6 +75,7 @@ import {
   leadingFirst,
   renderWake,
   type TypedWake,
+  wakeKindOf,
 } from "./wakes";
 
 /** The inbox ref of a captain turn parked on the firstmate lane (`./wakes`). */
@@ -276,6 +277,11 @@ export class FirstmateAgent {
   private readonly asks: AskCapture;
   /** The origins the served batch's wakes offer, by inbox row (INF-2326). */
   private servedOrigins = new Map<number, TurnOrigin>();
+  /**
+   * The kind of message that started the running turn (`wakeKindOf`), until
+   * its first model request records it on the usage ledger.
+   */
+  private wokenBy: string | undefined;
 
   private expectRead(text: string, asks: string[], inboxIds: number[] = []): void {
     this.turn.pendingReads.push({
@@ -1036,6 +1042,15 @@ export class FirstmateAgent {
   ): Promise<void> {
     this.running = true;
     beginTurn(this.turn, asked, typed);
+    // The captain's live words ride no row (`liveCaptain`); a parked copy is typed the same.
+    this.wokenBy = this.turn.liveCaptain
+      ? "captain-turn"
+      : wakeKindOf(
+          (inboxRows ?? []).flatMap((row) => {
+            const saved = this.options.inbox.get(row.id);
+            return saved ? [saved] : [];
+          }),
+        );
     // A parent whose last part this turn closes waits for the turn's end (INF-4509).
     this.options.supervisor.intake.firstmateTurnBegan();
     this.quiet.began();
@@ -1730,10 +1745,13 @@ export class FirstmateAgent {
       }
       if (event.usage) {
         const model = this.seat.session?.modelRef();
+        const wokenBy = event.usage.request?.kind === "turn" ? this.wokenBy : undefined;
+        if (wokenBy !== undefined) this.wokenBy = undefined;
         this.options.recordUsage?.({
           ...(this.seat.boundAccountId ? { accountId: this.seat.boundAccountId } : {}),
           ...(model ? { model } : {}),
           usage: event.usage,
+          ...(wokenBy !== undefined ? { wokenBy } : {}),
         });
       }
     }

@@ -52,7 +52,30 @@ const usageCountsSchema = z.object({
   costSource: usageCostSourceSchema.optional(),
 });
 
+/**
+ * What one Pi model request was (docs/usage.md, "What a request was"): a
+ * conversation `turn`, a `summary` of the conversation, or a `warm` that
+ * only keeps the provider's prompt cache alive.
+ */
+export const USAGE_REQUEST_KINDS = ["turn", "summary", "warm"] as const;
+export type UsageRequestKind = (typeof USAGE_REQUEST_KINDS)[number];
+
+const usageRequestSchema = z.object({
+  kind: z.enum(USAGE_REQUEST_KINDS),
+  /** Milliseconds from the end of the conversation's previous request to this one's start. */
+  pauseMs: z.number().optional(),
+  /**
+   * A turn that read its conversation again after a pause: the pause was
+   * longer than the model's cache lifetime and the cache served under half
+   * its prompt.
+   */
+  reread: z.boolean().optional(),
+});
+export type UsageRequest = z.infer<typeof usageRequestSchema>;
+
 export const usageSchema = usageCountsSchema.extend({
+  /** Set by the Pi session for each of its requests; Claude's usage leaves it out. */
+  request: usageRequestSchema.optional(),
   /**
    * Each model that served the turn, with its own share, when the session
    * names them (Claude does: a turn can call several). The counts above are

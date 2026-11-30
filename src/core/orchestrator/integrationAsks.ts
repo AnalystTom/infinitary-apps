@@ -335,15 +335,17 @@ export class IntegrationAsks {
 
   /**
    * Every waiting write to the issue of a Build row the captain marked
-   * Don't file that waits on a card behind `cardId`, refused in one write so
-   * it is never sent (`CardWriteAsks.takeIntegrationCard`).
+   * Don't file, or declined with the whole card's Not now (`why`), that
+   * waits on a card behind `cardId`, refused in one write so it is never
+   * sent (`CardWriteAsks.takeIntegrationCard`).
    */
   takeHeldBehind(
     taskId: string,
     cardId: string,
     skipped: readonly BuildRowAsk[],
+    why: (issue: number) => string = heldBehindDontFileWhy,
   ): { ask: WriteAsk; why: string }[] {
-    return this.refuseDependents(taskId, cardId, skipped, heldBehindDontFileWhy);
+    return this.refuseDependents(taskId, cardId, skipped, why);
   }
 
   /**
@@ -351,8 +353,9 @@ export class IntegrationAsks {
    * withdrawal or as a duplicate: `close` runs what it is handed in the
    * close's own write, where every write waiting on another card for the
    * pick on one of the card's Build rows is withdrawn with it, nothing sent,
-   * since a close is no pick for the row; then the next card of its chain
-   * comes up.
+   * since a close is no pick for the row, and the card's own asks are
+   * retired, never to run, so they leave the waiting asks a task keeps
+   * (`withWriteAsk`); then the next card of its chain comes up.
    */
   closeUnchosen<T>(
     taskId: string | undefined,
@@ -363,7 +366,13 @@ export class IntegrationAsks {
     let withdrawn: { ask: WriteAsk; why: string }[] = [];
     const why = by === "crewmate" ? withdrawnBuildWhy : duplicateBuildWhy;
     const result = close(() => {
-      if (taskId) withdrawn = this.withdrawDependents(taskId, cardId, why);
+      if (!taskId) return;
+      withdrawn = this.withdrawDependents(taskId, cardId, why);
+      const own = waitingOn(this.options.tasks.get(taskId)?.delivery?.writeAsks, cardId);
+      this.options.tasks.delivery.refuseWriteAsks(
+        taskId,
+        own.map((ask) => ({ askId: ask.id, why: closedCardWhy(by) })),
+      );
     });
     if (taskId) this.showWaiting(taskId);
     return { result, withdrawn };
@@ -557,6 +566,13 @@ export function listedOn(asks: readonly WriteAsk[] | undefined, cardId: string):
  * Every ask still waiting on a crewmate's approval card: those naming it,
  * or, on a card raised before cards listed several, its one ask.
  */
+function closedCardWhy(by: "crewmate" | "duplicate"): string {
+  // i18n-exempt: the why the crewmate's model hears
+  return by === "crewmate"
+    ? "You withdrew the approval card this write waited on, so the app never sent it."
+    : "The first mate closed the approval card this write waited on as a duplicate, so the app never sent it.";
+}
+
 function waitingOn(asks: readonly WriteAsk[] | undefined, cardId: string): WriteAsk[] {
   return inArrival(asks).filter(
     (ask) =>

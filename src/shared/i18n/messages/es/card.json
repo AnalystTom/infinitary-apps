@@ -53,7 +53,7 @@
   "cardAskedYouChose": "Elegiste",
   "cardAskedYouSaid": "Dijiste",
   "cardAsksMoreHow": "Aparecen en una tarjeta propia en cuanto respondas esta. Ninguna se descarta antes de que la veas.",
-  "cardAsksMoreHowHeld": "Aparecen en una tarjeta propia en cuanto respondas esta, salvo una escritura a una incidencia que marques aquí como No anotar, que nunca se envía.",
+  "cardAsksMoreHowHeld": "Aparecen en una tarjeta propia en cuanto respondas esta, salvo una escritura a una incidencia que marques aquí como No anotar, o cuya fila de Build está en esta tarjeta cuando pulses Ahora no, que nunca se envía.",
   "cardAsksMoreWaiting": {
     "plural": "count",
     "one": "{count} llamada más espera",
@@ -97,7 +97,7 @@
   "cardBrowserWord": "Navegador",
   "cardBuildRowChoice": "Cuándo empezarla",
   "cardBuildRowGoal": "Objetivo",
-  "cardBuildRowHoldsLater": "No anotar también retiene las escrituras a esta incidencia que esperan en otras tarjetas.",
+  "cardBuildRowHoldsLater": "No anotar o Ahora no también retiene las escrituras a esta incidencia que esperan en otras tarjetas.",
   "cardBuildRowIssue": "Incidencia #{number}",
   "cardBuildRowLater": "Guardar para después",
   "cardBuildRowPlan": "Planificar primero",

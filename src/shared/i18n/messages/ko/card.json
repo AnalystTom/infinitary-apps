@@ -45,7 +45,7 @@
   "cardAskedYouChose": "내가 고름",
   "cardAskedYouSaid": "내가 말함",
   "cardAsksMoreHow": "이 카드에 답하면 별도의 카드에 나타납니다. 보기 전에 버려지는 호출은 없습니다.",
-  "cardAsksMoreHowHeld": "이 카드에 답하면 별도의 카드에 나타납니다. 단, 여기서 등록 안 함으로 표시한 이슈에 대한 쓰기는 보내지지 않습니다.",
+  "cardAsksMoreHowHeld": "이 카드에 답하면 별도의 카드에 나타납니다. 단, 여기서 등록 안 함으로 표시한 이슈나, 나중에를 누를 때 이 카드에 Build 행이 있는 이슈에 대한 쓰기는 보내지지 않습니다.",
   "cardAsksMoreWaiting": {
     "plural": "count",
     "other": "호출 {count}개가 더 기다립니다"
@@ -87,7 +87,7 @@
   "cardBrowserWord": "브라우저",
   "cardBuildRowChoice": "시작 시점",
   "cardBuildRowGoal": "목표",
-  "cardBuildRowHoldsLater": "등록 안 함을 고르면 다른 카드에서 기다리는 이 이슈의 쓰기도 보내지지 않습니다.",
+  "cardBuildRowHoldsLater": "등록 안 함이나 나중에를 고르면 다른 카드에서 기다리는 이 이슈의 쓰기도 보내지지 않습니다.",
   "cardBuildRowIssue": "이슈 #{number}",
   "cardBuildRowLater": "나중에 하기",
   "cardBuildRowPlan": "먼저 계획",

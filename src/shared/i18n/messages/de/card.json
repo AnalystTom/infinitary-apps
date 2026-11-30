@@ -49,7 +49,7 @@
   "cardAskedYouChose": "Du hast gewählt",
   "cardAskedYouSaid": "Du hast gesagt",
   "cardAsksMoreHow": "Sie erscheinen auf einer eigenen Karte, sobald du diese beantwortest. Keiner wird verworfen, bevor du ihn siehst.",
-  "cardAsksMoreHowHeld": "Sie erscheinen auf einer eigenen Karte, sobald du diese beantwortest, außer einem Schreibzugriff auf ein Issue, das du hier auf Nicht ablegen setzt; der wird nie gesendet.",
+  "cardAsksMoreHowHeld": "Sie erscheinen auf einer eigenen Karte, sobald du diese beantwortest, außer einem Schreibzugriff auf ein Issue, das du hier auf Nicht ablegen setzt oder dessen Build-Zeile auf dieser Karte steht, wenn du Nicht jetzt drückst; der wird nie gesendet.",
   "cardAsksMoreWaiting": {
     "plural": "count",
     "one": "{count} weiterer Aufruf wartet",
@@ -92,7 +92,7 @@
   "cardBrowserWord": "Browser",
   "cardBuildRowChoice": "Wann starten",
   "cardBuildRowGoal": "Ziel",
-  "cardBuildRowHoldsLater": "Nicht ablegen hält auch die Schreibzugriffe auf dieses Issue zurück, die auf anderen Karten warten.",
+  "cardBuildRowHoldsLater": "Nicht ablegen oder Nicht jetzt hält auch die Schreibzugriffe auf dieses Issue zurück, die auf anderen Karten warten.",
   "cardBuildRowIssue": "Issue #{number}",
   "cardBuildRowLater": "Für später behalten",
   "cardBuildRowPlan": "Zuerst planen",

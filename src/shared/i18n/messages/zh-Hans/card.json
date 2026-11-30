@@ -45,7 +45,7 @@
   "cardAskedYouChose": "你选择了",
   "cardAskedYouSaid": "你说了",
   "cardAsksMoreHow": "你回答这张卡片后，它们会出现在一张单独的卡片上。在你看到之前，不会丢弃任何一个。",
-  "cardAsksMoreHowHeld": "你回答这张卡片后，它们会出现在一张单独的卡片上；写给你在这里标记为不放入的议题的写入除外，它永远不会发出。",
+  "cardAsksMoreHowHeld": "你回答这张卡片后，它们会出现在一张单独的卡片上；写给你在这里标记为不放入的议题的写入除外，你按暂不时，写给这张卡片上有 Build 行的议题的写入也除外，它们永远不会发出。",
   "cardAsksMoreWaiting": {
     "plural": "count",
     "other": "还有 {count} 个调用在等待"
@@ -87,7 +87,7 @@
   "cardBrowserWord": "浏览器",
   "cardBuildRowChoice": "何时开始",
   "cardBuildRowGoal": "目标",
-  "cardBuildRowHoldsLater": "不放入也会扣下这个议题在其他卡片上等待的写入。",
+  "cardBuildRowHoldsLater": "不放入或暂不也会扣下这个议题在其他卡片上等待的写入。",
   "cardBuildRowIssue": "议题 #{number}",
   "cardBuildRowLater": "留待以后",
   "cardBuildRowPlan": "先规划",

@@ -16,6 +16,7 @@ import {
   buildRowFieldOf,
   type ForgeWriteAsk,
   type IntegrationAsk,
+  WRITE_ASK_CAP,
 } from "@shared/writeAsk";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -473,7 +474,7 @@ describe("a reword on a reader's full approval card", () => {
     const body = restarted.cards.get(cardId)?.body ?? "";
     expect(body).toContain('data-inf-asks-more="1"');
     expect(body).toContain(
-      "Don't file also holds back this issue's writes waiting on other cards.",
+      "Don't file or Not now also holds back this issue's writes waiting on other cards.",
     );
     expect(restarted.cards.get(cardId)?.minimized).toBe(true);
     await restarted.disposeAll();
@@ -495,20 +496,27 @@ describe("a reword on a reader's full approval card", () => {
     await restarted.disposeAll();
   });
 
-  it("withdraws the card and its Build row's waiting reply in one write, so a stop between them leaves neither", async () => {
+  it("withdraws the card and its Build row's waiting reply in one write, so a stop between them leaves neither and tells no one", async () => {
     const { h, taskId, arrive, cardOf } = await fullCard();
     arrive(reply("later-152", 152, "We looked into the stuck sync.", 60));
     await tick();
-    const withdraw = vi
-      .spyOn(h.supervisor.integrationAsks, "withdrawDependents")
-      .mockImplementation(() => {
-        throw new Error("The app stopped.");
-      });
+    const asks = h.supervisor.integrationAsks;
+    const refuse = asks.withdrawDependents.bind(asks);
+    const withdraw = vi.spyOn(asks, "withdrawDependents").mockImplementation((...args) => {
+      expect(refuse(...args).map(({ ask }) => ask.id)).toEqual(["later-152"]);
+      throw new Error("The app stopped.");
+    });
+    const heard: number[] = [];
+    const stop = h.tasks.onChange((change) => {
+      if (change.taskIds.includes(taskId)) heard.push(change.seq);
+    });
 
     expect(() => h.supervisor.closeCard(cardId, { kind: "crewmate", taskId })).toThrow(
       "The app stopped.",
     );
+    stop();
     withdraw.mockRestore();
+    expect(heard).toEqual([]);
 
     const restarted = reboot({ paths: h.paths, db: h.db, workspace: h.workspace }, async () =>
       fakeCrewmate(),
@@ -539,32 +547,6 @@ describe("a reword on a reader's full approval card", () => {
     expect(restarted.cards.get(cardId)?.body).toContain('data-inf-asks-more="1"');
     expect(restarted.cards.get(cardId)?.minimized).toBe(true);
     await restarted.disposeAll();
-  });
-
-  it("tells task listeners nothing of a withdrawal that did not commit", async () => {
-    const { h, taskId, arrive } = await fullCard();
-    arrive(reply("later-152", 152, "We looked into the stuck sync.", 60));
-    await tick();
-    const asks = h.supervisor.integrationAsks;
-    const refuse = asks.withdrawDependents.bind(asks);
-    vi.spyOn(asks, "withdrawDependents").mockImplementation((...args) => {
-      expect(refuse(...args).map(({ ask }) => ask.id)).toEqual(["later-152"]);
-      throw new Error("The app stopped.");
-    });
-    const heard: number[] = [];
-    const stop = h.tasks.onChange((change) => {
-      if (change.taskIds.includes(taskId)) heard.push(change.seq);
-    });
-
-    expect(() => h.supervisor.closeCard(cardId, { kind: "crewmate", taskId })).toThrow(
-      "The app stopped.",
-    );
-    stop();
-
-    expect(heard).toEqual([]);
-    expect(
-      h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "later-152")?.outcome,
-    ).toBeUndefined();
   });
 
   it("closes a Build card as a duplicate with no pick: its waiting reply is withdrawn and the next card comes up", async () => {
@@ -601,6 +583,60 @@ describe("a reword on a reader's full approval card", () => {
     ).toEqual({ kind: "refused", why });
     expect(rowsOn(h, "write-ask-later-152")).toEqual(["reply-170"]);
     expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("holds back a reply waiting behind the Build row when the captain presses Not now on the whole card, and brings up the rest", async () => {
+    const { h, taskId, sent, arrive } = await fullCard();
+    arrive(reply("later-152", 152, "We looked into the stuck sync.", 60));
+    arrive(reply("reply-170", 170, "Thanks for issue 170.", 70));
+    await tick();
+    expect(h.supervisor.cards.get(cardId)?.body).toContain(
+      "Don't file or Not now also holds back this issue's writes waiting on other cards.",
+    );
+    const card = h.supervisor.cards.get(cardId);
+
+    h.supervisor.cardActions.act(
+      cardId,
+      "deny",
+      "chrome",
+      { answers: [] },
+      { id: "gesture-0004", lifecycleId: card?.lifecycleId, offerId: card?.offerId },
+    );
+    await tick();
+    await tick();
+
+    expect(
+      h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "later-152")?.outcome,
+    ).toEqual({
+      kind: "refused",
+      why: "The captain chose Not now on the card with issue #152's Build row, so the app held back this write to issue #152, which waited on a card behind that row. Nothing was sent. If the issue still needs a reply, ask again with its Build row.",
+    });
+    expect(rowsOn(h, "write-ask-later-152")).toEqual(["reply-170"]);
+    expect(sentIds(sent)).not.toContain("later-152");
+    expect(sentIds(sent)).not.toContain("reply-170");
+  });
+
+  it("retires the rows of a card its crewmate withdrew, so they no longer count as waiting asks kept", async () => {
+    const { h, taskId, arrive, shown } = await fullCard();
+    const rows = shown();
+    arrive(reply("reply-170", 170, "Thanks for issue 170.", 70));
+    await tick();
+
+    h.supervisor.closeCard(cardId, { kind: "crewmate", taskId });
+    arrive(reply("reply-171", 171, "Thanks for issue 171.", 71));
+    await tick();
+
+    const kept = h.tasks.get(taskId)?.delivery?.writeAsks ?? [];
+    expect(kept).toHaveLength(WRITE_ASK_CAP);
+    expect(kept.filter((ask) => ask.sentAt === undefined).map((ask) => ask.id)).toEqual([
+      "reply-171",
+      "reply-170",
+    ]);
+    for (const ask of kept.filter((one) => rows.includes(one.id)))
+      expect(ask.outcome).toEqual({
+        kind: "refused",
+        why: "You withdrew the approval card this write waited on, so the app never sent it.",
+      });
   });
 
   it("withdraws a reply waiting for the Build row's pick with the card its crewmate withdrew", async () => {
@@ -664,7 +700,7 @@ describe("a reword on a reader's full approval card", () => {
     await tick();
     expect(cardOf("later-152")).toBe("write-ask-later-152");
     expect(h.supervisor.cards.get(cardId)?.body).toContain(
-      "Don't file also holds back this issue's writes waiting on other cards.",
+      "Don't file or Not now also holds back this issue's writes waiting on other cards.",
     );
 
     const card = h.supervisor.cards.get(cardId);

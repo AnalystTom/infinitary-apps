@@ -7,7 +7,12 @@ import {
 } from "@shared/writeAsk";
 import type { IntegrationAskTaken } from "../integrations";
 import { TaskService } from "../tasks/taskService";
-import { addressesRowIssue, heldForDontFileWhy } from "./buildRows";
+import {
+  addressesRowIssue,
+  declinedBuildWhy,
+  heldBehindDontFileWhy,
+  heldForDontFileWhy,
+} from "./buildRows";
 import type { CrewCore } from "./crewCore";
 import type { WriteAskSent } from "./githubGateway";
 import {
@@ -96,8 +101,22 @@ export class CardWriteAsks {
         ? [took.ask]
         : [],
     );
-    for (const { ask, why } of this.core.integrationAsks.takeHeldBehind(taskId, cardId, skipped)) {
-      const outcome = { kind: "refused" as const, why };
+    // Not now declines every Build row on the card, so a write waiting behind
+    // one on a later card is held back as it would be beside it here.
+    const declined =
+      choice === "deny"
+        ? taken.flatMap(({ taken: took }) =>
+            "ask" in took && took.ask.kind === "build" ? [took.ask] : [],
+          )
+        : skipped;
+    const why = choice === "deny" ? declinedBuildWhy : heldBehindDontFileWhy;
+    for (const { ask, why: held } of this.core.integrationAsks.takeHeldBehind(
+      taskId,
+      cardId,
+      declined,
+      why,
+    )) {
+      const outcome = { kind: "refused" as const, why: held };
       outcomes.push({
         id: ask.id,
         sent: { ok: false, ask, call: askCall(ask), place: ask.place, outcome },

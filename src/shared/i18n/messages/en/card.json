@@ -49,7 +49,7 @@
   "cardAskedYouChose": "You chose",
   "cardAskedYouSaid": "You said",
   "cardAsksMoreHow": "They come up on a card of their own once you answer this one. None is dropped before you see it.",
-  "cardAsksMoreHowHeld": "They come up on a card of their own once you answer this one, except a write to an issue you mark Don't file here, which is never sent.",
+  "cardAsksMoreHowHeld": "They come up on a card of their own once you answer this one, except a write to an issue you mark Don't file here, or whose Build row this card holds when you press Not now, which is never sent.",
   "cardAsksMoreWaiting": {
     "plural": "count",
     "one": "{count} more call waits",
@@ -92,7 +92,7 @@
   "cardBrowserWord": "Browser",
   "cardBuildRowChoice": "When to start it",
   "cardBuildRowGoal": "Goal",
-  "cardBuildRowHoldsLater": "Don't file also holds back this issue's writes waiting on other cards.",
+  "cardBuildRowHoldsLater": "Don't file or Not now also holds back this issue's writes waiting on other cards.",
   "cardBuildRowIssue": "Issue #{number}",
   "cardBuildRowLater": "Keep for later",
   "cardBuildRowPlan": "Plan first",

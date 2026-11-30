@@ -16471,29 +16471,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function cardAsksMoreHowHeld() {
     switch (currentLanguage()) {
       case "ar":
-        return `تظهر على بطاقة خاصة بها بمجرد أن تجيب على هذه البطاقة، إلا كتابة إلى بلاغ تضع عليه هنا «لا تُدرج»، فلا تُرسَل أبدًا.`;
+        return `تظهر على بطاقة خاصة بها بمجرد أن تجيب على هذه البطاقة، إلا كتابة إلى بلاغ تضع عليه هنا «لا تُدرج»، أو إلى بلاغ له صف Build على هذه البطاقة حين تضغط «ليس الآن»، فلا تُرسَل أبدًا.`;
       case "de":
-        return `Sie erscheinen auf einer eigenen Karte, sobald du diese beantwortest, außer einem Schreibzugriff auf ein Issue, das du hier auf Nicht ablegen setzt; der wird nie gesendet.`;
+        return `Sie erscheinen auf einer eigenen Karte, sobald du diese beantwortest, außer einem Schreibzugriff auf ein Issue, das du hier auf Nicht ablegen setzt oder dessen Build-Zeile auf dieser Karte steht, wenn du Nicht jetzt drückst; der wird nie gesendet.`;
       case "es":
-        return `Aparecen en una tarjeta propia en cuanto respondas esta, salvo una escritura a una incidencia que marques aquí como No anotar, que nunca se envía.`;
+        return `Aparecen en una tarjeta propia en cuanto respondas esta, salvo una escritura a una incidencia que marques aquí como No anotar, o cuya fila de Build está en esta tarjeta cuando pulses Ahora no, que nunca se envía.`;
       case "fr":
-        return `Ils apparaissent sur une carte à eux dès que vous répondez à celle-ci, sauf une écriture vers un ticket que vous marquez ici Ne pas classer, qui n’est jamais envoyée.`;
+        return `Ils apparaissent sur une carte à eux dès que vous répondez à celle-ci, sauf une écriture vers un ticket que vous marquez ici Ne pas classer, ou dont la ligne Build est sur cette carte quand vous appuyez sur Pas maintenant, qui n’est jamais envoyée.`;
       case "ja":
-        return `このカードに答えると、別のカードに表示されます。ただし、ここで 登録しない にした Issue への書き込みは送られません。`;
+        return `このカードに答えると、別のカードに表示されます。ただし、ここで 登録しない にした Issue への書き込みと、今はしない を押したときにこのカードに Build 行がある Issue への書き込みは送られません。`;
       case "ko":
-        return `이 카드에 답하면 별도의 카드에 나타납니다. 단, 여기서 등록 안 함으로 표시한 이슈에 대한 쓰기는 보내지지 않습니다.`;
+        return `이 카드에 답하면 별도의 카드에 나타납니다. 단, 여기서 등록 안 함으로 표시한 이슈나, 나중에를 누를 때 이 카드에 Build 행이 있는 이슈에 대한 쓰기는 보내지지 않습니다.`;
       case "pt-BR":
-        return `Elas aparecem em um cartão próprio assim que você responder a este, exceto uma escrita para uma issue que você marcar aqui como Não registrar, que nunca é enviada.`;
+        return `Elas aparecem em um cartão próprio assim que você responder a este, exceto uma escrita para uma issue que você marcar aqui como Não registrar, ou cuja linha de Build está neste cartão quando você toca em Agora não, que nunca é enviada.`;
       case "zh-Hans":
-        return `你回答这张卡片后，它们会出现在一张单独的卡片上；写给你在这里标记为不放入的议题的写入除外，它永远不会发出。`;
+        return `你回答这张卡片后，它们会出现在一张单独的卡片上；写给你在这里标记为不放入的议题的写入除外，你按暂不时，写给这张卡片上有 Build 行的议题的写入也除外，它们永远不会发出。`;
       case "zh-Hant":
-        return `你回答這張卡片後，它們會出現在一張單獨的卡片上；寫給你在這裡標記為不排入的議題的寫入除外，它永遠不會送出。`;
+        return `你回答這張卡片後，它們會出現在一張單獨的卡片上；寫給你在這裡標記為不排入的議題的寫入除外，你按暫時不要時，寫給這張卡片上有 Build 列的議題的寫入也除外，它們永遠不會送出。`;
       case "en-XA":
-        return `[Ţĥéý çöɱé ûþ öñ á çáŕð öƒ ţĥéîŕ öŵñ öñçé ýöû áñšŵéŕ ţĥîš öñé, éẋçéþţ á ŵŕîţé ţö áñ îššûé ýöû ɱáŕķ Ðöñ'ţ ƒîļé ĥéŕé, ŵĥîçĥ îš ñéṽéŕ šéñţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥéý çöɱé ûþ öñ á çáŕð öƒ ţĥéîŕ öŵñ öñçé ýöû áñšŵéŕ ţĥîš öñé, éẋçéþţ á ŵŕîţé ţö áñ îššûé ýöû ɱáŕķ Ðöñ'ţ ƒîļé ĥéŕé, öŕ ŵĥöšé Ɓûîļð ŕöŵ ţĥîš çáŕð ĥöļðš ŵĥéñ ýöû þŕéšš Ñöţ ñöŵ, ŵĥîçĥ îš ñéṽéŕ šéñţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮They come up on a card of their own once you answer this one, except a write to an issue you mark Don't file here, which is never sent.‬`;
+        return `‮They come up on a card of their own once you answer this one, except a write to an issue you mark Don't file here, or whose Build row this card holds when you press Not now, which is never sent.‬`;
     }
-    return `They come up on a card of their own once you answer this one, except a write to an issue you mark Don't file here, which is never sent.`;
+    return `They come up on a card of their own once you answer this one, except a write to an issue you mark Don't file here, or whose Build row this card holds when you press Not now, which is never sent.`;
   }
   function cardAsksMoreWaiting(input2) {
     const count = formatNumber(input2.count);
@@ -17606,29 +17606,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function cardBuildRowHoldsLater() {
     switch (currentLanguage()) {
       case "ar":
-        return `«لا تُدرج» يحجز أيضًا الكتابات إلى هذا البلاغ التي تنتظر على بطاقات أخرى.`;
+        return `«لا تُدرج» أو «ليس الآن» يحجز أيضًا الكتابات إلى هذا البلاغ التي تنتظر على بطاقات أخرى.`;
       case "de":
-        return `Nicht ablegen hält auch die Schreibzugriffe auf dieses Issue zurück, die auf anderen Karten warten.`;
+        return `Nicht ablegen oder Nicht jetzt hält auch die Schreibzugriffe auf dieses Issue zurück, die auf anderen Karten warten.`;
       case "es":
-        return `No anotar también retiene las escrituras a esta incidencia que esperan en otras tarjetas.`;
+        return `No anotar o Ahora no también retiene las escrituras a esta incidencia que esperan en otras tarjetas.`;
       case "fr":
-        return `Ne pas classer retient aussi les écritures vers ce ticket qui attendent sur d’autres cartes.`;
+        return `Ne pas classer ou Pas maintenant retient aussi les écritures vers ce ticket qui attendent sur d’autres cartes.`;
       case "ja":
-        return `登録しない を選ぶと、他のカードで待っているこの Issue への書き込みも送られなくなります。`;
+        return `登録しない または 今はしない を選ぶと、他のカードで待っているこの Issue への書き込みも送られなくなります。`;
       case "ko":
-        return `등록 안 함을 고르면 다른 카드에서 기다리는 이 이슈의 쓰기도 보내지지 않습니다.`;
+        return `등록 안 함이나 나중에를 고르면 다른 카드에서 기다리는 이 이슈의 쓰기도 보내지지 않습니다.`;
       case "pt-BR":
-        return `Não registrar também segura as escritas para esta issue que esperam em outros cartões.`;
+        return `Não registrar ou Agora não também segura as escritas para esta issue que esperam em outros cartões.`;
       case "zh-Hans":
-        return `不放入也会扣下这个议题在其他卡片上等待的写入。`;
+        return `不放入或暂不也会扣下这个议题在其他卡片上等待的写入。`;
       case "zh-Hant":
-        return `不排入也會扣下這個議題在其他卡片上等待的寫入。`;
+        return `不排入或暫時不要也會扣下這個議題在其他卡片上等待的寫入。`;
       case "en-XA":
-        return `[Ðöñ'ţ ƒîļé áļšö ĥöļðš ƀáçķ ţĥîš îššûé'š ŵŕîţéš ŵáîţîñĝ öñ öţĥéŕ çáŕðš. ~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ðöñ'ţ ƒîļé öŕ Ñöţ ñöŵ áļšö ĥöļðš ƀáçķ ţĥîš îššûé'š ŵŕîţéš ŵáîţîñĝ öñ öţĥéŕ çáŕðš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Don't file also holds back this issue's writes waiting on other cards.‬`;
+        return `‮Don't file or Not now also holds back this issue's writes waiting on other cards.‬`;
     }
-    return `Don't file also holds back this issue's writes waiting on other cards.`;
+    return `Don't file or Not now also holds back this issue's writes waiting on other cards.`;
   }
   function cardBuildRowIssue(input2) {
     const number2 = input2.number;

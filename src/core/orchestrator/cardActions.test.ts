@@ -434,7 +434,10 @@ describe("a crewmate's integration approval card (INF-2993)", () => {
 
     expect(ran(send)).toEqual(["pr-b task"]);
     const kept = h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "pr-a");
-    expect(kept?.sentAt).toBeUndefined();
+    expect(kept?.outcome).toEqual({
+      kind: "refused",
+      why: "You withdrew the approval card this write waited on, so the app never sent it.",
+    });
   });
 
   // INF-6265 piece 1: the captain could not talk with the crewmate on the

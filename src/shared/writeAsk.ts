@@ -424,6 +424,28 @@ function callPath(path: string): string {
  * words are never sent. Undefined when `replaces` names no write it may
  * replace.
  */
+/**
+ * Each waiting ask a refusal names, marked taken with that refusal as its
+ * outcome, so neither a stop nor a later click sends it; an ask already
+ * taken or no longer kept is left as it is.
+ */
+export function refuseWaiting(
+  asks: readonly WriteAsk[],
+  refusals: readonly { askId: string; why: string }[],
+  at: number,
+): { asks: WriteAsk[]; refused: { ask: WriteAsk; why: string }[] } {
+  const whys = new Map(refusals.map((one) => [one.askId, one.why]));
+  const refused: { ask: WriteAsk; why: string }[] = [];
+  const next = asks.map((kept) => {
+    const why = whys.get(kept.id);
+    if (why === undefined || kept.sentAt !== undefined) return kept;
+    const taken = { ...kept, sentAt: at, outcome: { kind: "refused" as const, why } };
+    refused.push({ ask: taken, why });
+    return taken;
+  });
+  return { asks: next, refused };
+}
+
 export function withWriteAsk(
   asks: readonly WriteAsk[],
   ask: WriteAsk,

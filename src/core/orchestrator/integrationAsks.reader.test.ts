@@ -456,6 +456,47 @@ describe("a reword on a reader's full approval card", () => {
     await restarted.disposeAll();
   });
 
+  it("draws the card up again at start, so a reply named to a later card before a stop shows in its fold and Build line", async () => {
+    const { h, taskId } = await fullCard();
+    // Named to a later card, then the app stopped before the card up was redrawn.
+    h.tasks.delivery.keepWriteAsk(taskId, reply("later-152", 152, "We looked into it.", 60));
+    h.tasks.delivery.listWriteAsk(taskId, "later-152", "write-ask-later-152");
+    expect(h.supervisor.cards.get(cardId)?.body).not.toContain("data-inf-asks-more");
+
+    const restarted = reboot({ paths: h.paths, db: h.db, workspace: h.workspace }, async () =>
+      fakeCrewmate(),
+    );
+    restarted.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+    await tick();
+
+    const body = restarted.cards.get(cardId)?.body ?? "";
+    expect(body).toContain('data-inf-asks-more="1"');
+    expect(body).toContain(
+      "Don't file also holds back this issue's writes waiting on other cards.",
+    );
+    await restarted.disposeAll();
+  });
+
+  it("withdraws a reply waiting for the Build row's pick with the card its crewmate withdrew", async () => {
+    const { h, taskId, sent, arrive, cardOf } = await fullCard();
+    arrive(reply("later-152", 152, "We looked into the stuck sync.", 60));
+    arrive(reply("reply-170", 170, "Thanks for issue 170.", 70));
+    await tick();
+    expect(cardOf("later-152")).toBe("write-ask-later-152");
+
+    const answer = h.supervisor.closeCard(cardId, { kind: "crewmate", taskId });
+    await tick();
+
+    expect(answer).toContain("Also withdrawn, nothing sent:\nlater-152: You withdrew the card");
+    const asks = h.tasks.get(taskId)?.delivery?.writeAsks;
+    expect(asks?.find((ask) => ask.id === "later-152")?.outcome).toEqual({
+      kind: "refused",
+      why: "You withdrew the card with issue #152's Build row, so the app withdrew this write to issue #152, which waited for the captain's pick on that row. Nothing was sent. If the issue still needs a reply, ask again with its Build row.",
+    });
+    expect(rowsOn(h, "write-ask-later-152")).toEqual(["reply-170"]);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
   it("refuses Only this time that names no offer it was read from, and keeps the card up", async () => {
     const { h, sent } = await fullCard();
 

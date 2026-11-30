@@ -10,7 +10,7 @@ import {
 } from "@shared/writeAsk";
 import type { IntegrationAskTaken } from "../integrations";
 import { TaskService } from "../tasks/taskService";
-import { addressesRowIssue } from "./buildRows";
+import { addressesRowIssue, heldBehindDontFileWhy, withdrawnBuildWhy } from "./buildRows";
 import type { CardService } from "./cardService";
 import type { CrewSupervisorOptions, FirstmateHooks } from "./crewSupervisorOptions";
 import type { WriteAnswered } from "./deliveryWakes";
@@ -218,9 +218,12 @@ export class IntegrationAsks {
    * Bring up the next card of each of a task's chains with none up: the
    * oldest card whose asks still wait and that never went up. Run once a
    * card's asks are taken, a card is taken down or withdrawn, and at start,
-   * so a stop between a click and the next card leaves none stranded.
+   * so a stop between a click and the next card leaves none stranded. At
+   * start (`redraw`) the card up is drawn again too, since a stop between an
+   * ask naming a later card and the redraw leaves its fold and Build lines
+   * short of what a click would now do.
    */
-  showWaiting(taskId: string): void {
+  showWaiting(taskId: string, redraw = false): void {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return;
     const reader = task.shape?.unsafe_data_reader === true;
@@ -247,7 +250,11 @@ export class IntegrationAsks {
           ),
         ].map((connection) => connectionChain(asks, connection));
     for (const chain of chains.map((one) => this.live(one))) {
-      if (shownPage(chain, this.up) !== undefined) continue;
+      const shown = shownPage(chain, this.up);
+      if (shown !== undefined) {
+        if (redraw) this.showAsks(taskId, shown);
+        continue;
+      }
       const next = [...pagesOf(chain).keys()][0];
       if (next !== undefined) this.showAsks(taskId, next);
     }
@@ -298,22 +305,43 @@ export class IntegrationAsks {
 
   /**
    * Every waiting write to the issue of a Build row the captain marked
-   * Don't file that waits on a card behind `cardId`, taken so it is never
-   * sent (`CardWriteAsks.answerIntegrationCard`).
+   * Don't file that waits on a card behind `cardId`, refused in one write so
+   * it is never sent (`CardWriteAsks.takeIntegrationCard`).
    */
   takeHeldBehind(
     taskId: string,
     cardId: string,
     skipped: readonly BuildRowAsk[],
-  ): { id: string; taken: IntegrationAskTaken }[] {
-    if (skipped.length === 0) return [];
+  ): { ask: WriteAsk; why: string }[] {
+    return this.refuseDependents(taskId, cardId, skipped, heldBehindDontFileWhy);
+  }
+
+  /**
+   * A card its crewmate withdrew: every write waiting on another card for
+   * the pick on one of its Build rows is withdrawn with it, nothing sent,
+   * since a withdrawal is no pick for the row (`CrewSupervisor.closeCard`).
+   */
+  withdrawDependents(taskId: string, cardId: string): { ask: WriteAsk; why: string }[] {
+    if (!this.isReader(taskId)) return [];
+    const rows = waitingOn(this.options.tasks.get(taskId)?.delivery?.writeAsks, cardId).filter(
+      (ask): ask is BuildRowAsk => ask.kind === "build",
+    );
+    return this.refuseDependents(taskId, cardId, rows, withdrawnBuildWhy);
+  }
+
+  private refuseDependents(
+    taskId: string,
+    cardId: string,
+    rows: readonly BuildRowAsk[],
+    why: (issue: number) => string,
+  ): { ask: WriteAsk; why: string }[] {
+    if (rows.length === 0) return [];
     const asks = this.options.tasks.get(taskId)?.delivery?.writeAsks;
-    return this.live(readerChain(asks))
-      .filter((ask) => cardOf(ask) !== cardId && skipped.some((row) => addressesRowIssue(row, ask)))
-      .map((ask) => ({
-        id: ask.id,
-        taken: this.options.tasks.delivery.takeWriteAsk(taskId, ask.id),
-      }));
+    const refusals = this.live(readerChain(asks)).flatMap((ask) => {
+      const row = rows.find((one) => addressesRowIssue(one, ask));
+      return cardOf(ask) !== cardId && row ? [{ askId: ask.id, why: why(row.issue) }] : [];
+    });
+    return this.options.tasks.delivery.refuseWriteAsks(taskId, refusals);
   }
 
   private readonly up = (card: string): boolean => this.host.cards.get(card) !== undefined;

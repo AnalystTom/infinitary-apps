@@ -103,7 +103,7 @@ it("leaves a build without the write-ask entry refusing a profile this build ope
   const before = openDatabase(dir, STABLE_WRITE_ASKS_VERSION - 1);
   expect(schemaHistoryKnown(before, STABLE_WRITE_ASKS_VERSION - 1)).toBe(true);
   before.close();
-  const after = openDatabase(dir);
+  const after = openDatabase(dir, STABLE_WRITE_ASKS_VERSION);
   expect(schemaHistoryKnown(after, STABLE_WRITE_ASKS_VERSION - 1)).toBe(false);
   expect(schemaHistoryKnown(after, STABLE_WRITE_ASKS_VERSION)).toBe(true);
   after.close();

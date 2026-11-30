@@ -38,6 +38,7 @@ import { cutText } from "@shared/textCut";
 import {
   type IntegrationAllowance,
   NEVER_SENT_AGAIN,
+  refuseWaiting,
   replacesRefusal,
   type WriteAsk,
   type WriteAskOutcome,
@@ -813,6 +814,22 @@ export class TaskDeliveries {
     const record = this.writer.store.get(id);
     if (!record || TaskService.isClosed(record)) return [];
     return record.delivery?.integrationAllowances ?? [];
+  }
+
+  /** Take and refuse several waiting writes in one write (`refuseWaiting`), nothing sent. */
+  refuseWriteAsks(id: string, refusals: readonly { askId: string; why: string }[]) {
+    let refused: { ask: WriteAsk; why: string }[] = [];
+    this.writer.write(() => {
+      const record = this.writer.store.get(id);
+      if (!record || TaskService.isClosed(record)) return;
+      const at = this.writer.now();
+      const done = refuseWaiting(record.delivery?.writeAsks ?? [], refusals, at);
+      refused = done.refused;
+      if (refused.length === 0) return;
+      const delivery = this.writer.mergeDelivery(record, { writeAsks: done.asks });
+      this.writer.patch(id, { delivery, updatedAt: at });
+    })();
+    return refused;
   }
 
   /** What came of a taken write: the host's answer, unknown, or nothing sent. */

@@ -834,9 +834,9 @@ export class CrewSupervisor {
         if (edits.success) this.policiesChanged(record.id, edits.data);
       }
       // A stop between a click taking a card's asks and the next card coming
-      // up leaves that card down: it comes up now.
+      // up leaves that card down: it comes up now, and a card up is redrawn.
       for (const record of this.options.tasks.listLive())
-        this.integrationAsks.showWaiting(record.id);
+        this.integrationAsks.showWaiting(record.id, true);
       this.settling.settle.resumePendingSettles();
       this.settling.kept.resumeMergeAuthorizations();
       // A direction revised or retired while the app was closed ends the
@@ -1061,13 +1061,17 @@ export class CrewSupervisor {
         id: card.id,
         title: this.cards.threads.servedCardLine(card, card.title),
       });
-    // A withdrawn approval card's asks stay untaken and never run; the next
-    // card of its chain comes up in its place.
+    // A withdrawn approval card's asks stay untaken and never run; a write
+    // waiting for the pick on one of its Build rows is withdrawn with it,
+    // and the next card of its chain comes up in its place.
+    const dependents = author ? this.integrationAsks.withdrawDependents(author, cardId.trim()) : [];
     if (author) this.integrationAsks.showWaiting(author);
     // Withdrawal can leave a message without its answering offer. Re-read
     // coverage through the existing sweep, never a captain acknowledgement.
     this.hooks.asksMoved?.();
-    return result;
+    const withdrew = dependents.map(({ ask, why }) => `${ask.id}: ${why}`).join("\n");
+    // i18n-exempt: the close_card answer the crewmate's model reads
+    return withdrew ? `${result}\nAlso withdrawn, nothing sent:\n${withdrew}` : result;
   }
 
   /** Called only from the authenticated connection's fresh hello, not cached device reads. */

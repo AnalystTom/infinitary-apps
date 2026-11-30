@@ -7,7 +7,7 @@ import {
 } from "@shared/writeAsk";
 import type { IntegrationAskTaken } from "../integrations";
 import { TaskService } from "../tasks/taskService";
-import { addressesRowIssue, heldBehindDontFileWhy, heldForDontFileWhy } from "./buildRows";
+import { addressesRowIssue, heldForDontFileWhy } from "./buildRows";
 import type { CrewCore } from "./crewCore";
 import type { WriteAskSent } from "./githubGateway";
 import {
@@ -96,14 +96,10 @@ export class CardWriteAsks {
         ? [took.ask]
         : [],
     );
-    for (const behind of this.core.integrationAsks.takeHeldBehind(taskId, cardId, skipped)) {
-      if (!("ask" in behind.taken)) continue;
-      const ask = behind.taken.ask;
-      const row = skipped.find((one) => addressesRowIssue(one, ask));
-      const outcome = { kind: "refused" as const, why: heldBehindDontFileWhy(row?.issue ?? 0) };
-      delivery.recordWriteAskOutcome(taskId, behind.id, outcome);
+    for (const { ask, why } of this.core.integrationAsks.takeHeldBehind(taskId, cardId, skipped)) {
+      const outcome = { kind: "refused" as const, why };
       outcomes.push({
-        id: behind.id,
+        id: ask.id,
         sent: { ok: false, ask, call: askCall(ask), place: ask.place, outcome },
       });
     }

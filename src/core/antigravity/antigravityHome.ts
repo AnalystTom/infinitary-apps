@@ -1,0 +1,71 @@
+import type { QuotaSnapshotView } from "@shared/quota";
+import type { ServedModels } from "../models/servedModels";
+import type { AccountVault } from "../pi/accountVault";
+import type { PushedQuotaStore } from "../quota/pushedQuota";
+import type { QuotaService } from "../quota/quotaService";
+import type { SessionFactory } from "../session/session";
+import type { OfferedModel } from "./acpReading";
+import { AntigravityAuthBackend } from "./antigravityAuth";
+import { AntigravityOffers } from "./antigravityModels";
+import { AntigravityAllowance, antigravityAccounts } from "./antigravityUsage";
+import { createAntigravitySessionFactory } from "./session";
+
+/**
+ * This Mac's Google AI plan through the installed Antigravity
+ * (docs/antigravity-client.md): the program signs in and holds the sign-in
+ * (`backend`), its sessions name the models it offers (`offers`, kept for
+ * the served list), and its allowance is read every five minutes while
+ * work runs and on the person's press (`sessions`, `press`, `opened`; "The
+ * allowance"). `connect` wires the allowance once the quota service exists.
+ */
+export class AntigravityHome {
+  readonly backend = new AntigravityAuthBackend();
+  readonly offers = new AntigravityOffers();
+  private allowance: AntigravityAllowance | undefined;
+  private quota: Pick<QuotaService, "latest" | "refresh"> | undefined;
+
+  connect(
+    vault: AccountVault,
+    pushed: Pick<PushedQuotaStore, "record">,
+    quota: Pick<QuotaService, "latest" | "refresh">,
+  ): void {
+    this.quota = quota;
+    this.allowance = new AntigravityAllowance({
+      accounts: antigravityAccounts(
+        () => vault.list(),
+        (accountId) => vault.cutOff(accountId)?.class === "signed_out",
+      ),
+      record: (accountId, window) => pushed.record(accountId, window),
+      onWorkingRead: () => void quota.refresh("pushed"),
+    });
+  }
+
+  /**
+   * The crewmates' session factory: a changed offer re-reads that account's
+   * list, and each turn's start and end pace the allowance's working reads.
+   */
+  sessions(clientVersion: string, served: Pick<ServedModels, "refresh">): SessionFactory {
+    return createAntigravitySessionFactory({
+      clientVersion,
+      log: (line) => console.warn(`[antigravity-session] ${line}`),
+      onOffered: (accountId: string, models: readonly OfferedModel[]) => {
+        if (this.offers.note(accountId, models)) void served.refresh(accountId);
+      },
+      onTurn: (running) => this.allowance?.onTurn(running),
+    });
+  }
+
+  /**
+   * Recheck allowance, or a finished sign-in: read the allowance once.
+   * True when a new reading was kept.
+   */
+  press(): Promise<boolean> {
+    return this.allowance?.onPress() ?? Promise.resolve(false);
+  }
+
+  /** The person opened Subscriptions: read, and answer the snapshot that shows it. */
+  async opened(): Promise<QuotaSnapshotView | undefined> {
+    if (!(await this.press())) return this.quota?.latest();
+    return this.quota?.refresh("pushed");
+  }
+}

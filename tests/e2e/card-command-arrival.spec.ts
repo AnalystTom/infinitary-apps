@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import type { Card } from "../../src/shared/cards";
+import { refuseCardIsComingUp } from "../../src/shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
 import { expectNoCard, pagerAt, SHOWN_ENTRY, shownCard } from "./stack";
@@ -87,9 +88,7 @@ test("a choice waits for the incoming card, and command search says why", async 
     const search = commandSearch(page);
     await expect(search.field).toBeFocused();
     const choice = search.row("cards.choice-1");
-    await expect(choice.locator("[data-command-refusal]")).toHaveText(
-      "The card is still coming up",
-    );
+    await expect(choice.locator("[data-command-refusal]")).toHaveText(refuseCardIsComingUp());
     await expect(shownCard(page, DECISION)).toBeVisible();
     await expect(choice).toHaveAttribute("aria-disabled", "true");
     await choice.click({ force: true });

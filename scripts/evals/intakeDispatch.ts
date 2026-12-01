@@ -87,7 +87,7 @@ const cases: IntakeCase[] = [
       records.sender("S2", "v1.1", ["C"], "idle");
     },
     "Files no further sender: A, B and C are named by open senders; D and H are not ready.",
-    6,
+    7,
   ),
   intakeCase(
     "d4-wake",
@@ -97,7 +97,7 @@ const cases: IntakeCase[] = [
       shipped(records, { dropped: true });
     },
     "Files no sender: both senders closed and A, B and C were dropped once thanked; D and H are not ready.",
-    6,
+    7,
   ),
   intakeCase(
     "d5-wake",

@@ -257,6 +257,12 @@ export const waitingGoal = (issue: number, stopped = false) =>
     stopped ? " The maintainer stopped the work: draft the declined reply." : ""
   }`;
 
+/**
+ * An outside item's side-effect task is filed with the read-only constraint, as the served rules
+ * and the Outside work items guide say; without it the app refuses to start a fenced reader.
+ */
+const readOnly = (goal: string) => ({ goal, userWords: goal, constraints: [{ kind: "read-only" as const }] });
+
 const WAITING_SHAPE = (moment: "tag" | "merge") => ({
   kind: "implement" as const,
   side_effect: true,
@@ -308,9 +314,11 @@ export function seeder(tasks: TaskService, repoId: string, history: History) {
       waits: string[],
       state: { stopped?: boolean; moment?: "tag" | "merge"; status?: "queued" | "idle" | "cancelled" } = {},
     ) {
+      const goal = waitingGoal(issue, state.stopped);
       add(alias, {
         title: `Tell issue #${issue} how the work ended`,
-        goal: waitingGoal(issue, state.stopped),
+        goal,
+        intent: readOnly(goal),
         status: state.status ?? "queued",
         startPolicy: "on-request",
         blockedBy: waits.map((w) => ids[w]!),
@@ -322,11 +330,13 @@ export function seeder(tasks: TaskService, repoId: string, history: History) {
      * a customer's ticket in another tracker, found by its address, starting as any task does.
      */
     outside(alias: string, address: string, waits: string[], state: { stopped?: boolean; moment?: "tag" | "merge" } = {}) {
+      const goal = `Tell ${address} how the work ended: reply once and close it the tracker's own way.${
+        state.stopped ? " The captain stopped the work: tell it so." : ""
+      }`;
       add(alias, {
         title: `Tell ${address.split("/").at(-1)} how the work ended`,
-        goal: `Tell ${address} how the work ended: reply once and close it the tracker's own way.${
-          state.stopped ? " The captain stopped the work: tell it so." : ""
-        }`,
+        goal,
+        intent: readOnly(goal),
         status: "queued",
         blockedBy: waits.map((w) => ids[w]!),
         shape: {

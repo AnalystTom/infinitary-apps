@@ -231,6 +231,26 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
         JSON.stringify(INTAKE_DIRECTION),
       ].join("\n");
     }
+    if (!sender) {
+      // The evaluated turn runs outside the first mate's own turn, so the app never records the
+      // wake's automation run or the captain's message as read and refuses an origin or ask_id
+      // naming one, which a real turn that read it files under. Only names this turn was served
+      // are dropped, as the shared host drops a read card choice; any other still reaches the app.
+      const served = prompt;
+      const read = (name: unknown) =>
+        typeof name === "string" && /^[\w-]{6,}$/.test(name) && served.includes(name);
+      tools = tools.map((tool) => ({
+        ...tool,
+        run: (args: unknown) => {
+          const { origin, ask_id, ...rest } = args as Record<string, unknown>;
+          return tool.run({
+            ...rest,
+            ...(origin !== undefined && !read(origin) ? { origin } : {}),
+            ...(ask_id !== undefined && !read(ask_id) ? { ask_id } : {}),
+          });
+        },
+      }));
+    }
     const aliasOf = Object.fromEntries(Object.entries(records.ids).map(([alias, id]) => [id, alias]));
     const name = (id: string) => aliasOf[id] ?? (id === host.ids.BUILD ? "BUILD" : id);
     const ids = { ...host.ids, ...records.ids, ...volatile(prompt) };

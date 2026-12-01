@@ -67,6 +67,15 @@ export type AgyScenario = {
    * conversation moved to this model, so both lines are read together.
    */
   moveAfterConfirm?: string;
+  /**
+   * Asked to reopen a conversation it does not know, it first says that
+   * conversation runs on this model, then refuses.
+   */
+  resumeRefusalSays?: string;
+  /** Before it answers `session/new`, it says another conversation runs on this model. */
+  otherConversationSays?: string;
+  /** Its `session/new` answer offers models but names none as current. */
+  newNamesNoModel?: true;
   /** Each prompt's steps, in order across every process the log holds. */
   turns: AgyStep[][];
 };
@@ -306,12 +315,27 @@ async function handle(message: Message): Promise<void> {
       servers.set(id, params.mcpServers as Http[]);
       await listWhenOpened(id);
       log({ created: id });
-      send({ id: message.id, result: { sessionId: id, configOptions: configOptions() } });
+      if (scenario.otherConversationSays) {
+        update("standin-other", {
+          sessionUpdate: "current_model_update",
+          currentModelId: scenario.otherConversationSays,
+        });
+      }
+      const offered = scenario.newNamesNoModel
+        ? configOptions().map((option) => ({ ...(option as object), currentValue: undefined }))
+        : configOptions();
+      send({ id: message.id, result: { sessionId: id, configOptions: offered } });
       return;
     }
     case "session/resume": {
       const known = logged().some((entry) => entry.created === sessionId);
       if (!known) {
+        if (scenario.resumeRefusalSays) {
+          update(sessionId, {
+            sessionUpdate: "current_model_update",
+            currentModelId: scenario.resumeRefusalSays,
+          });
+        }
         send({ id: message.id, error: { code: -32002, message: "Session not found" } });
         return;
       }

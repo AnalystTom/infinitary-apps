@@ -406,6 +406,41 @@ describe("an Antigravity crewmate", () => {
     expect(run.prompts()).toEqual([]);
   });
 
+  it("sends no prompt when only a conversation it failed to reopen, or another one, said Gemini", async () => {
+    // Gemini only: the conversation opened confirms its own model; a Gemini
+    // model said for any other conversation confirms nothing.
+    const failedReopen = setUp(
+      {
+        resume: true,
+        resumeRefusalSays: GEMINI.id,
+        models: [OTHER, GEMINI],
+        newNamesNoModel: true,
+        bareConfigReplies: true,
+        turns: [[{ say: "Never." }]],
+      },
+      { resume: { backend: "antigravity", sessionId: "standin-forgotten" } },
+    );
+    await expect(failedReopen.start()).rejects.toThrow(
+      "Antigravity did not confirm the Gemini model, so Infinitary sent it no work.",
+    );
+    expect(failedReopen.log()).toContainEqual(
+      expect.objectContaining({ method: "session/resume" }),
+    );
+    expect(failedReopen.prompts()).toEqual([]);
+
+    const another = setUp({
+      models: [OTHER, GEMINI],
+      otherConversationSays: GEMINI.id,
+      newNamesNoModel: true,
+      bareConfigReplies: true,
+      turns: [[{ say: "Never." }]],
+    });
+    await expect(another.start()).rejects.toThrow(
+      "Antigravity did not confirm the Gemini model, so Infinitary sent it no work.",
+    );
+    expect(another.prompts()).toEqual([]);
+  });
+
   it("reads a sign-in refused at any startup step as signed out", async () => {
     for (const authAt of ["initialize", "session/set_config_option"] as const) {
       const run = setUp({ models: [OTHER, GEMINI], currentModel: OTHER.id, authAt, turns: [] });

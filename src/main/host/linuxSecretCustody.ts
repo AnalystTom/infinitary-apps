@@ -341,9 +341,8 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
  * waiting on it and reads the store again: a person answers in well under
  * this. Unlock also cancels the prompt then, but KWallet never answers a
  * cancelled new-wallet prompt and its native call does not return even after
- * the cancel (lab run on KWallet 6 under Electron), so that call holds one
- * worker thread until restart; sharing the one prompt keeps it to one thread,
- * and a fresh prompt then needs a restart.
+ * the cancel, so that call holds one worker thread until restart; sharing the
+ * one prompt keeps it to one thread, and a fresh prompt then needs a restart.
  */
 export const KEYRING_PROMPT_LIMIT_MS = 3 * 60_000;
 

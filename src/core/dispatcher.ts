@@ -850,7 +850,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       return { ok: true as const };
     },
 
-    "inf:update:install": () => services.updateChecker.install(),
+    "inf:update:install": (options) => services.updateChecker.install(options),
     ...dispatcherHomeUpdates(options),
     "inf:update:later": () =>
       services.updateChecker.later?.() ?? services.updateChecker.getStatus(),

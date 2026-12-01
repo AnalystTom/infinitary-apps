@@ -421,6 +421,12 @@ export const remoteLoginUpdateOptionsSchema = z.strictObject({
    * a computer that takes the package install order.
    */
   connection: z.literal(true).optional(),
+  /**
+   * Update now (docs/devices.md, "Saving work before an update"): its crew's
+   * running turns are cut from here, as for a computer that does not save its
+   * own work, instead of waiting for them.
+   */
+  now: z.literal(true).optional(),
 });
 export type RemoteLoginUpdateOptions = z.infer<typeof remoteLoginUpdateOptionsSchema>;
 

@@ -1,11 +1,20 @@
+import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
 import type { ComputerBehindError, ContractChangeName } from "../connection/contractChanges";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import { QUIT_SETTLE_MS, type TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import type { RestartWatch } from "./restartWatch";
 
-/** How a save for this computer's own update ended (`saveForUpdate`). */
-export type UpdateSaveOutcome = "saved" | "withdrawn";
+/**
+ * How a save for this computer's own update ended (`saveForUpdate`):
+ * `let-go` once it passed its limit (`UPDATE_SAVE_LIMIT_MS`).
+ */
+export type UpdateSaveOutcome = "saved" | "withdrawn" | "let-go";
+/**
+ * How a computer's pause for its update ended (`pauseForUpdate`); its limit
+ * is counted by the update that asked it (`Computers.saveWork`).
+ */
+type PauseOutcome = "saved" | "withdrawn";
 
 /** One turn this computer's own update stops (`stopForUpdate`). */
 type UpdateTurn = {
@@ -52,7 +61,7 @@ type RemoteUpdate = {
   /** Tells the update which tasks' running turns there it waits for now. */
   report: () => void;
   /** The pause under way, which a second ask joins. */
-  saving: Promise<UpdateSaveOutcome>;
+  saving: Promise<PauseOutcome>;
 };
 
 /** This computer's own update while it saves the crew's work (`saveForUpdate`). */
@@ -65,6 +74,8 @@ type LocalUpdate = {
   report: () => void;
   /** Every turn here has stopped: the copy may be replaced. */
   saved: boolean;
+  /** Update now: each turn it stops is cut at once, rather than waited for. */
+  now: boolean;
   /** The save under way, which a second ask joins. */
   saving: Promise<UpdateSaveOutcome>;
 };
@@ -307,7 +318,7 @@ export class CrewUpdates {
       waiting?: (tasks: string[]) => void;
       there?: SaveThere;
     } = {},
-  ): Promise<UpdateSaveOutcome> {
+  ): Promise<PauseOutcome> {
     const known = this.updating.get(deviceId);
     if (known) return known.saving;
     if (this.host.disposed()) return Promise.resolve("saved");
@@ -352,7 +363,7 @@ export class CrewUpdates {
     update: RemoteUpdate,
     there: SaveThere,
     signal = new AbortController().signal,
-  ): Promise<UpdateSaveOutcome> {
+  ): Promise<PauseOutcome> {
     update.report();
     try {
       await there.save(signal);
@@ -489,16 +500,28 @@ export class CrewUpdates {
    * running here stops where nothing is lost - the calls it runs finish and
    * keep their results, the ones it would start are refused and say so,
    * and then the turn is cut, with a lane row that carries it on after the
-   * restart. Resolves `saved` once every turn here has stopped, with no
-   * bound, telling `waiting` meanwhile which tasks' running work it waits
-   * for. Aborting `signal` lets the update go (`releaseUpdate`) and
-   * resolves `withdrawn`. A second ask joins the first. Turns on other
-   * computers go on there, and an idle or paused task is left as it is.
+   * restart. Resolves `saved` once every turn here has stopped, telling
+   * `waiting` meanwhile which tasks' running work it waits for. Aborting
+   * `signal` lets the update go (`releaseUpdate`) and resolves `withdrawn`;
+   * a save still waiting `limitMs` after it began lets the update go the
+   * same way and resolves `let-go`. With `now` (Update now) each turn it
+   * stops is cut at once instead, and a `now` ask joining a save under way
+   * cuts the turns it still waits for. A second ask joins the first. Turns
+   * on other computers go on there, and an idle or paused task is left as
+   * it is.
    */
   saveForUpdate(
-    options: { signal?: AbortSignal; waiting?: (tasks: string[]) => void } = {},
+    options: {
+      signal?: AbortSignal;
+      waiting?: (tasks: string[]) => void;
+      now?: boolean;
+      limitMs?: number;
+    } = {},
   ): Promise<UpdateSaveOutcome> {
-    if (this.localUpdate) return this.localUpdate.saving;
+    if (this.localUpdate) {
+      if (options.now) this.cutForUpdate(this.localUpdate);
+      return this.localUpdate.saving;
+    }
     if (this.host.disposed()) return Promise.resolve("saved");
     const turns = new Map<string, UpdateTurn>();
     const report = () =>
@@ -510,40 +533,72 @@ export class CrewUpdates {
       asked: 0,
       report,
       saved: false,
+      now: options.now === true,
       saving: Promise.resolve("saved"),
     };
     this.localUpdate = update;
     for (const task of [...this.host.runtimes()])
       if (task.turn.running && this.heldForUpdate(task.id)) this.stopForUpdate(task, update);
-    update.saving = this.saveTurns(update, options.signal);
+    update.saving = this.saveTurns(update, options.signal, options.limitMs ?? UPDATE_SAVE_LIMIT_MS);
     return update.saving;
   }
 
-  /** Waits for every turn the update stops, including one that began meanwhile. */
-  private async saveTurns(update: LocalUpdate, signal?: AbortSignal): Promise<UpdateSaveOutcome> {
-    let letGo = () => {};
-    const withdrawn = new Promise<"withdrawn">((resolve) => {
-      letGo = () => resolve("withdrawn");
+  /**
+   * Waits for every turn the update stops, including one that began
+   * meanwhile, for at most `limitMs` from now: a command that waits on
+   * something that never comes, such as checks a conflicted branch never
+   * runs, would otherwise hold the update, and every task here behind it.
+   */
+  private async saveTurns(
+    update: LocalUpdate,
+    signal: AbortSignal | undefined,
+    limitMs: number,
+  ): Promise<UpdateSaveOutcome> {
+    let letGo = (_outcome: "withdrawn" | "let-go") => {};
+    const lettingGo = new Promise<"withdrawn" | "let-go">((resolve) => {
+      letGo = resolve;
     });
-    if (signal?.aborted) letGo();
-    else signal?.addEventListener("abort", letGo, { once: true });
+    const later = () => letGo("withdrawn");
+    if (signal?.aborted) later();
+    else signal?.addEventListener("abort", later, { once: true });
+    const limit = setTimeout(() => letGo("let-go"), limitMs);
+    limit.unref?.();
     try {
       for (let asked = -1; asked !== update.asked; ) {
         asked = update.asked;
         const ended = Promise.all([...update.turns.values()].map((turn) => turn.ended));
-        const outcome = await Promise.race([ended.then(() => "saved" as const), withdrawn]);
+        const outcome = await Promise.race([ended.then(() => "saved" as const), lettingGo]);
         if (this.localUpdate !== update) return "withdrawn";
-        if (outcome === "withdrawn") {
+        if (outcome !== "saved") {
           this.releaseUpdate();
-          return "withdrawn";
+          return outcome;
         }
       }
       update.saved = true;
       update.report();
       return "saved";
     } finally {
-      signal?.removeEventListener("abort", letGo);
+      clearTimeout(limit);
+      signal?.removeEventListener("abort", later);
     }
+  }
+
+  /**
+   * Update now while the update saves: each turn it stops is cut, as a quit
+   * cuts it, and its stop ends `stopped`, so the lane row it already has
+   * carries it on after the restart. A turn that already ended has nothing
+   * left to cut.
+   */
+  private cutForUpdate(update: LocalUpdate): void {
+    update.now = true;
+    for (const turn of update.turns.values()) this.cutTurn(turn.task);
+  }
+
+  private cutTurn(task: TaskRuntime): void {
+    task.session?.abort().catch((caught: unknown) => {
+      // Its end comes with the update instead, and is read as the pause.
+      console.warn("[crew] a turn the update cut could not be stopped:", caught);
+    });
   }
 
   /**
@@ -601,6 +656,7 @@ export class CrewUpdates {
     update.turns.set(task.id, turn);
     update.asked += 1;
     update.report();
+    if (update.now && session.stopSafely) this.cutTurn(task);
   }
 
   /**

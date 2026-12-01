@@ -1463,6 +1463,12 @@ export const shellEffectSchema = z.object({
   add: z.string().optional(),
   /** Settings -> Devices updates Firstmate on this computer, added by its address, on arrival. */
   update: z.string().optional(),
+  /**
+   * Settings -> Devices updates this computer with no wait on arrival, cutting
+   * its running work (Update now, after an update its save let go). A view from
+   * before opens Devices and updates nothing.
+   */
+  updateNow: z.string().optional(),
   /** Settings -> General adds this private site for task browsers on arrival; the add checks it again. */
   privateSite: z.string().optional(),
   /** Settings -> Intelligence starts this sign-in on that computer on arrival. */

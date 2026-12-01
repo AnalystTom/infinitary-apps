@@ -1,4 +1,8 @@
-import type { UpdateStatus, UpdateWork } from "@shared/update";
+import type { UpdateLetGo, UpdateStatus, UpdateWork } from "@shared/update";
+import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
+
+/** How a save for an update ended: `let-go` once it passed its limit (`UPDATE_SAVE_LIMIT_MS`). */
+export type UpdateSaveEnd = "saved" | "withdrawn" | "let-go";
 
 /**
  * What an update of this computer's own copy asks of the crew's work here
@@ -10,12 +14,14 @@ export type CrewWorkForUpdate = {
   /**
    * Stops every turn running here where nothing is lost, telling `waiting`
    * which tasks' running work it waits for; `withdrawn` once `signal`
-   * aborts first.
+   * aborts first, `let-go` once the save passed its limit. With `now`
+   * (Update now) each running turn is cut rather than waited for.
    */
   save: (options: {
     signal: AbortSignal;
     waiting: (tasks: string[]) => void;
-  }) => Promise<"saved" | "withdrawn">;
+    now?: boolean;
+  }) => Promise<UpdateSaveEnd>;
   /** The copy was not replaced: the work it stopped carries on. */
   release: () => void;
   /** The tasks whose turn an update stopped that have not started again, by title. */
@@ -24,37 +30,55 @@ export type CrewWorkForUpdate = {
 
 export type UpdateSaving = {
   status: () => UpdateWork | undefined;
-  /** Saves the crew's work; false when Update later let the update go first. */
-  save: () => Promise<boolean>;
+  /** The last save's limit let the update go, until the next save starts. */
+  letGo: () => UpdateLetGo | undefined;
+  /**
+   * Saves the crew's work, or with `now` cuts it (Update now); false when
+   * Update later, or the save's limit, let the update go first.
+   */
+  save: (options?: { now?: boolean }) => Promise<boolean>;
   /** Update later: lets the update go while work is being saved; false when none is. */
   later: () => boolean;
   /** The update did not replace the copy after its work was saved: the work carries on. */
   release: () => void;
 };
 
-export function createUpdateSaving(work: CrewWorkForUpdate | undefined): UpdateSaving {
-  let saving: { controller: AbortController; tasks: string[] } | undefined;
+export function createUpdateSaving(
+  work: CrewWorkForUpdate | undefined,
+  now: () => number = Date.now,
+): UpdateSaving {
+  let saving: { controller: AbortController; tasks: string[]; until: number } | undefined;
   // Saved and not let go: the copy is being replaced, and nothing resumes yet.
   let saved = false;
+  let letGo: UpdateLetGo | undefined;
   return {
     status: () => {
-      if (saving) return { state: "saving", tasks: saving.tasks };
+      if (saving) return { state: "saving", tasks: saving.tasks, until: saving.until };
       if (saved || !work) return undefined;
       const tasks = work.resuming();
       return tasks.length > 0 ? { state: "resuming", tasks } : undefined;
     },
-    save: async () => {
+    letGo: () => letGo,
+    save: async (options = {}) => {
       if (!work) return true;
       if (saving) return false;
-      const own = { controller: new AbortController(), tasks: [] as string[] };
+      // The crew counts the same limit from this same moment (`CrewUpdates.saveForUpdate`).
+      const own = {
+        controller: new AbortController(),
+        tasks: [] as string[],
+        until: now() + UPDATE_SAVE_LIMIT_MS,
+      };
       saving = own;
+      letGo = undefined;
       try {
         const outcome = await work.save({
           signal: own.controller.signal,
           waiting: (tasks) => {
             own.tasks = tasks;
           },
+          ...(options.now ? { now: true } : {}),
         });
+        if (outcome === "let-go") letGo = { tasks: own.tasks };
         saved = outcome === "saved";
         return saved;
       } finally {
@@ -77,5 +101,6 @@ export function createUpdateSaving(work: CrewWorkForUpdate | undefined): UpdateS
 
 export function withUpdateWork(status: UpdateStatus, saving: UpdateSaving): UpdateStatus {
   const work = saving.status();
-  return work ? { ...status, work } : status;
+  const letGo = saving.letGo();
+  return { ...status, ...(work ? { work } : {}), ...(letGo ? { letGo } : {}) };
 }

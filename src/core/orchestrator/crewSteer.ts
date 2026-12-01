@@ -4,6 +4,7 @@ import type { CardNote } from "@shared/cardNotes";
 import { TURN_IMAGES_MAX, type TurnImage } from "@shared/cards";
 import type { AskedResponsePolicy, ResponsePolicy } from "@shared/crewResponses";
 import type { CrewSendResult } from "@shared/crewTranscript";
+import { said, saidLine } from "@shared/i18n/said";
 import { ridingAndMore } from "@shared/pictureSets";
 import { CREWMATE_TAB_VIA, type TASK_CARD_VIA } from "@shared/provenance";
 import { keepImages } from "../attachments";
@@ -23,10 +24,9 @@ import { laneOrder } from "./crewTurns";
 import { isCaptainGuidance } from "./mergeAuthorization";
 import {
   HANDOVER_UPDATE_REFUSED,
+  handOverMore,
   handoverHost,
   type PictureHandoverHost,
-  type SteerPictures,
-  splitSteerPictures,
 } from "./pictureHandover";
 import { describeStatus } from "./settleService";
 import { toldInCrewmateTabLine } from "./threadWords";
@@ -495,7 +495,7 @@ export class CrewSteer {
     const holds = held || this.handingOver(taskId);
     const { riding, more } = ridingAndMore(attachments ?? []);
     if (more.length === 0) {
-      const split = riding.length ? { riding, handed: [] } : undefined;
+      const split = riding.length ? { riding } : undefined;
       return this.steerRecorded(
         taskId,
         body,
@@ -522,7 +522,7 @@ export class CrewSteer {
       response,
       behind,
       true,
-      { riding, handed: [], pending: more.length },
+      { riding, pending: more.length },
       attachments,
       (id, durable) => {
         row = { id, body: durable };
@@ -532,19 +532,33 @@ export class CrewSteer {
     const kept = row;
     if (!kept) return recorded;
     const before = this.handing.get(taskId) ?? Promise.resolve();
-    const copied = splitSteerPictures(this.pictureHost(taskId), attachments ?? []).then(
-      ({ handed }) => {
-        this.core.options.inbox.revise(kept.id, withHandedNamed(kept.body, handed));
-      },
-    );
+    // An accepted steer stays accepted: a copy that does not arrive is counted on its row and said
+    // once in the feed, and the words and every copy that did arrive still go.
+    const copied = handOverMore(this.pictureHost(taskId), more)
+      .catch(() => ({ handed: [], missing: more.length }))
+      .then(({ handed, missing }) => {
+        this.core.options.inbox.revise(kept.id, withHandedNamed(kept.body, handed, missing));
+        if (missing) this.tellPicturesMissing(taskId, missing);
+      });
     const crossing = Promise.all([before, copied.catch(() => undefined)]).then(() => undefined);
     this.handing.set(taskId, crossing);
     void crossing.then(() => this.handOverEnded(taskId, crossing));
-    if (!behind) await copied;
+    if (!behind) await copied.catch(() => undefined);
     return recorded;
   }
 
-  /** A steer recorded on the task's lane, with its pictures past those that ride already delivered. */
+  /** The feed's one line when some of an accepted steer's pictures did not reach its task's folder. */
+  private tellPicturesMissing(taskId: string, missing: number): void {
+    const crewmate =
+      this.core.tasks.get(taskId)?.crewmate || this.core.options.tasks.get(taskId)?.key || taskId;
+    this.core.options.broadcastEvent({
+      type: "firstmate_note",
+      ...saidLine(said("crewmatePicturesMissing", { crewmate, count: missing })),
+      taskId,
+    });
+  }
+
+  /** A steer recorded on the task's lane, its pictures past those that ride counted on its row as still crossing. */
   private async steerRecorded(
     taskId: string,
     body: WakeBody,
@@ -553,7 +567,7 @@ export class CrewSteer {
     response: ResponsePolicy | undefined,
     behind: boolean,
     held: boolean,
-    split: (SteerPictures & { pending?: number }) | undefined,
+    split: { riding: AttachmentRef[]; pending?: number } | undefined,
     attachments: readonly AttachmentRef[] | undefined,
     onRecorded?: (inboxId: number, durable: WakeBody) => void,
   ): Promise<SteerDelivery> {
@@ -581,7 +595,7 @@ export class CrewSteer {
     const hasImages = Boolean(images?.length);
     const withPictures = (guidance: WakeBody): WakeBody =>
       split?.riding.length
-        ? withAttachmentsKept(guidance, split.riding, split.handed, split.pending)
+        ? withAttachmentsKept(guidance, split.riding, split.pending)
         : hasImages
           ? withAttachmentsDropped(guidance)
           : guidance;
@@ -683,9 +697,7 @@ export class CrewSteer {
         this.core.options.inbox.markDelivered([id]);
         this.announceReach(taskId);
         // Handled when the turn it landed in ends: ack rides turnComplete.
-        // Pictures past those that ride reach the turn by the paths its row names too.
-        const live = split?.handed.length ? renderWake(durable) : message;
-        const steered = this.steerIntoTurn(task, task.session, live, [id], liveImages)
+        const steered = this.steerIntoTurn(task, task.session, message, [id], liveImages)
           .then((): SteerDelivery => {
             this.recordSteer(taskId, message, source, "mid-turn", id);
             return "mid-turn";

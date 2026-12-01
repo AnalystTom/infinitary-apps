@@ -1090,6 +1090,7 @@ public enum PhoneMessages {
     public static func `crewmatePicture`() -> String { PhoneWords.format("crewmatePicture", []) }
     public static func `crewmatePictureLarger`() -> String { PhoneWords.format("crewmatePictureLarger", []) }
     public static func `crewmatePictureSmaller`() -> String { PhoneWords.format("crewmatePictureSmaller", []) }
+    public static func `crewmatePicturesMissing`(`count`: Int, `crewmate`: String) -> String { PhoneWords.format("crewmatePicturesMissing", [`count`, `crewmate`]) }
     public static func `crewmatePlaceholderIdle`() -> String { PhoneWords.format("crewmatePlaceholderIdle", []) }
     public static func `crewmatePlaceholderWorking`() -> String { PhoneWords.format("crewmatePlaceholderWorking", []) }
     public static func `crewmatePlan`() -> String { PhoneWords.format("crewmatePlan", []) }
@@ -6522,6 +6523,7 @@ extension PhoneWords {
         "crewmatePicture": [],
         "crewmatePictureLarger": [],
         "crewmatePictureSmaller": [],
+        "crewmatePicturesMissing": ["count", "crewmate"],
         "crewmatePlaceholderIdle": [],
         "crewmatePlaceholderWorking": [],
         "crewmatePlan": [],
@@ -10917,6 +10919,7 @@ extension PhoneWords {
         "crewmateCut": "count",
         "crewmateEarlier": "count",
         "crewmateMoreLines": "count",
+        "crewmatePicturesMissing": "count",
         "devicesCarryStayed": "count",
         "devicesHomeLeftNothing": "count",
         "devicesHomeLeftRunning": "count",

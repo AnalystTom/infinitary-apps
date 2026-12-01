@@ -1415,9 +1415,9 @@ An older computer that does not list the change keeps the Remote Login route of 
 Where it does not, the address form in its row, and the card, show the line that updates its package by hand for this Mac's version and that computer's chip (`linuxUpdateCommand`, `packageLine` on its row and `line` on the `package-address` question), with Copy in the row; the card's Update it opens that row.
 One rule decides the line for the row, the card and the address question alike (`PackageLines.lineOf`).
 A computer whose hello names another package kind, such as `rpm`, takes no order and gets that kind's line, from where this Mac's version publishes it (`FarBuilds.linuxPackageDownload`, the builds file's entry), under "This line updates it there by hand:".
-An older one whose hello names no kind gets the Ubuntu package's line as a guess, marked `packageLineUbuntu`, under "If it runs Infinitary's Ubuntu package, this line updates it there by hand:"; one that lists the change but names no kind, or that names no chip, gets none.
+An older one whose hello names no kind gets the Ubuntu package's line as a guess, marked `packageLineUbuntu` on its row and `lineUbuntu` on the address question, each beside its own line so the row never words one line by another's mark, under "If it runs Infinitary's Ubuntu package, this line updates it there by hand:"; one that lists the change but names no kind, or that names no chip, gets none.
 The line is looked up once per chip and kind, and a card already up says it again once it is known (`DeviceUpdateNudge.listChanged`).
-A view whose hello lacks `package-install-order` gets the list without `packageOrder`, `packageLine` and `packageLineUbuntu`, and the `package-address` question without `line`; Devices there sends no `connection` to a home that does not list the change.
+A view whose hello lacks `package-install-order` gets the list without `packageOrder`, `packageLine` and `packageLineUbuntu`, and the `package-address` question without `line` and `lineUbuntu`; Devices there sends no `connection` to a home that does not list the change.
 
 ### A copy that does not start
 

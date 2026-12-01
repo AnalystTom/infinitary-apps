@@ -483,8 +483,9 @@ export class Computers {
       (peer && device.user
         ? parseRemoteLoginAddress(`${device.user}@${peer.includes(":") ? `[${peer}]` : peer}`)
         : null);
-    const line = this.packageLines.for(device, this.options.work.version(deviceId));
-    if (!address) return { asks: "package-address", ...(line ? { line } : {}) };
+    const known = this.packageLines.lineOf(device, this.options.work.version(deviceId));
+    const line = known ? { line: known.line, ...(known.ubuntu ? { lineUbuntu: true } : {}) } : {};
+    if (!address) return { asks: "package-address", ...line };
     try {
       return await this.update(deviceId, { address });
     } catch (error) {
@@ -496,7 +497,7 @@ export class Computers {
           asks: "package-address",
           address,
           lines: [...error.lines],
-          ...(line ? { line } : {}),
+          ...line,
         };
       throw error;
     }

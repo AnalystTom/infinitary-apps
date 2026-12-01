@@ -1098,7 +1098,7 @@ describe("Settings -> Devices", () => {
       otherVersion: { app: "0.1.20", than: "older", takesWork: true, updateBy: "connection" },
     };
     const asking = { devices: [linux], packageUpdate: linux, workerAskingAddress: true };
-    for (const html of [render({ ...asking, workerLine: line }), render(asking)]) {
+    for (const html of [render({ ...asking, workerLine: { line } }), render(asking)]) {
       const row = html.slice(html.indexOf(`data-worker-update="${linux.id}"`));
       const shown = row.slice(row.indexOf("data-device-package-line"));
       // The words as the page escapes them, read from a lone span's markup.
@@ -1115,6 +1115,30 @@ describe("Settings -> Devices", () => {
     );
     expect(said).not.toContain(
       renderToStaticMarkup(<span>{m.devicesPackageLineByHand()}</span>).slice(6, -7),
+    );
+    // The address question's line keeps its own qualification, whatever a
+    // late or changed list entry says: a guess with no list line, and a
+    // known kind's line beside a list entry that still guesses.
+    const lead = (html: string) => html.slice(html.indexOf("data-device-package-line"));
+    const bare = { ...linux, packageLine: undefined };
+    expect(
+      lead(
+        render({
+          ...asking,
+          devices: [bare],
+          packageUpdate: bare,
+          workerLine: { line, ubuntu: true },
+        }),
+      ),
+    ).toContain(renderToStaticMarkup(<span>{m.devicesPackageLineUbuntu()}</span>).slice(6, -7));
+    const known = lead(
+      render({ ...asking, devices: [older], packageUpdate: older, workerLine: { line } }),
+    );
+    expect(known).toContain(
+      renderToStaticMarkup(<span>{m.devicesPackageLineByHand()}</span>).slice(6, -7),
+    );
+    expect(known).not.toContain(
+      renderToStaticMarkup(<span>{m.devicesPackageLineUbuntu()}</span>).slice(6, -7),
     );
   });
 

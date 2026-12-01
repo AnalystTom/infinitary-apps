@@ -211,7 +211,7 @@ export function lookFor(channel: string, value: unknown, unread: readonly string
     const fields = DEVICE_FIELDS.filter((field) => unread.includes(field));
     // An update's question for the address carries the line by hand, which
     // an older view's strict question cannot read either.
-    const asked = unread.includes("packageLine") && "asks" in value ? ["line"] : [];
+    const asked = unread.includes("packageLine") && "asks" in value ? ["line", "lineUbuntu"] : [];
     const drop = (device: unknown) => without(device, [...fields, ...asked]);
     return Array.isArray(value) ? value.map(drop) : drop(value);
   }

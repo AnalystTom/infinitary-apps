@@ -401,6 +401,12 @@ export const packageUpdateAddressQuestionSchema = z.strictObject({
    * not reach.
    */
   line: z.string().min(1).max(2048).optional(),
+  /**
+   * `line` is a guess at Infinitary's Ubuntu package, for a computer whose
+   * hello names no package kind (`DeviceView.packageLineUbuntu`). Sent
+   * beside `line` alone, so the two are always shown together.
+   */
+  lineUbuntu: z.literal(true).optional(),
 });
 export type PackageUpdateAddressQuestion = z.infer<typeof packageUpdateAddressQuestionSchema>;
 

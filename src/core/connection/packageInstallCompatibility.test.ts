@@ -11,7 +11,7 @@ import type { CoreDispatch } from "../dispatcher";
 // change reads the line.
 it("leaves the line by hand out of an update's address question for a view without the change", async () => {
   const line = "curl -fsSL https://example.invalid/infinitary.deb -o /tmp/i.deb";
-  const question = { asks: "package-address" as const, line };
+  const question = { asks: "package-address" as const, line, lineUbuntu: true as const };
   const at = await home({
     dispatch: (async (channel) => {
       if (channel === "inf:devices:update") return question;
@@ -21,7 +21,7 @@ it("leaves the line by hand out of an update's address question for a view witho
   const grant = await at.join();
   const older = await connectClient(grant, { changes: [] });
   const current = await connectClient(grant, { changes: ["package-install-order"] });
-  const olderQuestion = packageUpdateAddressQuestionSchema.omit({ line: true });
+  const olderQuestion = packageUpdateAddressQuestionSchema.omit({ line: true, lineUbuntu: true });
   const asked = ["device-1", { packageFallback: true }];
   expect(olderQuestion.parse(await older.invoke("inf:devices:update", asked))).toEqual({
     asks: "package-address",

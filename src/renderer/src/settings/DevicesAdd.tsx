@@ -1,3 +1,4 @@
+import type { DeviceView } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import {
   addressAtPort,
@@ -12,7 +13,7 @@ import { focusWithRing } from "../design/focus";
 import { NearbyList, PortField, sshMustBeOn } from "../devices/NearbyList";
 import { useFirstMateName, useHereAs } from "../devices/useFirstMatePlace";
 import { useCopied } from "./DevicesLinks";
-import type { DevicesTabViewProps } from "./devicesState";
+import type { DevicesTabViewProps, PackageLineShown } from "./devicesState";
 import { type AddingMac, addingWords } from "./devicesWords";
 import { SettingError } from "./settingRows";
 
@@ -224,11 +225,9 @@ function AddressForm(props: DevicesTabViewProps) {
       )}
       {packageUpdate && (
         <PackageLine
-          line={
-            props.workerLine ??
-            devices.find((device) => device.id === packageUpdate.id)?.packageLine
+          shown={
+            props.workerLine ?? listedLine(devices.find((device) => device.id === packageUpdate.id))
           }
-          ubuntu={devices.find((device) => device.id === packageUpdate.id)?.packageLineUbuntu}
         />
       )}
       {!packageUpdate && (
@@ -417,9 +416,16 @@ export function AddingRow({ mac }: { mac: AddingMac }) {
  * computer Remote Login does not reach (docs/devices.md, "Updating a package
  * over the connection"), with Copy beside it.
  */
-function PackageLine({ line, ubuntu }: { line: string | null | undefined; ubuntu?: true }) {
+/** A device list entry's line by hand, with its own Ubuntu guess, never another answer's. */
+function listedLine(device: DeviceView | undefined): PackageLineShown | null {
+  if (!device?.packageLine) return null;
+  return { line: device.packageLine, ...(device.packageLineUbuntu ? { ubuntu: true } : {}) };
+}
+
+function PackageLine({ shown }: { shown: PackageLineShown | null }) {
   const [copied, copy] = useCopied();
-  if (!line) return null;
+  if (!shown) return null;
+  const { line, ubuntu } = shown;
   return (
     <div data-device-package-line="">
       <div className="fm-devices-aside-say">

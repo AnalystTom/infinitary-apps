@@ -54,6 +54,7 @@ import {
   type DevicesTabViewProps,
   joinedNoticeClears,
   type LinkPanel,
+  type PackageLineShown,
   type ReachRefusal,
   reachRefusalAfter,
   reachRefusalOf,
@@ -230,7 +231,7 @@ function HomeDevicesTab() {
   const [workerDraft, setWorkerDraft] = useState("");
   const [workerPort, setWorkerPort] = useState("");
   const [workerRefusal, setWorkerRefusal] = useState<readonly string[] | null>(null);
-  const [workerLine, setWorkerLine] = useState<string | null>(null);
+  const [workerLine, setWorkerLine] = useState<PackageLineShown | null>(null);
   const workerTry = useRef(0);
   const keepWorkerTyped = useCallback((address: string) => {
     const parts = addressParts(address);
@@ -596,7 +597,11 @@ function HomeDevicesTab() {
           setWorkerConfirming(null);
           setWorkerPasswording(null);
           setWorkerRefusal(answer.lines?.length ? answer.lines : null);
-          setWorkerLine(answer.line ?? null);
+          setWorkerLine(
+            answer.line
+              ? { line: answer.line, ...(answer.lineUbuntu ? { ubuntu: true } : {}) }
+              : null,
+          );
           keepWorkerTyped(answer.address ?? "");
           setPackageUpdate(worker);
           setWorkerAsking(true);

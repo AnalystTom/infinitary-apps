@@ -362,7 +362,8 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
       packageFallback: true,
       connection: true,
     });
-    expect(answer).toMatchObject({ asks: "package-address", line: LINE });
+    // The answer carries its own Ubuntu guess beside its line, as the row does.
+    expect(answer).toMatchObject({ asks: "package-address", line: LINE, lineUbuntu: true });
     expect(there.asked()).toBe("");
   });
 
@@ -390,7 +391,7 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
       packageFallback: true,
       connection: true,
     });
-    expect(answer).toMatchObject({ asks: "package-address", line: RPM_LINE });
+    expect(answer).toEqual({ asks: "package-address", line: RPM_LINE });
     expect(there.asked()).toBe("");
   });
 

@@ -50,6 +50,8 @@ import { focusOn, pressKey, runFromSearch } from "./windowKeys";
 
 const CALENDAR = "Planning calendar";
 const ADDED_AT_HOME = "Release signing key";
+const ADDED_WHILE_FAILING = "Support inbox token";
+const ADDED_WHILE_AWAY = "Status page token";
 const TYPED_HERE = "Sentry DSN";
 const TOKEN = "ya29.invented-calendar-window-proof";
 const TYPED_VALUE = "https://invented-window-typed@example.invalid/7";
@@ -168,11 +170,22 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
     const there = m.settingsSecretsOnlyThere({ mac: PRO });
 
     await test.step("before Secrets are set up on the first mate's computer, Add is off in the window and names that computer", async () => {
+      // Where the first mate's computer cannot confirm the person, setting up still comes first.
+      await pro.app.evaluate(() => {
+        (globalThis as SecretsJourneyGlobal).secretsJourney.canConfirm = false;
+      });
       await openSecrets(page);
       await expect(add).toHaveAttribute("aria-disabled", "true");
       await expect(add).toHaveAttribute("aria-description", there);
+      await expect(section.locator("[data-secrets-move]")).toHaveAttribute(
+        "aria-description",
+        there,
+      );
       // Storage that is not set up yet is not locked: the window offers no Unlock.
       await expect(section).not.toContainText(m.settingsSecretsUnlockToUse());
+      await pro.app.evaluate(() => {
+        (globalThis as SecretsJourneyGlobal).secretsJourney.canConfirm = true;
+      });
       await pro.app.evaluate(
         async (_electron, { label, token }) => {
           await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.put({
@@ -235,6 +248,12 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
         "Enter",
       );
       await expect(rowOf(TYPED_HERE)).toBeVisible();
+      // Search in the window finds the first mate's secrets by name.
+      const search = section.getByLabel(SECRETS_WORDS.search, { exact: true });
+      await search.fill(CALENDAR);
+      await expect(rowOf(CALENDAR)).toBeVisible();
+      await expect(rowOf(TYPED_HERE)).toHaveCount(0);
+      await search.fill("");
       const typed = rowOf(TYPED_HERE);
       await pressKey(typed.locator(":scope > details > summary"), "Enter");
       await pressKey(
@@ -265,6 +284,9 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
       const asked = await request("window-cancelled-read");
       expect(asked.state).toBe("waiting");
       await expect(waiting).toContainText(CALENDAR);
+      // The first mate's own window sits in Settings, so a review that moved it would show.
+      await runFromSearch(pro.app, pro.page, "settings.secrets");
+      await expect(pro.page.locator("[data-settings-column]")).toHaveCount(1);
       await pressKey(
         waiting.getByRole("button", { name: SECRETS_WORDS.waiting, exact: true }),
         "Enter",
@@ -272,14 +294,42 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
       await expect(page.locator("[data-settings-column]")).toHaveCount(0);
       await expect(shownCard(page, title)).toBeVisible();
       // The first mate's own window stays where it was: the review was the other window's.
+      await expect(pro.page.locator("[data-settings-column]")).toHaveCount(1);
+      await pro.page.keyboard.press("Escape");
       await expect(pro.page.locator("[data-settings-column]")).toHaveCount(0);
 
       await openSecrets(page);
-      await pressKey(
-        waiting.getByRole("button", { name: m.settingsSecretsCancelRequest(), exact: true }),
-        "Enter",
-      );
+      const cancel = waiting.getByRole("button", {
+        name: m.settingsSecretsCancelRequest(),
+        exact: true,
+      });
+      // A failed Cancel keeps its line through a later read that works.
+      await pro.app.evaluate(() => {
+        const secrets = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets;
+        const action = secrets.action;
+        secrets.action = async () => {
+          secrets.action = action;
+          throw new Error("action failed");
+        };
+      });
+      await pressKey(cancel, "Enter");
+      const failed = section.getByText(SECRETS_WORDS.unavailable, { exact: true });
+      await expect(failed).toBeVisible();
+      await pro.app.evaluate(async (_electron, label) => {
+        await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.put({
+          label,
+          value: "invented-support-inbox-value",
+          expectedVersion: 0,
+          expectedRevision: null,
+          environment: "",
+        });
+      }, ADDED_WHILE_FAILING);
+      await expect(rowOf(ADDED_WHILE_FAILING)).toBeVisible();
+      await expect(failed).toBeVisible();
+      await expect(waiting).toContainText(CALENDAR);
+      await pressKey(cancel, "Enter");
       await expect(waiting).toHaveCount(0);
+      await expect(failed).toHaveCount(0);
       expect((await homeView()).uses.find((use) => use.request === asked.request)?.state).toBe(
         "cancelled",
       );
@@ -669,6 +719,77 @@ test("a window whose first mate lacks the change shows Secrets with the line to 
         () => (globalThis as SecretsJourneyGlobal & { secretsReads?: number }).secretsReads,
       ),
     ).toBe(0);
+  } finally {
+    await air?.close();
+    await pro.close();
+  }
+});
+
+// INF-7970's approved plan, part 1: a window follows the first mate's Secrets, including a
+// change made while its link was down. Data: the first mate on disposable custody, restarted
+// on its own data folder and custody, and a second app joined as a window. Completion: the
+// window's open list once the link is back, without reopening Settings.
+test("a window on another computer reads Secrets again when its link returns", async () => {
+  test.setTimeout(180_000);
+  let pro = await launchSecrets({ env: { INFINITARY_DEVICE_NAME: PRO } });
+  let air: LaunchedApp | undefined;
+  try {
+    await pro.app.evaluate(async (_electron, label) => {
+      await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.put({
+        label,
+        value: "invented-calendar-value",
+        expectedVersion: 0,
+        expectedRevision: null,
+        environment: "",
+      });
+    }, CALENDAR);
+    const invite = await pro.page.evaluate(() => window.infinitary.devices.invite({ kind: "mac" }));
+    air = await launchSecrets({ env: { INFINITARY_DEVICE_NAME: AIR } });
+    const { page } = air;
+    await page.evaluate((link) => {
+      void window.infinitary.devices.join(link);
+    }, invite.link);
+    const control = page.locator("[data-remote-control]");
+    // Joining starts the window over, which takes longer than one look.
+    await expect(control).toHaveAttribute("data-remote-control", "in-reach", { timeout: 30_000 });
+    await openSecrets(page);
+    const section = settingsSection(page, "secrets");
+    const rowOf = (label: string) => section.locator("li[data-secret-row]", { hasText: label });
+    await expect(rowOf(CALENDAR)).toBeVisible();
+    // Settings stays open over the top line, so the window's contact is read from its backend.
+    const contact = async () => {
+      const mac = await page.evaluate(() => window.infinitary.devices.thisMac());
+      return mac.role === "view" ? mac.contact : mac.role;
+    };
+
+    // The first mate's computer stops; a secret is added to its storage while the window cannot hear.
+    const slots = await pro.app.evaluate(() =>
+      [...(globalThis as SecretsJourneyGlobal).secretsJourney.custody.slots].map(
+        ([slot, bytes]) => [slot, bytes.toString("base64")] as const,
+      ),
+    );
+    const homeDir = pro.userDataDir;
+    await pro.close();
+    await expect.poll(contact).not.toBe("in-reach");
+    const custody = disposableCustody();
+    for (const [slot, bytes] of slots) custody.slots.set(slot, Buffer.from(bytes, "base64"));
+    const stored = await ProtectedSecrets.open({
+      dir: join(homeDir, "secrets"),
+      custody,
+      environment: () => ({}),
+      initialize: false,
+    });
+    await stored.putSecret("status-page", ADDED_WHILE_AWAY, Buffer.from("invented-status-value"));
+    await expect(rowOf(ADDED_WHILE_AWAY)).toHaveCount(0);
+
+    pro = await launchSecrets({
+      userDataDir: homeDir,
+      leftCustody: custody.slots,
+      env: { INFINITARY_DEVICE_NAME: PRO },
+    });
+    await expect.poll(contact, { timeout: 30_000 }).toBe("in-reach");
+    await expect(rowOf(ADDED_WHILE_AWAY)).toBeVisible();
+    await expect(page.locator("[data-settings-column]")).toHaveCount(1);
   } finally {
     await air?.close();
     await pro.close();

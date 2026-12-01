@@ -5,7 +5,7 @@ import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, join } from "node:path";
 import { openCommandDoor } from "@core/axi/commandDoor";
 import { startConnection } from "@core/connection/connection";
-import { CONTRACT_CHANGES } from "@core/connection/contractChanges";
+import { changesWithout } from "@core/connection/contractChanges";
 import type { LocalDoorRun } from "@core/connection/localDoor";
 import { ownComputerName } from "@core/devices/computerName";
 import { homeFinder } from "@core/devices/findHome";
@@ -1230,7 +1230,7 @@ export async function startApp(
         ? Number.parseInt(settingFrom(process.env, "VIEW_FLOOR")?.trim() ?? "", 10)
         : Number.NaN;
       // ...and contract changes its welcome leaves out (docs/view.md); a packaged app ignores it.
-      const without = isDev ? settingFrom(process.env, "CONTRACT_CHANGES_WITHOUT") : undefined;
+      const changes = changesWithout(isDev && settingFrom(process.env, "CONTRACT_CHANGES_WITHOUT"));
       // ...and Infinitary's spelling of channel names, so two development
       // runs rehearse a home and a device on two sides of the rename
       // (docs/connection.md, "Two spellings"); a packaged app ignores it.
@@ -1413,9 +1413,7 @@ export async function startApp(
             source: () => core.services.homeSource(),
             ...(standInContract ? { protocolVersion: standInContract } : {}),
             ...(Number.isInteger(standInViewFloor) ? { viewFloor: standInViewFloor } : {}),
-            ...(without
-              ? { changes: CONTRACT_CHANGES.names.filter((c) => !without.split(",").includes(c)) }
-              : {}),
+            ...(changes ? { changes } : {}),
             ...(standInSpelling ? { speaks: standInSpelling } : {}),
             ...(commandDoor ? { command: commandDoor.serve } : {}),
           });

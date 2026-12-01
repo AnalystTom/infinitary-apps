@@ -98,7 +98,6 @@ import { attachComputerNotices } from "./placed/computerNotices";
 import type { PlacedBrowsers } from "./placed/placedBrowsers";
 import { PlacedSessions } from "./placed/placedSessions";
 import { shellGroupsOf } from "./placed/shellGroups";
-import { hostPlatform } from "./platform";
 import { startHomePlugins } from "./plugins/homePlugins";
 import { createMediatedFetch } from "./plugins/mediatedFetch";
 import { PluginRecords } from "./plugins/pluginRecords";
@@ -117,7 +116,7 @@ import { servedSlots } from "./routing/router";
 import { Runbooks } from "./runbooks/runbooks";
 import type { SecretBroker } from "./secrets/brokers";
 import type { SecretsSettings } from "./secrets/settings";
-import { secretsInstall, startSecrets } from "./secrets/wiring";
+import { hostSecretsInstall, startSecrets } from "./secrets/wiring";
 import { readSelfSource, readSelfSourceIdentity, resolveSelfSourceDir } from "./selfSource/resolve";
 import { SessionBinder } from "./session/binding";
 import { BoundsWatcher } from "./session/bounds";
@@ -146,7 +145,6 @@ import { TaskTimeline } from "./tasks/taskTimeline";
 import { WorkPresentation } from "./tasks/workPresentation";
 import { createAppTelemetry } from "./telemetry";
 import { DEV_STARTER_SETTING, readStarterSession } from "./update/devStarter";
-import { readLinuxInstallation } from "./update/linuxInstall";
 import { createInstalledUpdateChecker } from "./update/updateChecker";
 import { usageReportRoutes } from "./usageReport/usageConnection";
 import { adoptBundledGit } from "./workspace/bundledGit";
@@ -1086,18 +1084,7 @@ export async function createServices(
   cardStack = supervisor;
   const { secrets, secretBrings } = startSecrets({
     host: host.secrets,
-    install: secretsInstall(
-      hostPlatform() !== "linux"
-        ? null
-        : host.app.packaged
-          ? readLinuxInstallation({
-              chip: process.arch,
-              resourcesDir: host.app.resourcesDir,
-              execPath: process.execPath,
-              env: process.env,
-            })
-          : { package: null },
-    ),
+    install: hostSecretsInstall(host.app),
     userData: paths.userData,
     worktreesDir: paths.worktreesDir,
     beforeUse: beforeAct,

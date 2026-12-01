@@ -5,7 +5,9 @@ import type { SecretsInstall } from "@shared/secrets";
 import type { CoreEventSink } from "../events";
 import type { HostCapabilities } from "../host";
 import { hostEnv } from "../hostEnv";
+import { hostPlatform } from "../platform";
 import { TaskService } from "../tasks/taskService";
+import { readLinuxInstallation } from "../update/linuxInstall";
 import type { LinuxPackage } from "../update/releaseBuilds";
 import type { SecretAskEnded } from "./asks";
 import { type SecretBringEnded, SecretBrings } from "./bring";
@@ -58,6 +60,21 @@ export function secretsInstall(linux: { package: LinuxPackage | null } | null): 
   if (linux.package === "deb" || linux.package === "rpm" || linux.package === "arch")
     return "package";
   return "appimage";
+}
+
+export function hostSecretsInstall(app: HostCapabilities["app"]): SecretsInstall {
+  return secretsInstall(
+    hostPlatform() !== "linux"
+      ? null
+      : app.packaged
+        ? readLinuxInstallation({
+            chip: process.arch,
+            resourcesDir: app.resourcesDir,
+            execPath: process.execPath,
+            env: process.env,
+          })
+        : { package: null },
+  );
 }
 
 /**

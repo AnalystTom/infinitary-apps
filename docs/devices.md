@@ -680,6 +680,7 @@ It goes one of two ways (`restartRoute`):
 Before either, its crew's work is saved as before an update (above, "Saving work before an update"), but for at most a minute (`RESTART_SAVE_MS`): a restart is usually for something stuck, so a save that does not finish never holds it.
 While it saves, the row offers Restart later, which lets the restart go with nothing there stopped: "Infinitary on Mac mini was not restarted, since you chose Restart later.
 Its work carries on."
+A restart's save leaves an update's Update now on the row as it stood, whether the restart goes on or is let go.
 From the save until the computer says hello again, every place that names it reads it restarting: its row says "Restarting Infinitary on Mac mini…", its tasks' place, its sign-ins, a placement's wait and its paused crew's lines say it, and its crew waits as for an update.
 The center crew animation's cluster says updating, as for an update.
 A view from before the restart reads it updating (`computer-restarting`).
@@ -1411,7 +1412,7 @@ Devices lists it with `packageOrder`, and its row says Match "asks for the passw
 2. The password typed comes back with `connection`.
    Its crew's work is saved, this Mac gets its Ubuntu package for that computer's chip (`packageDeb`, the published deb, checked), and asks the order with the password and the deb's size and SHA-256.
    The save is let go at its limit and offers Update now as on every route ("Saving work before an update"); Devices sends `now` with each password Update now's update asks for.
-   A password asked again past a save that cut - one sudo did not take, or one asked after a drop left that computer on its old version - keeps that cut for its answer, whose save cuts again with no wait (`ComputerWorkSaves.askAgain`).
+   A password asked again past a save that cut - one sudo did not take, or one asked after a drop left that computer on its old version - keeps that cut for its answer alone, whose save cuts again with no wait (`ComputerWorkSaves.askAgain`); any other update's save there, such as Update now by its address, waits as Update does and drops it.
 3. That computer gets the deb from this Mac at `/firstmate` with its own key (`package: "deb"`), counted as "Sending Infinitary to Mac mini…", and installs it under `sudo -S` with root's staging and install steps (`docs/helper.md`, "Installing its package").
 4. It answers `{ restarts: true }` and its run ends, so its user service starts the new program; the home waits for it back on this Mac's version, as above.
    `{ restarts: false }` says it was updated and starts again once started there.

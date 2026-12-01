@@ -92,6 +92,48 @@ describe("a computer that runs work on another version of Firstmate", () => {
 });
 
 describe("a computer whose update its save let go", () => {
+  // INF-8000's review: a restart's save, which goes on at its limit, leaves
+  // the update's Update now standing for the computer still behind, even
+  // when Restart later lets that restart go.
+  it("keeps Update now through a restart that Restart later let go, and Update now then cuts with no wait", async () => {
+    const { limits, schedule } = heldLimit();
+    const asked: (boolean | undefined)[] = [];
+    const at = await world({
+      kept: true,
+      schedule,
+      pauseTasks: (_deviceId, { signal, waiting, now }) => {
+        asked.push(now);
+        if (now) return Promise.resolve("saved");
+        return new Promise((resolve) => {
+          waiting(["Fix the footer"]);
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    const before = at.start({ appVersion: "0.1.20" });
+    await expect.poll(() => at.view()?.otherVersion?.updateBy).toBe("connection");
+    const letGo = at.computers.update(at.deviceId);
+    await expect.poll(() => limits).toHaveLength(1);
+    limits[0]?.();
+    await letGo;
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+
+    const restarting = at.computers.restart(at.deviceId);
+    await expect.poll(() => at.view()?.updateWork?.state).toBe("saving");
+    expect(at.computers.updateLater(at.deviceId)).toBe(true);
+    expect(await restarting).toEqual({ letGo: true });
+    expect(at.view()?.otherVersion?.updateBy).toBe("connection");
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+
+    const updating = at.computers.update(at.deviceId, { now: true });
+    expect(await before.ended).toBe("updated");
+    at.start({ appVersion: HOME_APP });
+    const updated = await updating;
+    if ("asks" in updated) throw new Error("Update asked a question.");
+    expect(updated.otherVersion).toBeUndefined();
+    expect(asked).toEqual([undefined, undefined, true]);
+  });
+
   // INF-8000's review: Update now belongs to the update its limit let go,
   // and goes once the computer no longer needs that update.
   it("saves as Update does on Update now before any let-go, and offers nothing once it runs the home's version", async () => {

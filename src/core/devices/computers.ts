@@ -536,7 +536,12 @@ export class Computers {
           this.follow(device.id);
         },
         saveWork: (lost) =>
-          this.workSaves.save(device, lost, { caughtUp: current, now, target: this.homeTarget() }),
+          this.workSaves.save(device, lost, {
+            caughtUp: current,
+            now,
+            target: this.homeTarget(),
+            answering: true,
+          }),
         sayLetGo: (why) => this.workSaves.sayLetGo(device, why),
         askAgain: () => this.workSaves.askAgain(device.id),
         end: (paused) => {

@@ -178,6 +178,8 @@ function filesHolding(text: string, ...folders: string[]): string[] {
   return found;
 }
 
+type ByAddress = NonNullable<NonNullable<Parameters<typeof world>[0]>["updateByAddress"]>;
+
 async function ubuntuComputer(
   account: Account,
   options: {
@@ -203,7 +205,7 @@ async function ubuntuComputer(
   // Without an SSH server, no Remote Login reaches it. With one, Remote
   // Login installs this Mac's package there (remoteLoginUbuntu.test.ts) and
   // its service starts the new program.
-  const updateByAddress = vi.fn(async (_id: string, asked: { address?: string } | undefined) => {
+  const updateByAddress = vi.fn<ByAddress>(async (_id, asked) => {
     if (!options.sshServer)
       throw new RemoteLoginRefusedError("unreachable", [
         `Could not reach ${asked?.address}.`,
@@ -404,6 +406,62 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(orders()).toBe(3);
     expect(there.installed()).toEqual(bytes);
     expect(at.work.version(at.deviceId)?.app).toBe(HOME_APP);
+  });
+
+  // Review INF-8139: the cut kept for a password asked again is that answer's
+  // alone. Update now by another route there, past the abandoned question,
+  // saves as Update does, and so does the package route's answer after it.
+  it("keeps a password question's cut for its own answer alone, never for Update now by another route", async () => {
+    const limits: (() => void)[] = [];
+    const saves: (boolean | undefined)[] = [];
+    const { at, there, run, runOn, updateByAddress } = await ubuntuComputer("password", {
+      schedule: (ms, fire) => {
+        if (ms !== UPDATE_SAVE_LIMIT_MS) {
+          const timer = setTimeout(fire, ms);
+          return () => clearTimeout(timer);
+        }
+        limits.push(fire);
+        return () => {};
+      },
+      pauseTasks: async (_deviceId, { signal, waiting, now }) => {
+        saves.push(now);
+        if (saves.length > 1) return "saved";
+        return new Promise((resolve) => {
+          waiting(["Fix the footer"]);
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    const answer = (password: string, now?: true) =>
+      at.computers.update(at.deviceId, {
+        password,
+        packageFallback: true,
+        connection: true,
+        ...(now ? { now } : {}),
+      });
+    const first = answer(PASSWORD);
+    await expect.poll(() => limits.length).toBe(1);
+    limits[0]?.();
+    await expect(first).resolves.toMatchObject({ id: at.deviceId });
+    await expect(answer("not the password", true)).resolves.toMatchObject({ wrong: true });
+    expect(saves).toEqual([undefined, true]);
+
+    // The question is left unanswered; Update now goes by the computer's address instead.
+    updateByAddress.mockImplementationOnce(async (_id, asked) => {
+      await asked?.pause?.(() => {
+        throw new Error("That computer is out of reach.");
+      });
+      throw new RemoteLoginRefusedError("unreachable", ["Could not reach sam@ubuntu.local."]);
+    });
+    await expect(
+      at.computers.update(at.deviceId, { address: "sam@ubuntu.local", now: true }),
+    ).rejects.toThrow("Could not reach sam@ubuntu.local.");
+    expect(saves).toEqual([undefined, true, undefined]);
+
+    void run.ended.then(() => runOn(HOME_APP));
+    await expect(answer(PASSWORD, true)).resolves.toMatchObject({ id: at.deviceId });
+    expect(saves).toEqual([undefined, true, undefined, undefined]);
+    expect(there.installed()).not.toBeNull();
   });
 
   it("asks the password again when sudo did not take it, and installs nothing", async () => {

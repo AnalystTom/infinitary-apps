@@ -59,7 +59,8 @@ export class ComputerWorkSaves {
   /**
    * The let-go each computer's last save cut for (`cut`), and the one its
    * update's next question carries to the answer's save (`asked`): Update now
-   * cuts again only for that same answer, never shown as an offer of its own.
+   * cuts again only for that same answer, never shown as an offer of its own;
+   * any other update's save there drops it.
    */
   private readonly cut = new Map<string, { tasks: string[]; target: string | undefined }>();
   private readonly asked = new Map<string, { tasks: string[]; target: string | undefined }>();
@@ -95,17 +96,21 @@ export class ComputerWorkSaves {
       caughtUp?: () => boolean;
       /** What this update brings the computer to: a let-go offers Update now for it alone. */
       target?: string | undefined;
+      /** The answer to the question its update asked again (`askAgain`): it alone takes that kept cut. */
+      answering?: boolean;
     } = {},
   ): Promise<WorkSave> {
     const pause = this.host.pauseTasks;
     if (!pause) return "saved";
-    const offer =
-      how.atLimit === "go-on"
-        ? undefined
-        : (this.letGo.get(device.id) ?? this.asked.get(device.id));
-    this.asked.delete(device.id);
-    this.cut.delete(device.id);
-    if (this.letGo.delete(device.id)) this.host.changed();
+    // A restart's save (`go-on`) leaves the update's offers as they stand.
+    let offer: { tasks: string[]; target: string | undefined } | undefined;
+    if (how.atLimit !== "go-on") {
+      const asked = this.asked.get(device.id);
+      offer = this.letGo.get(device.id) ?? (how.answering ? asked : undefined);
+      this.asked.delete(device.id);
+      this.cut.delete(device.id);
+      if (this.letGo.delete(device.id)) this.host.changed();
+    }
     // A computer that caught up meanwhile (`caughtUp`) needs no update: its turns are never cut.
     const cut =
       how.now === true && offer !== undefined && offer.target === how.target && !how.caughtUp?.();
@@ -176,7 +181,8 @@ export class ComputerWorkSaves {
   /**
    * Its update asks a question again past a save that cut (a password sudo
    * did not take, or a drop that left the computer on its old version): the
-   * answer's save cuts for that same let-go too, with no wait, as the first did.
+   * answer's save (`answering`) cuts for that same let-go too, with no wait, as
+   * the first did; no other save takes it.
    */
   askAgain(deviceId: string): void {
     const cut = this.cut.get(deviceId);

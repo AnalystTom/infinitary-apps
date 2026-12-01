@@ -406,8 +406,9 @@ export class Computers {
     // A joined computer that reached this Mac's release while its package route's
     // question was open is done, even while a restart runs there from another window.
     const oneTime = !device.remoteLogin && options?.address !== undefined;
-    const caughtUp = () =>
-      oneTime && onHomeRelease(device, this.options.work.version(deviceId), this.options);
+    const onRelease = () =>
+      onHomeRelease(device, this.options.work.version(deviceId), this.options);
+    const caughtUp = () => oneTime && onRelease();
     if (caughtUp()) return this.ranThisVersion(device);
     const doing = this.restarts.has(deviceId) ? "restarted" : "updated";
     if (this.updating.has(deviceId) || this.restarts.has(deviceId))
@@ -433,14 +434,19 @@ export class Computers {
       const stillNeeded = () => {
         if (caughtUp()) throw new UpdateLetGo("caught-up");
       };
+      // Read on this Mac's release as its save starts or ends - after a release of
+      // the last save there it waited for too - it needs no update, and nothing there is cut.
+      const needed = () => {
+        if (onRelease()) throw new UpdateLetGo("caught-up");
+      };
       let paused = false;
       const pause: SaveBeforeUpdate = async (lost) => {
-        stillNeeded();
+        needed();
         paused = true;
         this.follow(deviceId);
-        const saved = await this.workSaves.save(device, lost, { caughtUp, now, target });
+        const saved = await this.workSaves.save(device, lost, { caughtUp: onRelease, now, target });
         if (saved !== "saved") throw new UpdateLetGo(saved);
-        stillNeeded();
+        needed();
       };
       const back = oneTime ? this.backOnThisVersion(device, true) : null;
       this.updating.add(deviceId);

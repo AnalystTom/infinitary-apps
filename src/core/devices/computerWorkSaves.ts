@@ -97,7 +97,9 @@ export class ComputerWorkSaves {
       this.letGo.delete(device.id);
       this.host.changed();
     }
-    const cut = how.now === true && offer !== undefined && offer.target === how.target;
+    // A computer that caught up meanwhile (`caughtUp`) needs no update: its turns are never cut.
+    const cut =
+      how.now === true && offer !== undefined && offer.target === how.target && !how.caughtUp?.();
     const limitMs = how.limitMs ?? UPDATE_SAVE_LIMIT_MS;
     const own = {
       controller: new AbortController(),

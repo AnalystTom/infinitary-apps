@@ -28,7 +28,11 @@ export function pauseTasksFor(
 ): NonNullable<ComputersOptions["pauseTasks"]> {
   return (deviceId, { caughtUp, now, ...pause }) => {
     const there = now ? undefined : saveThereFor(work, deviceId, undefined, caughtUp);
-    return updates.pauseForUpdate(deviceId, { ...pause, ...(there ? { there } : {}) });
+    return updates.pauseForUpdate(deviceId, {
+      ...pause,
+      ...(there ? { there } : {}),
+      ...(caughtUp ? { caughtUp } : {}),
+    });
   };
 }
 

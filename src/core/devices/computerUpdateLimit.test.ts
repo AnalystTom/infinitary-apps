@@ -1,4 +1,4 @@
-import { deviceLabel } from "@shared/devices";
+import { type DeviceView, deviceLabel } from "@shared/devices";
 import { deviceUpdateCardId } from "@shared/deviceUpdateNudge";
 import * as m from "@shared/i18n/messages.generated";
 import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
@@ -164,6 +164,57 @@ describe("a computer added by its address, whose update over Remote Login asks a
     expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
     await at.computers.update(at.deviceId, { now: true, password });
     expect(asked).toEqual([undefined, true]);
+    expect(at.view()?.updateLetGo).toBeUndefined();
+  });
+});
+
+describe("a computer paired over Remote Login whose update its save let go", () => {
+  // Review INF-8024: a computer that caught up while its Update now got
+  // ready - here, back on the home's version before its save - needs no
+  // update, and nothing of its work is cut.
+  it("never cuts its work on Update now once it runs the home's version", async () => {
+    const { limits, schedule } = heldLimit();
+    const asked: (boolean | undefined)[] = [];
+    let catchUp: (() => Promise<void>) | undefined;
+    const at = await world({
+      kept: true,
+      remoteLogin: "sam@mini.local",
+      schedule,
+      updateByAddress: async (deviceId, options) => {
+        await catchUp?.();
+        await options?.pause?.(() => {
+          throw new Error("That computer is out of reach.");
+        });
+        return at.view() as DeviceView;
+      },
+      pauseTasks: (_deviceId, { signal, waiting, now }) => {
+        asked.push(now);
+        if (now) return Promise.resolve("saved");
+        return new Promise((resolve) => {
+          waiting(["Fix the footer"]);
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    const before = at.start({ appVersion: "0.1.20" });
+    await expect.poll(() => at.view()?.otherVersion).toBeDefined();
+    const letGo = at.computers.update(at.deviceId);
+    await expect.poll(() => limits.length).toBe(1);
+    limits[0]?.();
+    await letGo;
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+
+    // It comes back on the home's version while Update now gets ready, before its save.
+    catchUp = async () => {
+      await before.stop();
+      at.start({ appVersion: HOME_APP });
+      await expect.poll(() => at.work.version(at.deviceId)?.app).toBe(HOME_APP);
+    };
+    const done = await at.computers.update(at.deviceId, { now: true });
+    if ("asks" in done) throw new Error("Update asked a question.");
+    expect(done.otherVersion).toBeUndefined();
+    // Its save was never asked again, with Update now or without.
+    expect(asked).toEqual([undefined]);
     expect(at.view()?.updateLetGo).toBeUndefined();
   });
 });

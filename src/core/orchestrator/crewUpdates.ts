@@ -317,7 +317,7 @@ export class CrewUpdates {
    * waits at most `QUIT_SETTLE_MS` for them to end there. A second ask
    * joins the first; one after an update whose save there is still being
    * let go starts once it is, and resolves `withdrawn` with nothing paused
-   * when `signal` aborts first.
+   * when `signal` aborts first, or `saved` when `caughtUp` reads true then.
    */
   pauseForUpdate(
     deviceId: string,
@@ -325,6 +325,7 @@ export class CrewUpdates {
       signal?: AbortSignal;
       waiting?: (tasks: string[]) => void;
       there?: SaveThere;
+      caughtUp?: () => boolean;
     } = {},
   ): Promise<PauseOutcome> {
     const known = this.updating.get(deviceId);
@@ -339,7 +340,11 @@ export class CrewUpdates {
         else signal?.addEventListener("abort", () => resolve(), { once: true });
       });
       return Promise.race([releasing, ended]).then(() =>
-        signal?.aborted ? "withdrawn" : this.pauseForUpdate(deviceId, options),
+        signal?.aborted
+          ? "withdrawn"
+          : options.caughtUp?.()
+            ? "saved"
+            : this.pauseForUpdate(deviceId, options),
       );
     }
     const computer = this.options.machines?.nameOf(deviceId) ?? deviceId;

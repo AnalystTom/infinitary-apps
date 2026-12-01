@@ -436,4 +436,49 @@ describe("a computer that runs work saving its crew's work before its update", (
     expect(api.requests.length - requests).toBe(2);
     expect(said(api.requests.at(-1))).not.toContain("turn-resumed");
   });
+
+  // Review INF-8024: a computer that caught up while the last save's release
+  // there was answered needs no update, and the cut waiting on that release never runs.
+  it("cuts nothing on Update now once its computer caught up while the last save was released", async () => {
+    const progress = holdingProgress();
+    const at = await world(undefined, { tools: progress.tools });
+    model([
+      { tools: [{ name: "note_progress", args: { text: "Checking the footer." } }] },
+      { text: "Fixed the footer." },
+    ]);
+    const requests = api.requests.length;
+    await at.start("t-caught");
+    await progress.reached;
+    const home = at.home();
+    const there = saveThereFor(home.devices, at.deviceId);
+    if (!there) throw new Error("The computer does not save its own work.");
+    const answers = gate();
+    const later = new AbortController();
+    const saving = home.supervisor.updates.pauseForUpdate(at.deviceId, {
+      signal: later.signal,
+      there: {
+        ...there,
+        release: async () => {
+          await answers.held;
+          return there.release();
+        },
+      },
+    });
+    await expect
+      .poll(() => home.inbox.allFor("t-caught").map((row) => row.facts?.kind))
+      .toEqual(["turn-resumed"]);
+    later.abort();
+    expect(await saving).toBe("withdrawn");
+    home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+
+    // Update now's cut waits on that release; the computer runs this Mac's version by then.
+    const cut = home.supervisor.updates.pauseForUpdate(at.deviceId, { caughtUp: () => true });
+    answers.open();
+    expect(await cut).toBe("saved");
+    expect(home.supervisor.updates.isUpdating(at.deviceId)).toBe(false);
+    progress.open();
+    await expect.poll(() => home.tasks.get("t-caught")?.outcome).toBe("Fixed the footer.");
+    expect(api.requests.length - requests).toBe(2);
+    expect(said(api.requests.at(-1))).not.toContain("turn-resumed");
+  });
 });

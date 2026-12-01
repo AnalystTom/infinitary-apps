@@ -4515,6 +4515,7 @@
   {"said":{"m":"viewHomeUpdateConfirmNoTasks"},"words":"No crewmate is running work there now."},
   {"said":{"m":"viewHomeUpdateConfirmNoUndo","a":{"name":"‹name›"}},"words":"If the new version does not start, someone needs to be at ‹name›. It cannot be undone from here."},
   {"said":{"m":"viewHomeUpdateConfirmTasks","a":{"tasks":"‹tasks›"}},"words":"Running work finishes first, then carries on after the restart: ‹tasks›."},
+  {"said":{"m":"viewHomeUpdateConfirmTasksNow","a":{"tasks":"‹tasks›"}},"words":"Running work stops now, then carries on after the restart: ‹tasks›."},
   {"said":{"m":"viewHomeUpdateConfirmTitle","a":{"name":"‹name›","version":"‹version›"}},"words":"Update ‹name› to ‹version›?"},
   {"said":{"m":"viewHomeUpdateCurrent","a":{"version":"‹version›"}},"words":"‹version›, up to date."},
   {"said":{"m":"viewHomeUpdateDownloading","a":{"name":"‹name›","version":"‹version›"}},"words":"Downloading ‹version› on ‹name›."},

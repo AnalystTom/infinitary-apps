@@ -32,18 +32,17 @@ export type CrewWorkForUpdate = {
 
 export type UpdateSaving = {
   status: () => UpdateWork | undefined;
-  /** The last save's limit let the update go, until the next save starts. */
-  letGo: () => UpdateLetGo | undefined;
   /**
-   * Saves the crew's work, or with `now` cuts it (Update now); false when
+   * The last save's limit let the update go, until the next save starts;
+   * only while `target`, the version on offer, is the one that save was for.
+   */
+  letGo: (target: string | null | undefined) => UpdateLetGo | undefined;
+  /**
+   * Saves the crew's work for the update to `target`, or with `now` cuts it
+   * (Update now) once the last save let that same update go; false when
    * Update later, or the save's limit, let the update go first.
    */
-  save: (options?: { now?: boolean }) => Promise<boolean>;
-  /**
-   * Update now while work is being saved: the crew cuts the turns the save
-   * still waits for, and that save then ends as saved; false when none is.
-   */
-  cut: () => boolean;
+  save: (options?: { now?: boolean; target?: string | null }) => Promise<boolean>;
   /** Update later: lets the update go while work is being saved; false when none is. */
   later: () => boolean;
   /** The update did not replace the copy after its work was saved: the work carries on. */
@@ -57,7 +56,7 @@ export function createUpdateSaving(
   let saving: { controller: AbortController; tasks: string[]; until: number } | undefined;
   // Saved and not let go: the copy is being replaced, and nothing resumes yet.
   let saved = false;
-  let letGo: UpdateLetGo | undefined;
+  let letGo: (UpdateLetGo & { target: string | null | undefined }) | undefined;
   return {
     status: () => {
       if (saving) return { state: "saving", tasks: saving.tasks, until: saving.until };
@@ -65,7 +64,7 @@ export function createUpdateSaving(
       const tasks = work.resuming();
       return tasks.length > 0 ? { state: "resuming", tasks } : undefined;
     },
-    letGo: () => letGo,
+    letGo: (target) => (letGo && letGo.target === target ? { tasks: letGo.tasks } : undefined),
     save: async (options = {}) => {
       if (!work) return true;
       if (saving) return false;
@@ -75,6 +74,8 @@ export function createUpdateSaving(
         tasks: [] as string[],
         until: now() + UPDATE_SAVE_LIMIT_MS,
       };
+      // Update now is offered only after a save let this same update go.
+      const cut = options.now === true && letGo !== undefined && letGo.target === options.target;
       saving = own;
       letGo = undefined;
       try {
@@ -83,27 +84,14 @@ export function createUpdateSaving(
           waiting: (tasks) => {
             own.tasks = tasks;
           },
-          ...(options.now ? { now: true } : {}),
+          ...(cut ? { now: true } : {}),
         });
-        if (outcome === "let-go") letGo = { tasks: own.tasks };
+        if (outcome === "let-go") letGo = { tasks: own.tasks, target: options.target };
         saved = outcome === "saved";
         return saved;
       } finally {
         if (saving === own) saving = undefined;
       }
-    },
-    cut: () => {
-      const own = saving;
-      if (!own || !work) return false;
-      // Joins the save under way (`CrewUpdates.saveForUpdate`), which answers for both.
-      void work.save({
-        signal: own.controller.signal,
-        waiting: (tasks) => {
-          own.tasks = tasks;
-        },
-        now: true,
-      });
-      return true;
     },
     later: () => {
       if (!saving) return false;
@@ -121,7 +109,7 @@ export function createUpdateSaving(
 
 export function withUpdateWork(status: UpdateStatus, saving: UpdateSaving): UpdateStatus {
   const work = saving.status();
-  const letGo = saving.letGo();
+  const letGo = saving.letGo(status.updateAvailable ? status.latestVersion : null);
   return { ...status, ...(work ? { work } : {}), ...(letGo ? { letGo } : {}) };
 }
 

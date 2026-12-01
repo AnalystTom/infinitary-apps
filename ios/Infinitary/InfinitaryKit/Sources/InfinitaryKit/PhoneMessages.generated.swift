@@ -5327,6 +5327,7 @@ public enum PhoneMessages {
     public static func `viewHomeUpdateConfirmNoTasks`() -> String { PhoneWords.format("viewHomeUpdateConfirmNoTasks", []) }
     public static func `viewHomeUpdateConfirmNoUndo`(`name`: String) -> String { PhoneWords.format("viewHomeUpdateConfirmNoUndo", [`name`]) }
     public static func `viewHomeUpdateConfirmTasks`(`tasks`: String) -> String { PhoneWords.format("viewHomeUpdateConfirmTasks", [`tasks`]) }
+    public static func `viewHomeUpdateConfirmTasksNow`(`tasks`: String) -> String { PhoneWords.format("viewHomeUpdateConfirmTasksNow", [`tasks`]) }
     public static func `viewHomeUpdateConfirmTitle`(`name`: String, `version`: String) -> String { PhoneWords.format("viewHomeUpdateConfirmTitle", [`name`, `version`]) }
     public static func `viewHomeUpdateCurrent`(`version`: String) -> String { PhoneWords.format("viewHomeUpdateCurrent", [`version`]) }
     public static func `viewHomeUpdateDownloading`(`name`: String, `version`: String) -> String { PhoneWords.format("viewHomeUpdateDownloading", [`name`, `version`]) }
@@ -10715,6 +10716,7 @@ extension PhoneWords {
         "viewHomeUpdateConfirmNoTasks": [],
         "viewHomeUpdateConfirmNoUndo": ["name"],
         "viewHomeUpdateConfirmTasks": ["tasks"],
+        "viewHomeUpdateConfirmTasksNow": ["tasks"],
         "viewHomeUpdateConfirmTitle": ["name", "version"],
         "viewHomeUpdateCurrent": ["version"],
         "viewHomeUpdateDownloading": ["name", "version"],

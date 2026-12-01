@@ -124,6 +124,7 @@ export function createMacUpdateChecker(options: {
   function status(): UpdateStatus {
     const available = offer !== null && isNewerVersion(offer.version, options.currentVersion);
     const work = saving.status();
+    const letGo = saving.letGo(available ? (offer?.version ?? null) : null);
     return {
       currentVersion: options.currentVersion,
       channel,
@@ -147,7 +148,7 @@ export function createMacUpdateChecker(options: {
           }
         : {}),
       ...(work ? { work } : {}),
-      ...(saving.letGo() ? { letGo: saving.letGo() } : {}),
+      ...(letGo ? { letGo } : {}),
     };
   }
 
@@ -251,8 +252,6 @@ export function createMacUpdateChecker(options: {
     stillWanted?: () => boolean,
     installOptions?: UpdateInstallOptions,
   ): Promise<UpdateInstallResult> {
-    // Update now while the install saves the crew's work: that install goes on with no wait.
-    if (inFlight && installOptions?.now && saving.cut()) return inFlight;
     if (inFlight) return installOnce(stillWanted, installOptions);
     const run = installOnce(stillWanted, installOptions);
     inFlight = run;
@@ -299,7 +298,7 @@ export function createMacUpdateChecker(options: {
       phase = "installing";
       // The crew's work stops where nothing is lost before the copy is
       // replaced; Update later lets the update go first.
-      if (!(await saving.save(installOptions))) {
+      if (!(await saving.save({ ...installOptions, target: wanted.version }))) {
         if (consent === generation) phase = alreadyStaged ? "ready" : "idle";
         return { ok: false, later: true, problem: UPDATE_LATER };
       }

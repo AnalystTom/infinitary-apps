@@ -1065,7 +1065,7 @@ export type FirstmateApi = {
      */
     home: {
       status: () => Promise<HomeUpdate>;
-      install: () => Promise<HomeUpdate>;
+      install: (options?: UpdateInstallOptions) => Promise<HomeUpdate>;
       later: () => Promise<HomeUpdate>;
     };
   };

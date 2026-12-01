@@ -5129,6 +5129,7 @@
 "viewHomeUpdateConfirmNoTasks" = "いまそこで作業を実行している乗組員はいません。";
 "viewHomeUpdateConfirmNoUndo" = "新しいバージョンが起動しない場合は、%1$@ の前で対応が必要です。ここからは元に戻せません。";
 "viewHomeUpdateConfirmTasks" = "実行中の作業は先に終わり、再起動後に続きから再開します：%1$@。";
+"viewHomeUpdateConfirmTasksNow" = "実行中の作業はいま止まり、再起動後に続きから再開します：%1$@。";
 "viewHomeUpdateConfirmTitle" = "%1$@ を %2$@ にアップデートしますか？";
 "viewHomeUpdateCurrent" = "%1$@、最新です。";
 "viewHomeUpdateDownloading" = "%1$@ で %2$@ をダウンロードしています。";

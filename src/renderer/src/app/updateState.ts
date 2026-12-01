@@ -38,12 +38,9 @@ export function setUpdateNoticeOpen(next: boolean | ((open: boolean) => boolean)
 export const savingForUpdate = (status: UpdateStatus | null): boolean =>
   status?.work?.state === "saving";
 
-/**
- * Update now can take the offered version: its save passed the limit and
- * let it go, or it is saving the crew's work still.
- */
+/** Update now can take the offered version: its save passed the limit and let it go. */
 export const letGoUpdate = (status: UpdateStatus | null): boolean =>
-  status?.work?.state === "saving" || (status?.letGo !== undefined && status.install !== undefined);
+  status?.work?.state !== "saving" && status?.letGo !== undefined && status.install !== undefined;
 
 export { checksUpdates };
 

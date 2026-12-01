@@ -134,11 +134,12 @@ export const upkeepChannels = {
     request: z.tuple([]),
     response: homeUpdateSchema,
   },
+  // `now` is Update now, once the home's save let its update go (`update-save-limit.md`).
   "inf:home-update:install": {
     effect: "change",
     surface: "core",
     reach: "views",
-    request: z.tuple([]),
+    request: z.tuple([updateInstallOptionsSchema.optional()]),
     response: homeUpdateSchema,
   },
   "inf:home-update:later": {

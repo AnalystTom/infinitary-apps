@@ -5129,6 +5129,7 @@
 "viewHomeUpdateConfirmNoTasks" = "Nenhum tripulante está rodando trabalho lá agora.";
 "viewHomeUpdateConfirmNoUndo" = "Se a nova versão não iniciar, alguém precisa estar em %1$@. Não dá para desfazer daqui.";
 "viewHomeUpdateConfirmTasks" = "O trabalho em andamento termina primeiro e continua depois do reinício: %1$@.";
+"viewHomeUpdateConfirmTasksNow" = "O trabalho em andamento para agora e continua depois do reinício: %1$@.";
 "viewHomeUpdateConfirmTitle" = "Atualizar %1$@ para a %2$@?";
 "viewHomeUpdateCurrent" = "%1$@, atualizado.";
 "viewHomeUpdateDownloading" = "Baixando a %2$@ em %1$@.";

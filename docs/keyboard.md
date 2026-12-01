@@ -351,7 +351,7 @@ The main process's own commands, the size keys, are never refused by the page.
   The app menu's Keyboard Settings… item tells the page the same command.
 - `updates.later`, Update later, is the update panel's Update later: it lets an update go while it saves the crew's work, so nothing is replaced and the work carries on (`docs/alpha.md`, "Saving work before an update").
   It refuses unless an update is saving work ("No update is saving work now"); once the copy is being replaced it cannot wait.
-- `updates.now`, Update now, is the update panel's Update now: it opens the panel and installs the offered version with no wait, stopping the crew's running turns where they stand; each carries on after the restart (`docs/alpha.md`, "Saving work before an update").
+- `updates.now`, Update now, is the update panel's Update now: offered once the save's limit let that version go, it opens the panel and installs it with no wait, stopping the crew's running turns where they stand; each carries on after the restart (`docs/alpha.md`, "Saving work before an update").
   It refuses unless an update's save passed its limit and let it go, or an update is saving work ("No update was let go").
 - `devices.update-now`, Update your computers now, opens Settings at Devices and does Update now for each computer whose update's save passed its limit and let it go (`docs/devices.md`, "Saving work before an update"); it refuses where Devices does not show.
 - `updates.check`, Check for updates, opens Settings at General with focus on the Version row's next step and presses Check for updates, reading the release source now (`docs/alpha.md`, "Update channels"); it works from Settings too.

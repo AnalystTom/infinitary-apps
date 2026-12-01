@@ -5129,6 +5129,7 @@
 "viewHomeUpdateConfirmNoTasks" = "No crewmate is running work there now.";
 "viewHomeUpdateConfirmNoUndo" = "If the new version does not start, someone needs to be at %1$@. It cannot be undone from here.";
 "viewHomeUpdateConfirmTasks" = "Running work finishes first, then carries on after the restart: %1$@.";
+"viewHomeUpdateConfirmTasksNow" = "Running work stops now, then carries on after the restart: %1$@.";
 "viewHomeUpdateConfirmTitle" = "Update %1$@ to %2$@?";
 "viewHomeUpdateCurrent" = "%1$@, up to date.";
 "viewHomeUpdateDownloading" = "Downloading %2$@ on %1$@.";

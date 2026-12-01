@@ -5129,6 +5129,7 @@
 "viewHomeUpdateConfirmNoTasks" = "Dort führt gerade kein Crewmitglied Arbeit aus.";
 "viewHomeUpdateConfirmNoUndo" = "Startet die neue Version nicht, muss jemand an %1$@ sein. Von hier lässt es sich nicht rückgängig machen.";
 "viewHomeUpdateConfirmTasks" = "Laufende Arbeit wird zuerst beendet und nach dem Neustart fortgesetzt: %1$@.";
+"viewHomeUpdateConfirmTasksNow" = "Laufende Arbeit wird jetzt angehalten und nach dem Neustart fortgesetzt: %1$@.";
 "viewHomeUpdateConfirmTitle" = "%1$@ auf %2$@ aktualisieren?";
 "viewHomeUpdateCurrent" = "%1$@, aktuell.";
 "viewHomeUpdateDownloading" = "%2$@ wird auf %1$@ geladen.";

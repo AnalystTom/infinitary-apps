@@ -670,7 +670,9 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
       unsent: (holds) => invoke("inf:update:unsent", holds),
       home: {
         status: () => invoke("inf:home-update:status"),
-        install: () => invoke("inf:home-update:install"),
+        // Bare when not Update now, as every major's home reads it (`READ_ONLY_ASKS`).
+        install: (options) =>
+          options ? invoke("inf:home-update:install", options) : invoke("inf:home-update:install"),
         later: () => invoke("inf:home-update:later"),
       },
     },

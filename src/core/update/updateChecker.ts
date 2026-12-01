@@ -483,8 +483,6 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
   let inFlight: Promise<UpdateInstallResult> | undefined;
 
   function install(asked?: UpdateInstallOptions): Promise<UpdateInstallResult> {
-    // Update now while the install saves the crew's work: that install goes on with no wait.
-    if (inFlight && asked?.now && saving.cut()) return inFlight;
     if (inFlight) return installOnce(asked);
     const run = installOnce(asked);
     inFlight = run;
@@ -536,7 +534,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
     let later = false;
     try {
       await installer(async () => {
-        if (await saving.save(asked)) return;
+        if (await saving.save({ ...asked, target: status.latestVersion })) return;
         later = true;
         throw new UpdateInstallProblem(UPDATE_LATER);
       });

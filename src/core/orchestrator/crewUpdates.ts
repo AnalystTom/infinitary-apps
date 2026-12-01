@@ -504,9 +504,9 @@ export class CrewUpdates {
    * `waiting` meanwhile which tasks' running work it waits for. Aborting
    * `signal` lets the update go (`releaseUpdate`) and resolves `withdrawn`;
    * a save still waiting `limitMs` after it began lets the update go the
-   * same way and resolves `let-go`. With `now` (Update now) each turn it
-   * stops is cut at once instead, and a `now` ask joining a save under way
-   * cuts the turns it still waits for. A second ask joins the first. Turns
+   * same way and resolves `let-go`. With `now` (Update now, offered once a
+   * save let its update go) each turn it stops is cut at once instead. A
+   * second ask joins the first. Turns
    * on other computers go on there, and an idle or paused task is left as
    * it is.
    */
@@ -518,10 +518,7 @@ export class CrewUpdates {
       limitMs?: number;
     } = {},
   ): Promise<UpdateSaveOutcome> {
-    if (this.localUpdate) {
-      if (options.now) this.cutForUpdate(this.localUpdate);
-      return this.localUpdate.saving;
-    }
+    if (this.localUpdate) return this.localUpdate.saving;
     if (this.host.disposed()) return Promise.resolve("saved");
     const turns = new Map<string, UpdateTurn>();
     const report = () =>
@@ -584,16 +581,9 @@ export class CrewUpdates {
   }
 
   /**
-   * Update now while the update saves: each turn it stops is cut, as a quit
-   * cuts it, and its stop ends `stopped`, so the lane row it already has
-   * carries it on after the restart. A turn that already ended has nothing
-   * left to cut.
+   * Update now: the turn is cut, as a quit cuts it, and its stop ends
+   * `stopped`, so the lane row it already has carries it on after the restart.
    */
-  private cutForUpdate(update: LocalUpdate): void {
-    update.now = true;
-    for (const turn of update.turns.values()) this.cutTurn(turn.task);
-  }
-
   private cutTurn(task: TaskRuntime): void {
     task.session?.abort().catch((caught: unknown) => {
       // Its end comes with the update instead, and is read as the pause.

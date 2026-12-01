@@ -120,7 +120,7 @@ export type WindowFacts = {
   checksUpdates?: boolean;
   /** An update is saving the crew's work, so Update later can let it go. */
   savingForUpdate?: boolean;
-  /** An update was let go at its save's limit, or is saving still, so Update now can take it. */
+  /** An update was let go at its save's limit, so Update now can take it. */
   letGoUpdate?: boolean;
   /**
    * Why a panel's command cannot run now beyond what holds every key
@@ -438,7 +438,7 @@ const REFUSALS: Readonly<
   // Only while an update saves work: once the copy is replaced, it cannot wait.
   "updates.later": (_s, facts) =>
     facts.savingForUpdate ? null : m.refuseNoUpdateIsSavingWorkNow(),
-  // Only once an update was let go, or while it saves: otherwise nothing waits to go now.
+  // Only once an update was let go: otherwise nothing waits to go now.
   "updates.now": (_s, facts) => (facts.letGoUpdate ? null : m.refuseNoUpdateWasLetGo()),
   // From anywhere, Settings included: it goes to General and checks there.
   "updates.check": (_s, facts) =>

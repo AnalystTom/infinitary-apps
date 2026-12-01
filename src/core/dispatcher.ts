@@ -240,6 +240,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       resuming: () => services.supervisor.updates.resumingAfterUpdate(),
     },
     () => host.relaunch?.(),
+    services.broadcastEvent,
   );
 
   /** The automation rules as last read: what an unreadable list answers with (docs/automation.md). */
@@ -1659,8 +1660,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       return { ok: true };
     }
     if (channel === "inf:update:hold") {
-      const [step] = parseInvokeRequest("inf:update:hold", rawArgs);
-      return updateHold(step, viewer);
+      return updateHold(viewer, ...parseInvokeRequest("inf:update:hold", rawArgs));
     }
     if (channel === "inf:window:front" || channel === "inf:window:someone-here") {
       const [said] = parseInvokeRequest(channel, rawArgs);

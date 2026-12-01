@@ -85,7 +85,7 @@ describe("an update whose save waits on a call that never ends", () => {
   it("lets the update go at 30 minutes, naming the task, and the idle task gets its turn", async () => {
     const { h, watcher, notes, idle, saving } = await watcherAndIdleTask();
     let settled: boolean | undefined;
-    void saving.save().then((saved) => {
+    void saving.save({ target: "1.2" }).then((saved) => {
       settled = saved;
     });
     await tick();
@@ -103,7 +103,7 @@ describe("an update whose save waits on a call that never ends", () => {
     await vi.advanceTimersByTimeAsync(MINUTE);
     await tick();
     expect(settled).toBe(false);
-    expect(saving.letGo()).toEqual({ tasks: [WATCHER] });
+    expect(saving.letGo("1.2")).toEqual({ tasks: [WATCHER] });
     expect(saving.status()).toBeUndefined();
     // Let go as Update later lets it go: the watch goes on, never cut, and the held words go now.
     expect(watcher.aborts).toEqual([]);
@@ -111,31 +111,30 @@ describe("an update whose save waits on a call that never ends", () => {
     await h.supervisor.disposeAll();
   });
 
-  it("cuts the turn it waits for on Update now, keeping its row for after the restart", async () => {
+  it("waits on Update now until the limit let that version go, then cuts the turn and keeps its row", async () => {
     const { h, watcher, saving, resumedRows } = await watcherAndIdleTask();
     let settled: boolean | undefined;
-    void saving.save().then((saved) => {
+    // Update now before any let-go is a plain Update: it saves, and cuts nothing.
+    void saving.save({ now: true, target: "1.2" }).then((saved) => {
       settled = saved;
     });
     await tick();
     expect(saving.status()?.tasks).toEqual([WATCHER]);
-    expect(saving.cut()).toBe(true);
+    expect(watcher.aborts).toEqual([]);
+    await vi.advanceTimersByTimeAsync(30 * MINUTE);
     await tick();
-    expect(watcher.aborts).toHaveLength(1);
-    expect(settled).toBe(true);
-    expect(saving.letGo()).toBeUndefined();
-    expect(resumedRows()).toEqual([{ kind: "turn-resumed", stopped: "update" }]);
-    expect(h.supervisor.updates.resumingAfterUpdate()).toEqual([WATCHER]);
-    await h.supervisor.disposeAll();
-  });
+    expect(settled).toBe(false);
+    expect(saving.letGo("1.2")).toEqual({ tasks: [WATCHER] });
+    // The let-go belongs to its version: a newer one is offered with no Update now.
+    expect(saving.letGo("1.3")).toBeUndefined();
 
-  it("cuts at once when the update starts with Update now", async () => {
-    const { h, watcher, saving, resumedRows } = await watcherAndIdleTask();
-    const saved = saving.save({ now: true });
+    const saved = saving.save({ now: true, target: "1.2" });
     await tick();
     expect(watcher.aborts).toHaveLength(1);
     expect(await saved).toBe(true);
+    expect(saving.letGo("1.2")).toBeUndefined();
     expect(resumedRows()).toEqual([{ kind: "turn-resumed", stopped: "update" }]);
+    expect(h.supervisor.updates.resumingAfterUpdate()).toEqual([WATCHER]);
     await h.supervisor.disposeAll();
   });
 

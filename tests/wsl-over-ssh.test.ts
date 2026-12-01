@@ -59,8 +59,10 @@ it("hands the worker the link as a file and deletes it after the join", () => {
   expect(joined.status, joined.stderr).toBe(0);
   const commands = readFileSync(join(root, "commands.log"), "utf8");
   expect(commands).not.toContain("link-that-must-stay-off-command-lines");
+  // From root's session, which WSLg's mount over the worker's runtime
+  // directory never reaches.
   expect(commands).toContain(
-    "INF_WSL_LINK_FILE=infinitary-wsl/link bash /usr/local/lib/infinitary-wsl/wsl-computer.sh join",
+    "wsl.exe -d infinitary-wsl -u root -- runuser -u worker -- env INF_WSL_LINK_FILE=infinitary-wsl/link bash /usr/local/lib/infinitary-wsl/wsl-computer.sh join",
   );
   expect(readFileSync(join(root, "link-at-join"), "utf8")).toBe(`${LINK}\n`);
   expect(existsSync(join(root, "pc", "infinitary-wsl", "link"))).toBe(false);

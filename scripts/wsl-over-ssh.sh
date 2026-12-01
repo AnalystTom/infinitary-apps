@@ -8,12 +8,15 @@
 # usage: wsl-over-ssh.sh <destination> <command> [argument]
 #
 #   check           whether WSL 2 runs on the PC, and which version
-#   make <folder>   the computer, with the one Ubuntu package in <folder>,
-#                   checked against that folder's SHA256SUMS, as a
-#                   linux-packages run's artifact holds it
-#   hold            holds the computer running for as long as this command
-#                   runs: WSL stops a distribution no wsl.exe holds, and the
-#                   work's service with it
+#   make            the computer, with systemd on and its standard user
+#   hold            starts the computer and holds it running for as long as
+#                   this command runs: WSL stops a distribution no wsl.exe
+#                   holds, and the work's service with it
+#   install <folder>
+#                   while `hold` runs: waits for systemd, then installs the
+#                   one Ubuntu package in <folder>, checked against that
+#                   folder's SHA256SUMS, as a linux-packages run's artifact
+#                   holds it
 #   join            the worker joins the home in the link read from standard
 #                   input
 #   sample          one look at the work; exits 3 once the home removed it
@@ -37,7 +40,7 @@ DESTINATION="${1:-}"
 COMMAND="${2:-}"
 ARGUMENT="${3:-}"
 usage() {
-  sed -n '8,25p' "$0" >&2
+  sed -n '8,28p' "$0" >&2
   exit 2
 }
 [[ -n "$DESTINATION" && -n "$COMMAND" ]] || usage
@@ -72,9 +75,14 @@ as_text() {
 }
 
 inside() {
-  local user="$1"
-  shift
-  on_pc wsl.exe -d "$DISTRO" -u "$user" -- "$@"
+  on_pc wsl.exe -d "$DISTRO" -u root -- "$@"
+}
+
+# The worker's phases start from root's session, as a wsl.yml check's do:
+# WSLg mounts a folder of its own over the user's runtime directory at the
+# user's first wsl.exe session, which hides the user's systemd from it.
+as_worker() {
+  inside runuser -u worker -- "$@"
 }
 
 case "$COMMAND" in
@@ -84,10 +92,6 @@ case "$COMMAND" in
     ;;
 
   make)
-    folder="${ARGUMENT:?make needs the folder holding the Ubuntu package and SHA256SUMS}"
-    debs=("$folder"/*.deb)
-    [[ ${#debs[@]} -eq 1 && -f "${debs[0]}" && -f "$folder/SHA256SUMS" ]] ||
-      { echo "$folder must hold one .deb and SHA256SUMS." >&2; exit 1; }
     image_url="$(pin UBUNTU_WSL_IMAGE)"
     image_sum="$(pin UBUNTU_WSL_SHA256)"
     [[ -n "$image_url" && -n "$image_sum" ]] || { echo "wsl.yml pins no Ubuntu image." >&2; exit 1; }
@@ -101,20 +105,29 @@ case "$COMMAND" in
     [[ "$sum" == "$image_sum" ]] || { echo "Ubuntu's WSL image changed: its SHA-256 is $sum." >&2; exit 1; }
     on_pc wsl.exe --import "$DISTRO" "$FOLDER\\disk" "$FOLDER\\ubuntu-wsl.tar.gz" --version 2 | as_text
     on_pc cmd /c del /q "$FOLDER\\ubuntu-wsl.tar.gz"
-    to_pc "${debs[0]}" "$folder/SHA256SUMS" "$HERE/wsl-computer.sh"
-    inside root install -D -m 0755 "$FOLDER/wsl-computer.sh" "$SCRIPT"
-    inside root bash "$SCRIPT" first
-    # WSL reads wsl.conf as it starts the distribution, which then starts with systemd.
+    to_pc "$HERE/wsl-computer.sh"
+    inside install -D -m 0755 "$FOLDER/wsl-computer.sh" "$SCRIPT"
+    on_pc cmd /c del /q "$FOLDER\\wsl-computer.sh"
+    inside bash "$SCRIPT" first
+    # WSL reads wsl.conf as it starts the distribution, which `hold` then
+    # starts with systemd.
     on_pc wsl.exe --terminate "$DISTRO" | as_text
-    # boot waits for systemd, which a short-lived wsl.exe holds long enough.
-    inside root bash "$SCRIPT" boot
-    inside root env "INF_WSL_PACKAGES=$FOLDER" bash "$SCRIPT" install
-    on_pc cmd /c del /q "$FOLDER\\*.deb" "$FOLDER\\SHA256SUMS" "$FOLDER\\wsl-computer.sh"
-    echo "Made $DISTRO. Keep \`$0 $DESTINATION hold\` running while its work runs."
+    echo "Made $DISTRO. Keep \`$0 $DESTINATION hold\` running, then install the package."
     ;;
 
   hold)
-    inside root sleep infinity
+    inside sleep infinity
+    ;;
+
+  install)
+    folder="${ARGUMENT:?install needs the folder holding the Ubuntu package and SHA256SUMS}"
+    debs=("$folder"/*.deb)
+    [[ ${#debs[@]} -eq 1 && -f "${debs[0]}" && -f "$folder/SHA256SUMS" ]] ||
+      { echo "$folder must hold one .deb and SHA256SUMS." >&2; exit 1; }
+    inside bash "$SCRIPT" boot
+    to_pc "${debs[0]}" "$folder/SHA256SUMS"
+    inside env "INF_WSL_PACKAGES=$FOLDER" bash "$SCRIPT" install
+    on_pc cmd /c del /q "$FOLDER\\*.deb" "$FOLDER\\SHA256SUMS"
     ;;
 
   join)
@@ -126,13 +139,13 @@ case "$COMMAND" in
     [[ -s "$link" ]] || { echo "No link on standard input." >&2; exit 1; }
     scp -q "${SSH_OPTIONS[@]}" "$link" "$DESTINATION:$FOLDER/link"
     code=0
-    inside worker env "INF_WSL_LINK_FILE=$FOLDER/link" bash "$SCRIPT" join || code=$?
+    as_worker env "INF_WSL_LINK_FILE=$FOLDER/link" bash "$SCRIPT" join || code=$?
     on_pc cmd /c del /q "$FOLDER\\link"
     exit "$code"
     ;;
 
   sample)
-    look="$(inside worker bash "$SCRIPT" sample)" || true
+    look="$(as_worker bash "$SCRIPT" sample)" || true
     printf '%s\n' "$look"
     # The phase's own exit 3 reaches here only as its words.
     if grep -q 'its home removed it' <<< "$look"; then
@@ -142,9 +155,9 @@ case "$COMMAND" in
 
   fetch)
     folder="${ARGUMENT:?fetch needs the folder the evidence goes into}"
-    inside worker bash "$SCRIPT" record-user > /dev/null || true
-    inside root bash "$SCRIPT" record-root > /dev/null || true
-    inside root env "INF_WSL_KEPT=$FOLDER/evidence" bash "$SCRIPT" keep
+    as_worker bash "$SCRIPT" record-user > /dev/null || true
+    inside bash "$SCRIPT" record-root > /dev/null || true
+    inside env "INF_WSL_KEPT=$FOLDER/evidence" bash "$SCRIPT" keep
     stage="$(mktemp -d)"
     trap 'rm -rf "$stage"' EXIT
     scp -q -r "${SSH_OPTIONS[@]}" "$DESTINATION:$FOLDER/evidence" "$stage/"

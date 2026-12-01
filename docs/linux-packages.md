@@ -230,21 +230,23 @@ It signs in as one standard user of the PC, with WSL already installed, and keep
 `INF_WSL_SSH_CONFIG` names an SSH config file to read instead of your own, such as one naming that user and its key.
 
 - `check` says whether WSL 2 runs on the PC.
-- `make <folder>` imports the Ubuntu image `wsl.yml` pins, checked by its SHA-256, and runs `scripts/wsl-computer.sh`'s `first`, `boot` and `install` phases there, with the Ubuntu package and `SHA256SUMS` from a `linux-packages` artifact downloaded into `<folder>`.
-- `hold` holds the computer running: WSL stops a distribution once no `wsl.exe` holds it, and the work's service with it.
+- `make` imports the Ubuntu image `wsl.yml` pins, checked by its SHA-256, and runs `scripts/wsl-computer.sh`'s `first` phase there.
+- `hold` starts the computer and holds it running: WSL stops a distribution once no `wsl.exe` holds it, and the work's service with it.
+- `install <folder>`, while `hold` runs, runs the `boot` and `install` phases, with the Ubuntu package and `SHA256SUMS` from a `linux-packages` artifact downloaded into `<folder>`.
 - `join` reads the home's one-use link from standard input and hands it to the worker as a file only the PC's user can read, deleted once the join is done.
 - `sample` looks at the work as a `wsl.yml` run does, and exits 3 once the home removed it.
 - `fetch <folder>` records the computer and copies its evidence into `<folder>`.
 
 The PC's SSH server may start cmd or Windows PowerShell, so each step there is one plain command line that both read alike.
 Files cross with scp, since Windows PowerShell passes neither standard input nor an exit code unchanged.
+The worker's phases start from root's session with `runuser`, as a `wsl.yml` check's do: WSLg mounts a folder of its own over a user's runtime directory at that user's first `wsl.exe` session, which hides the user's systemd from it.
 WSL 2's own network reaches what Windows reaches.
 
 The Mac app as the home is the isolated app `tests/e2e/launch.ts` starts, with `INFINITARY_STAND_IN_ADDRESSES` set to the Mac's address on the network the PC reaches, so its links name that address and it listens there (`docs/devices.md`).
 A check there:
 
-1. runs `check`, then `make` with the packages run's artifact;
-2. keeps `hold` running while the work runs;
+1. runs `check` and `make`;
+2. keeps `hold` running until the end, and runs `install` with the packages run's artifact;
 3. launches the isolated app and gives its link for a computer that runs work to `join`;
 4. does the home's part, with `sample` for the computer's side;
 5. runs `fetch` into its own evidence, then `remove`.

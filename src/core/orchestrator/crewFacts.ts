@@ -68,6 +68,12 @@ export class CrewFacts {
   private readonly ciFact = Symbol("crew check summary");
   /** The lane rows whose pictures were already said to be unavailable. */
   private blockedPictureRows = new Set<number>();
+  /**
+   * When each task's waiting run joined its line, on this computer's clock: the
+   * first reading of its age fixes it, so the context row changes when the run
+   * does, never with the jitter of each reading (INF-1712).
+   */
+  private readonly lineSince = new Map<string, { hold: string; since: number }>();
 
   constructor(private readonly core: CrewCore) {}
 
@@ -426,6 +432,7 @@ export class CrewFacts {
         ? this.core.ladder.stalledFact(record, now, stalledSince)
         : undefined;
       const timing = this.timingFacts(record);
+      const line = this.lineWait(record, computer ?? HERE.this, now);
       const refused = record.delivery?.cardRefusal;
       const ci = this.core.options.tasks.projectedFact(record, this.ciFact, () =>
         ciFactOf(record.delivery, this.core.now()),
@@ -470,10 +477,12 @@ export class CrewFacts {
         ...(thread ? { thread } : {}),
         ...(stalled ? { stalled } : {}),
         ...timing.words,
-        ...(Object.keys(timing.times).length > 0 || stalledSince
+        ...(line ? { line: line.words } : {}),
+        ...(Object.keys(timing.times).length > 0 || stalledSince || line
           ? {
               times: {
                 ...timing.times,
+                ...(line ? { line: line.times } : {}),
                 ...(stalledSince
                   ? { stalledSince: stalledSince.since, stalledWakes: stalledSince.wakes }
                   : {}),
@@ -565,6 +574,33 @@ export class CrewFacts {
         : {}),
     };
     return { words, times };
+  }
+
+  /**
+   * The task's run waiting in a heavy-run line, from a fresh reading of its
+   * computer's line: where, for how long and how many runs wait ahead. The age
+   * is the line's own, read on the computer that owns it.
+   */
+  private lineWait(
+    record: TaskRecord,
+    computer: string,
+    now: number,
+  ):
+    | { words: string; times: NonNullable<NonNullable<CrewStatusEntry["times"]>["line"]> }
+    | undefined {
+    const run = record.status === "active" ? this.core.options.lineRun?.(record.id) : undefined;
+    if (!run || run.ageMs === undefined) {
+      this.lineSince.delete(record.id);
+      return undefined;
+    }
+    const kept = this.lineSince.get(record.id);
+    const since = kept?.hold === run.id ? kept.since : now - run.ageMs;
+    if (kept?.hold !== run.id) this.lineSince.set(record.id, { hold: run.id, since });
+    return {
+      // i18n-exempt: served to the first mate, which reads English
+      words: `waiting ${formatDurationShort(Math.max(0, now - since))} in ${computer}'s heavy-run line, ${run.ahead} ahead`,
+      times: { since, computer, ahead: run.ahead },
+    };
   }
 
   /**

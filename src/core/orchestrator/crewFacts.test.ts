@@ -6,6 +6,7 @@
  * (tests/helpers/crewHarness.ts) and reads what it answers, the cards and the record.
  */
 
+import type { LoadRun } from "@shared/load";
 import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -52,6 +53,42 @@ describe("CrewSupervisor", () => {
     await tick();
     expect(supervisor.facts.crewStatus()[0]?.status).toBe("idle");
     expect(supervisor.facts.crewStatus("missing")).toEqual([]);
+  });
+
+  // INF-7916 part 1: the first mate reads where a task's heavy run waits, for
+  // how long and behind how many, from its computer's own line.
+  it("names a run waiting in a heavy-run line, counted from when it joined", async () => {
+    const crewmate = fakeCrewmate();
+    let run: LoadRun | undefined;
+    const { supervisor } = setup(crewmate, { lineRun: () => run });
+    const { taskId } = await supervisor.intake.commission({
+      title: "Run the phone tests",
+      intent: intentOf("run the phone tests"),
+    });
+    await tick();
+    expect(supervisor.facts.crewStatus()[0]?.line).toBeUndefined();
+    const joined = Date.now();
+    vi.setSystemTime(joined + 76 * 60_000);
+    run = {
+      id: "9b2f4c1e-6a3d-4e8b-9f17-2c5d8a0e4b61",
+      taskId,
+      demand: { cpu: 6, memoryBytes: 8 * 1024 ** 3 },
+      state: "waiting",
+      ahead: 2,
+      reason: "line",
+      ageMs: 76 * 60_000,
+    };
+    const waiting = supervisor.facts.crewStatus()[0];
+    expect(waiting?.line).toBe("waiting 1h 16m in this computer's heavy-run line, 2 ahead");
+    expect(waiting?.times?.line).toEqual({ since: joined, computer: "this computer", ahead: 2 });
+    // A later reading's age carries the line's jitter; the time it joined stays put.
+    vi.setSystemTime(joined + 80 * 60_000);
+    run = { ...run, ageMs: 80 * 60_000 - 1_500 };
+    const later = supervisor.facts.crewStatus()[0];
+    expect(later?.line).toBe("waiting 1h 20m in this computer's heavy-run line, 2 ahead");
+    expect(later?.times?.line?.since).toBe(joined);
+    run = undefined;
+    expect(supervisor.facts.crewStatus()[0]?.line).toBeUndefined();
   });
 
   it("counts a live idle runtime as one idle crewmate on both surfaces", async () => {

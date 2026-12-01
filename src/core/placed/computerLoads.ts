@@ -2,6 +2,7 @@ import {
   type ComputerLoadReading,
   LOAD_ORDER,
   type LoadSnapshot,
+  loadRunsKey,
   loadSnapshotSchema,
 } from "@shared/load";
 import { RESOURCE_MAX_AGE_MS, RESOURCE_READ_TIMEOUT_MS } from "@shared/resources";
@@ -149,7 +150,11 @@ export class ComputerLoads {
       const known = this.now() - at <= RESOURCE_READ_TIMEOUT_MS;
       this.held.set(computerId, { snapshot, at, known });
       this.projection?.delete(computerId);
-      if (before?.known !== known || JSON.stringify(before.snapshot) !== JSON.stringify(snapshot))
+      // A run's age moves on every reading; only runs that moved change the presentation.
+      if (
+        before?.known !== known ||
+        loadRunsKey(before.snapshot.runs) !== loadRunsKey(snapshot.runs)
+      )
         this.options.changed?.();
     } catch {
       if (this.stopped || generation !== (this.generations.get(computerId) ?? 0)) return;

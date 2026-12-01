@@ -34,6 +34,11 @@ const heldSchema = z.object({
   launch: z.object({ pid: z.number().int().positive(), started: z.string().min(1) }).optional(),
   /** The process that started the waiting wrapper; its end means nobody reads the run. */
   caller: z.object({ pid: z.number().int().positive(), started: z.string().min(1) }).optional(),
+  /**
+   * When the run joined the line, in milliseconds on this computer's wall clock.
+   * Additive: a hold saved without it takes the time this code first reads it.
+   */
+  joined: z.number().int().nonnegative().optional(),
 });
 type Held = z.infer<typeof heldSchema>;
 
@@ -170,7 +175,7 @@ export class LoadLine {
       overridden?: (taskId: string) => boolean;
       changed?: () => void;
       now?: () => number;
-      /** Wall-clock time for journal lines; admission keeps its monotonic clock. */
+      /** Wall-clock time for journal lines and join times; admission keeps its monotonic clock. */
       wallClock?: () => number;
       journalFile?: string;
     },
@@ -184,6 +189,17 @@ export class LoadLine {
     for (const held of this.held) {
       this.track(held);
       if (held.launch) this.verified.set(held.id, this.now());
+    }
+    // Saved once, so a later restart counts the same wait instead of starting it again.
+    if (!this.failure && this.held.some((held) => held.joined === undefined)) {
+      const joined = this.wallNow();
+      try {
+        this.commit(
+          this.held.map((held) => (held.joined === undefined ? { ...held, joined } : held)),
+        );
+      } catch (error) {
+        this.failure = error;
+      }
     }
     const first = this.held.find((held) => held.state === "waiting");
     // Its window may already have passed before the restart; it gets no new one.
@@ -326,6 +342,10 @@ export class LoadLine {
   snapshot(): LoadSnapshot {
     this.check();
     let waiting = 0;
+    const wall = this.wallNow();
+    // A wall clock set back reads as no wait yet, never a negative one.
+    const age = (held: Held) =>
+      held.joined === undefined ? {} : { ageMs: Math.max(0, Math.floor(wall - held.joined)) };
     const unavailable = this.capacity();
     const pressure = this.observation()?.value.memory.memoryPressure;
     return {
@@ -337,6 +357,7 @@ export class LoadLine {
             demand: held.demand,
             state: held.state,
             ahead: 0,
+            ...age(held),
           };
         }
         const ahead = waiting++;
@@ -356,6 +377,7 @@ export class LoadLine {
           ahead,
           reason,
           ...(reason === "capacity" && this.room?.id === held.id ? { free: this.room.free } : {}),
+          ...age(held),
         };
       }),
     };
@@ -479,6 +501,7 @@ export class LoadLine {
         started: row.started,
         state: "waiting",
         ...(caller ? { caller } : {}),
+        joined: this.wallNow(),
       };
       this.commit([...this.held.filter((held) => held.pid !== row.pid), held]);
       this.journal({
@@ -814,7 +837,7 @@ export class LoadLine {
   private journal(entry: Omit<LoadJournalEntry, "at">): void {
     try {
       const file = this.options.journalFile ?? join(dirname(this.options.stateFile), JOURNAL_FILE);
-      const at = new Date((this.options.wallClock ?? Date.now)()).toISOString();
+      const at = new Date(this.wallNow()).toISOString();
       mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
       appendFileSync(file, `${JSON.stringify({ at, ...entry })}\n`, { mode: 0o600 });
       if (statSync(file).size <= JOURNAL_MAX_BYTES) return;
@@ -863,6 +886,10 @@ export class LoadLine {
 
   private now(): number {
     return (this.options.now ?? (() => performance.now()))();
+  }
+
+  private wallNow(): number {
+    return Math.floor((this.options.wallClock ?? Date.now)());
   }
 }
 

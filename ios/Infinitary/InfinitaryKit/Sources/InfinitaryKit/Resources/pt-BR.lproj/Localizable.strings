@@ -5025,6 +5025,7 @@
 "uiTaskFactsTask" = "Tarefa";
 "uiTaskResourceRun" = "Execução";
 "uiTaskResourceRunUnavailable" = "Status da execução indisponível em %1$@";
+"uiTaskResourceRunWaitedUnderMinute" = "esperando há menos de um minuto";
 "uiTaskResourceUse" = "Uso";
 "uiVoiceAbandon" = "Abandonar";
 "uiVoiceAccept" = "Aceitar";

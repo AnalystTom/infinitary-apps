@@ -303,6 +303,12 @@ export function startHomeCrew({
     hasRunningJobs: (taskId) =>
       jobs.hasRunningJobs(taskId) ||
       computerLoads.hasTask(taskId, tasks.get(taskId)?.deviceId ?? null),
+    lineRun: (taskId) => {
+      const reading = computerLoads.read(tasks.get(taskId)?.deviceId ?? null);
+      return reading?.status === "fresh"
+        ? reading.runs.find((run) => run.taskId === taskId && run.state === "waiting")
+        : undefined;
+    },
     oldestRunningJob: (taskId) => jobs.oldestRunningJob(taskId),
     // Every whose-turn sort is one `sort` row in the decision ledger, with
     // its rule and the wake's typed facts (S7c, R4.4; P6). The wake rides

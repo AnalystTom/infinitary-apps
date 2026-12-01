@@ -307,16 +307,16 @@ export function startHomeCrew({
     lineRun: (taskId) => computerLoads.waitingRun(taskId, tasks.get(taskId)?.deviceId ?? null),
     moveChangedLine: (computerId) =>
       computerLoads.confirm(computerId === RUNS_ON_THIS_MAC ? null : computerId),
-    oldestRunningJob: (taskId) => {
+    oldestRunningJob: (taskId) => jobs.oldestRunningJob(taskId),
+    oldestLineJob: (taskId, now) => {
       const computerId = tasks.get(taskId)?.deviceId ?? null;
-      return computerLoads.oldestTaskJob(
+      return computerLoads.oldestLineJob(
         taskId,
         {
           id: computerId,
           label: computerId === null ? "this computer" : placed.nameOf(computerId),
         },
-        ticker.now(),
-        jobs.oldestRunningJob(taskId),
+        now,
       );
     },
     // Every whose-turn sort is one `sort` row in the decision ledger, with

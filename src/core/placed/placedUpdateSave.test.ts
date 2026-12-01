@@ -7,7 +7,7 @@ import {
   said,
   world,
 } from "../../../tests/helpers/placedWorld";
-import { saveThereFor } from "../devices/saveThere";
+import { pauseTasksFor, saveThereFor } from "../devices/saveThere";
 import { renderWake } from "../orchestrator/wakes";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 import type { CrewmateTool } from "../session/tools";
@@ -251,5 +251,56 @@ describe("a computer that runs work saving its crew's work before its update", (
     expect(said(api.requests.at(-1))).not.toContain("turn-resumed");
     expect(home.events.some((event) => event.type === "turn_failed")).toBe(false);
     expect(home.tasks.timeline("t-withdrawn").some((event) => event.kind === "failed")).toBe(false);
+  });
+
+  // INF-7992's approved plan: Update now, offered once a save let the update
+  // go, updates with no wait - through the home's own pause, it cuts the turn
+  // there from here rather than asking the computer's save, which would wait.
+  it("cuts the turn there from here on Update now, with no wait for its call, and carries it on once after", async () => {
+    const progress = holdingProgress();
+    const at = await world(undefined, { tools: progress.tools });
+    model([
+      { tools: [{ name: "note_progress", args: { text: "Checking the footer." } }] },
+      { text: "Picked the footer up again." },
+    ]);
+    const requests = api.requests.length;
+    await at.start("t-now");
+    await progress.reached;
+    const home = at.home();
+    const computer = at
+      .pairing()
+      .list()
+      .find((device) => device.id === at.deviceId)?.name;
+    // The computer saves its own work: only Update now passes its save by.
+    expect(saveThereFor(home.devices, at.deviceId)).toBeDefined();
+
+    const pause = pauseTasksFor(home.devices, home.supervisor.updates);
+    const outcome = await pause(at.deviceId, {
+      signal: new AbortController().signal,
+      waiting: () => {},
+      now: true,
+    });
+    expect(outcome).toBe("saved");
+    // Its call still holds there: the computer's own save was passed by, not waited for.
+    expect(progress.finished()).toBe(0);
+    expect(home.inbox.allFor("t-now").map((row) => row.facts)).toEqual([
+      { kind: "turn-resumed", stopped: "update", computer },
+    ]);
+    // An app tool's call takes no abort: the cut turn ends once that call returns.
+    progress.open();
+    await expect.poll(() => home.tasks.get("t-now")?.activity).toBe("idle");
+    expect(api.requests.length - requests).toBe(1);
+
+    await at.restartComputer();
+    await at.inReach("t-now");
+    home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+    await expect.poll(() => home.tasks.get("t-now")?.outcome).toBe("Picked the footer up again.");
+    // One carry-on turn, which starts with why it stopped.
+    expect(api.requests.length - requests).toBe(2);
+    expect(said(api.requests.at(-1))).toContain(
+      renderWake({ facts: { kind: "turn-resumed", stopped: "update", computer } }),
+    );
+    expect(home.events.some((event) => event.type === "turn_failed")).toBe(false);
+    expect(home.inbox.allFor("t-now")).toEqual([]);
   });
 });

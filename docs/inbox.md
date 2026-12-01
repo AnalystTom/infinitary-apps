@@ -376,6 +376,7 @@ A row rides at most `TURN_IMAGES_MAX` pictures; a steer's pictures past them are
 One turn or steer serves the lane's due rows in order only as far as their pictures fit one model request (`oneRequestOfRows`, read by `CrewFacts.deliverableRows`); the rest wait, in order, for the next turn or the lane's sweep.
 A send admits its row and every row before it when it is recorded (`CrewFacts.admit`): a task in the backlog or stopped takes turns for those rows, across the bound's batches, a hand-over's wait and a reopened conversation, and for no row added after them, such as the host's own wake.
 A newer send extends what is admitted, and a stop or a move to the backlog ends it, leaving the rows for Start.
+The lane's sweep serves those rows on a task in the backlog too, such as once its computer is back in reach, and nothing after them.
 A new steer to a running turn waits behind due rows still on the lane rather than passing them.
 A copy that is missing or changed does not become words alone: the row stays on its lane, the feed says once that the message is waiting and which picture is unavailable, and it is served when the copy is back.
 Delivery is at least once per app message (the row is the one message; a retry never makes a second), with no promise of exactly-once provider inference.

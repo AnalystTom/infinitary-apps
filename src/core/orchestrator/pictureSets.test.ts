@@ -564,19 +564,32 @@ describe("picture-bearing lines released together after a crossing", () => {
     expect(crewmate.promptCalls[before]).not.toContain("And these four");
     // A wake the host adds after the send is not the send's to let through.
     h.inbox.enqueue(taskId, "The test run finished");
-
+    // Every request the crewmate's model is sent, as a turn or as guidance into the running one.
+    const requests = () => [
+      ...crewmate.promptCalls
+        .slice(before)
+        .map((text, i) => ({ text, images: crewmate.promptImageCalls[before + i] ?? [] })),
+      ...crewmate.steer.mock.calls.map(([text, images]) => ({ text, images: images ?? [] })),
+    ];
+    // The lane's sweep, during the first turn or after it, serves the rest and nothing after it.
+    await h.supervisor.watch.sweepTaskLane(taskId, Date.now());
     crewmate.emit({ type: "turn_end", taskId });
     crewmate.finishPrompt();
-    await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 2));
-    expect(crewmate.promptCalls[before + 1]).toContain("And these four");
-    expect(crewmate.promptCalls[before + 1]).not.toContain("The test run finished");
-    expect(crewmate.promptImageCalls[before + 1]?.map((image) => image.data)).toEqual(
-      nine.slice(5).map((p) => p.data),
-    );
+    await vi.waitFor(() => expect(requests()).toHaveLength(2));
+    const rest = requests()[1];
+    expect(rest?.text).toContain("And these four");
+    expect(rest?.images.map((image) => image.data)).toEqual(nine.slice(5).map((p) => p.data));
     crewmate.emit({ type: "turn_end", taskId });
     crewmate.finishPrompt();
     await tick();
-    expect(crewmate.promptCalls.length).toBe(before + 2);
+    await h.supervisor.watch.sweepTaskLane(taskId, Date.now());
+    await tick();
+    expect(requests()).toHaveLength(2);
+    expect(
+      requests()
+        .map(({ text }) => text)
+        .join("\n"),
+    ).not.toContain("The test run finished");
     expect(h.tasks.get(taskId)?.backlogSince).not.toBeNull();
   });
 
@@ -648,16 +661,23 @@ describe("picture-bearing lines released together after a crossing", () => {
     await h.supervisor.steer.steerFromCrewmateTab(taskId, "Keep the header too");
     h.inbox.enqueue(taskId, "The test run finished");
 
+    // Every request the crewmate's model is sent, as a turn or as guidance into the running one.
+    const heard = () =>
+      [
+        ...crewmate.promptCalls.slice(before),
+        ...crewmate.steer.mock.calls.map(([text]) => text),
+      ].join("\n");
     crewmate.emit({ type: "turn_end", taskId });
     crewmate.finishPrompt();
-    await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 2));
-    expect(crewmate.promptCalls[before + 1]).toContain("And these four");
-    expect(crewmate.promptCalls[before + 1]).toContain("Keep the header too");
-    expect(crewmate.promptCalls[before + 1]).not.toContain("The test run finished");
+    await vi.waitFor(() => expect(heard()).toContain("Keep the header too"));
+    expect(heard().indexOf("And these four")).toBeLessThan(heard().indexOf("Keep the header too"));
+    expect(heard()).toContain("And these four");
     crewmate.emit({ type: "turn_end", taskId });
     crewmate.finishPrompt();
     await tick();
-    expect(crewmate.promptCalls.length).toBe(before + 2);
+    await h.supervisor.watch.sweepTaskLane(taskId, Date.now());
+    await tick();
+    expect(heard()).not.toContain("The test run finished");
   });
 
   it("keeps a send for Start when the task is stopped while its pictures cross", async () => {
@@ -730,6 +750,48 @@ describe("picture-bearing lines released together after a crossing", () => {
     await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 1));
     expect(crewmate.promptCalls[before]).toContain("Match the header");
     expect(crewmate.promptCalls[before]).not.toContain("The test run finished");
+  });
+
+  it("delivers a backlog task's send once its computer is back, without a later wake or a stopped send", async () => {
+    let reachable = false;
+    const h = await cardOnAnotherComputer(
+      () => true,
+      false,
+      undefined,
+      () => reachable,
+    );
+    const { taskId, crewmate } = h;
+    h.supervisor.hostOps.moveToBacklog(taskId, { actor: "firstmate", via: "tool", decision: null });
+    await tick();
+    const before = crewmate.promptCalls.length;
+    expect(
+      await h.supervisor.steer.steerFromCrewmateTab(taskId, "Match all of these", { images: nine }),
+    ).toEqual({ ok: true });
+    h.inbox.enqueue(taskId, "The test run finished");
+    await tick();
+    expect(crewmate.promptCalls.length).toBe(before);
+
+    reachable = true;
+    await h.supervisor.watch.sweepTaskLane(taskId, Date.now());
+    await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 1));
+    expect(crewmate.promptCalls[before]).toContain("Match all of these");
+    expect(crewmate.promptCalls[before]).not.toContain("The test run finished");
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    await tick();
+
+    // A send stopped while its computer is out of reach waits for Start.
+    reachable = false;
+    await h.supervisor.steer.steerFromCrewmateTab(taskId, "Keep the header too");
+    await h.supervisor.sessions.interruptCrewmate(taskId, "interrupt", {
+      actor: "captain",
+      via: "shell",
+      decision: null,
+    });
+    reachable = true;
+    await h.supervisor.watch.sweepTaskLane(taskId, Date.now());
+    await tick();
+    expect(crewmate.promptCalls.length).toBe(before + 1);
   });
 });
 

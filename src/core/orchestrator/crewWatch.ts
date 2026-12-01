@@ -21,6 +21,7 @@ import { unpushedCommits } from "./checkedOutHead";
 import { CheckWatcher } from "./checkWatch";
 import type { CrewCore } from "./crewCore";
 import { SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
+import { BACKLOG_STEER_LINE } from "./crewTurns";
 import { JOB_BOUND_MS } from "./idleLadder";
 import { retireLeftoverBranches } from "./leftoverBranches";
 import { MainCheckWatcher } from "./mainCheckWake";
@@ -423,8 +424,11 @@ export class CrewWatch {
     if (this.core.options.inbox.isServiceRecipient(taskId)) return;
     const spent = this.core.options.inbox.spent(taskId, INBOX_ATTEMPT_MAX);
     if (spent.length > 0) this.escalateTaskGuidance(taskId, spent);
-    // A started task in the backlog keeps its lane until a Start (INF-2062).
-    if (this.core.facts.inBacklog(taskId)) return;
+    // A started task in the backlog keeps its lane until a Start (INF-2062), but for rows a send
+    // let through (`CrewFacts.admit`), such as one whose computer was out of reach.
+    const backlog = this.core.facts.inBacklog(taskId);
+    const admitted = backlog ? this.core.facts.admitted(taskId) : undefined;
+    if (backlog && admitted === undefined) return;
     if (
       this.core.restarts.observing(taskId) &&
       this.core.facts.laneHeld(taskId) &&
@@ -441,7 +445,7 @@ export class CrewWatch {
               ? this.core.moves.modelWaitWords(taskId)
               : "its subscription is waiting for its sign-in or allowance",
       );
-    const due = this.core.facts.deliverableRows(taskId, now);
+    const due = this.core.facts.deliverableRows(taskId, now, admitted);
     if (due.length === 0) return;
     const task = this.core.tasks.get(taskId);
     if (task) {
@@ -513,7 +517,9 @@ export class CrewWatch {
     const ids = this.core.turns.deliverRows(taskId, due);
     try {
       const resumed = await this.core.sessions.resumeTask(taskId);
-      void this.core.turns.runTurn(resumed, laneTurnText(due), ids, pictures.images);
+      const text = laneTurnText(due);
+      const words = backlog ? `${BACKLOG_STEER_LINE}\n\n${text}` : text;
+      void this.core.turns.runTurn(resumed, words, ids, pictures.images);
     } catch (caught) {
       // Waiting for a model is no refused delivery: the rows go back
       // unspent, and the lane holds until a model can take it.

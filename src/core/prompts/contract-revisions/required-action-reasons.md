@@ -11,4 +11,4 @@ The first mate and crewmate each have the same altered sentence at `emit_card.re
 
 1. Kept and extended.
    - Before: Display-only obligations: id (stable kebab-case), optional sharedId (explicitly shared outstanding action), target, title (imperative), consequence, instructions (list), criterion, prerequisites (task IDs), completion (manual with label, or device-version with deviceId and minVersion).
-   - After: Display-only obligations: id (stable kebab-case), optional sharedId (explicitly shared outstanding action), target, title (imperative), consequence, whyOnlyYou (one line, at most 100 characters, naming what the crew lacks), instructions (list), criterion, prerequisites (task IDs), completion (manual with label, or device-version with deviceId and minVersion).
+   - After: Display-only obligations: id (stable kebab-case), optional sharedId (explicitly shared outstanding action), target, title (imperative), consequence, instructions (list), whyOnlyYou (one line, at most 100 characters, naming what the crew lacks), criterion, prerequisites (task IDs), completion (manual with label, or device-version with deviceId and minVersion).

@@ -149745,17 +149745,24 @@ ${startersHtml()}`;
     object({ kind: literal("other-program"), program, growthBytesPerMinute: growth }),
     object({
       kind: literal("task-folder"),
+      basis: _enum(["allocated", "logical"]),
       taskId,
       root,
       sizeBytes: bytes$1,
       growthBytesPerMinute: growth
     })
   ]);
+  const location = discriminatedUnion("kind", [
+    object({ kind: _enum(["app-data", "helper-data", "work-area", "task-area"]) }),
+    object({ kind: literal("task-root"), taskId, root })
+  ]);
   const volume = object({
     id: number().int().positive(),
+    location: location.optional(),
     freeBytes: bytes$1,
     totalBytes: bytes$1.positive(),
     state: _enum(["unknown", "normal", "low", "filling"]),
+    qualifying: object({ state: _enum(["low", "filling"]), freeBytes: bytes$1 }).optional(),
     diagnosing: boolean(),
     growth: array(diskGrowthSchema).max(8)
   }).refine((reading) => reading.freeBytes <= reading.totalBytes);

@@ -4,7 +4,7 @@ import type { DiskTaskFolders } from "./diskFolders";
 import { DiskRates } from "./diskRates";
 import { type DiskPath, DiskVolumeReader, type VolumeRead } from "./diskVolumes";
 
-const QUALIFYING_NOTICE_WINDOW_MS = 15_000;
+const QUALIFYING_NOTICE_LIMIT_MS = 15_000;
 
 export type DiskWatchOptions = {
   roots: readonly DiskPath[];
@@ -71,7 +71,7 @@ export class DiskWatch {
         freeBytes,
       });
       let episode = this.qualifying.get(device);
-      if (episode?.shownAt !== undefined && at - episode.shownAt >= QUALIFYING_NOTICE_WINDOW_MS) {
+      if (episode?.shownAt !== undefined && at - episode.shownAt >= QUALIFYING_NOTICE_LIMIT_MS) {
         this.qualifying.delete(device);
         episode = undefined;
       }

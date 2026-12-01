@@ -92,7 +92,7 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     MAX_SAMPLE_GAP: record("a gap longer than ordinary fresh resource observations restarts the confirmed quiet stretch"),
   },
   "src/core/placed/diskWatch.ts": {
-    QUALIFYING_NOTICE_WINDOW_MS: physical("keep a completed warning visible across successive resource pulls"),
+    QUALIFYING_NOTICE_LIMIT_MS: physical("keep a completed warning visible across successive resource pulls"),
   },
   "src/core/placed/diskVolumes.ts": {
     DISK_READ_BUDGET_MS: physical("leave disk availability unknown on a slow filesystem; other resource facts and placement do not wait for it"),

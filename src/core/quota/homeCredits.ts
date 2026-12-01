@@ -1,11 +1,11 @@
 import { saidLine } from "@shared/i18n/said";
 import { AutoSavedResets, type SavedResetModels } from "../codex/autoSavedResets";
 import { SavedResets, savedResetReach, takesSavedReset } from "../codex/savedResets";
+import type { CoreServices } from "../coreServices";
 import type { DeviceSignIns } from "../devices/deviceSignIns";
 import type { EventSeam } from "../eventSeam";
 import { creditsOfferCardId } from "../orchestrator/hostCards";
 import type { AccountVault } from "../pi/accountVault";
-import type { CoreServices } from "../services";
 import { CreditsCards, type CreditsCardsOptions } from "./creditsCards";
 import type { HomeQuota } from "./homeQuota";
 import type { QuotaService } from "./quotaService";
@@ -91,16 +91,16 @@ export function startHomeCredits(options: {
     note: (text) => broadcastEvent({ type: "firstmate_note", text }),
     now: Date.now,
   });
-  const onSpentAt = (piProviders, deviceId) => {
+  const onSpentAt = (piProviders: string[], deviceId?: string) => {
     creditsCards.spentAt(piProviders, deviceId);
     // i18n-exempt: a fact served to the decision model, not shown to a person
     void autoSavedResets.spentAt(piProviders, "crew task", deviceId);
   };
-  const onCreditsAt = (piProviders, deviceId) =>
+  const onCreditsAt = (piProviders: string[], deviceId?: string) =>
     // i18n-exempt: a fact served to the decision model, not shown to a person
     void autoSavedResets.spentAt(piProviders, "crew task", deviceId);
-  const savedResetsSpent = (accountId) => void autoSavedResets.spentHere(accountId);
-  const onDeviceCredits = (deviceId) => {
+  const savedResetsSpent = (accountId: string) => void autoSavedResets.spentHere(accountId);
+  const onDeviceCredits = (deviceId: string) => {
     creditsCards.readThere(deviceId);
     autoSavedResets.read(deviceId);
   };

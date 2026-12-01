@@ -15,7 +15,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { englishOf, type Said, said } from "@shared/i18n/said";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { WORK_REACH_GRACE_MS, WORK_SETUP_LIVE } from "@shared/workSetup";
-import { WORK_PROGRESS_ORDER, WORK_SOURCE_ORDER } from "@shared/workUpdate";
+import { UPDATE_SAVE_LIMIT_MS, WORK_PROGRESS_ORDER, WORK_SOURCE_ORDER } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { freshDatabase, rowsRead } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -1083,6 +1083,62 @@ describe("matching a computer to this Mac's source", () => {
       m.devicesSourceFailedInstall({ device: "Mac mini" }),
       m.devicesSourceKeepsVersion(),
     ]);
+  });
+
+  // Review INF-8024: Update now is for an update still needed. A computer that
+  // reaches this Mac's commit while its save waits on the last one's release
+  // there is not cut, and is sent no build.
+  it("sends no build and cuts nothing on Update now once the computer runs this Mac's commit", async () => {
+    const limits: (() => void)[] = [];
+    const asked: { now: boolean | undefined; caughtUp: boolean | undefined }[] = [];
+    let at: ReturnType<typeof homeAt> | undefined;
+    at = homeAt(
+      "192.168.65.2",
+      { contract: PROTOCOL_VERSION, build: { commit: HOME, source: true } },
+      {
+        schedule: (ms, run) => {
+          if (ms !== UPDATE_SAVE_LIMIT_MS) return at?.clock.schedule(ms, run) ?? (() => {});
+          limits.push(run);
+          return () => {};
+        },
+        pauseTasks: async (deviceId, { signal, waiting, now, caughtUp }) => {
+          if (now) {
+            // The release of the last save there is answered after it reached this Mac's commit.
+            at?.connection.tellVersion(deviceId, hello({ commit: HOME, source: true }));
+            asked.push({ now, caughtUp: caughtUp?.() });
+            return "saved";
+          }
+          asked.push({ now, caughtUp: caughtUp?.() });
+          waiting(["Fix the footer"]);
+          return new Promise((resolve) =>
+            signal.addEventListener("abort", () => resolve("withdrawn"), { once: true }),
+          );
+        },
+      },
+    );
+    const { connection, computers, deviceId } = at;
+    connection.tell({ deviceId, contact: "in-reach" });
+    connection.tellVersion(deviceId, hello({ commit: OTHER, source: true }));
+    const orders: string[] = [];
+    connection.link.ask = async (_deviceId, channel) => {
+      orders.push(channel);
+      return { received: 0, state: "fetching" };
+    };
+    const letGo = computers.update(deviceId);
+    await vi.waitFor(() => expect(limits).toHaveLength(1));
+    limits[0]?.();
+    await letGo;
+    const row = () => computers.list().find((device) => device.id === deviceId);
+    expect(row()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+
+    const view = await computers.update(deviceId, { now: true });
+    expect(asked).toEqual([
+      { now: undefined, caughtUp: false },
+      // The pause there reads it caught up as its release is answered, and cuts nothing.
+      { now: true, caughtUp: true },
+    ]);
+    expect(orders).not.toContain(WORK_SOURCE_ORDER);
+    expect("otherVersion" in view && view.otherVersion).toBeFalsy();
   });
 
   it("refuses a computer too old to build source, sending it nothing", async () => {

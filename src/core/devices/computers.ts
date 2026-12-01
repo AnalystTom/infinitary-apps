@@ -1131,11 +1131,20 @@ export class Computers {
             doing: "update",
           }),
         );
-      const saved = await this.workSaves.save(device, lost, { now, target: this.homeTarget() });
+      // On this commit as its save starts or ends - after a release of the last
+      // save there it waited for too - it needs no build, and nothing there is cut.
+      const caughtUp = () => this.runsThisVersion(device);
+      if (caughtUp()) return this.ranThisVersion(device);
+      const saved = await this.workSaves.save(device, lost, {
+        caughtUp,
+        now,
+        target: this.homeTarget(),
+      });
       if (saved !== "saved") {
         this.workSaves.sayLetGo(device, saved);
         return this.viewOf(device.id) ?? device;
       }
+      if (caughtUp()) return this.ranThisVersion(device);
       step("fetching");
       const everyMs = this.options.countEveryMs ?? COUNT_EVERY_MS;
       const ask = async () => {

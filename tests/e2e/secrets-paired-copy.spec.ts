@@ -2,7 +2,11 @@ import { expect, type Page, test } from "@playwright/test";
 import { hostPlatform } from "../../src/core/platform";
 import { formatDate } from "../../src/shared/i18n/format";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { SECRET_COPY_WORDS, SECRET_DEVICE_WORDS, SECRET_STATE_WORDS } from "../../src/shared/secrets";
+import {
+  SECRET_COPY_WORDS,
+  SECRET_DEVICE_WORDS,
+  SECRET_STATE_WORDS,
+} from "../../src/shared/secrets";
 import { resizeWindow } from "./layout";
 import { regionShot } from "./pictures";
 import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";

@@ -278,7 +278,9 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   What only a coding session meets, held by `claudeSession.integration.test.ts`: a command the model started in the background finishes after the prompt's turn, and the client then runs a turn of its own, announced by the same `running` and `idle` a prompt's turn has.
   The session reports that turn as `continuation_started` and `continuation_ended` from those two signals alone, never from guessing at activity; a steer sent meanwhile joins it, and a continuation the provider failed is a `turn_failed` like a prompt's.
   If the app’s new crewmate prompt races that start, the session sends the words as a steer and settles the prompt when the continuation ends.
-  The client’s input acknowledgement decides whether it read them; if it did not, the app sends the original inbox rows again.
+  The app checks the input UUID in the replay acknowledgement and the transcript before returning the original inbox rows for another send.
+  If neither receipt is available at settlement, the app sends those rows again rather than risk losing unread guidance.
+  Already-read guidance can repeat when both receipts arrive late.
   The supervisor re-parks a steer no turn took in on either backend (`docs/inbox.md`).
   A completed call can report its tokens and client-priced cost through the private local export before the turn ends (`docs/usage.md`, "Claude calls during a turn").
   A turn's unrecorded usage remains in its `result`, and an interrupted turn's `result` lands after `abort()` returns (the interrupt's round trip is all it awaits).

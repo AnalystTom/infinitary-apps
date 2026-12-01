@@ -147,6 +147,7 @@ export async function scriptedClaudeWorld(
     beforeTool?: () => Promise<void>;
     beforeInterruptResult?: () => Promise<void>;
     beforeJoinedReplay?: () => Promise<void>;
+    beforeFoldedInputReceipts?: () => Promise<void>;
     failAfterTool?: string;
     beforeToolRecord?: () => Promise<void>;
     /**
@@ -380,12 +381,17 @@ export async function scriptedClaudeWorld(
     }
     client.history.push(content);
     for (const steer of turn.steers.splice(0)) {
-      emit(says.ack(steer));
       client.history.push(textOf(steer));
-      record(client, {
-        type: "attachment",
-        attachment: { type: "queued_command", prompt: textOf(steer), source_uuid: steer.uuid },
-      });
+      const receipts = () => {
+        emit(says.ack(steer));
+        record(client, {
+          type: "attachment",
+          attachment: { type: "queued_command", prompt: textOf(steer), source_uuid: steer.uuid },
+        });
+      };
+      if (controls.beforeFoldedInputReceipts)
+        void controls.beforeFoldedInputReceipts().then(receipts);
+      else receipts();
     }
   };
 

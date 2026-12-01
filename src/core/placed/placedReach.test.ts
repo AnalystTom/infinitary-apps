@@ -745,6 +745,7 @@ describe("a task that runs on a computer that runs work", () => {
     "misses before the checkpoint",
     "starts again before replaying",
     "starts again before replaying in a later read",
+    "reads with both receipts held",
     "is cancelled before the home settles",
     "is cancelled after the worker reads",
     "is cancelled after the home adopts",
@@ -754,6 +755,7 @@ describe("a task that runs on a computer that runs work", () => {
       const reads = delivery.startsWith("reads");
       const checkpoint = delivery.endsWith("the checkpoint");
       const consecutive = delivery.startsWith("starts again before replaying");
+      const bothLate = delivery.endsWith("both receipts held");
       const delayedReplay = delivery.endsWith("a later read");
       const replay = gate();
       const cancelled = delivery.startsWith("is cancelled");
@@ -772,6 +774,7 @@ describe("a task that runs on a computer that runs work", () => {
         beforeTool: () => tool.held,
         failAfterTool: failure,
         ...(delayedReplay && { beforeJoinedReplay: () => replay.held }),
+        ...(bothLate && { beforeFoldedInputReceipts: () => replay.held }),
         ...(cancelled && {
           beforeInterruptResult: () => {
             interruptReceived = true;
@@ -949,10 +952,11 @@ describe("a task that runs on a computer that runs work", () => {
           return;
         }
         const requests = claude.served().slice(before);
-        expect(requests).toHaveLength(1);
-        expect(requests[0]?.said.split(guidance)).toHaveLength(2);
+        expect(requests.map(({ said }) => said.split(guidance).length - 1)).toEqual(
+          bothLate ? [1, 2, 2] : [1],
+        );
         expect(promptIds.map((id) => id.split(":").slice(0, 2).join(":"))).toEqual(
-          reads ? [`rows:${row.id}`] : [`rows:${row.id}`, `rows:${row.id}`],
+          reads && !bothLate ? [`rows:${row.id}`] : [`rows:${row.id}`, `rows:${row.id}`],
         );
         expect(at.home().inbox.get(row.id)).toBeUndefined();
         expect(at.home().wakes.find((wake) => wake.facts?.kind === "task-failed")).toBeUndefined();

@@ -644,7 +644,15 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     if (readyCardId !== null && (!visibleKey || readyCardId !== cardId))
       useShellStore.setState({ readyCardId: null });
   }, [visibleKey, cardId]);
-  useLayoutEffect(() => () => useShellStore.setState({ readyCardId: null }), []);
+  useLayoutEffect(
+    () => () => {
+      // Strict Mode replays setup on the same refs. Revoke the old visit so a
+      // visible entry can publish again and a cancelled animation cannot.
+      motion.current = { ...motion.current, reveal: false };
+      useShellStore.setState({ readyCardId: null });
+    },
+    [],
+  );
   const selectionRef = useRef(cardId);
   selectionRef.current = cardId;
   useLayoutEffect(() => {

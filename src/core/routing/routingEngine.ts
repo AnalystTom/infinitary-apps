@@ -55,9 +55,10 @@ import { capabilityMiss, type ModelCapabilityLookup, type TurnNeeds } from "./ca
  *   user placed in a slot. A pin still may - naming a model IS the user
  *   placing it for that request.
  * - PREMIUM: a premium-slot model is reached only by a premium REQUEST -
- *   which Firstmate may make only when the user asked for it - by a pin,
- *   or by a review's preferred model, which a standing direction names. No other class can fall into it: `premium` appears on no other
- *   row of BUCKET_FALLBACK.
+ *   which Firstmate may make only when the user asked for it - or by a pin.
+ *   A review start never hands a model placed only at premium in as
+ *   `prefer` (`chooseReviewModel`). No other class can fall into it:
+ *   `premium` appears on no other row of BUCKET_FALLBACK.
  *
  * Degradation is the caller's: no decision means Pi's default model.
  */

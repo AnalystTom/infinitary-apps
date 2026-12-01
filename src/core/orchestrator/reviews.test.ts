@@ -6,6 +6,7 @@ import { alreadyAllowedWords } from "@shared/captainAllowances";
 import { SETTLE_FACT_VALUE_CLASS, SETTLE_FACTS_OPEN } from "@shared/cards";
 import { branchComparePage } from "@shared/forge";
 import { acceptedValidation } from "@shared/liveValidation";
+import type { Slot } from "@shared/modelSlots";
 import type { WorkShape } from "@shared/routingPolicy";
 import { REVIEW_WORDS } from "@shared/vocabulary";
 import { describe, expect, it, vi } from "vitest";
@@ -37,7 +38,7 @@ import { readChangeReading } from "../workspace/workspaceService";
 import type { CrewmateSpec } from "./crewSession";
 import { BUILDER_HANDOFF_WORDS, REVIEW_FIX_RULES, renderRigorSection } from "./intentBrief";
 import { REVIEW_CARD_RULES, REVIEW_HANDOFF_NEXT } from "./reportWakes";
-import type { ReviewerChooser, ReviewerPick } from "./reviewerChoice";
+import { PREMIUM_ONLY, type ReviewerChooser, type ReviewerPick } from "./reviewerChoice";
 import { renderWake } from "./wakes";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -592,14 +593,18 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
     const FABLE_KEY = `${FABLE.provider}/${FABLE.id}`;
     const USUAL_KEY = `${USUAL.provider}/${USUAL.id}`;
 
-    async function reviewable(pick: ReviewerPick | undefined, miss?: string) {
+    async function reviewable(
+      pick: ReviewerPick | undefined,
+      miss?: string,
+      { slots = ["high"], routed = USUAL }: { slots?: Slot[]; routed?: typeof USUAL } = {},
+    ) {
       const repo = gitRepo();
       const builder = fakeCrewmate();
-      const reviewer = fakeCrewmate({ model: USUAL });
+      const reviewer = fakeCrewmate({ model: routed });
       const decided: WorkShape[] = [];
       const asked: Parameters<ReviewerChooser["pick"]>[] = [];
       const h = setup(builder, {
-        routedModel: USUAL,
+        routedModel: routed,
         onRouteDecide: ({ shape }) => decided.push(shape),
         crewmates: [reviewer],
         reviewerChooser: {
@@ -608,7 +613,7 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
             return pick;
           },
         },
-        reviewerModels: [{ ref: FABLE, slots: ["premium"], ...(miss ? { miss } : {}) }],
+        reviewerModels: [{ ref: FABLE, slots, ...(miss ? { miss } : {}) }],
       });
       const { repo: view } = await h.repos.setup({
         kind: "adopt",
@@ -648,7 +653,7 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
           started: "first-mate",
           usual: `${USUAL.id} (${USUAL_KEY})`,
           builder: { title: "Fix the meter test", rigor: "Careful" },
-          models: [{ key: FABLE_KEY, name: FABLE.id, levels: ["premium"] }],
+          models: [{ key: FABLE_KEY, name: FABLE.id, levels: ["high"] }],
         });
         expect(h.decided.at(-1)).toMatchObject({ kind: "review", review_model: FABLE_KEY });
         // The stand-in router took its usual model, so the record says the
@@ -690,6 +695,72 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
         expect(h.asked).toHaveLength(1);
         expect(h.decided.at(-1)).toMatchObject({ kind: "review", override_model_id: USUAL_KEY });
         expect(h.decided.at(-1)?.review_model).toBeUndefined();
+      } finally {
+        h.repo.dispose();
+      }
+    });
+
+    // INF-7953, the captain: "i thought astra is in my premium bucket and
+    // won't be used unless i ask for it". A pick placed only at premium,
+    // preferred or waited for, starts the usual pick, and the timeline says so.
+    it("starts the usual pick when the decision model picks a model placed only at premium", async () => {
+      for (const pick of [
+        { mode: "prefer", key: FABLE_KEY, source: "jev/jev-1" },
+        { mode: "wait", key: FABLE_KEY, why: "its allowance is spent", source: "jev/jev-1" },
+      ] satisfies ReviewerPick[]) {
+        const h = await reviewable(pick, pick.why, { slots: ["premium"] });
+        try {
+          const review = await h.supervisor.intake.commission({
+            title: "Review",
+            intent: intentOf("review it"),
+            shape: { review_of: h.taskId },
+          });
+          await review.started;
+          expect(h.asked).toHaveLength(1);
+          expect(h.decided.at(-1)).toMatchObject({ kind: "review" });
+          expect(h.decided.at(-1)?.review_model).toBeUndefined();
+          expect(h.tasks.timeline(review.taskId).map((event) => event.text)).toContain(
+            `${FABLE.id}, the model a standing direction calls for (the decision model's pick, answered by jev/jev-1), did not review: ${PREMIUM_ONLY}; ${USUAL.id} reviews instead`,
+          );
+        } finally {
+          h.repo.dispose();
+        }
+      }
+    });
+
+    it("keeps preferring a model placed at premium and at another level", async () => {
+      const h = await reviewable({ mode: "prefer", key: FABLE_KEY }, undefined, {
+        slots: ["premium", "high"],
+        routed: FABLE,
+      });
+      try {
+        const review = await h.supervisor.intake.commission({
+          title: "Review",
+          intent: intentOf("review it"),
+          shape: { review_of: h.taskId },
+        });
+        await review.started;
+        expect(h.decided.at(-1)).toMatchObject({ kind: "review", review_model: FABLE_KEY });
+      } finally {
+        h.repo.dispose();
+      }
+    });
+
+    it("runs a review on a premium model the captain or the first mate names, without asking the question", async () => {
+      const h = await reviewable({ mode: "prefer", key: FABLE_KEY }, undefined, {
+        slots: ["premium"],
+        routed: FABLE,
+      });
+      try {
+        const review = await h.supervisor.intake.commission({
+          title: "Review",
+          intent: intentOf("review it on fable"),
+          shape: { review_of: h.taskId, override_model_id: FABLE_KEY },
+        });
+        await review.started;
+        expect(h.asked).toHaveLength(0);
+        expect(h.decided.at(-1)).toMatchObject({ kind: "review", override_model_id: FABLE_KEY });
+        expect(h.tasks.get(review.taskId)?.shape?.override_model_id).toBe(FABLE_KEY);
       } finally {
         h.repo.dispose();
       }

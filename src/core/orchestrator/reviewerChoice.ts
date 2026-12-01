@@ -17,8 +17,9 @@ import { directionsThatFit, NO_DIRECTION } from "../placed/computerChoice";
  * builder's task and answers usual, or a model a direction calls for. The
  * app works out the usual pick first by its ordinary routing, so the
  * difficulty and allowance logic stays the app's; the model only says
- * whether a direction asks for another. Its pick is a preference routing
- * tries first while it passes the ladder's own checks, never a pin.
+ * which model a direction asks for, if any, the usual one included. Its
+ * pick is a preference routing tries first while it passes the ladder's own
+ * checks, never a pin, and never a model placed only at premium.
  */
 
 /** One model the question may name: one a person placed at a level that the builder's computer serves. */
@@ -62,7 +63,7 @@ export type ReviewerPick =
   | { mode: "prefer"; key: string; why?: string; source?: string }
   | { mode: "wait"; key: string; why: string; source?: string };
 
-export const REVIEWER_QUESTION_VERSION = "rv4";
+export const REVIEWER_QUESTION_VERSION = "rv6";
 
 const UNSURE = "unsure";
 
@@ -151,9 +152,9 @@ export function reviewerChoiceQuestions(
     type: "choice",
     version: REVIEWER_QUESTION_VERSION,
     instructions: [
-      "An app is about to start an independent review of a task's change. It has a usual model for the review, chosen by its own rules for difficulty and allowance. Answer whether a standing direction calls for another model to review this change.",
+      "An app is about to start an independent review of a task's change. It has a usual model for the review, chosen by its own rules for difficulty and allowance. Answer which model a standing direction calls for to review this change, if any.",
       `1. ${WHICH}`,
-      "2. Name that model when it is one of the listed models, whether or not it can review now; another question handles a model that cannot.",
+      "2. Name that model when it is one of the listed models, whether or not it can review now and even when it is the usual model; another question handles a model that cannot. Never name a different model in its place, such as another model of the same provider or line.",
       `3. Answer usual when no direction says which model reviews this change, or the direction's conditions do not hold for it. ${NOT_THIS}`,
     ].join("\n"),
     criteria: {
@@ -310,6 +311,20 @@ export type ReviewerModelsReading = {
   models: { ref: { provider: string; id: string }; slots: Slot[]; miss?: string }[];
 };
 
+/** Why a pick placed only at premium does not take the review. */
+export const PREMIUM_ONLY =
+  "it is placed only at premium, and a review runs on a premium model only when one is named for it";
+
+/**
+ * A pick with its model's name and the usual pick's key. `premiumOnly` marks
+ * a model placed only at premium, which the review never prefers.
+ */
+export type ChosenReviewModel = ReviewerPick & {
+  name: string;
+  usual: string | null;
+  premiumOnly?: true;
+};
+
 /**
  * One review start's pick, with the picked model's name: the usual pick
  * and the models are read where the review would run, then the question
@@ -323,7 +338,7 @@ export async function chooseReviewModel(args: {
   started: ReviewStart;
   models: () => Promise<ReviewerModelsReading | undefined>;
   name: (ref: { provider: string; id: string }) => string;
-}): Promise<(ReviewerPick & { name: string; usual: string | null }) | undefined> {
+}): Promise<ChosenReviewModel | undefined> {
   if (!args.chooser || !args.repoId) return undefined;
   const reading = await args.models();
   if (!reading) return undefined;
@@ -344,5 +359,20 @@ export async function chooseReviewModel(args: {
   const named = listed.find((model) => model.key === pick?.key);
   // The usual pick by its key, which override_model_id takes; a display name does not match.
   const usualKey = choice ? `${choice.provider}/${choice.id}` : null;
-  return pick && named ? { ...pick, name: named.name, usual: usualKey } : undefined;
+  if (!pick || !named) return undefined;
+  // The premium gate (INF-7953): a model placed only at premium reviews only
+  // when the captain or the first mate names it for the review. The decision
+  // model's reading of a direction is not that naming, so its pick of one is
+  // recorded and passed over, never preferred or waited for.
+  if (named.levels.length > 0 && named.levels.every((level) => level === "premium"))
+    return {
+      mode: "prefer",
+      key: pick.key,
+      why: PREMIUM_ONLY,
+      premiumOnly: true,
+      ...(pick.source ? { source: pick.source } : {}),
+      name: named.name,
+      usual: usualKey,
+    };
+  return { ...pick, name: named.name, usual: usualKey };
 }

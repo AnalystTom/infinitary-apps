@@ -299,7 +299,8 @@ Since FI3-566 (cut C) those instructions sit where each step arises: the first m
    Its provider is selected from that computer's own subscriptions, preferring a different provider than the builder's when one can serve.
    When no model is named for the review, the decision model first reads the standing directions that apply to the builder's project (INF-5021, the `reviewer` use in `docs/decision-models.md`).
    The app works out the usual pick by its ordinary routing and lists the models placed at a level that the builder's computer serves, each marked with whether it can take this review now by the ladder's own checks.
-   The question answers usual, or names a model a direction calls for, and, when that model cannot review now, whether a direction says to wait for it.
+   The question answers usual, or names the model a direction calls for, even when that is the usual pick, and, when that model cannot review now, whether a direction says to wait for it.
+   A model placed only at premium never takes a review from the question's answer (INF-7953): a review runs on a premium model only when the captain or the first mate names it with `override_model_id`, so the usual pick reviews and the review's timeline says the named model is placed only at premium.
    A named model is kept on the review's shape as `review_model`, apart from `override_model_id`: routing tries it after any saved pins and ahead of the ladder, only while it passes the ladder's checks (`docs/routing.md`), and otherwise the usual pick reviews and the review's timeline says why.
    A wait starts nothing: the first mate's ask is refused as text naming the model and why it cannot review, so the first mate asks the captain, and a model named with `override_model_id` starts it.
    A repair's assessment takes only a named model, never a wait, since waiting would end the merge approval it serves.

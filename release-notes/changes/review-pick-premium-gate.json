@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "review-pick-premium-gate",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Reviews use a premium model only when you name one",
+      "body": "When Choose a model for reviews read a standing direction as calling for a model you placed only at premium, the review started on that premium model. It now starts on the usual pick, and the review's timeline says the model is placed only at premium. A review you or your first mate name a premium model for still runs on it, and a direction that names the usual model now keeps reviews on it.",
+      "noPicture": "This changes which model a review starts on and one line on its timeline, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

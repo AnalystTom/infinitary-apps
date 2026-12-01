@@ -45,7 +45,7 @@ import {
   type SpawnIntent,
 } from "./intentBrief";
 import { storeFilesTree } from "./reviewCarry";
-import { reviewPick, reviewPickLine } from "./reviewPick";
+import { reviewModelOf, reviewPick, reviewPickLine } from "./reviewPick";
 import type { Reviews } from "./reviews";
 import type { SettleOwners } from "./settleOwners";
 import { describeStatus } from "./settleService";
@@ -588,7 +588,8 @@ export class TaskIntake {
         `${NOTHING_SPAWNED} A standing direction calls for ${pick.name} to review ${handle} and says to wait for it, and it cannot review now: ${pick.why}. Ask the captain whether to wait, such as until its allowance comes back, or to review on another model: the same call with override_model_id naming a model by its key, such as ${pick.usual ?? "one they choose"}, starts it on that model.`,
       );
     }
-    const shape = pick ? { ...asked, review_model: pick.key } : asked;
+    const reviewModel = reviewModelOf(pick);
+    const shape = reviewModel ? { ...asked, review_model: reviewModel } : asked;
     const routed = await this.host.placement.routeTask(
       taskId,
       brief,

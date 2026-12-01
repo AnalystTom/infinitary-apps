@@ -3,9 +3,9 @@ import type { RouteOptions, RouteResult, Router } from "../routing/router";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import {
+  type ChosenReviewModel,
   chooseReviewModel,
   modelWords,
-  type ReviewerPick,
   type ReviewStart,
 } from "./reviewerChoice";
 import type { TaskPlacement } from "./taskPlacement";
@@ -18,7 +18,12 @@ const RIGOR_WORDS: Record<string, string> = {
 };
 
 /** A pick by its model's name, beside the usual pick's provider/model key (null when none routes). */
-export type ReviewPick = ReviewerPick & { name: string; usual: string | null };
+export type ReviewPick = ChosenReviewModel;
+
+/** The review's preferred model (`review_model`): the pick's key, unless the premium gate passed it over. */
+export function reviewModelOf(pick: ReviewPick | undefined): string | undefined {
+  return pick && !pick.premiumOnly ? pick.key : undefined;
+}
 
 /**
  * The reviewer question for one review start (INF-5021): the builder's

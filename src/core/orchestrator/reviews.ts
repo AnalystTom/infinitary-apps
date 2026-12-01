@@ -44,7 +44,7 @@ import {
 import type { ReviewVerdictFacts } from "./reportWakes";
 import { sameFilesOf } from "./reviewCarry";
 import { earlierHistory, isCaptainAnswer, reviewHistory } from "./reviewHistory";
-import { type ReviewPick, reviewPick, reviewPickLine } from "./reviewPick";
+import { type ReviewPick, reviewModelOf, reviewPick, reviewPickLine } from "./reviewPick";
 import type { SettleOwners } from "./settleOwners";
 import type { TypedWake } from "./wakes";
 import { withBasisVerdict } from "./workShape";
@@ -376,7 +376,8 @@ export class Reviews {
         // A repair never waits: a model the direction says to wait for is
         // kept as a preference, which routing passes over with its reason.
         preferred = pick && { ...pick, mode: "prefer" };
-        const shape = preferred ? { ...asked, review_model: preferred.key } : asked;
+        const reviewModel = reviewModelOf(preferred);
+        const shape = reviewModel ? { ...asked, review_model: reviewModel } : asked;
         const create = async () => {
           const router = this.options.router;
           const prepared = await router?.prepare({

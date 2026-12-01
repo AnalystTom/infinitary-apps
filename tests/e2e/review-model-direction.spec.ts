@@ -34,7 +34,9 @@ import { starterFor } from "./starters";
  *
  * Two models: the usual one placed at low, medium and high, which the
  * builder and an ordinary review get, and the reviewer the direction names,
- * placed at premium only, so the usual rules never give it a review. The
+ * placed at low only, so the usual rules never give it a review, which
+ * routes high. Premium would not do: a pick placed only at premium never
+ * reviews unless it is named (INF-7953). The
  * reviewer is a Grok model on a disposable Grok account, pointed at the
  * stand-in: routing passes over a model whose provider the app does not
  * offer, which the stand-in's own provider is not.
@@ -156,12 +158,12 @@ test.beforeEach(async () => {
   });
   seedHostedOrigins(db, userDataDir);
   // The usual model at every level a task or a review routes to; the
-  // directed one at premium only.
+  // directed one at low only, below the level a review routes to.
   new SettingsStore(db).setModelSlots({
     version: 1,
     assignments: {
       [`${MOCK_PROVIDER_ID}/${MOCK_MODEL_ID}`]: ["low", "medium", "high"],
-      [REVIEWER_KEY]: ["premium"],
+      [REVIEWER_KEY]: ["low"],
     },
     seen: [`${MOCK_PROVIDER_ID}/${MOCK_MODEL_ID}`, REVIEWER_KEY],
   });
@@ -289,7 +291,7 @@ test("a careful review asked for from the merge card runs on the model a standin
     },
     { choice: { provider: REVIEWER_PROVIDER, id: REVIEWER_ID } } as RouteResult,
     undefined,
-  ).split(NAME);
+  ).text.split(NAME);
   const notes = async () =>
     (await page.evaluate((id) => window.infinitary.tasks.detail(id), review.id)).events
       .filter((event) => event.kind === "note")

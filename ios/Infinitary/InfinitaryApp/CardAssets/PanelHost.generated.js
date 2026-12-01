@@ -119595,6 +119595,35 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Find the first release of merged work`;
   }
+  function taskReviewPickPremiumOnly(input2) {
+    const instead = input2.instead;
+    const model = input2.model;
+    switch (currentLanguage()) {
+      case "ar":
+        return `قرأ نموذج القرارات أحد توجيهاتك على أنه يطلب ${model}، وهو موضوع في مستوى ممتاز فقط، لذلك يراجع ${instead} بدلًا منه. لا تعمل المراجعة على نموذج ممتاز إلا عندما تسمّيه أنت أو نائب القبطان.`;
+      case "de":
+        return `Das Entscheidungsmodell hat eine deiner Vorgaben so gelesen, dass sie ${model} verlangt, das nur auf Premium liegt, daher prüft stattdessen ${instead}. Eine Prüfung läuft nur dann auf einem Premium-Modell, wenn du oder dein erster Offizier es nennt.`;
+      case "es":
+        return `El modelo de decisiones leyó una de tus directrices como si pidiera ${model}, que solo está en Premium, así que revisa ${instead} en su lugar. Una revisión solo usa un modelo Premium cuando tú o tu primer oficial lo indican.`;
+      case "fr":
+        return `Le modèle de décision a lu une de vos consignes comme demandant ${model}, qui n’est placé qu’en Premium, donc ${instead} relit à sa place. Une relecture n’utilise un modèle Premium que lorsque vous ou votre second le nommez.`;
+      case "ja":
+        return `判断モデルはあなたの方針の一つを ${model} を求めるものと読みましたが、${model} はプレミアムにしか置かれていないため、代わりに ${instead} がレビューします。レビューがプレミアムのモデルで動くのは、あなたか一等航海士がそのモデルを指定したときだけです。`;
+      case "ko":
+        return `판단 모델이 지침 하나를 ${model}을(를) 요청하는 것으로 읽었지만, ${model}은(는) 프리미엄에만 있어서 대신 ${instead}이(가) 리뷰해요. 리뷰는 당신이나 일등항해사가 프리미엄 모델을 지정할 때만 그 모델에서 실행돼요.`;
+      case "pt-BR":
+        return `O modelo de decisões leu uma das suas diretrizes como pedindo ${model}, que está só em Premium, então ${instead} revisa no lugar dele. Uma revisão só roda em um modelo Premium quando você ou seu imediato o indicam.`;
+      case "zh-Hans":
+        return `决策模型把你的一条指引理解为要用 ${model}，但它只位于顶级，所以改由 ${instead} 审查。只有你或你的大副指定顶级模型时，审查才会在它上面运行。`;
+      case "zh-Hant":
+        return `決策模型把你的一條指引理解為要用 ${model}，但它只位於頂級，所以改由 ${instead} 審查。只有你或你的大副指定頂級模型時，審查才會在它上面執行。`;
+      case "en-XA":
+        return `[Ţĥé ðéçîšîöñ ɱöðéļ ŕéáð öñé öƒ ýöûŕ ðîŕéçţîöñš áš çáļļîñĝ ƒöŕ ${model}, ŵĥîçĥ îš þļáçéð öñļý áţ Þŕéɱîûɱ, šö ${instead} ŕéṽîéŵš îñšţéáð. Å ŕéṽîéŵ ŕûñš öñ á Þŕéɱîûɱ ɱöðéļ öñļý ŵĥéñ ýöû öŕ ýöûŕ ƒîŕšţ ɱáţé ñáɱé îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The decision model read one of your directions as calling for ‬${model}‮, which is placed only at Premium, so ‬${instead}‮ reviews instead. A review runs on a Premium model only when you or your first mate name it.‬`;
+    }
+    return `The decision model read one of your directions as calling for ${model}, which is placed only at Premium, so ${instead} reviews instead. A review runs on a Premium model only when you or your first mate name it.`;
+  }
   function taskStartWaitsTag(input2) {
     const task = input2.task;
     switch (currentLanguage()) {
@@ -130080,6 +130109,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     taskReleaseCheckClosed,
     taskReleaseCheckReported,
     taskReleaseCheckTitle,
+    taskReviewPickPremiumOnly,
     taskStartWaitsTag,
     taskStatusComputerRestarting,
     taskStatusComputerUpdating,
@@ -134137,6 +134167,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "taskReleaseCheckClosed": [],
     "taskReleaseCheckReported": [],
     "taskReleaseCheckTitle": [],
+    "taskReviewPickPremiumOnly": ["instead", "model"],
     "taskStartWaitsTag": ["task"],
     "taskStatusComputerRestarting": ["computer"],
     "taskStatusComputerUpdating": ["computer"],

@@ -44,7 +44,7 @@ import {
 import type { ReviewVerdictFacts } from "./reportWakes";
 import { sameFilesOf } from "./reviewCarry";
 import { earlierHistory, isCaptainAnswer, reviewHistory } from "./reviewHistory";
-import { type ReviewPick, noteReviewPick, reviewModelOf, reviewPick } from "./reviewPick";
+import { noteReviewPick, type ReviewPick, reviewModelOf, reviewPick } from "./reviewPick";
 import type { SettleOwners } from "./settleOwners";
 import type { TypedWake } from "./wakes";
 import { withBasisVerdict } from "./workShape";

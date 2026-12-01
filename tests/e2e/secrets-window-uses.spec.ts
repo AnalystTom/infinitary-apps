@@ -1,10 +1,15 @@
+import { generateKeyPairSync } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { userInfo } from "node:os";
 import { join } from "node:path";
+import { claimLink } from "@core/devices/dial";
 import { expect, type Page, test } from "@playwright/test";
+import { ProtectedSecrets } from "../../src/core/secrets/protected";
 import { ACTIONS } from "../../src/shared/actions";
 import * as m from "../../src/shared/i18n/messages.generated";
 import {
   SECRET_APPROVAL_CARD_WORDS,
+  SECRET_DEVICE_WORDS,
   SECRET_QUESTION_WORDS,
   SECRETS_RECOVERY_WORDS,
   SECRETS_WORDS,
@@ -12,7 +17,10 @@ import {
   type SecretsView,
   secretsNamed,
 } from "../../src/shared/secrets";
+import { connectClient } from "../helpers/connectionClient";
+import { disposableCustody } from "../helpers/disposableCustody";
 import { scratchDir } from "../helpers/scratchDirs";
+import { selectDevice } from "./deviceFixtures";
 import { cardBody } from "./frames";
 import type { LaunchedApp } from "./launch";
 import { feedLine } from "./rails";
@@ -45,6 +53,14 @@ const ADDED_AT_HOME = "Release signing key";
 const TYPED_HERE = "Sentry DSN";
 const TOKEN = "ya29.invented-calendar-window-proof";
 const TYPED_VALUE = "https://invented-window-typed@example.invalid/7";
+const REPLACED_VALUE = "https://invented-window-replaced@example.invalid/8";
+const PHONE = { device: "3D1F9B42-7A6C-4E85-B0D3-5C2E8F1A9B64", label: "Planning iPhone" };
+/** A link the stand-in phone claims from this Mac itself: a view that only controls, saying it is a phone. */
+const PAIRED_FROM_HERE = {
+  kind: "mac",
+  window: true,
+  user: { name: userInfo().username, uid: process.getuid?.() ?? userInfo().uid },
+} as const;
 const AIR = "MacBook Air";
 const PRO = "MacBook Pro";
 
@@ -84,30 +100,43 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
             },
           }),
         );
-        await fixture.core.services.secrets.put({
-          ref: "planning-calendar",
-          label,
-          value: token,
-          expectedVersion: 0,
-          expectedRevision: null,
-          environment: "",
-        });
+        // A change to the calendar is no short read, so its card offers Always: a saved decision.
+        fixture.core.services.secrets.registerBroker(
+          fixture.httpBroker({
+            id: "calendar-window-always",
+            label,
+            resolve: () => ({
+              url: "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+              method: "POST",
+              credentials: {
+                access: {
+                  ref: "planning-calendar",
+                  delivery: { kind: "header", name: "authorization", prefix: "Bearer " },
+                },
+              },
+              operation: "Add a planning meeting",
+              read: false,
+              result: "Calendar response to the trusted owner only",
+            }),
+            send: async () => new Response(JSON.stringify({ id: "invented-meeting" })),
+          }),
+        );
       },
       { label: CALENDAR, token: TOKEN },
     );
-    const request = (id: string) =>
+    const request = (id: string, broker = "calendar-window-proof") =>
       pro.app.evaluate(
-        async (_electron, id) =>
+        async (_electron, { id, broker }) =>
           (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.broker(
             {
               id,
               reason: "Read the next planning meeting",
-              broker: "calendar-window-proof",
+              broker,
               input: { calendar: "primary" },
             },
             "",
           ),
-        id,
+        { id, broker },
       );
     const homeView = () =>
       pro.app.evaluate(
@@ -135,9 +164,51 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
     const waiting = section.locator("[data-secret-waiting]");
     const title = SECRET_APPROVAL_CARD_WORDS.title(secretsNamed([CALENDAR]), null);
 
-    await test.step("a secret added on the first mate's computer shows in the open window without a reload", async () => {
+    const add = section.getByRole("button", { name: SECRETS_WORDS.add, exact: true });
+    const there = m.settingsSecretsOnlyThere({ mac: PRO });
+
+    await test.step("before Secrets are set up on the first mate's computer, Add is off in the window and names that computer", async () => {
       await openSecrets(page);
+      await expect(add).toHaveAttribute("aria-disabled", "true");
+      await expect(add).toHaveAttribute("aria-description", there);
+      // Storage that is not set up yet is not locked: the window offers no Unlock.
+      await expect(section).not.toContainText(m.settingsSecretsUnlockToUse());
+      await pro.app.evaluate(
+        async (_electron, { label, token }) => {
+          await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.put({
+            ref: "planning-calendar",
+            label,
+            value: token,
+            expectedVersion: 0,
+            expectedRevision: null,
+            environment: "",
+          });
+        },
+        { label: CALENDAR, token: TOKEN },
+      );
       await expect(rowOf(CALENDAR)).toBeVisible();
+      await expect(add).not.toHaveAttribute("aria-disabled", "true");
+    });
+
+    await test.step("a secret added on the first mate's computer shows in the open window without a reload, clearing a failed read's line", async () => {
+      // A read that failed leaves the unavailable line; the next one that works takes it away.
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-settings-column]")).toHaveCount(0);
+      await pro.app.evaluate(() => {
+        const secrets = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets;
+        const view = secrets.view;
+        (globalThis as { restoreSecretsView?: () => void }).restoreSecretsView = () => {
+          secrets.view = view;
+        };
+        secrets.view = async () => {
+          throw new Error("storage read failed");
+        };
+      });
+      await openSettingsOn(page);
+      await expect(section.getByText(SECRETS_WORDS.unavailable, { exact: true })).toBeVisible();
+      await pro.app.evaluate(() =>
+        (globalThis as { restoreSecretsView?: () => void }).restoreSecretsView?.(),
+      );
       await expect(rowOf(ADDED_AT_HOME)).toHaveCount(0);
       await pro.app.evaluate(async (_electron, label) => {
         await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.put({
@@ -149,10 +220,10 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
         });
       }, ADDED_AT_HOME);
       await expect(rowOf(ADDED_AT_HOME)).toBeVisible();
+      await expect(section.getByText(SECRETS_WORDS.unavailable, { exact: true })).toHaveCount(0);
     });
 
-    await test.step("a value typed in the window is kept on the first mate's computer", async () => {
-      const add = section.getByRole("button", { name: SECRETS_WORDS.add, exact: true });
+    await test.step("a value typed in the window, then its replacement, is kept on the first mate's computer and shows on its own page", async () => {
       await focusOn(add);
       await pressKey(add, "Enter");
       const name = section.getByLabel(SECRETS_WORDS.name, { exact: true });
@@ -164,7 +235,30 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
         "Enter",
       );
       await expect(rowOf(TYPED_HERE)).toBeVisible();
-      expect((await homeView()).entries.map((entry) => entry.label)).toContain(TYPED_HERE);
+      const typed = rowOf(TYPED_HERE);
+      await pressKey(typed.locator(":scope > details > summary"), "Enter");
+      await pressKey(
+        typed.getByRole("button", { name: SECRETS_WORDS.replace, exact: true }),
+        "Enter",
+      );
+      const value = section.getByLabel(SECRETS_WORDS.value, { exact: true });
+      await value.fill(REPLACED_VALUE);
+      await pressKey(
+        section.getByRole("button", { name: SECRETS_WORDS.save, exact: true }),
+        "Enter",
+      );
+      await expect(value).toHaveCount(0);
+      // The first mate's own page shows the window's secret at its replaced version.
+      await runFromSearch(pro.app, pro.page, "settings.secrets");
+      const homeSection = settingsSection(pro.page, "secrets");
+      await expect(
+        homeSection.locator("li[data-secret-row]", { hasText: TYPED_HERE }),
+      ).toBeVisible();
+      expect((await homeView()).entries.find((entry) => entry.label === TYPED_HERE)?.version).toBe(
+        2,
+      );
+      await pro.page.keyboard.press("Escape");
+      await expect(pro.page.locator("[data-settings-column]")).toHaveCount(0);
     });
 
     await test.step("Review request brings the waiting card forward in the window, and Cancel request cancels the use with one feed line", async () => {
@@ -265,6 +359,15 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
       ).toBeFocused();
       // The question is this window's: the first mate's own window has none open.
       expect((await homeView()).question).toBeNull();
+      await runFromSearch(pro.app, pro.page, "settings.secrets");
+      await secretsArea(pro.page, "history");
+      const homeHistory = settingsSection(pro.page, "secrets").getByRole("region", {
+        name: SECRETS_WORDS.historyRegion,
+      });
+      await expect(homeHistory).toBeVisible();
+      await expect(homeHistory).not.toContainText(SECRET_QUESTION_WORDS.historyTitle);
+      await pro.page.keyboard.press("Escape");
+      await expect(pro.page.locator("[data-settings-column]")).toHaveCount(0);
       const confirm = history.getByRole("button", {
         name: SECRET_QUESTION_WORDS.deleteHistory,
         exact: true,
@@ -278,18 +381,122 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
       ).toBe(false);
     });
 
-    await test.step("each control only the first mate's window has is off in the window and refused when sent", async () => {
-      await secretsArea(page, "copy");
-      const there = m.settingsSecretsOnlyThere({ mac: PRO });
-      const recovery = section.getByRole("region", { name: SECRETS_RECOVERY_WORDS.region });
-      for (const name of [
-        SECRETS_RECOVERY_WORDS.saveButton,
-        SECRETS_RECOVERY_WORDS.restoreButton,
-      ]) {
-        const button = recovery.getByRole("button", { name, exact: true });
-        await expect(button).toHaveAttribute("aria-disabled", "true");
-        await expect(button).toHaveAttribute("aria-description", there);
+    await test.step("each control only the first mate's window has is off in the window, in the state it shows in, and refused when sent", async () => {
+      const confirmationsBefore = await pro.app.evaluate(
+        () => (globalThis as SecretsJourneyGlobal).secretsJourney.confirmations,
+      );
+      // A saved decision, from Always on the first mate's card.
+      const always = await request("window-saved-decision", "calendar-window-always");
+      expect(always.state).toBe("waiting");
+      await expect(cardBody(pro.page, title).locator("body")).toBeVisible();
+      await runFromSearch(pro.app, pro.page, "focus.card-actions");
+      await pressKey(
+        shownCard(pro.page, title).getByRole("button", { name: SECRETS_WORDS.always, exact: true }),
+        "Enter",
+      );
+      await expect.poll(async () => (await homeView()).rules.length).toBe(1);
+      // A phone that approves uses, set up on the first mate's computer with its code.
+      const key = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+        .publicKey.export({ format: "der", type: "spki" })
+        .toString("base64");
+      const { link } = await pro.page.evaluate(() =>
+        window.infinitary.devices.invite({ kind: "mac" }),
+      );
+      const grant = await claimLink(link, { ...PAIRED_FROM_HERE, name: PHONE.label });
+      const phone = await connectClient(grant, { system: { system: "ios", chip: "arm64" } });
+      try {
+        const switchOn = (target: Page) =>
+          target.locator(`[data-device-row="${grant.deviceId}"]`).getByRole("switch", {
+            name: `${PHONE.label} ${SECRET_DEVICE_WORDS.approves.toLowerCase()}`,
+            exact: true,
+          });
+        await toDevices(pro.page);
+        await selectDevice(pro.page, grant.deviceId);
+        await focusOn(switchOn(pro.page));
+        await pressKey(switchOn(pro.page), "Space");
+        await expect
+          .poll(
+            async () =>
+              (await phone.invoke("inf:secrets:approvals", [{ device: PHONE.device }]))?.asked,
+          )
+          .toBe(true);
+        await phone.invoke("inf:secrets:enroll", [{ ...PHONE, key }]);
+        const homeRow = pro.page.locator(`[data-device-row="${grant.deviceId}"]`);
+        const compare = homeRow.getByRole("button", {
+          name: SECRET_DEVICE_WORDS.compare,
+          exact: true,
+        });
+        await focusOn(compare);
+        await pressKey(compare, "Enter");
+        const enrollment = shownCard(pro.page, SECRET_DEVICE_WORDS.enrollTitle(PHONE.label));
+        await pressKey(
+          enrollment.getByRole("button", { name: SECRET_DEVICE_WORDS.confirm, exact: true }),
+          "Enter",
+        );
+        await expect(enrollment).toHaveCount(0);
+        await expect.poll(async () => (await homeView()).devices.length).toBe(1);
+        await pro.page.keyboard.press("Escape");
+
+        // The window: the phone's switch in Devices, and Remove and Stop approvals in Secrets.
+        await page.keyboard.press("Escape");
+        await toDevices(page);
+        await selectDevice(page, grant.deviceId);
+        await expect(switchOn(page)).toHaveAttribute("aria-checked", "true");
+        await expect(switchOn(page)).toHaveAttribute("aria-disabled", "true");
+        await expect(switchOn(page)).toHaveAttribute("aria-description", there);
+        await page.keyboard.press("Escape");
+        await openSecrets(page);
+        await secretsArea(page, "decisions");
+        const remove = section.getByRole("button", { name: SECRETS_WORDS.remove, exact: true });
+        await expect(remove).toHaveAttribute("aria-disabled", "true");
+        await expect(remove).toHaveAttribute("aria-description", there);
+        await secretsArea(page, "phone");
+        const stop = section
+          .getByRole("region", { name: SECRETS_WORDS.devicesRegion })
+          .getByRole("button", { name: SECRETS_WORDS.stopApprovals, exact: true });
+        await expect(stop).toHaveAttribute("aria-disabled", "true");
+        await expect(stop).toHaveAttribute("aria-description", there);
+        await secretsArea(page, "copy");
+        const recovery = section.getByRole("region", { name: SECRETS_RECOVERY_WORDS.region });
+        for (const name of [
+          SECRETS_RECOVERY_WORDS.saveButton,
+          SECRETS_RECOVERY_WORDS.restoreButton,
+        ]) {
+          const button = recovery.getByRole("button", { name, exact: true });
+          await expect(button).toHaveAttribute("aria-disabled", "true");
+          await expect(button).toHaveAttribute("aria-description", there);
+        }
+      } finally {
+        await phone.close();
       }
+
+      // Locked storage: Unlock is the first mate's computer's own.
+      await page.keyboard.press("Escape");
+      await pro.app.evaluate(() => {
+        (globalThis as SecretsJourneyGlobal).secretsJourney.custody.state = "locked";
+      });
+      await expect.poll(async () => (await homeView()).availability).toBe("locked");
+      await openSettingsOn(page);
+      const unlock = section.getByRole("button", {
+        name: m.settingsSecretsUnlockAgain(),
+        exact: true,
+      });
+      await expect(unlock).toHaveAttribute("aria-disabled", "true");
+      await expect(unlock).toHaveAttribute("aria-description", there);
+      await pro.app.evaluate(() => {
+        (globalThis as SecretsJourneyGlobal).secretsJourney.custody.state = "open";
+      });
+      expect(
+        (
+          await pro.app.evaluate(() =>
+            (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.action({
+              kind: "unlock",
+            }),
+          )
+        ).availability,
+      ).toBe("available");
+      await expect(rowOf(CALENDAR)).toBeVisible();
+
       const entry = (await homeView()).entries.find((one) => one.label === CALENDAR);
       if (!entry) throw new Error("no row");
       const refused: SecretAction[] = [
@@ -300,9 +507,9 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
         { kind: "restore-recovery" },
         { kind: "start-over" },
         { kind: "save-rules", rules: [] },
-        { kind: "forget-device", device: "a-phone" },
-        { kind: "ask-phone", paired: "a-phone" },
-        { kind: "cancel-phone", paired: "a-phone" },
+        { kind: "forget-device", device: PHONE.device },
+        { kind: "ask-phone", paired: grant.deviceId },
+        { kind: "cancel-phone", paired: grant.deviceId },
       ];
       for (const action of refused)
         expect(
@@ -313,11 +520,12 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
         const { clipboard, confirmations } = (globalThis as SecretsJourneyGlobal).secretsJourney;
         return { clipboard, confirmations };
       });
-      // The one confirmation is the read the first mate's window allowed above.
-      expect(fixture).toEqual({
-        clipboard: { held: null, writes: 0, clears: 0 },
-        confirmations: 1,
-      });
+      expect(fixture.clipboard).toEqual({ held: null, writes: 0, clears: 0 });
+      // The refused requests asked for no confirmation beyond the first mate's own two above.
+      expect(fixture.confirmations).toBe(confirmationsBefore + 2);
+      const after = await homeView();
+      expect(after.rules).toHaveLength(1);
+      expect(after.devices).toHaveLength(1);
     });
 
     await test.step("a value typed in the window reaches no diagnostics or saved file of either app", async () => {
@@ -325,9 +533,15 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
       if (!launched) throw new Error("no window");
       await launched.close();
       air = undefined;
-      for (const dir of [launched.userDataDir, launched.diagnosticsDir, pro.diagnosticsDir])
+      for (const dir of [
+        launched.userDataDir,
+        launched.diagnosticsDir,
+        pro.userDataDir,
+        pro.diagnosticsDir,
+      ])
         for (const file of filesUnder(dir))
-          expect(readFileSync(file).includes(TYPED_VALUE), file).toBe(false);
+          for (const typed of [TYPED_VALUE, REPLACED_VALUE])
+            expect(readFileSync(file).includes(typed), `${typed} in ${file}`).toBe(false);
     });
   } finally {
     await air?.close();
@@ -335,13 +549,153 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
   }
 });
 
+// INF-7970's approved plan, part 1: Start over is the first mate's computer's own. Data: the
+// first mate launched on custody a removed data folder left, so its Secrets need recovery, and
+// a second app joined as a window. Completion: the window's notice and its Start over control.
+test("a window on another computer shows Secrets needing recovery there, with Start over off", async () => {
+  test.setTimeout(180_000);
+  const custody = disposableCustody();
+  const first = await ProtectedSecrets.open({
+    dir: join(scratchDir("secrets-window-first-life-"), "secrets"),
+    custody,
+    environment: () => ({}),
+    initialize: true,
+  });
+  await first.putSecret("left-behind", "Left behind", Buffer.from("invented-left-behind-value"));
+  const pro = await launchSecrets({
+    leftCustody: custody.slots,
+    env: { INFINITARY_DEVICE_NAME: PRO },
+  });
+  let air: LaunchedApp | undefined;
+  try {
+    const invite = await pro.page.evaluate(() => window.infinitary.devices.invite({ kind: "mac" }));
+    air = await launchSecrets({ env: { INFINITARY_DEVICE_NAME: AIR } });
+    const { page } = air;
+    await page.evaluate((link) => {
+      void window.infinitary.devices.join(link);
+    }, invite.link);
+    // Joining starts the window over, which takes longer than one look.
+    await expect(page.locator("[data-remote-control]")).toHaveAttribute(
+      "data-remote-control",
+      "in-reach",
+      { timeout: 30_000 },
+    );
+    await openSettingsOn(page);
+    const section = settingsSection(page, "secrets");
+    await expect(
+      section.getByText(SECRETS_RECOVERY_WORDS.needed(PRO), { exact: true }),
+    ).toBeVisible();
+    const startOver = section.getByRole("button", {
+      name: SECRETS_RECOVERY_WORDS.startOverButton,
+      exact: true,
+    });
+    await expect(startOver).toHaveAttribute("aria-disabled", "true");
+    await expect(startOver).toHaveAttribute(
+      "aria-description",
+      m.settingsSecretsOnlyThere({ mac: PRO }),
+    );
+    const availability = () =>
+      pro.app.evaluate(
+        async () =>
+          (
+            (await (
+              globalThis as SecretsJourneyGlobal
+            ).secretsJourney.core.services.secrets.view()) as SecretsView
+          ).availability,
+      );
+    const before = await availability();
+    expect(["lost", "tampered"]).toContain(before);
+    await pressKey(startOver, "Enter");
+    // Pressed anyway, nothing starts over on the first mate's computer.
+    expect(await availability()).toBe(before);
+  } finally {
+    await air?.close();
+    await pro.close();
+  }
+});
+
+// INF-7970's approved plan, part 1: a first mate's computer without the change shows Secrets
+// in the window with one line saying to update Infinitary there, and sends nothing. Data: the
+// first mate's welcome leaves the change out (`INFINITARY_CONTRACT_CHANGES_WITHOUT`, a
+// development stand-in for an older copy), and a second app joined as a window. Completion:
+// the window's line, and the home's Secrets reads counted while the window asks.
+test("a window whose first mate lacks the change shows Secrets with the line to update there, and asks nothing", async () => {
+  test.setTimeout(180_000);
+  const pro = await launchSecrets({
+    env: {
+      INFINITARY_DEVICE_NAME: PRO,
+      INFINITARY_CONTRACT_CHANGES_WITHOUT: "secrets-from-a-view",
+    },
+  });
+  let air: LaunchedApp | undefined;
+  try {
+    const invite = await pro.page.evaluate(() => window.infinitary.devices.invite({ kind: "mac" }));
+    air = await launchSecrets({ env: { INFINITARY_DEVICE_NAME: AIR } });
+    const { page } = air;
+    await page.evaluate((link) => {
+      void window.infinitary.devices.join(link);
+    }, invite.link);
+    // Joining starts the window over, which takes longer than one look.
+    await expect(page.locator("[data-remote-control]")).toHaveAttribute(
+      "data-remote-control",
+      "in-reach",
+      { timeout: 30_000 },
+    );
+    await pro.app.evaluate(() => {
+      const fixture = globalThis as SecretsJourneyGlobal & { secretsReads?: number };
+      const secrets = fixture.secretsJourney.core.services.secrets;
+      const view = secrets.view.bind(secrets);
+      fixture.secretsReads = 0;
+      secrets.view = async (...args: Parameters<typeof view>) => {
+        fixture.secretsReads = (fixture.secretsReads ?? 0) + 1;
+        return view(...args);
+      };
+    });
+    await openSettingsOn(page);
+    const section = settingsSection(page, "secrets");
+    await expect(section.locator("[data-secrets-update-there]")).toHaveText(
+      m.viewSecretsUpdateThere({ mac: PRO }),
+    );
+    await expect(section.locator("li[data-secret-row]")).toHaveCount(0);
+    const asked = await page.evaluate(() =>
+      window.infinitary.secrets.view().then(
+        () => "answered",
+        (error: Error) => error.message,
+      ),
+    );
+    expect(asked).toContain(m.viewSecretsUpdateThere({ mac: PRO }));
+    expect(
+      await pro.app.evaluate(
+        () => (globalThis as SecretsJourneyGlobal & { secretsReads?: number }).secretsReads,
+      ),
+    ).toBe(0);
+  } finally {
+    await air?.close();
+    await pro.close();
+  }
+});
+
+/** Opens Settings -> Secrets and waits for its first read to answer, with a list or a failure. */
 async function openSecrets(page: Page): Promise<void> {
+  await openSettingsOn(page);
+  await expect(settingsSection(page, "secrets").locator("[data-secret-add]")).toBeVisible();
+}
+
+/** Opens Settings -> Secrets without waiting for what its read answers. */
+async function openSettingsOn(page: Page): Promise<void> {
   await pressKey(page.getByRole("button", { name: "Settings", exact: true }), "Enter");
   const tab = page.getByRole("tablist").first().getByRole("tab", { name: "Secrets", exact: true });
   await pressKey(tab, "Enter");
-  await expect(
-    settingsSection(page, "secrets").locator("li[data-secret-row]").first(),
-  ).toBeVisible();
+}
+
+/** Opens Settings -> Devices. */
+async function toDevices(page: Page): Promise<void> {
+  await pressKey(page.getByRole("button", { name: "Settings", exact: true }), "Enter");
+  await pressKey(
+    page.getByRole("tablist").first().getByRole("tab", { name: "Devices", exact: true }),
+    "Enter",
+  );
+  await expect(page.locator("[data-devices]")).toBeVisible();
 }
 
 /** Every file under a folder, at any depth. */

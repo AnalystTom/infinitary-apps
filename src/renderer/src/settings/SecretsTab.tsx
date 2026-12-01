@@ -115,7 +115,9 @@ export function SecretsTab() {
 function SecretsPage() {
   const there = useThere();
   const [view, setView] = useState<SecretsView | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // A read's failure and an action's are kept apart, so a read that works never hides a failed action.
+  const [readError, setReadError] = useState<string | null>(null);
+  const [actError, setActError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [managing, setManaging] = useState(false);
   const managementBack = useRef<HTMLButtonElement>(null);
@@ -179,9 +181,9 @@ function SecretsPage() {
       const next = await window.infinitary.secrets.view();
       if (!live.current) return;
       setView(next);
-      setError(null);
+      setReadError(null);
     } catch {
-      if (live.current) setError(SECRETS_WORDS.unavailable);
+      if (live.current) setReadError(SECRETS_WORDS.unavailable);
     }
   }, []);
   useEffect(() => {
@@ -199,18 +201,19 @@ function SecretsPage() {
     if (linkReturns > 0) void refresh();
   }, [linkReturns, refresh]);
   const act: Act = async (input) => {
-    setError(null);
+    setActError(null);
     setBusy(true);
     try {
       const next = await window.infinitary.secrets.action(input);
       setView(next);
+      setReadError(null);
       if (next.offeredCard) {
         const shell = useShellStore.getState();
         shell.setView("home");
         shell.focusCard(next.offeredCard);
       }
     } catch {
-      setError(SECRETS_WORDS.unavailable);
+      setActError(SECRETS_WORDS.unavailable);
     } finally {
       setBusy(false);
     }
@@ -513,7 +516,7 @@ function SecretsPage() {
                 data-secret-add=""
                 variant={editing ? "secondary" : "primary"}
                 off={!canWrite || editing !== null || crewOff}
-                note={crewOff ? SECRETS_CREW_OFF_WORDS.note : entryNote}
+                note={crewOff && !setUpThere ? SECRETS_CREW_OFF_WORDS.note : entryNote}
                 onClick={(event) => beginEntry("new", event.currentTarget)}
               >
                 {SECRETS_WORDS.add}
@@ -640,7 +643,7 @@ function SecretsPage() {
           )}
         </>
       )}
-      <SettingError error={error} surface="secrets" />
+      <SettingError error={actError ?? readError} surface="secrets" />
       {/* Last, in every storage state: the sign-ins keep their own storage
           (docs/task-browser.md, "Signed-in sites"). */}
       {/* A window on another computer keeps its signed-in sites in General. */}

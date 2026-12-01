@@ -21,7 +21,7 @@ type End =
   | { kind: "pause"; pause: TurnPause };
 /** A steer the turn carries: its rows and the words the session was handed. */
 type CarriedSteer = { ids: number[]; text: string };
-type Batch = { ids: number[]; steers: CarriedSteer[]; prompt?: CarriedSteer };
+type Batch = { ids: number[]; steers: CarriedSteer[]; prompt: number[] };
 type Phase =
   | { kind: "idle" | "stopped" }
   | {
@@ -40,7 +40,7 @@ export class CrewTurn {
   private phase: Phase;
 
   constructor(kind: "opening" | "idle") {
-    this.phase = kind === "idle" ? { kind } : { kind, batch: { ids: [], steers: [] } };
+    this.phase = kind === "idle" ? { kind } : { kind, batch: { ids: [], steers: [], prompt: [] } };
   }
 
   get stage(): Phase["kind"] {
@@ -76,7 +76,7 @@ export class CrewTurn {
 
   prepare(ids: number[]): void {
     if (isRest(this.phase)) return;
-    this.phase = { ...this.phase, kind: "preparing", batch: { ids, steers: [] } };
+    this.phase = { ...this.phase, kind: "preparing", batch: { ids, steers: [], prompt: ids } };
   }
 
   begin(ids: number[], continuation = false): void {
@@ -84,7 +84,7 @@ export class CrewTurn {
     // a second copy of it, to the first real prompt. Steers stay on the lane.
     this.phase = {
       kind: continuation ? "continuation" : "prompt",
-      batch: { ids, steers: [] },
+      batch: { ids, steers: [], prompt: ids },
       ...(isRest(this.phase) ? {} : { end: this.phase.end, move: this.phase.move }),
     };
   }
@@ -94,7 +94,7 @@ export class CrewTurn {
     const phase = this.phase;
     if (isRest(phase)) {
       if (kind !== "settle" && kind !== "cancel") return () => {};
-      this.phase = { kind: "opening", batch: { ids: [], steers: [] }, end: { kind } };
+      this.phase = { kind: "opening", batch: { ids: [], steers: [], prompt: [] }, end: { kind } };
       const requested = this.phase;
       return () => {
         if (this.phase === requested) this.phase = phase;
@@ -134,9 +134,16 @@ export class CrewTurn {
     if (!isRest(this.phase)) this.phase.move = move;
   }
 
-  /** A prompt that joined a client-started turn may come back as an unread steer. */
-  rememberPrompt(ids: number[], text: string): void {
-    if (!isRest(this.phase)) this.phase.batch.prompt = { ids, text };
+  /** A numbered prompt can arrive after the client continuation it joined. */
+  adoptPrompt(ids: number[]): void {
+    if (this.phase.kind !== "continuation" || ids.length === 0) return;
+    const batch = this.phase.batch;
+    batch.prompt = ids;
+    batch.ids = [...new Set([...batch.ids, ...ids])];
+  }
+
+  promptRows(): readonly number[] {
+    return isRest(this.phase) ? [] : this.phase.batch.prompt;
   }
 
   /** A steer belongs to this exact batch even if its rejection arrives late. */
@@ -162,16 +169,14 @@ export class CrewTurn {
    */
   takeUnheard(unheard: readonly string[]): number[] {
     if (isRest(this.phase)) return [];
-    const { prompt, steers } = this.phase.batch;
+    const steers = this.phase.batch.steers;
     this.phase.batch.steers = [];
-    this.phase.batch.prompt = undefined;
     const found = new Set<CarriedSteer>();
     let unmatched = 0;
     for (const text of unheard) {
       // A session delivers oldest first, so of two with the same words the newer is left over.
       const steer = steers.findLast((carried) => !found.has(carried) && carried.text === text);
       if (steer) found.add(steer);
-      else if (prompt?.text === text) found.add(prompt);
       else unmatched += 1;
     }
     for (const steer of steers.toReversed()) {
@@ -180,9 +185,7 @@ export class CrewTurn {
       found.add(steer);
       unmatched -= 1;
     }
-    return (prompt && found.has(prompt) ? [prompt, ...steers] : steers)
-      .filter((steer) => found.has(steer))
-      .flatMap((steer) => steer.ids);
+    return steers.filter((steer) => found.has(steer)).flatMap((steer) => steer.ids);
   }
 
   /** Every exit takes the carried batch once, before releasing or acknowledging it. */

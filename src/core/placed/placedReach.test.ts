@@ -23,6 +23,7 @@ import {
   scriptedClaudeCleanup,
   scriptedClaudeWorld,
 } from "../../../tests/helpers/scriptedClaudeContract";
+import { ClaudeRollingSession } from "../claude/claudeRollingSession";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { CONTRACT_CHANGES, ComputerBehindError } from "../connection/contractChanges";
 import { PlacedTasks } from "../helper/placedTasks";
@@ -734,7 +735,7 @@ describe("a task that runs on a computer that runs work", () => {
 
   // Session audit, finding 1: a background continuation must not fail the task
   // or lose a racing message, even if the continuation never reads it.
-  it.each(["reads", "misses"] as const)(
+  it.each(["reads", "misses", "misses after a home restart"] as const)(
     "keeps a placed task active when a client continuation %s the racing prompt",
     async (delivery) => {
       const tool = gate();
@@ -749,52 +750,72 @@ describe("a task that runs on a computer that runs work", () => {
       await at.start(taskId);
       await expect.poll(() => home.tasks.get(taskId)?.activity).toBe("idle");
 
-      const ask = home.devices.ask.bind(home.devices);
       let raced = false;
       let received = false;
-      const orders = vi.spyOn(home.devices, "ask").mockImplementation((async (
-        device,
-        channel,
-        args,
-      ) => {
-        if (!raced && channel === "inf:session:prompt") {
-          raced = true;
-          const [{ text }] = workOrders["inf:session:prompt"].request.parse(args);
-          void claude.receivedInput(text).then(() => {
-            received = true;
-          });
-          claude.answer(
-            delivery === "reads"
-              ? { tool: "tasks", args: { status: "open" }, answer: "The checks passed." }
-              : "hang",
-          );
-          claude.continueTurn();
-          await expect.poll(() => remote.state(taskId).continuing).toBe(true);
-        }
-        return ask(device, channel, args);
-      }) as typeof home.devices.ask);
+      const promptIds: string[] = [];
+      const observe = (current: typeof home) => {
+        const ask = current.devices.ask.bind(current.devices);
+        return vi.spyOn(current.devices, "ask").mockImplementation((async (
+          device,
+          channel,
+          args,
+        ) => {
+          if (channel === "inf:session:prompt") {
+            const [{ orderId, text }] = workOrders["inf:session:prompt"].request.parse(args);
+            promptIds.push(orderId);
+            if (!raced) {
+              raced = true;
+              void claude.receivedInput(text).then(() => {
+                received = true;
+              });
+              claude.answer(
+                delivery === "reads"
+                  ? { tool: "tasks", args: { status: "open" }, answer: "The checks passed." }
+                  : "hang",
+              );
+              claude.continueTurn();
+              await expect.poll(() => remote.state(taskId).continuing).toBe(true);
+            }
+          }
+          return ask(device, channel, args);
+        }) as typeof home.devices.ask);
+      };
+      let orders = observe(home);
       try {
         await home.supervisor.steer.steerCrewmate(taskId, guidance);
         await expect
           .poll(() => received || home.tasks.get(taskId)?.status === "dropped")
           .toBe(true);
         expect(home.tasks.get(taskId)?.status).toBe("active");
-        if (delivery === "misses") {
+        const row = home.inbox.inFlight(taskId).find((entry) => entry.text === guidance);
+        if (!row) throw new Error("The racing guidance is not in the inbox.");
+        const before = claude.served().length;
+        if (delivery !== "reads") {
+          if (delivery === "misses after a home restart") {
+            orders.mockRestore();
+            await at.restartHome(undefined, (current) => {
+              orders = observe(current);
+            });
+            await expect.poll(() => at.home().tasks.get(taskId)?.activity).toBe("running");
+          }
           claude.answer({ text: "The checks passed." });
-          claude.endClient();
+          claude.finishTurn("The checks passed.");
         } else tool.open();
 
         await expect
-          .poll(() => home.tasks.get(taskId))
+          .poll(() => at.home().tasks.get(taskId))
           .toMatchObject({
             status: "active",
             activity: "idle",
             outcome: "The checks passed.",
           });
-        expect(claude.served().at(-1)?.said).toContain(guidance);
-        const prompts = orders.mock.calls.filter(([, channel]) => channel === "inf:session:prompt");
-        expect(prompts).toHaveLength(delivery === "reads" ? 1 : 2);
-        expect(home.wakes.find((wake) => wake.facts?.kind === "task-failed")).toBeUndefined();
+        const requests = claude.served().slice(before);
+        expect(requests).toHaveLength(1);
+        expect(requests[0]?.said.split(guidance)).toHaveLength(2);
+        expect(promptIds.map((id) => id.split(":").slice(0, 2).join(":"))).toEqual(
+          delivery === "reads" ? [`rows:${row.id}`] : [`rows:${row.id}`, `rows:${row.id}`],
+        );
+        expect(at.home().wakes.find((wake) => wake.facts?.kind === "task-failed")).toBeUndefined();
       } finally {
         orders.mockRestore();
         tool.open();
@@ -802,6 +823,70 @@ describe("a task that runs on a computer that runs work", () => {
       }
     },
   );
+
+  // Session audit, finding 1: a local race is harmless, but a real client exit still retries.
+  it("retries the original guidance when a local continuation crashes after joining", async () => {
+    const claude = await scriptedClaudeWorld();
+    stops.push(scriptedClaudeCleanup);
+    const at = await world(undefined, { claude, runsHere: true });
+    const home = at.home();
+    const taskId = "t-local-racing-guidance";
+    claude.answer({ text: "The background check started." });
+    await at.start(taskId, "Fix the footer.", undefined, "here");
+    await expect.poll(() => home.tasks.get(taskId)?.activity).toBe("idle");
+
+    const send = ClaudeRollingSession.prototype.promptOrJoin;
+    const guidance = "Check the header too.";
+    const error = "Claude Code stopped while checking the header.";
+    const racing = vi
+      .spyOn(ClaudeRollingSession.prototype, "promptOrJoin")
+      .mockImplementation(async function (this: ClaudeRollingSession, text, images) {
+        const received = claude.receivedInput(text);
+        claude.answer("hang");
+        claude.continueTurn();
+        await expect.poll(() => this.isStreaming()).toBe(true);
+        const joined = send.call(this, text, images);
+        await received;
+        claude.endClient(new Error(error));
+        return joined;
+      });
+    try {
+      await home.supervisor.steer.steerCrewmate(taskId, guidance);
+      await expect
+        .poll(() =>
+          home.events.find((event) => event.type === "turn_failed" && event.error === error),
+        )
+        .toBeDefined();
+      await expect
+        .poll(() => home.tasks.get(taskId))
+        .toMatchObject({ status: "active", activity: "idle" });
+      expect(home.inbox.outage(taskId).failures).toBe(1);
+      expect(home.inbox.allFor(taskId).some((row) => row.text === guidance)).toBe(true);
+    } finally {
+      racing.mockRestore();
+    }
+  });
+
+  // Session audit, finding 1: an older worker cannot report unread input safely.
+  it("keeps Claude guidance waiting until the older worker updates", async () => {
+    const claude = await scriptedClaudeWorld();
+    stops.push(scriptedClaudeCleanup);
+    const at = await world(undefined, {
+      claude,
+      changes: CONTRACT_CHANGES.names.filter((name) => name !== "joined-crew-prompt"),
+    });
+    const home = at.home();
+    const taskId = "t-older-claude-worker";
+    claude.answer({ text: "The footer is fixed." });
+    await at.start(taskId);
+    await expect.poll(() => home.tasks.get(taskId)?.activity).toBe("idle");
+    expect(home.supervisor.facts.laneHold(taskId)).toEqual({ kind: "update" });
+    expect(home.tasks.get(taskId)).toMatchObject({ status: "active", activity: "idle" });
+    expect(claude.served()).toHaveLength(0);
+    await at.restartComputer({ changes: CONTRACT_CHANGES.names });
+    await expect.poll(() => home.tasks.get(taskId)?.outcome).toBe("The footer is fixed.");
+    expect(claude.served().at(-1)?.said).toContain("Fix the footer.");
+  });
 
   // INF-2603, the captain's approved direction B: "Name the wait and settle
   // the app's own calls". A read the crewmate there asked its home and the

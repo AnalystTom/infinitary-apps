@@ -111,7 +111,13 @@ type Running = {
   ran: boolean;
   failed: boolean;
   interrupt?: Interrupt;
-} & ({ by: "prompt"; completion: Completion } | { by: "continuation"; joined?: () => void });
+} & (
+  | { by: "prompt"; completion: Completion }
+  | {
+      by: "continuation";
+      joined?: { input?: Pushed; resolve: (result: undefined | "unread") => void };
+    }
+);
 /** Idle keeps the last inputs only for a replay acknowledgement arriving after the boundary. */
 type Turn = { kind: "idle"; pushed: Pushed[] } | Starting | Running;
 type Life = "open" | "disposing" | "disposed" | "retired";
@@ -249,7 +255,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     });
   }
 
-  promptOrJoin(text: string, images?: SessionImage[]): Promise<void> {
+  promptOrJoin(text: string, images?: SessionImage[]): Promise<undefined | "unread"> {
     const turn = this.turn;
     if (
       this.life !== "open" ||
@@ -257,11 +263,15 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       turn.by !== "continuation" ||
       turn.joined
     )
-      return this.prompt(text, images);
-    const ended = new Promise<void>((resolve) => {
-      turn.joined = resolve;
+      return this.prompt(text, images).then(() => undefined);
+    return new Promise<undefined | "unread">((resolve) => {
+      const connection = this.connection;
+      const input =
+        connection && !this.safeStop.stopping
+          ? this.push(connection, "steer", text, images)
+          : undefined;
+      turn.joined = { input, resolve };
     });
-    return this.steer(text, images).then(() => ended);
   }
 
   private async start(mine: Starting, text: string, images?: SessionImage[]): Promise<void> {
@@ -763,13 +773,15 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     kind: Pushed["kind"],
     text: string,
     images: SessionImage[] | undefined,
-  ): void {
+  ): Pushed | undefined {
     const uuid = randomUUID();
     if (this.turn.kind !== "running") return;
-    this.turn.pushed.push({ uuid, kind, text, acked: false });
+    const input: Pushed = { uuid, kind, text, acked: false };
+    this.turn.pushed.push(input);
     connection.input.push(
       userMessage(text, kind === "steer" ? CLAUDE_STEER_PRIORITY : undefined, images, uuid),
     );
+    return input;
   }
 
   /**
@@ -1073,8 +1085,10 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     if (turn.kind === "idle") return;
     const pushed = turn.kind === "running" ? turn.pushed : [];
     this.turn = { kind: "idle", pushed };
+    const joined = turn.kind === "running" && turn.by === "continuation" ? turn.joined : undefined;
     for (const entry of pushed) {
-      if (entry.kind === "steer" && !entry.acked) this.held.push(entry.text);
+      if (entry.kind === "steer" && !entry.acked && entry !== joined?.input)
+        this.held.push(entry.text);
     }
     if (turn.kind === "starting") {
       for (const steer of turn.early) this.held.push(steer.text);
@@ -1082,6 +1096,12 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     this.record.mirror(this.id);
     this.safeStop.turnOver();
     if (turn.kind === "running" && turn.by === "continuation") {
+      if (joined && caught !== undefined && !turn.failed)
+        this.emit({
+          type: "turn_failed",
+          taskId: this.taskId,
+          error: String(caught instanceof Error ? caught.message : caught),
+        });
       this.emit({
         type: "continuation_ended",
         ...(caught !== undefined
@@ -1090,7 +1110,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       });
       // This prompt owned only the input, not the continuation. Even if the
       // client went idle without reading it, the owner gets the input back.
-      turn.joined?.();
+      joined?.resolve(joined.input?.acked ? undefined : "unread");
     } else {
       this.served = pushed;
       if (pushed.some((entry) => entry.acked)) {

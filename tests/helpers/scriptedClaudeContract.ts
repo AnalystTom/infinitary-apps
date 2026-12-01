@@ -160,6 +160,7 @@ export async function scriptedClaudeWorld(
     listBackgroundTasks: (tasks: { id: string; type?: string; description: string }[]) => void;
     fold: () => void;
     endClient: (error?: Error) => void;
+    finishTurn: (text: string) => void;
     /** The stand-in client's own folder, where its config and transcripts live. */
     clientDir: string;
   }
@@ -600,6 +601,18 @@ export async function scriptedClaudeWorld(
         uuid: randomUUID(),
         session_id: clientOf(attachment).sessionId,
       });
+    },
+    finishTurn: (text) => {
+      const attachment = attachments.at(-1);
+      if (!attachment) throw new Error("No client is attached.");
+      const client = clientOf(attachment);
+      attachment.emit(result(text));
+      client.history.push(text);
+      record(client, {
+        type: "assistant",
+        message: { role: "assistant", content: [{ type: "text", text }] },
+      });
+      endTurn(client);
     },
     endClient: (error) => {
       const attachment = attachments.at(-1);

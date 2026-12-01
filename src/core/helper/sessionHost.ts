@@ -263,6 +263,7 @@ export type OwnAccounts = {
 /** The crewmate tools a conversation here serves by asking its home: the app's own (`APP_TOOL_REQUESTS`). */
 const FORWARDED_TOOLS = new Set<string>(Object.keys(APP_TOOL_REQUESTS));
 /** A home that draws an ask's how-to (`secret-ask-how.md`). */
+const JOINED_CREW_PROMPT = contractChange("joined-crew-prompt");
 const SECRET_ASK_HOW = contractChange("secret-ask-how");
 
 /** The provider's retries a crewmate's turn gets when the home names none. */
@@ -1244,9 +1245,14 @@ export class SessionHost {
       this.ended(held, turn, "failed", new StoppedBeforeStartError().message, true);
       return { turn };
     }
-    const prompting = (session.promptOrJoin ?? session.prompt).call(session, text, images);
+    const join = listsChange(this.options.homeChanges?.(), JOINED_CREW_PROMPT);
+    const prompting =
+      join && session.promptOrJoin
+        ? session.promptOrJoin(text, images)
+        : session.prompt(text, images);
     held.turnOver = prompting.then(
-      () => this.ended(held, turn, "done"),
+      (read) =>
+        this.ended(held, turn, "done", undefined, undefined, read === "unread" || undefined),
       (error: unknown) =>
         this.ended(
           held,
@@ -1265,6 +1271,7 @@ export class SessionHost {
     outcome: "done" | "failed",
     error?: string,
     unstarted?: true,
+    promptUnread?: true,
   ): void {
     // Closed, or this computer stopped, first: that turn already ended.
     if (held.state.running?.turn !== turn || !held.session) return;
@@ -1279,6 +1286,7 @@ export class SessionHost {
       outcome,
       ...(error !== undefined ? { error } : {}),
       ...(unstarted ? { unstarted } : {}),
+      ...(promptUnread ? { promptUnread } : {}),
       undelivered,
       state: this.stateOf(held),
     });

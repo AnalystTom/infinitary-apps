@@ -321,6 +321,14 @@ describe("the task graph (R1)", () => {
     expect(wakes()).toHaveLength(1);
     if (!row) throw new Error("The first mate did not receive the dead wait.");
     inbox.ack([row.id]);
+    vi.setSystemTime(Date.now() + 1);
+    expect(tasks.graph.unlink(first.taskId, second.taskId, "blocks", "firstmate")).toBe(true);
+    expect(supervisor.intake.linkTasks(first.taskId, second.taskId, "blocks")).toMatch(/^Recorded/);
+    await supervisor.watch.sweepGates(Date.now());
+    expect(wakes()).toHaveLength(1);
+    const recreated = wakes()[0];
+    if (!recreated) throw new Error("The first mate did not receive the recreated wait.");
+    inbox.ack([recreated.id]);
     vi.setSystemTime(Date.now() + INBOX_DEDUPE_WINDOW_MS + 60_000);
     await supervisor.watch.sweepGates(Date.now());
     expect(wakes()).toEqual([]);

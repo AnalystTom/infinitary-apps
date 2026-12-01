@@ -106419,6 +106419,10 @@
                                     "type": "string"
                                   }
                                 },
+                                "promptUnread": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
                                 "state": {
                                   "type": "object",
                                   "properties": {

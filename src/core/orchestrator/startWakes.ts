@@ -147,6 +147,7 @@ export type StartFacts =
       kind: "dead-gate";
       task: WakeKeyedTask;
       blocker: WakeKeyedTask;
+      edgeCreatedAt: number;
       /** How the blocker closed. */
       closed: string;
     }

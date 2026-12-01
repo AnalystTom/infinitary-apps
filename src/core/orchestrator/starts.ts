@@ -1727,6 +1727,7 @@ export class CrewStarts {
           kind: "dead-gate",
           task: { id: record.id, key: record.key || record.id, title: record.title },
           blocker: { id: dead.id, key: dead.key || dead.id, title: dead.title },
+          edgeCreatedAt: edge.createdAt,
           closed: dead.closedReason ?? "dropped",
         },
       },

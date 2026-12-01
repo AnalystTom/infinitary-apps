@@ -342,7 +342,13 @@ export type SessionEvent =
    * that ran it says it no longer works, so its owner ends it as interrupted
    * (INF-2332).
    */
-  | { type: "continuation_ended"; error?: string; cutOff?: CutOff; unheard?: true }
+  | {
+      type: "continuation_ended";
+      error?: string;
+      cutOff?: CutOff;
+      unheard?: true;
+      promptUnread?: true;
+    }
   /**
    * The model answering for the conversation, as the backend reports it:
    * its first report and every change after it. `fallback` says the backend
@@ -375,8 +381,12 @@ export type ModelSession = {
    * however often it is asked (src/core/placed/); a session here ignores it.
    */
   prompt(text: string, images?: SessionImage[], order?: string): Promise<void>;
-  /** A crewmate prompt that may join a client-started turn. Unread input comes back as a steer. */
-  promptOrJoin?(text: string, images?: SessionImage[], order?: string): Promise<void>;
+  /** A crewmate prompt that may join a client-started turn; returns unread when it did not read the prompt. */
+  promptOrJoin?(
+    text: string,
+    images?: SessionImage[],
+    order?: string,
+  ): Promise<undefined | "unread">;
   /** Into the running turn at its next step; a one-shot rejects. `order` as for `prompt`. */
   steer(text: string, images?: SessionImage[], order?: string): Promise<void>;
   /**

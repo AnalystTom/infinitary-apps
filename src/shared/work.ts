@@ -378,6 +378,7 @@ export const placedEventSchema = z.union([
       /** A failed turn its model never took, stopped by an update's save: its words go again. */
       unstarted: z.literal(true).optional(),
       undelivered: z.array(z.string()),
+      promptUnread: z.literal(true).optional(),
       state: placedStateSchema.optional(),
     }),
   ]),

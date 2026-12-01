@@ -185,6 +185,9 @@ export class CrewUpdates {
     // Update now cut while it was on its way keeps its own row and carries on.
     const later = new Set<number>();
     const stop = this.options.inbox.onEnqueue((row) => later.add(row.id));
+    const watches = new Map(
+      [...this.host.restarts.observed()].map((id) => [id, this.host.restarts.watchOf(id)]),
+    );
     let answer: Awaited<ReturnType<SaveThere["release"]>> | undefined;
     try {
       answer = await there?.release();
@@ -215,8 +218,10 @@ export class CrewUpdates {
       const row = task?.turn.pause?.row;
       if (row !== undefined && rows.includes(row)) task?.turn.takePause();
       this.options.inbox.withdraw(rows);
-      // The restart record of a turn cut since belongs to that newer update, which carries it on.
-      if (row === undefined || !later.has(row)) this.host.restarts.forget(taskId);
+      // A turn cut since is watched anew by that newer update, which carries it on,
+      // even after its turn ended and its pause went: only the watch the answer speaks for goes.
+      const watch = watches.get(taskId);
+      if (watch) this.host.restarts.forget(taskId, watch);
     }
   }
 

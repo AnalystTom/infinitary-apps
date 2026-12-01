@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { Scheduler } from "../../src/core/orchestrator/scheduler.ts";
+import { computeNextFire, Scheduler } from "../../src/core/orchestrator/scheduler.ts";
 import { turnOriginOf } from "../../src/core/orchestrator/turnOrigins.ts";
 import type { InboxRow } from "../../src/core/storage/inboxStore.ts";
 import { GITHUB_READ_TOOL, GITHUB_WRITE_TOOL } from "../../src/core/pi/forgeTools.ts";
@@ -182,12 +182,19 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
           return project ? { key: project.key, name: project.name } : undefined;
         },
       });
+      const spec = { kind: "daily", hour: 20, minute: 0, timeZone: "America/Los_Angeles" } as const;
+      // The rule is due at its latest occurrence at or before now, so no later occurrence has
+      // passed and the scheduler serves an ordinary wake whatever the clock reads; a fire time
+      // relative to now turns it into a catch-up in the minute after the occurrence, which
+      // changes the measured turn between a run sheet and its live run.
+      let due = computeNextFire(spec, now - 2 * 24 * 60 * MINUTE_MS);
+      for (let next = computeNextFire(spec, due); next <= now; next = computeNextFire(spec, due)) due = next;
       host.schedules.insert({
         id: "outside-intake-evening",
         name: "Outside intake, evening",
-        spec: { kind: "daily", hour: 20, minute: 0, timeZone: "America/Los_Angeles" },
+        spec,
         prompt: RULE_PROMPT,
-        nextFire: now - MINUTE_MS,
+        nextFire: due,
         createdAt: now - 30 * 24 * 60 * MINUTE_MS,
         captainRequested: true,
         projectId: host.repos.projectOf(repo.id)!.id,

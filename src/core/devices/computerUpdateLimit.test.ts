@@ -1,0 +1,124 @@
+import { deviceLabel } from "@shared/devices";
+import { deviceUpdateCardId } from "@shared/deviceUpdateNudge";
+import * as m from "@shared/i18n/messages.generated";
+import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
+
+/**
+ * The limit on saving a computer's crew's work before its update
+ * (docs/devices.md, "Saving work before an update"), end to end from the
+ * home's side over the real pairing and connection, as `computerUpdate.test.ts`.
+ */
+
+// Integration budget (docs/test-cohorts.md): real TLS on loopback, as
+// `computerUpdate.test.ts`; a poll waits for a computer that crosses the
+// connection and starts again (tests/helpers/waitWindow.ts).
+vi.setConfig({ testTimeout: 10_000 });
+
+afterEach(async () => {
+  for (const stop of stops.splice(0).reverse()) await stop();
+});
+
+/**
+ * A schedule that holds the save's limit until the test passes it
+ * (`limits`), running every other wait on a timer.
+ */
+function heldLimit() {
+  const limits: (() => void)[] = [];
+  const schedule = (ms: number, run: () => void) => {
+    if (ms !== UPDATE_SAVE_LIMIT_MS) {
+      const timer = setTimeout(run, ms);
+      return () => clearTimeout(timer);
+    }
+    limits.push(run);
+    return () => {};
+  };
+  return { limits, schedule };
+}
+
+describe("a computer that runs work on another version of Firstmate", () => {
+  // INF-7992's approved plan: a computer's save is bounded at 30 minutes from
+  // here, and the update is let go then, with Update now on its row.
+  it("over the connection, lets the update go once its save passes 30 minutes, naming what it waits for, and Update now cuts that work", async () => {
+    const { limits, schedule } = heldLimit();
+    const asked: (boolean | undefined)[] = [];
+    const at = await world({
+      kept: true,
+      schedule,
+      pauseTasks: (_deviceId, { signal, waiting, now }) => {
+        asked.push(now);
+        // Update now cuts from here: nothing there is waited for.
+        if (now) return Promise.resolve("saved");
+        return new Promise((resolve) => {
+          waiting(["Fix the footer"]);
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    const before = at.start({ appVersion: "0.1.20" });
+    await expect.poll(() => at.view()?.otherVersion?.updateBy).toBe("connection");
+
+    const letGo = at.computers.update(at.deviceId);
+    await expect.poll(() => at.view()?.updateWork?.tasks).toEqual(["Fix the footer"]);
+    expect(at.view()?.updateWork?.until).toBeTypeOf("number");
+    expect(limits).toHaveLength(1);
+    limits[0]?.();
+    const answered = await letGo;
+    if ("asks" in answered) throw new Error("Update asked a question.");
+    // Let go as Update later lets it go: nothing replaced, and its work carries on.
+    expect(at.kept()).toBe("the copy it kept");
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+    expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
+    const builder = { name: "Mac mini", user: "builder", onThisMac: true };
+    expect(at.said.map((event) => event.text).at(-1)).toBe(
+      m.devicesUpdateLetGoLimit({
+        device: deviceLabel(builder),
+        minutes: "30",
+        tasks: "Fix the footer",
+      }),
+    );
+
+    // Update now: no wait, the update goes through, and the row's offer is gone.
+    const updating = at.computers.update(at.deviceId, { now: true });
+    expect(await before.ended).toBe("updated");
+    expect(at.view()?.updateLetGo).toBeUndefined();
+    at.start({ appVersion: HOME_APP });
+    const updated = await updating;
+    if ("asks" in updated) throw new Error("Update asked a question.");
+    expect(updated.otherVersion).toBeUndefined();
+    expect(asked).toEqual([undefined, true]);
+  });
+});
+
+describe("a computer that connects on an older version than the home's", () => {
+  // INF-7992's approved plan: an update by itself is let go at its limit,
+  // never cut, and its card then says why and offers Update now.
+  it("whose update by itself passes its save's limit is let go, never cut, and gets the card offering Update now", async () => {
+    const { limits, schedule } = heldLimit();
+    const asked: (boolean | undefined)[] = [];
+    const at = await world({
+      kept: true,
+      nudge: true,
+      schedule,
+      pauseTasks: (_deviceId, { signal, waiting, now }) => {
+        asked.push(now);
+        return new Promise((resolve) => {
+          waiting(["Fix the footer"]);
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    at.start({ appVersion: "0.1.20" });
+    await expect.poll(() => limits.length).toBe(1);
+    expect(at.nudged.updates).toEqual([at.deviceId]);
+    limits[0]?.();
+    await expect.poll(() => at.nudged.raised.length).toBe(1);
+    expect(asked).toEqual([undefined]);
+    expect(at.kept()).toBe("the copy it kept");
+    expect(at.nudged.raised[0]?.id).toBe(deviceUpdateCardId(at.deviceId));
+    expect(at.nudged.raised[0]?.body).toContain(
+      m.devicesUpdateLetGoRow({ tasks: "Fix the footer", minutes: "30" }),
+    );
+  });
+});

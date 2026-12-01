@@ -43,7 +43,7 @@ export function createUpdateHold(
   };
   const now = (): UpdateHold => {
     const status = saving.status();
-    // The window names the version; the hold keeps only the save it was asked for.
+    // The window names the version, and asks Update now only for the one its save let go.
     const letGo = saving.letGo(undefined);
     return { saved, ...(status ? { work: status } : {}), ...(letGo ? { letGo } : {}) };
   };
@@ -105,7 +105,9 @@ export function crewWorkHeldThere(
       const reading = setInterval(() => {
         void ask("status")
           .then((hold) => {
-            if (hold.work?.state === "saving") waiting(hold.work.tasks);
+            if (hold.work?.state !== "saving") return;
+            if (hold.work.until === undefined) waiting(hold.work.tasks);
+            else waiting(hold.work.tasks, hold.work.until);
           })
           .catch(() => {});
       }, every);
@@ -121,6 +123,8 @@ export function crewWorkHeldThere(
       }
     },
     release: () => quietly("release"),
+    // The first mate counts the limit and names it with each status.
+    limitThere: true,
     // What resumes is read from the first mate with each status (`BesideWindow.dispatch`).
     resuming: () => [],
   };

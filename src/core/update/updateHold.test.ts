@@ -2,7 +2,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { describe, expect, it, vi } from "vitest";
 import type { BrowserViewer } from "../browser/browserViews";
 import { createUpdateHold, crewWorkHeldThere, HOLD_NOT_SAVED } from "./updateHold";
-import type { CrewWorkForUpdate, UpdateSaveEnd } from "./updateWork";
+import { type CrewWorkForUpdate, createUpdateSaving, type UpdateSaveEnd } from "./updateWork";
 
 // INF-3660's plan, the captain's answer update=window-installs: "This window installs it for
 // the run, while the run holds the crew's saved work" (docs/alpha.md, "Saving work before an
@@ -180,5 +180,29 @@ describe("the same hold, as the window's own update checker asks for it", () => 
       ["save", undefined],
       ["save", { now: true }],
     ]);
+  });
+
+  // Review INF-8024: the window's panel names the deadline its first mate
+  // keeps, and none while that first mate names none, as one from before does.
+  it("names the deadline the first mate keeps for its save, and none before it names one", async () => {
+    const until = Date.now() + 30 * 60_000;
+    let named = false;
+    let answer: (hold: { saved: boolean }) => void = () => {};
+    const saving = createUpdateSaving(
+      crewWorkHeldThere(async (step) => {
+        if (step === "save") return new Promise((resolve) => (answer = resolve));
+        return {
+          saved: false,
+          work: { state: "saving", tasks: ["Fix the flaky test"], ...(named ? { until } : {}) },
+        };
+      }, 5),
+    );
+    const saved = saving.save({ target: "1.2" });
+    await vi.waitFor(() => expect(saving.status()?.tasks).toEqual(["Fix the flaky test"]));
+    expect(saving.status()).toEqual({ state: "saving", tasks: ["Fix the flaky test"] });
+    named = true;
+    await vi.waitFor(() => expect(saving.status()?.until).toBe(until));
+    answer({ saved: true });
+    expect(await saved).toBe(true);
   });
 });

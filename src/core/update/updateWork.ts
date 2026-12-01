@@ -21,9 +21,14 @@ export type CrewWorkForUpdate = {
    */
   save: (options: {
     signal: AbortSignal;
-    waiting: (tasks: string[]) => void;
+    waiting: (tasks: string[], until?: number) => void;
     now?: boolean;
   }) => Promise<UpdateSaveEnd>;
+  /**
+   * The save's limit is counted where the work is, which says when it
+   * passes through `waiting`: until then, no deadline is shown.
+   */
+  limitThere?: boolean;
   /** The copy was not replaced: the work it stopped carries on. */
   release: () => void;
   /** The tasks whose turn an update stopped that have not started again, by title. */
@@ -53,13 +58,20 @@ export function createUpdateSaving(
   work: CrewWorkForUpdate | undefined,
   now: () => number = Date.now,
 ): UpdateSaving {
-  let saving: { controller: AbortController; tasks: string[]; until: number } | undefined;
+  let saving:
+    | { controller: AbortController; tasks: string[]; until: number | undefined }
+    | undefined;
   // Saved and not let go: the copy is being replaced, and nothing resumes yet.
   let saved = false;
   let letGo: (UpdateLetGo & { target: string | null | undefined }) | undefined;
   return {
     status: () => {
-      if (saving) return { state: "saving", tasks: saving.tasks, until: saving.until };
+      if (saving)
+        return {
+          state: "saving",
+          tasks: saving.tasks,
+          ...(saving.until !== undefined ? { until: saving.until } : {}),
+        };
       if (saved || !work) return undefined;
       const tasks = work.resuming();
       return tasks.length > 0 ? { state: "resuming", tasks } : undefined;
@@ -72,7 +84,7 @@ export function createUpdateSaving(
       const own = {
         controller: new AbortController(),
         tasks: [] as string[],
-        until: now() + UPDATE_SAVE_LIMIT_MS,
+        until: work.limitThere ? undefined : now() + UPDATE_SAVE_LIMIT_MS,
       };
       // Update now is offered only after a save let this same update go.
       const cut = options.now === true && letGo !== undefined && letGo.target === options.target;
@@ -81,8 +93,9 @@ export function createUpdateSaving(
       try {
         const outcome = await work.save({
           signal: own.controller.signal,
-          waiting: (tasks) => {
+          waiting: (tasks, until) => {
             own.tasks = tasks;
+            if (work.limitThere) own.until = until;
           },
           ...(cut ? { now: true } : {}),
         });
@@ -127,9 +140,9 @@ export function sayingLetGo(
       let tasks: string[] = [];
       const outcome = await work.save({
         ...options,
-        waiting: (waiting) => {
+        waiting: (waiting, until) => {
           tasks = waiting;
-          options.waiting(waiting);
+          options.waiting(waiting, until);
         },
       });
       if (outcome === "let-go") {

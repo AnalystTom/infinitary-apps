@@ -154,22 +154,10 @@ export function buildFirstmateTools(host: FirstmateToolHost) {
     // In a turn that carries the captain's own words, the steer is his
     // guidance: it holds a kept merge until its crewmate declares it (FI3-662).
     captainWords: host.turn.origin === "captain-turn",
+    // The pictures of every message the steer names, each once
+    // (`docs/task-capture.md`, "Pictures stay with the task").
+    carry: host.asks.actionPictures(),
   });
-  /**
-   * The pictures of every message a steer names, each once: those past one
-   * turn's riding count are named by their hand-over paths under the words
-   * (`docs/task-capture.md`, "Pictures stay with the task").
-   */
-  const steeredPictures = async (taskId: string, message: string) => {
-    const { section, riding, images } = await supervisor.steer.steerPictures(
-      taskId,
-      host.asks.actionPictures(),
-    );
-    return {
-      message: section ? `${message}\n\n${section}` : message,
-      pictures: images ? { images, attachments: riding } : {},
-    };
-  };
   const steered = (taskId: string) => {
     host.turn.delivered = true;
     // A steer the app saved because the crewmate's account is held counts
@@ -184,9 +172,9 @@ export function buildFirstmateTools(host: FirstmateToolHost) {
     premiumCanServe: () => premiumCanServe(host.options),
     ...(host.options.markBatchRepair ? { markBatchRepair: host.options.markBatchRepair } : {}),
     commission: async (input) => {
-      // Every named message's pictures ride the brief, which may go out
-      // before the messages attach to the new task below.
-      const attachments = host.asks.actionPictures();
+      // The message's pictures ride the brief, which goes out before the
+      // message attaches to the new task below.
+      const attachments = host.asks.currentPictures();
       // The answer waits for the record, never for the start (INF-3060).
       const origin = host.asks.startOrigin();
       const handle = await supervisor.intake.commission({
@@ -233,10 +221,8 @@ export function buildFirstmateTools(host: FirstmateToolHost) {
     steerCrewmate: async (taskId, message, response) => {
       host.asks.attach(taskId, "steer_crewmate", undefined, steerTie(response));
       // The answer waits for the message's record, never its delivery (INF-3060).
-      const carried = await steeredPictures(taskId, message);
-      const delivery = await supervisor.steer.steerCrewmate(taskId, carried.message, "firstmate", {
+      const delivery = await supervisor.steer.steerCrewmate(taskId, message, "firstmate", {
         ...steerSource(response),
-        ...carried.pictures,
         behind: true,
       });
       steered(taskId);
@@ -248,11 +234,7 @@ export function buildFirstmateTools(host: FirstmateToolHost) {
     // on behind the answer, read from this turn as it stands (INF-3060).
     steerAfterFiles: async (fromTask, taskId, message, response) => {
       host.asks.attach(taskId, "steer_crewmate", undefined, steerTie(response));
-      const carried = await steeredPictures(taskId, message);
-      await supervisor.steer.steerAfterFiles(fromTask, taskId, carried.message, {
-        ...steerSource(response),
-        ...carried.pictures,
-      });
+      await supervisor.steer.steerAfterFiles(fromTask, taskId, message, steerSource(response));
       steered(taskId);
     },
     interruptCrewmate: async (taskId, mode, closingSentence) => {

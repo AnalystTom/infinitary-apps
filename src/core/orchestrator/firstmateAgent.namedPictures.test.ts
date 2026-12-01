@@ -1,8 +1,17 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { fakeClockEachTest, setup, tick, toolsOf } from "../../../tests/helpers/firstmateHarness";
+import {
+  drained,
+  fakeClockEachTest,
+  setup,
+  tick,
+  toolsOf,
+} from "../../../tests/helpers/firstmateHarness";
 import { solidPng } from "../../../tests/helpers/images";
+import { crewmateTempDir } from "../paths";
 import { InboxStore } from "../storage/inboxStore";
+import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
 
 fakeClockEachTest();
 
@@ -28,6 +37,9 @@ describe("work that names several messages carries all their pictures", () => {
     const session = f.crewSessions[f.crewSpecs.findIndex((spec) => spec.owner === taskId)];
     return [...(session?.prompts ?? []), ...(session?.steers ?? [])];
   };
+  /** Where a task on this computer finds the files handed to it. */
+  const handoverIn = (f: Fixture, taskId: string) =>
+    join(crewmateTempDir(f.paths, taskId), HANDOVER_IN_DIR_NAME);
   const started = async (f: Fixture, taskId: string) =>
     vi.waitFor(() => {
       expect(f.tasks.get(taskId)?.status).toBe("active");
@@ -78,6 +90,7 @@ describe("work that names several messages carries all their pictures", () => {
     // The other five are copies in the task's hand-over folder, named by path.
     const named = [...(steer?.text ?? "").matchAll(/^- .+: (\/.+)$/gm)].map((line) => line[1]);
     expect(named).toHaveLength(5);
+    for (const path of named) expect(path?.startsWith(handoverIn(f, taskId))).toBe(true);
     expect(named.map((path) => readFileSync(path ?? "").toString("base64"))).toEqual(
       pictures.slice(4, 9).map((picture) => picture.data),
     );
@@ -116,10 +129,19 @@ describe("work that names several messages carries all their pictures", () => {
       error.data,
     ]);
     expect(brief?.text).toContain("the captain attached 3 pictures");
+    const named = [...(brief?.text ?? "").matchAll(/^- .+: (\/.+)$/gm)].map(
+      (line) => line[1] ?? "",
+    );
+    for (const path of named) expect(path.startsWith(handoverIn(f, taskId))).toBe(true);
+    expect(named.map((path) => readFileSync(path).toString("base64"))).toEqual([
+      before.data,
+      after.data,
+      error.data,
+    ]);
     await finish(f);
   });
 
-  it("a steer naming two messages ties both to the answer it asks for", async () => {
+  it("a steer naming two messages ties both to its answer, and the turn reading it answers both", async () => {
     const f = setup({ silent: true });
     const taskId = await runningCrewmate(f);
     await f.agent.converse("does the dialog still flicker?");
@@ -130,10 +152,55 @@ describe("work that names several messages carries all their pictures", () => {
       message: "Does the dialog still flicker on a second monitor?",
       ask_id: asks.map((ask) => ask.id),
     });
-    const [request] = new InboxStore(f.db).pendingResponses(taskId);
+    const inbox = new InboxStore(f.db);
+    const [request] = inbox.pendingResponses(taskId);
     expect(f.tasks.capture.requestAsks(taskId, request?.id ?? "").map((ask) => ask.id)).toEqual(
       asks.map((ask) => ask.id),
     );
+    await finish(f);
+
+    // The crewmate answers; the first mate's turn reading it shows one card.
+    const prompts = f.session.prompts.length;
+    inbox.submitResponse(
+      { requestId: request?.id ?? "", responseId: "r-flicker", status: "answered" },
+      { task: taskId, session: null },
+      "No: it no longer flickers on a second monitor.",
+    );
+    f.agent.pokeInbox();
+    await drained(f.session, prompts + 1);
+    await run(f, "emit_card", {
+      id: "flicker-gone",
+      title: "The dialog no longer flickers",
+      body: "<p>It no longer flickers on a second monitor.</p>",
+    });
+    await finish(f);
+    // Both messages record that card as the action that answered them.
+    const cardsOn = (id: string) =>
+      (f.tasks.capture.getAsk(id)?.deliveryFacts?.entries ?? []).flatMap((entry) =>
+        entry.outcome === "action" && entry.kind === "card" ? [entry.ref] : [],
+      );
+    expect(asks.map((ask) => cardsOn(ask.id))).toEqual([
+      ["card-fm-flicker-gone"],
+      ["card-fm-flicker-gone"],
+    ]);
+  });
+
+  it("a steer naming a message no turn read is refused, and nothing reaches the crewmate", async () => {
+    const f = setup({ silent: true });
+    const taskId = await runningCrewmate(f);
+    await f.agent.converse({ text: "and after clicking Save", images: [solidPng(9, 9, 9)] });
+    const [read] = f.tasks.capture.listAsks().slice(-1);
+    const before = handed(f, taskId).length;
+    await expect(
+      run(f, "steer_crewmate", {
+        task_id: taskId,
+        message: "Compare this screen with your fix.",
+        response_mode: "guidance-only",
+        ask_id: [read?.id, "ask-never-read"],
+      }),
+    ).rejects.toThrow("ask_id must name an open message");
+    expect(handed(f, taskId)).toHaveLength(before);
+    expect(existsSync(handoverIn(f, taskId))).toBe(false);
     await finish(f);
   });
 });

@@ -10,7 +10,8 @@ What the first mate is now told:
 - That description now also says the work carries every named message's pictures, for all three tools.
 
 What the host does with it, which the first mate is not told: a steer carries the pictures of every message it names, in order and each once by digest; past one turn's riding count, the rest go to the task's hand-over folder and are named by path under the guidance.
-A start already briefed every attached message's pictures; it now also hands every named message's pictures to the brief directly.
+A start already briefed every attached message's pictures, since each named message attaches before the start reads the task's record; it is unchanged.
+A steer to a task that has not been placed for its start leaves the pictures past the riding count to the brief, which delivers them on the computer it starts on.
 An expected answer ties every named message to its response request.
 
 Homes: the one shared `ask_id` parameter description; nothing is said in the core.

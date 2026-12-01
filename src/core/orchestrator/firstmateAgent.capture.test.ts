@@ -662,7 +662,8 @@ describe("FirstmateAgent capture", () => {
     expect(tasks.capture.messageFiles(taskId)).toEqual(messageFiles);
     expect(tasks.capture.pictures(taskId)).toEqual([kept]);
     await tools.get("steer_crewmate")?.execute("s2", { task_id: "t1", message: "see the dialog" });
-    expect(steer.mock.calls[0]?.[3]).toMatchObject({ images: [pngImage], attachments: [kept] });
+    // CrewSteer splits what rides from what it hands over, once the steer passes its checks.
+    expect(steer.mock.calls[0]?.[3]).toMatchObject({ carry: [kept] });
     expect(tasks.capture.pictures("t1")).toEqual([kept]);
     session.emitTurnEnd("On it.");
     session.resolveNextPrompt();

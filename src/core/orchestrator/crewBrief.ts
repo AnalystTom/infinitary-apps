@@ -109,10 +109,14 @@ function briefPictureRefs(
  */
 async function splitPictures(
   refs: readonly AttachmentRef[],
-  deliver: (path: string, name: string, sha256: string) => Promise<string>,
+  deliver: (path: string, name: string, sha256: string) => Promise<string | undefined>,
   deliverRiding: boolean,
 ): Promise<{ facts: BriefPictures; riding: AttachmentRef[]; images: TurnImage[] }> {
   const facts: BriefPictures = { riding: [], more: [], missing: 0 };
+  const named = async (ref: AttachmentRef) => {
+    const path = await deliver(attachmentPath(ref), ref.name, ref.sha256);
+    return path ? { name: ref.name, path } : { name: ref.name };
+  };
   const riding: AttachmentRef[] = [];
   const images: TurnImage[] = [];
   for (const ref of refs) {
@@ -124,16 +128,13 @@ async function splitPictures(
       continue;
     }
     const rides = Boolean(image) && riding.length < TURN_IMAGES_MAX;
-    const named =
-      rides && !deliverRiding
-        ? { name: ref.name }
-        : { name: ref.name, path: await deliver(attachmentPath(ref), ref.name, ref.sha256) };
+    const entry = rides && !deliverRiding ? { name: ref.name } : await named(ref);
     if (image && rides) {
       riding.push(ref);
       images.push(image);
-      facts.riding.push(named);
+      facts.riding.push(entry);
     } else {
-      facts.more.push(named);
+      facts.more.push(entry);
     }
   }
   return { facts, riding, images };
@@ -271,15 +272,18 @@ export class CrewBrief {
    * each one past them is delivered to the task's hand-over folder and
    * named by its path in `section`, under the words. A copy that is gone is
    * counted, never sent as words alone. A work computer that cannot take
-   * hand-over files refuses the steer before anything is sent.
+   * hand-over files refuses the steer before anything is sent. `inBrief`
+   * copies nothing, for a task whose brief, still to come, delivers them.
    */
   async steerPictures(
     taskId: string,
     refs: readonly AttachmentRef[],
+    inBrief: boolean,
   ): Promise<{ section: string; riding: AttachmentRef[]; images?: TurnImage[] }> {
     const machine = this.host.machineOf(taskId);
     const machines = this.options.machines;
     const deliver = async (path: string, name: string, sha256: string) => {
+      if (inBrief) return undefined;
       if (
         machine !== LOCAL_MACHINE_ID &&
         (!machines?.sourceFile || !machines.takesHandover?.(machine))
@@ -291,7 +295,7 @@ export class CrewBrief {
     };
     const { facts, riding, images } = await splitPictures(refs, deliver, false);
     return {
-      section: renderSteerPicturesSection(facts),
+      section: renderSteerPicturesSection(facts, inBrief),
       riding,
       ...(images.length > 0 ? { images } : {}),
     };

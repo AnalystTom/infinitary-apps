@@ -194,6 +194,12 @@ export class CrewSteer {
        * which go on into their files' previews; the record's span ends there.
        */
       typedLength?: number;
+      /**
+       * The pictures of every message a first mate steer names, split once
+       * every refusal has passed (`carryPictures`): riding ones become
+       * `images` and `attachments`, the rest are named under the words.
+       */
+      carry?: readonly AttachmentRef[];
       /** First mate tool messages expect answers; host/captain steers do not. */
       response?: AskedResponsePolicy;
       /**
@@ -203,27 +209,50 @@ export class CrewSteer {
       behind?: boolean;
     } = {},
   ): Promise<SteerDelivery> {
-    const checked = this.checkSteer(taskId, actor, source);
+    const carried = await this.carryPictures(
+      taskId,
+      message,
+      this.checkSteer(taskId, actor, source),
+    );
+    const checked = carried.checked;
     // A first mate message after one still waiting on its files is recorded
     // now and read after it, in the order the first mate sent them.
     if (actor === "firstmate" && this.handingOver(taskId)) {
-      await this.sendSteer(taskId, message, actor, checked, true);
+      await this.sendSteer(taskId, carried.message, actor, checked, true);
       return "after-files";
     }
-    return this.sendSteer(taskId, message, actor, checked);
+    return this.sendSteer(taskId, carried.message, actor, checked);
   }
 
   /**
    * The pictures a first mate steer carries (`CrewBrief.steerPictures`),
-   * none for a task the steer would refuse, so nothing is copied for it.
+   * split only after the steer's own checks, so a refused steer copies
+   * nothing: none for a task the steer would refuse. A task that has not
+   * been placed for its start yet copies nothing either, since the computer
+   * it will run on is not known; the messages are attached to it already,
+   * so its brief delivers every picture there and names each by path.
    */
-  async steerPictures(
+  private async carryPictures(
     taskId: string,
-    refs: readonly AttachmentRef[],
-  ): Promise<{ section: string; riding: AttachmentRef[]; images?: TurnImage[] }> {
-    if (refs.length === 0 || this.steerRefusal(taskId, "firstmate"))
-      return { section: "", riding: [] };
-    return this.core.briefs.steerPictures(taskId, refs);
+    message: WakeBody,
+    source: CheckedSteerSource,
+  ): Promise<{ message: WakeBody; checked: CheckedSteerSource }> {
+    const { carry, ...checked } = source;
+    if (!carry?.length || this.steerRefusal(taskId, "firstmate")) return { message, checked };
+    const record = this.core.options.tasks.get(taskId);
+    const unplaced =
+      record !== undefined &&
+      (this.waitsToStart(record) || this.opensNow(record)) &&
+      !this.core.options.tasks.starts.startAttemptOf(taskId);
+    const { section, riding, images } = await this.core.briefs.steerPictures(
+      taskId,
+      carry,
+      unplaced,
+    );
+    return {
+      message: section && typeof message === "string" ? `${message}\n\n${section}` : message,
+      checked: images ? { ...checked, images, attachments: riding } : checked,
+    };
   }
 
   /** Whether a hand-over of files to the task is still crossing, which holds its lane. */
@@ -424,6 +453,7 @@ export class CrewSteer {
       target && this.waitsToStart(target)
         ? undefined
         : await this.core.sessions.prepareHandFiles(from.id, taskId);
+    const carried = await this.carryPictures(taskId, message, checked);
     let files: number | undefined = ready?.files;
     let arrived = 0;
     let resolveLine: (inboxId: number) => void = () => {};
@@ -476,7 +506,7 @@ export class CrewSteer {
     // Until the files arrive, the line says what is true if they never do.
     const lineId = this.core.options.inbox.enqueue(taskId, handoverMissingLine(fromHandle));
     try {
-      await this.sendSteer(taskId, message, "firstmate", checked, true);
+      await this.sendSteer(taskId, carried.message, "firstmate", carried.checked, true);
     } catch (caught) {
       this.core.options.inbox.withdraw([lineId]);
       resolveLine(-1);

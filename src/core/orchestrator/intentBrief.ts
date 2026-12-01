@@ -614,9 +614,10 @@ export function renderPicturesSection(pictures: BriefPictures): string {
 /**
  * What a steer says under its words about pictures that do not ride with
  * it: those past one turn's riding count, named by their hand-over paths,
- * and copies that are gone. Nothing when every picture rides.
+ * or, for a task not yet started (`inBrief`), left to the brief that names
+ * them, and copies that are gone. Nothing when every picture rides.
  */
-export function renderSteerPicturesSection(pictures: BriefPictures): string {
+export function renderSteerPicturesSection(pictures: BriefPictures, inBrief = false): string {
   const more = pictures.more.length;
   if (more === 0 && pictures.missing === 0) return "";
   const riding = pictures.riding.length;
@@ -630,7 +631,12 @@ export function renderSteerPicturesSection(pictures: BriefPictures): string {
       ? [`The first ${pictureWords(riding)} ${riding === 1 ? "rides" : "ride"} with it.`]
       : []),
   ];
-  if (more > 0) {
+  if (more > 0 && inBrief) {
+    lines.push(
+      // i18n-exempt: served to a crewmate, never shown to a person
+      `${more === 1 ? "1 more is" : `${more} more are`} named by path in your brief's pictures section, which delivers every one to your hand-over folder.`,
+    );
+  } else if (more > 0) {
     // i18n-exempt: served to a crewmate, never shown to a person
     const are = more === 1 ? "1 more is" : `${more} more are`;
     // i18n-exempt: served to a crewmate, never shown to a person

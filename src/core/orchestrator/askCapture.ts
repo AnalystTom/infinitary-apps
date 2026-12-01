@@ -332,6 +332,11 @@ export class AskCapture {
     return askId ? this.tasks.capture.getAsk(askId) : undefined;
   }
 
+  /** The copies of the current message's pictures: what a tool acting on it carries along. */
+  currentPictures(): AttachmentRef[] {
+    return this.current()?.attachments ?? [];
+  }
+
   /**
    * The messages the running action acts on: its own, then the others its
    * `ask_id` named, when it names several.

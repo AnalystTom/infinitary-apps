@@ -88,6 +88,7 @@ it("clears only the verified cancellation replaced in the current batch attempt 
     changed: { [K in keyof typeof run]?: (typeof run)[K] } = {},
     rows = jobs,
     messages = refusal.messages,
+    attemptComplete = true,
   ) {
     const routes = new Map<string, unknown>([
       [
@@ -118,24 +119,43 @@ it("clears only the verified cancellation replaced in the current batch attempt 
       repoPath: root,
       source: repository,
       read: get,
-      pages: async (path, itemsOf) => ({ complete: true, items: itemsOf(await get(path)) }),
+      pages: async (path, itemsOf) => ({
+        complete: !path.includes("/attempts/") || attemptComplete,
+        items: itemsOf(await get(path)),
+      }),
     });
     const result = await forge.read(pull);
     return result.items
       .filter((item) => [original.name, unrelated.name].includes(item.name))
       .map(({ state }) => state);
   }
-  await expect(read()).resolves.toEqual(["success", "failure"]);
   await expect(read({ status: "in_progress" }, [original, marker, unrelated])).resolves.toEqual([
     "pending",
     "failure",
   ]);
-  await expect(read({ run_attempt: 2 })).resolves.toEqual(["cancelled", "failure"]);
-  await expect(
-    read(
-      {},
-      jobs.filter((job) => job !== retry),
-    ),
-  ).resolves.toEqual(["cancelled", "failure"]);
-  await expect(read({}, jobs, [])).resolves.toEqual(["cancelled", "failure"]);
+
+  // A complete recorded refusal only recovers when every independent gate agrees.
+  const gates = ["attempt", "pages", "annotation", "retry", "verdict", "proof", "notStopped"];
+  for (let missing = 0; missing < 2 ** gates.length; missing++) {
+    const absent = new Set(gates.filter((_, bit) => missing & (1 << bit)));
+    const rows = jobs.filter(
+      (job) =>
+        !(job === verdict && absent.has("verdict")) && !(job === proof && absent.has("proof")),
+    );
+    const result = await read(
+      {
+        run_attempt: absent.has("attempt") ? run.run_attempt + 1 : run.run_attempt,
+        conclusion: absent.has("notStopped") ? "cancelled" : run.conclusion,
+      },
+      rows.map((job) =>
+        job === retry && absent.has("retry") ? { ...job, conclusion: "failure" } : job,
+      ),
+      absent.has("annotation") ? [] : refusal.messages,
+      !absent.has("pages"),
+    );
+    expect(result, [...absent].join(", ") || "all gates present").toEqual([
+      missing === 0 ? "success" : "cancelled",
+      "failure",
+    ]);
+  }
 });

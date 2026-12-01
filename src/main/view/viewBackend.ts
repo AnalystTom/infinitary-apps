@@ -48,7 +48,7 @@ import { panelSettingsNow } from "@shared/panelSettings";
 import { personalSnapshotSchema } from "@shared/personal/manifest";
 import { type ShellPreferences, shellPreferencesSchema } from "@shared/preferences";
 import type { SecretBringInput } from "@shared/secretBring";
-import { type SecretsView, secretActionSchema } from "@shared/secrets";
+import { SECRET_COPY_WORDS, type SecretsView, secretActionSchema } from "@shared/secrets";
 import { HOME_GOODBYE_LIVE } from "@shared/standby";
 import { answerKeyReminders, answerWindowAsk, type WindowKeyReminders } from "@shared/windowAnswer";
 import { WINDOW_ASK_LIVE, WINDOW_ONLY_CHANNELS } from "@shared/windowAsks";
@@ -59,11 +59,13 @@ import {
   type WorkSetupReport,
   workSetupAskSchema,
 } from "@shared/workSetup";
+import type { SecretClipboard } from "../../core/secrets/clipboard";
 import { BrowserWatches, isBrowserWatchChannel } from "./browserWatches";
 import { skippedAnswersFor } from "./cardAnswerSkipped";
 import { noteWordsUnheard, pressInputFor } from "./cardPressInput";
 import { MacApprover, type MacApproverHost } from "./macApprover";
 import { namedCards, namedHere, namedHereError } from "./namedHere";
+import { PairedClipboard } from "./pairedClipboard";
 import { projectsListedFrom } from "./projectsListed";
 import { ViewLook } from "./viewLook";
 import { ViewNotices } from "./viewNotices";
@@ -75,6 +77,7 @@ const HOME_RESET = contractChange("home-reset");
 const PAIRED_PROJECT_EDITS = contractChange("paired-project-edits");
 /** Settings -> Secrets from a view (`secrets-from-a-view.md`). */
 const SECRETS_FROM_A_VIEW = contractChange("secrets-from-a-view");
+const PAIRED_SECRET_COPY = contractChange("paired-secret-copy");
 const SIGNED_SECRET_REMOVALS = contractChange("signed-secret-removals");
 /** Settings -> Secrets' requests, which a first mate there answers from here only with `secrets-from-a-view`. */
 const SECRETS_PAGE: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>([
@@ -239,6 +242,7 @@ export type ViewBackendOptions = {
    * pressed here is refused with where to set this Mac up.
    */
   approver?: () => MacApproverHost | undefined;
+  secretClipboard?: SecretClipboard;
   /**
    * What this computer confirms Take over with, where it is not the
    * approver's (docs/devices.md, "Taking over"): a Windows PC's Windows
@@ -331,6 +335,7 @@ export class ViewBackend {
   private readonly link: Link;
   private readonly notices: ViewNotices;
   private readonly approver: MacApprover;
+  private readonly pairedClipboard: PairedClipboard | undefined;
   /** The other Mac's cards as last heard, named here, before this Mac's approver shapes them. */
   private cardsHeard: unknown;
   private readonly joined: JoinedHome;
@@ -379,6 +384,11 @@ export class ViewBackend {
     this.notices = new ViewNotices(options.notifications, (channel, args) =>
       this.link.invoke(channel, args),
     );
+    this.pairedClipboard = options.secretClipboard?.concealed
+      ? new PairedClipboard(options.secretClipboard, () =>
+          options.broadcast("inf:secrets:changed", {}),
+        )
+      : undefined;
     this.approver = new MacApprover({
       host: () => options.approver?.(),
       label: () => (options.name ? options.name() : computerName()),
@@ -742,23 +752,46 @@ export class ViewBackend {
         homeChanges,
       );
       const signedRemovals = listsChange(homeChanges, SIGNED_SECRET_REMOVALS);
+      const pairedCopy = listsChange(homeChanges, PAIRED_SECRET_COPY)
+        ? this.pairedClipboard
+        : undefined;
+      const paired = this.record.grant.deviceId;
       let answer: unknown;
-      if (signedRemovals && channel === "inf:secrets:action") {
+      if ((signedRemovals || pairedCopy) && channel === "inf:secrets:action") {
         const input = secretActionSchema.parse(args[0]);
-        if (input.kind === "answer" && !input.proof)
+        if (signedRemovals && input.kind === "answer" && !input.proof)
           answer = await this.approver.answerRemoval(input);
+        if (pairedCopy && (input.kind === "copy" || input.kind === "clear-copy")) {
+          const read = async () => (await this.link.invoke("inf:secrets:view", [])) as SecretsView;
+          const view = await read();
+          if (input.kind === "copy" && (await this.approver.canCopy(view, paired))) {
+            const message = await this.approver.copy(input, view, paired, (value) =>
+              pairedCopy.write(input.ref, value),
+            );
+            answer = { ...(await read()), message };
+          } else if (input.kind === "clear-copy" && pairedCopy.copied) {
+            await pairedCopy.clear();
+            answer = { ...view, message: SECRET_COPY_WORDS.cleared };
+          }
+        }
       }
       answer ??= await this.link.invoke(channel, args);
       if (
-        signedRemovals &&
+        (signedRemovals || pairedCopy) &&
         (channel === "inf:secrets:action" ||
           channel === "inf:secrets:view" ||
           channel === "inf:secrets:entry")
       ) {
         const view = answer as SecretsView;
+        const here = pairedCopy && (await this.approver.canCopy(view, paired));
+        const copied = pairedCopy?.copied;
         answer = {
           ...view,
-          signedRemovalsHere: await this.approver.canSignRemoval(view, this.record.grant.deviceId),
+          ...(signedRemovals
+            ? { signedRemovalsHere: await this.approver.canSignRemoval(view, paired) }
+            : {}),
+          ...(here ? { pairedCopyHere: true } : {}),
+          ...(copied ? { copied } : {}),
         };
       }
       return namedHere(channel, answer, name) as InvokeResponse<C>;
@@ -821,6 +854,7 @@ export class ViewBackend {
   }
 
   dispose(): void {
+    this.pairedClipboard?.close();
     if (this.disposed) return;
     this.disposed = true;
     this.taking?.dispose();

@@ -1233,6 +1233,7 @@
   "settingsSecretsCancelRequest": "Cancel request",
   "settingsSecretsClearNow": "Clear now",
   "settingsSecretsCopiedByYou": "Copied by you",
+  "settingsSecretsCopiedByYouOn": "Copied by you on {computer}",
   "settingsSecretsCopiedOn": "Copied by you on {when}",
   "settingsSecretsCopiedUntil": "Copied. It leaves the clipboard at {time}.",
   "settingsSecretsCopiedUntilVisible": "Copied. It leaves the clipboard at {time}. A clipboard history tool may still keep it.",

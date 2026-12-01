@@ -1203,6 +1203,7 @@
   "settingsSecretsCancelRequest": "リクエストを取り消す",
   "settingsSecretsClearNow": "今すぐ消去",
   "settingsSecretsCopiedByYou": "あなたがコピー",
+  "settingsSecretsCopiedByYouOn": "{computer} であなたがコピー",
   "settingsSecretsCopiedOn": "{when} にあなたがコピー",
   "settingsSecretsCopiedUntil": "コピーしました。{time} にクリップボードから消えます。",
   "settingsSecretsCopiedUntilVisible": "コピーしました。{time} にクリップボードから消えます。クリップボード履歴ツールには残る場合があります。",

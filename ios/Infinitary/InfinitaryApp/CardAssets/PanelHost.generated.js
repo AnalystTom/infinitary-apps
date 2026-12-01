@@ -103104,6 +103104,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Copied by you`;
   }
+  function settingsSecretsCopiedByYouOn(input2) {
+    const computer = input2.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `نسختها أنت على ${computer}`;
+      case "de":
+        return `Von dir auf ${computer} kopiert`;
+      case "es":
+        return `Copiado por ti en ${computer}`;
+      case "fr":
+        return `Copiée par vous sur ${computer}`;
+      case "ja":
+        return `${computer} であなたがコピー`;
+      case "ko":
+        return `${computer}에서 직접 복사함`;
+      case "pt-BR":
+        return `Copiado por você em ${computer}`;
+      case "zh-Hans":
+        return `由你在 ${computer} 上复制`;
+      case "zh-Hant":
+        return `由你在 ${computer} 上複製`;
+      case "en-XA":
+        return `[Çöþîéð ƀý ýöû öñ ${computer} ~~~~~~]`;
+      case "ar-XB":
+        return `‮Copied by you on ‬${computer}`;
+    }
+    return `Copied by you on ${computer}`;
+  }
   function settingsSecretsCopiedOn(input2) {
     const when = input2.when;
     switch (currentLanguage()) {
@@ -132745,6 +132773,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsSecretsCancelRequest,
     settingsSecretsClearNow,
     settingsSecretsCopiedByYou,
+    settingsSecretsCopiedByYouOn,
     settingsSecretsCopiedOn,
     settingsSecretsCopiedUntil,
     settingsSecretsCopiedUntilVisible,
@@ -136918,6 +136947,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsSecretsCancelRequest": [],
     "settingsSecretsClearNow": [],
     "settingsSecretsCopiedByYou": [],
+    "settingsSecretsCopiedByYouOn": ["computer"],
     "settingsSecretsCopiedOn": ["when"],
     "settingsSecretsCopiedUntil": ["time"],
     "settingsSecretsCopiedUntilVisible": ["time"],

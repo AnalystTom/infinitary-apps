@@ -4264,6 +4264,7 @@
 "settingsSecretsCancelRequest" = "إلغاء الطلب";
 "settingsSecretsClearNow" = "المسح الآن";
 "settingsSecretsCopiedByYou" = "نسختها أنت";
+"settingsSecretsCopiedByYouOn" = "نسختها أنت على %1$@";
 "settingsSecretsCopiedOn" = "نسختها أنت في %1$@";
 "settingsSecretsCopiedUntil" = "تم النسخ. تغادر الحافظة عند %1$@.";
 "settingsSecretsCopiedUntilVisible" = "تم النسخ. تغادر الحافظة عند %1$@. قد تحتفظ بها أداة سجل الحافظة رغم ذلك.";

@@ -23,7 +23,8 @@ On Linux and Windows, it says your crew uses them only with your approval, but a
 Secrets stay on the computer where your first mate lives.
 On a computer that controls your first mate from elsewhere, **Settings**, then **Secrets** shows the same secrets.
 There you can add, replace and forget a secret, end access, review or cancel a waiting request, and export or delete **Use history**.
-**Copy value**, **Unlock or check again**, **Backup and restore**, **Start over** and setting up approving devices stay on the computer where your first mate lives.
+**Unlock or check again**, **Backup and restore**, **Start over** and setting up approving devices stay on the computer where your first mate lives.
+**Copy value** also works in a linked Mac window set up to approve, after that Mac’s Touch ID.
 A linked Mac window already set up to approve can remove a saved decision or stop a device’s approvals with that Mac’s Touch ID or password.
 Changes to secrets, access and use history from another computer show in **Activity**, naming that computer.
 
@@ -66,7 +67,7 @@ The row then says "Copied. It leaves the clipboard at" a time, 90 seconds after 
 Infinitary clears it then, or when you choose **Clear now**, or when you quit Infinitary.
 If you have copied something else since, it leaves your clipboard alone.
 
-The secret's row then says **Copied by you** and when, and [Use history](#use-history-and-backups) lists the copy the same way.
+The secret's row then says **Copied by you** and when, and [Use history](#use-history-and-backups) also names the Mac when you copy from a linked window.
 Where your computer cannot confirm it is you, the button is off and the row says why.
 
 Your first mate never copies a value.

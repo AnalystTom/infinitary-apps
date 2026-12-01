@@ -4264,6 +4264,7 @@
 "settingsSecretsCancelRequest" = "Annuler la demande";
 "settingsSecretsClearNow" = "Effacer maintenant";
 "settingsSecretsCopiedByYou" = "Copiée par vous";
+"settingsSecretsCopiedByYouOn" = "Copiée par vous sur %1$@";
 "settingsSecretsCopiedOn" = "Copiée par vous le %1$@";
 "settingsSecretsCopiedUntil" = "Copiée. Elle quitte le presse-papiers à %1$@.";
 "settingsSecretsCopiedUntilVisible" = "Copiée. Elle quitte le presse-papiers à %1$@. Un outil d’historique du presse-papiers peut tout de même la garder.";

@@ -1263,6 +1263,7 @@
   "settingsSecretsCancelRequest": "Cancelar solicitud",
   "settingsSecretsClearNow": "Borrar ahora",
   "settingsSecretsCopiedByYou": "Copiado por ti",
+  "settingsSecretsCopiedByYouOn": "Copiado por ti en {computer}",
   "settingsSecretsCopiedOn": "Copiado por ti el {when}",
   "settingsSecretsCopiedUntil": "Copiado. Sale del portapapeles a las {time}.",
   "settingsSecretsCopiedUntilVisible": "Copiado. Sale del portapapeles a las {time}. Una herramienta de historial del portapapeles podría conservarlo.",

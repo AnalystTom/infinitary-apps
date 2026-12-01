@@ -4264,6 +4264,7 @@
 "settingsSecretsCancelRequest" = "Cancelar pedido";
 "settingsSecretsClearNow" = "Limpar agora";
 "settingsSecretsCopiedByYou" = "Copiado por você";
+"settingsSecretsCopiedByYouOn" = "Copiado por você em %1$@";
 "settingsSecretsCopiedOn" = "Copiado por você em %1$@";
 "settingsSecretsCopiedUntil" = "Copiado. Ele sai da área de transferência às %1$@.";
 "settingsSecretsCopiedUntilVisible" = "Copiado. Ele sai da área de transferência às %1$@. Uma ferramenta de histórico da área de transferência ainda pode guardá-lo.";

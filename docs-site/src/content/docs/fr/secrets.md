@@ -1,5 +1,5 @@
 ---
-source: 7bed19a6e08209ab
+source: ba27e7303dd5400f
 title: Secrets
 description: Gardez les mots de passe et les clés dont votre équipage a besoin, autorisez chaque utilisation sur une carte et voyez ce qui les a utilisés.
 ---
@@ -24,7 +24,8 @@ Sous Linux et Windows, elle indique que votre équipage ne les utilise qu’avec
 Les secrets restent sur l’ordinateur où vit votre second.
 Sur un ordinateur qui contrôle votre second depuis ailleurs, **Réglages**, puis **Secrets** affiche les mêmes secrets.
 Vous pouvez y ajouter, remplacer et oublier un secret, mettre fin à un accès, examiner ou annuler une demande en attente, et exporter ou supprimer l’**Historique d’utilisation**.
-**Copier la valeur**, **Déverrouiller ou revérifier**, **Sauvegarde et restauration**, **Tout recommencer** et configurer les appareils qui approuvent restent sur l’ordinateur où vit votre second.
+**Déverrouiller ou revérifier**, **Sauvegarde et restauration**, **Tout recommencer** et configurer les appareils qui approuvent restent sur l’ordinateur où vit votre second.
+**Copier la valeur** fonctionne aussi dans une fenêtre Mac liée et configurée pour approuver, après confirmation avec Touch ID sur ce Mac.
 Dans une fenêtre liée d’un Mac déjà configuré pour approuver, vous pouvez retirer une décision enregistrée ou arrêter les approbations d’un appareil avec Touch ID ou le mot de passe de ce Mac.
 Les changements de secrets, d’accès ou d’historique apparaissent dans **Activité**, avec le nom de l’ordinateur.
 
@@ -67,7 +68,7 @@ La ligne indique alors « Copiée. Elle quitte le presse-papiers à » suivi d
 Infinitary l’efface du presse-papiers à ce moment-là, ou quand vous choisissez **Effacer maintenant**, ou quand vous quittez Infinitary.
 Si vous avez copié autre chose entre-temps, il ne touche pas à votre presse-papiers.
 
-La ligne du secret indique ensuite **Copiée par vous** et quand, et [Historique d’utilisation](#use-history-and-backups) liste la copie de la même façon.
+La ligne du secret indique ensuite **Copiée par vous** et quand ; l’[historique d’utilisation](#use-history-and-backups) nomme aussi le Mac si vous copiez depuis une fenêtre liée.
 Quand votre ordinateur ne peut pas confirmer que c’est vous, le bouton est désactivé et la ligne dit pourquoi.
 
 Votre second ne copie jamais de valeur.

@@ -4264,6 +4264,7 @@
 "settingsSecretsCancelRequest" = "リクエストを取り消す";
 "settingsSecretsClearNow" = "今すぐ消去";
 "settingsSecretsCopiedByYou" = "あなたがコピー";
+"settingsSecretsCopiedByYouOn" = "%1$@ であなたがコピー";
 "settingsSecretsCopiedOn" = "%1$@ にあなたがコピー";
 "settingsSecretsCopiedUntil" = "コピーしました。%1$@ にクリップボードから消えます。";
 "settingsSecretsCopiedUntilVisible" = "コピーしました。%1$@ にクリップボードから消えます。クリップボード履歴ツールには残る場合があります。";

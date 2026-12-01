@@ -1263,6 +1263,7 @@
   "settingsSecretsCancelRequest": "Cancelar pedido",
   "settingsSecretsClearNow": "Limpar agora",
   "settingsSecretsCopiedByYou": "Copiado por você",
+  "settingsSecretsCopiedByYouOn": "Copiado por você em {computer}",
   "settingsSecretsCopiedOn": "Copiado por você em {when}",
   "settingsSecretsCopiedUntil": "Copiado. Ele sai da área de transferência às {time}.",
   "settingsSecretsCopiedUntilVisible": "Copiado. Ele sai da área de transferência às {time}. Uma ferramenta de histórico da área de transferência ainda pode guardá-lo.",

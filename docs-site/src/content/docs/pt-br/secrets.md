@@ -1,5 +1,5 @@
 ---
-source: 7bed19a6e08209ab
+source: ba27e7303dd5400f
 title: Segredos
 description: Guarde as senhas e chaves de que sua tripulação precisa, permita cada uso em um cartão e veja o que as usou.
 ---
@@ -24,7 +24,8 @@ No Linux e no Windows, ela diz que sua tripulação só os usa com a sua aprova�
 Os segredos ficam no computador onde seu imediato mora.
 Em um computador que controla seu imediato de outro lugar, **Ajustes** e depois **Segredos** mostra os mesmos segredos.
 Ali você pode adicionar, substituir e esquecer um segredo, encerrar um acesso, revisar ou cancelar um pedido em espera, e exportar ou excluir o **Histórico de uso**.
-**Copiar valor**, **Desbloquear ou verificar de novo**, **Backup e restauração**, **Começar do zero** e configurar dispositivos que aprovam ficam no computador onde seu imediato mora.
+**Desbloquear ou verificar de novo**, **Backup e restauração**, **Começar do zero** e configurar dispositivos que aprovam ficam no computador onde seu imediato mora.
+**Copiar valor** também funciona em uma janela vinculada de um Mac configurado para aprovar, após a confirmação com o Touch ID desse Mac.
 Em uma janela vinculada de um Mac já configurado para aprovar, você pode remover uma decisão salva ou parar as aprovações de um dispositivo usando o Touch ID ou a senha desse Mac.
 Mudanças nos segredos, acessos e histórico de uso aparecem em **Atividade** com o nome do computador.
 
@@ -67,7 +68,7 @@ A linha então diz “Copiado. Ele sai da área de transferência às” e um ho
 O Infinitary tira o valor de lá nesse horário, ou quando você escolhe **Limpar agora**, ou quando você encerra o Infinitary.
 Se você copiou outra coisa nesse meio-tempo, ele não mexe na sua área de transferência.
 
-A linha do segredo passa a dizer **Copiado por você** e quando, e o [Histórico de uso](#use-history-and-backups) lista a cópia do mesmo jeito.
+A linha do segredo mostra **Copiado por você** e quando; o [Histórico de uso](#use-history-and-backups) também informa o Mac se você copiar de uma janela vinculada.
 Onde seu computador não consegue confirmar que é você, o botão fica desativado e a linha diz por quê.
 
 Seu imediato nunca copia um valor.

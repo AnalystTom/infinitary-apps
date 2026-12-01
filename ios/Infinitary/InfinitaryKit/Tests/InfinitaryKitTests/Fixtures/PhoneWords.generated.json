@@ -3582,6 +3582,7 @@
   {"said":{"m":"settingsSecretsCancelRequest"},"words":"Cancel request"},
   {"said":{"m":"settingsSecretsClearNow"},"words":"Clear now"},
   {"said":{"m":"settingsSecretsCopiedByYou"},"words":"Copied by you"},
+  {"said":{"m":"settingsSecretsCopiedByYouOn","a":{"computer":"‹computer›"}},"words":"Copied by you on ‹computer›"},
   {"said":{"m":"settingsSecretsCopiedOn","a":{"when":"‹when›"}},"words":"Copied by you on ‹when›"},
   {"said":{"m":"settingsSecretsCopiedUntil","a":{"time":"‹time›"}},"words":"Copied. It leaves the clipboard at ‹time›."},
   {"said":{"m":"settingsSecretsCopiedUntilVisible","a":{"time":"‹time›"}},"words":"Copied. It leaves the clipboard at ‹time›. A clipboard history tool may still keep it."},

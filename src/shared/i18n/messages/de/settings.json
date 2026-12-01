@@ -1233,6 +1233,7 @@
   "settingsSecretsCancelRequest": "Anfrage abbrechen",
   "settingsSecretsClearNow": "Jetzt entfernen",
   "settingsSecretsCopiedByYou": "Von dir kopiert",
+  "settingsSecretsCopiedByYouOn": "Von dir auf {computer} kopiert",
   "settingsSecretsCopiedOn": "Von dir kopiert am {when}",
   "settingsSecretsCopiedUntil": "Kopiert. Um {time} wird er aus der Zwischenablage entfernt.",
   "settingsSecretsCopiedUntilVisible": "Kopiert. Um {time} wird er aus der Zwischenablage entfernt. Ein Verlaufswerkzeug der Zwischenablage kann ihn trotzdem behalten.",

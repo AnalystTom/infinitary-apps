@@ -28,6 +28,7 @@ A request timestamp is never called proof that a value was used.
 A reference appears only when another secret has the same name and place; the row never shows a saved version or a raw timestamp.
 Opening a row offers Copy value, Replace, Forget and that secret's saved decisions, Copy value first.
 Copy value asks for fresh system confirmation on each press, then puts the value on this computer's clipboard; it never shows the value on the page.
+In a paired window it is off unless the window is an enrolled Mac with Touch ID and its home supports signed copy; Use history then names the Mac.
 Where this computer cannot confirm, it is off, with a note saying so.
 After a copy, the opened row ends with one muted line, Copied.
 It leaves the clipboard at 3:04:05 PM., with the seconds, beside a small secondary Clear now; on Linux the line adds that a clipboard history tool may still keep it.

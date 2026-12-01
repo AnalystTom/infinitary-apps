@@ -1263,6 +1263,7 @@
   "settingsSecretsCancelRequest": "Annuler la demande",
   "settingsSecretsClearNow": "Effacer maintenant",
   "settingsSecretsCopiedByYou": "Copiée par vous",
+  "settingsSecretsCopiedByYouOn": "Copiée par vous sur {computer}",
   "settingsSecretsCopiedOn": "Copiée par vous le {when}",
   "settingsSecretsCopiedUntil": "Copiée. Elle quitte le presse-papiers à {time}.",
   "settingsSecretsCopiedUntilVisible": "Copiée. Elle quitte le presse-papiers à {time}. Un outil d’historique du presse-papiers peut tout de même la garder.",

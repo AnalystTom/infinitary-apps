@@ -1353,6 +1353,7 @@
   "settingsSecretsCancelRequest": "إلغاء الطلب",
   "settingsSecretsClearNow": "المسح الآن",
   "settingsSecretsCopiedByYou": "نسختها أنت",
+  "settingsSecretsCopiedByYouOn": "نسختها أنت على {computer}",
   "settingsSecretsCopiedOn": "نسختها أنت في {when}",
   "settingsSecretsCopiedUntil": "تم النسخ. تغادر الحافظة عند {time}.",
   "settingsSecretsCopiedUntilVisible": "تم النسخ. تغادر الحافظة عند {time}. قد تحتفظ بها أداة سجل الحافظة رغم ذلك.",

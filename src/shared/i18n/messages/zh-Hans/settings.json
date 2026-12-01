@@ -1203,6 +1203,7 @@
   "settingsSecretsCancelRequest": "取消请求",
   "settingsSecretsClearNow": "立即清除",
   "settingsSecretsCopiedByYou": "由你复制",
+  "settingsSecretsCopiedByYouOn": "由你在 {computer} 上复制",
   "settingsSecretsCopiedOn": "你于 {when} 复制",
   "settingsSecretsCopiedUntil": "已复制。它会在 {time} 离开剪贴板。",
   "settingsSecretsCopiedUntilVisible": "已复制。它会在 {time} 离开剪贴板。剪贴板历史工具仍可能保留它。",

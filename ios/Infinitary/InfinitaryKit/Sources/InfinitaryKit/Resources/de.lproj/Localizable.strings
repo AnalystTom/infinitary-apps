@@ -4264,6 +4264,7 @@
 "settingsSecretsCancelRequest" = "Anfrage abbrechen";
 "settingsSecretsClearNow" = "Jetzt entfernen";
 "settingsSecretsCopiedByYou" = "Von dir kopiert";
+"settingsSecretsCopiedByYouOn" = "Von dir auf %1$@ kopiert";
 "settingsSecretsCopiedOn" = "Von dir kopiert am %1$@";
 "settingsSecretsCopiedUntil" = "Kopiert. Um %1$@ wird er aus der Zwischenablage entfernt.";
 "settingsSecretsCopiedUntilVisible" = "Kopiert. Um %1$@ wird er aus der Zwischenablage entfernt. Ein Verlaufswerkzeug der Zwischenablage kann ihn trotzdem behalten.";

@@ -4264,6 +4264,7 @@
 "settingsSecretsCancelRequest" = "取消请求";
 "settingsSecretsClearNow" = "立即清除";
 "settingsSecretsCopiedByYou" = "由你复制";
+"settingsSecretsCopiedByYouOn" = "由你在 %1$@ 上复制";
 "settingsSecretsCopiedOn" = "你于 %1$@ 复制";
 "settingsSecretsCopiedUntil" = "已复制。它会在 %1$@ 离开剪贴板。";
 "settingsSecretsCopiedUntilVisible" = "已复制。它会在 %1$@ 离开剪贴板。剪贴板历史工具仍可能保留它。";

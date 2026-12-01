@@ -4445,6 +4445,7 @@ public enum PhoneMessages {
     public static func `settingsSecretsCancelRequest`() -> String { PhoneWords.format("settingsSecretsCancelRequest", []) }
     public static func `settingsSecretsClearNow`() -> String { PhoneWords.format("settingsSecretsClearNow", []) }
     public static func `settingsSecretsCopiedByYou`() -> String { PhoneWords.format("settingsSecretsCopiedByYou", []) }
+    public static func `settingsSecretsCopiedByYouOn`(`computer`: String) -> String { PhoneWords.format("settingsSecretsCopiedByYouOn", [`computer`]) }
     public static func `settingsSecretsCopiedOn`(`when`: String) -> String { PhoneWords.format("settingsSecretsCopiedOn", [`when`]) }
     public static func `settingsSecretsCopiedUntil`(`time`: String) -> String { PhoneWords.format("settingsSecretsCopiedUntil", [`time`]) }
     public static func `settingsSecretsCopiedUntilVisible`(`time`: String) -> String { PhoneWords.format("settingsSecretsCopiedUntilVisible", [`time`]) }
@@ -9815,6 +9816,7 @@ extension PhoneWords {
         "settingsSecretsCancelRequest": [],
         "settingsSecretsClearNow": [],
         "settingsSecretsCopiedByYou": [],
+        "settingsSecretsCopiedByYouOn": ["computer"],
         "settingsSecretsCopiedOn": ["when"],
         "settingsSecretsCopiedUntil": ["time"],
         "settingsSecretsCopiedUntilVisible": ["time"],

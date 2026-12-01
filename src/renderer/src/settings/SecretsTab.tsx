@@ -943,15 +943,16 @@ function CopyValue({
   busy: boolean;
 }) {
   const there = useThere();
-  if (!view.copy) return null;
-  const cannot = view.copy === "no-confirmation";
+  if (!view.copy && !view.pairedCopyHere) return null;
+  const onlyAtHome = there !== null && !view.pairedCopyHere;
+  const cannot = !view.pairedCopyHere && view.copy === "no-confirmation";
   return (
     <span data-secret-copy="">
       <Button
         variant="secondary"
-        off={there !== null || cannot || busy}
+        off={onlyAtHome || cannot || busy}
         note={
-          there !== null
+          onlyAtHome
             ? onlyThere(there)
             : cannot
               ? SECRET_COPY_WORDS.cannotConfirm
@@ -1327,7 +1328,7 @@ function History({ asking, refresh }: { asking: Asking; refresh: () => Promise<v
         <p>{m.settingsSecretsNoHistory()}</p>
       ) : (
         [...view.history].reverse().map((item) => (
-          <div className="fm-secrets-history" key={item.request}>
+          <div className="fm-secrets-history" data-secret-history-item="" key={item.request}>
             <div className="fm-secrets-actions">
               <strong>{item.secrets.map((ref) => secretName(view.entries, ref)).join(", ")}</strong>
               <span className="fm-secrets-muted">
@@ -1348,7 +1349,11 @@ function History({ asking, refresh }: { asking: Asking; refresh: () => Promise<v
             )}
             <p className="fm-secrets-muted">
               {item.copied ? (
-                SECRET_COPY_WORDS.byYou
+                item.computer ? (
+                  m.settingsSecretsCopiedByYouOn({ computer: item.computer })
+                ) : (
+                  SECRET_COPY_WORDS.byYou
+                )
               ) : (
                 <span className="fm-secrets-mono">{item.program}</span>
               )}

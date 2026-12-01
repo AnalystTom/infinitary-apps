@@ -4264,6 +4264,7 @@
 "settingsSecretsCancelRequest" = "Cancel request";
 "settingsSecretsClearNow" = "Clear now";
 "settingsSecretsCopiedByYou" = "Copied by you";
+"settingsSecretsCopiedByYouOn" = "Copied by you on %1$@";
 "settingsSecretsCopiedOn" = "Copied by you on %1$@";
 "settingsSecretsCopiedUntil" = "Copied. It leaves the clipboard at %1$@.";
 "settingsSecretsCopiedUntilVisible" = "Copied. It leaves the clipboard at %1$@. A clipboard history tool may still keep it.";

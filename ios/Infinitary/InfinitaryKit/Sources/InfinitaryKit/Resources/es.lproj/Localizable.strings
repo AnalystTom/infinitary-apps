@@ -4264,6 +4264,7 @@
 "settingsSecretsCancelRequest" = "Cancelar solicitud";
 "settingsSecretsClearNow" = "Borrar ahora";
 "settingsSecretsCopiedByYou" = "Copiado por ti";
+"settingsSecretsCopiedByYouOn" = "Copiado por ti en %1$@";
 "settingsSecretsCopiedOn" = "Copiado por ti el %1$@";
 "settingsSecretsCopiedUntil" = "Copiado. Sale del portapapeles a las %1$@.";
 "settingsSecretsCopiedUntilVisible" = "Copiado. Sale del portapapeles a las %1$@. Una herramienta de historial del portapapeles podría conservarlo.";

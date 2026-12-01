@@ -56,6 +56,8 @@ export type PanelReadOutcome =
 
 export type IntegrationActionSpec = {
   name: string;
+  /** A replacement command makes every tool a new recipient for approvals. */
+  commandMark?: string;
   /** A few plain words for the Settings row ("Read from GitHub"). */
   label: string;
   /** What it does to the world: the binding's own word, never read off its name. */
@@ -157,6 +159,7 @@ export type IntegrationConnection = {
   name?: string;
   /** What it runs, for Settings alone (`IntegrationView.runs`). */
   runs?: string;
+  canEditRuns?: true;
   actions: readonly IntegrationActionSpec[];
   events?: readonly IntegrationEventSpec[];
   /** The inbox's door, for Settings alone (`IntegrationView.door`). */
@@ -310,6 +313,8 @@ export type IntegrationBinding = {
   keepClientFile?: (text: string) => Promise<void>;
   /** Ask the place who the person is now, and keep its answer as the health. */
   check: (id: string) => Promise<void>;
+  /** Discover the replacement before revoking its predecessor’s authority and saving it. */
+  editRuns?: (id: string, runs: string, beforeSave: () => void) => Promise<void>;
   /** Forget the connection's sign-in, and tell the place to forget it where it can. */
   remove: (id: string) => void | Promise<void>;
   /** Refresh action facts before the service checks a grant (MCP can change tools). */

@@ -63,6 +63,7 @@ import {
   useGoogleReturnCheck,
 } from "./GoogleClientSetup";
 import { ActionPlaces, TaskYeses } from "./IntegrationPlaces";
+import { McpCommandEditor } from "./McpCommandEditor";
 import { OutsideDataRow } from "./OutsideDataRow";
 import { PrivateSitesSection } from "./PrivateSitesSection";
 import {
@@ -591,6 +592,16 @@ export function IntegrationsTab() {
                 >
                   {googleReturn.cleared}
                 </p>
+              )}
+              {open === integration.id && integration.canEditRuns && integration.runs && (
+                <McpCommandEditor
+                  runs={integration.runs}
+                  onSave={async (runs) => {
+                    setView(
+                      await window.infinitary.integrations.configure(integration.id, { runs }),
+                    );
+                  }}
+                />
               )}
               {open === integration.id && (
                 <IntegrationActions

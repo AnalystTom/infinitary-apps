@@ -901,6 +901,69 @@ describe("an MCP server's key", () => {
     });
   });
 
+  // Finding 2 of the approved session audit: a moved connector keeps its key, not its approvals.
+  it("keeps a local server’s key on a command edit and refuses an approval for the old program", async () => {
+    const root = scratchDir("mcp-command-edit-");
+    const secrets = integrationKeys();
+    const { service, tasks, close } = serviceIn(root, secrets.keys);
+    opened.push({ service, close });
+    const program = keyedNotes(root, "modern");
+    const { id } = await service.add("mcp", {
+      name: "Notes",
+      runs: `${NOTES_KEY_VARIABLE}=${KEY} ${program}`,
+    });
+    const [entry] = await secrets.entries();
+    const nextFile = join(root, "studio-notes.json");
+    const nextNote = "Order the frames before Friday's installation";
+    publishNotes(nextFile, { notes: [nextNote], key: KEY });
+    const updated = `'${process.execPath}' '${STAND_IN}' stdio modern '${nextFile}'`;
+    service.setRule(id, "list_notes", true);
+    service.configure(id, { actions: { get_note: false } });
+    await service.call(task, "Notes", "add_note", { text: "Call the framer" }, "Keep a reminder.");
+    const ask = tasks.get(task.taskId)?.delivery?.writeAsks?.[0];
+    if (!ask) throw new Error("The old program’s write must wait for approval.");
+
+    const view = await service.editRuns(id, updated);
+    expect(view.integrations).toHaveLength(1);
+    expect(view.integrations[0]).toMatchObject({
+      id,
+      runs: `${NOTES_KEY_VARIABLE}={secret:${entry?.ref}} ${updated}`,
+      actions: expect.arrayContaining([
+        expect.objectContaining({ name: "list_notes", rule: "ask" }),
+        expect.objectContaining({ name: "get_note", enabled: false }),
+      ]),
+    });
+    expect((await secrets.entries()).map(({ ref }) => ref)).toEqual([entry?.ref]);
+    expect((await service.sendAsk(task.taskId, ask.id)).outcome).toMatchObject({ kind: "refused" });
+    service.setRule(id, "list_notes", true);
+    expect((await service.call(task, "Notes", "list_notes", {}, "Read the new book.")).text).toBe(
+      `1. ${nextNote}`,
+    );
+  });
+
+  it("leaves the current command and keys in place if the replacement cannot start", async () => {
+    const root = scratchDir("mcp-command-refusal-");
+    const secrets = integrationKeys();
+    const { service, close } = serviceIn(root, secrets.keys);
+    opened.push({ service, close });
+    const program = keyedNotes(root, "modern");
+    const { id } = await service.add("mcp", {
+      name: "Notes",
+      runs: `${NOTES_KEY_VARIABLE}=${KEY} ${program}`,
+    });
+    service.setRule(id, "list_notes", true);
+    const before = service.view().integrations[0];
+    const [entry] = await secrets.entries();
+    await expect(
+      service.editRuns(id, `${NOTES_KEY_VARIABLE}='expired key' ${program}`),
+    ).rejects.toThrow();
+    expect(service.view().integrations[0]).toEqual(before);
+    expect((await secrets.entries()).map(({ ref }) => ref)).toEqual([entry?.ref]);
+    expect(
+      (await service.call(task, "Notes", "list_notes", {}, "Read the original book.")).text,
+    ).toContain(SAMPLE_NOTES[0]);
+  });
+
   // INF-3984's review: every value on a line moves, not only the first.
   it("moves with every other value on its line, the last word for a name written twice", async () => {
     const root = scratchDir("mcp-keys-");

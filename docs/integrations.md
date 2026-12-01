@@ -266,6 +266,11 @@ Its reads and changes follow the same per-action rule ("The rules").
 Every page of the tool and resource lists is kept, without a total-action row cutoff, on addition and refresh.
 Existing tools keep their action names and approval rules when the list grows; new actions start by asking.
 The list is read again each time the program starts, and Check now starts it again.
+A local server's expanded row offers Edit command, which checks the new program and lists its actions before replacing the old command.
+The connection keeps its reference, name, pause state, action switches and saved keys; a new value for a variable goes to Secrets and replaces its earlier key.
+A successful edit ends the old program's Always allow grants, place and task allowances, and waiting approvals, even if it lists the same actions.
+A server that cannot connect or list its actions leaves the saved command and permissions as they were.
+An MCP connection at a web address does not offer this edit.
 The servers, what each runs, its held network class and the lists it answered live in `userData/integrations/mcp.json`, 0600 in the same folder; what a server runs is never shown to the first mate or a crewmate.
 
 ## MCP servers that sign in
@@ -511,6 +516,7 @@ An action at Asks you needs its `reason`; the app keeps the call and raises its 
 That card, or a change or send that ran, counts as what its turn did for answer delivery (`docs/task-capture.md`, "Answer delivery").
 Their words never change with what is connected, so a seat never starts over when an integration comes or goes.
 It changes them through `app_change` in the area `integrations`, the same channels the tab writes: `integration-add` hands the captain to the tab for GitHub, GitLab, GitHub Enterprise or Google, with an optional host for either server kind (a sign-in is the captain's to make), refusing a kind this build cannot sign in to, `integration-add` with kind `mcp` hands the captain the MCP form filled in for a server that asks for a sign-in, `integration-add-mcp` adds an MCP server the captain named, `integration-remove` needs the captain's own words, and `integration-settings`, `integration-check` and `integration-add-mcp` are asked actions.
+On the captain’s explicit request, `integration-settings` accepts `changes.runs` alone for a local MCP server: the first mate supplies only the new program and arguments, and the app keeps the saved keys.
 
 ## How a crewmate reaches them
 

@@ -27,6 +27,7 @@ import {
   integrationActionNameSchema,
   integrationAddHowSchema,
   integrationClientFileSchema,
+  integrationConfigureSchema,
   integrationIdSchema,
   integrationKindSchema,
   integrationMcpAddSchema,
@@ -34,7 +35,6 @@ import {
   integrationPlacesViewSchema,
   integrationSecretNameSchema,
   integrationSecretValueSchema,
-  integrationSettingsPatchSchema,
   integrationSignInConsentSchema,
   integrationsViewSchema,
 } from "../integrations";
@@ -369,7 +369,7 @@ export const signInChannels = {
     effect: "change",
     surface: "core",
     reach: "views",
-    request: z.tuple([integrationIdSchema, integrationSettingsPatchSchema]),
+    request: z.tuple([integrationIdSchema, integrationConfigureSchema]),
     response: integrationsViewSchema,
   },
   "inf:integrations:rule": {

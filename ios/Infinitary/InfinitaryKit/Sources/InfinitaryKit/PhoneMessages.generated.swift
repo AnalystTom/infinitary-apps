@@ -1601,6 +1601,15 @@ public enum PhoneMessages {
     public static func `integrationsGoogleWithoutDrive`() -> String { PhoneWords.format("integrationsGoogleWithoutDrive", []) }
     public static func `integrationsGoogleWithoutDriveDetail`() -> String { PhoneWords.format("integrationsGoogleWithoutDriveDetail", []) }
     public static func `integrationsMcpAdd`(`name`: String) -> String { PhoneWords.format("integrationsMcpAdd", [`name`]) }
+    public static func `integrationsMcpEditCannotConnect`() -> String { PhoneWords.format("integrationsMcpEditCannotConnect", []) }
+    public static func `integrationsMcpEditChanged`() -> String { PhoneWords.format("integrationsMcpEditChanged", []) }
+    public static func `integrationsMcpEditCommand`() -> String { PhoneWords.format("integrationsMcpEditCommand", []) }
+    public static func `integrationsMcpEditForeignKey`() -> String { PhoneWords.format("integrationsMcpEditForeignKey", []) }
+    public static func `integrationsMcpEditHint`() -> String { PhoneWords.format("integrationsMcpEditHint", []) }
+    public static func `integrationsMcpEditSave`() -> String { PhoneWords.format("integrationsMcpEditSave", []) }
+    public static func `integrationsMcpEditSecretsLocked`() -> String { PhoneWords.format("integrationsMcpEditSecretsLocked", []) }
+    public static func `integrationsMcpEditTooLong`() -> String { PhoneWords.format("integrationsMcpEditTooLong", []) }
+    public static func `integrationsMcpEditUnavailable`() -> String { PhoneWords.format("integrationsMcpEditUnavailable", []) }
     public static func `integrationsMcpNameTooLong`(`max`: String) -> String { PhoneWords.format("integrationsMcpNameTooLong", [`max`]) }
     public static func `integrationsMcpNeedsSignIn`() -> String { PhoneWords.format("integrationsMcpNeedsSignIn", []) }
     public static func `integrationsMcpOfferBody`(`name`: String) -> String { PhoneWords.format("integrationsMcpOfferBody", [`name`]) }
@@ -6971,6 +6980,15 @@ extension PhoneWords {
         "integrationsGoogleWithoutDrive": [],
         "integrationsGoogleWithoutDriveDetail": [],
         "integrationsMcpAdd": ["name"],
+        "integrationsMcpEditCannotConnect": [],
+        "integrationsMcpEditChanged": [],
+        "integrationsMcpEditCommand": [],
+        "integrationsMcpEditForeignKey": [],
+        "integrationsMcpEditHint": [],
+        "integrationsMcpEditSave": [],
+        "integrationsMcpEditSecretsLocked": [],
+        "integrationsMcpEditTooLong": [],
+        "integrationsMcpEditUnavailable": [],
         "integrationsMcpNameTooLong": ["max"],
         "integrationsMcpNeedsSignIn": [],
         "integrationsMcpOfferBody": ["name"],

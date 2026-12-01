@@ -39,6 +39,7 @@ import {
   IntegrationOutcomeUnknown,
   type PanelCaller,
 } from "./binding";
+import { reconcileConnectionRows } from "./connectionRows";
 import { type AskedCall, confirmAgain, keepAsk, keepConfirm } from "./keptAsks";
 import { FIRSTMATE_READER } from "./outsideReads";
 import {
@@ -105,7 +106,7 @@ type Row = {
 /** A placed call (`IntegrationsService.insideJob`) with its connection and action as checked again. */
 type Placed = PlacedCall & { row: Row; view: IntegrationView; spec: IntegrationActionSpec };
 
-/** A connection's reference as `referenceConnections` gives it. */
+/** A connection's reference as `reconcileConnectionRows` gives it. */
 const CONNECTION_REF = /^c-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** What holds a name now (`IntegrationsService.holder`). */
@@ -1395,6 +1396,22 @@ Do not repeat this call; read ${name} to check what happened first.`
     await Promise.all(this.options.bindings.map((binding) => binding.close?.()));
   }
 
+  async editRuns(id: string, runs: string): Promise<IntegrationsView> {
+    const { binding, ref } = this.byId(id);
+    if (!binding.editRuns) throw new IntegrationRefusal(m.integrationsMcpEditUnavailable());
+    await binding.editRuns(id, runs, () => {
+      const marks = this.options.store.ruleMarks();
+      // The empty key cannot name an action; its mark invalidates even held approval cards.
+      marks[ref] = { "": randomUUID() };
+      this.options.store.writeRuleMarks(marks);
+      const approvals = this.options.store.approvals();
+      delete approvals[ref];
+      this.options.store.writeApprovals(approvals);
+      this.yeses.forgetConnection(ref);
+    });
+    return this.changed();
+  }
+
   configure(id: string, patch: IntegrationSettingsPatch): IntegrationsView {
     const row = this.byId(id);
     const all = this.options.store.read();
@@ -1501,47 +1518,9 @@ Do not repeat this call; read ${name} to check what happened first.`
         })),
       );
     this.repairNames(rows, settings);
-    this.referenceConnections(rows);
-    // Forget invalidated grants, not just ignore them: changing a tool back must ask again.
-    const all = this.options.store.approvals();
-    const valid: Record<string, Record<string, string>> = {};
-    for (const row of rows)
-      for (const spec of row.connection.actions) {
-        if (all[row.ref]?.[spec.name] === actionSignature(spec)) {
-          const actions = valid[row.ref] ?? {};
-          actions[spec.name] = actionSignature(spec);
-          valid[row.ref] = actions;
-        }
-      }
-    if (JSON.stringify(all) !== JSON.stringify(valid)) this.options.store.writeApprovals(valid);
+    reconcileConnectionRows(this.options.store, rows);
     this.yeses.prune(rows.map(yesRow));
     return rows;
-  }
-
-  /**
-   * Which connection each id stands for (docs/integrations.md, "Which
-   * connection"), so a kept request or rule never follows a reused id to
-   * another connection (INF-947). A connection first seen gets a new
-   * reference; a rename or a renewal keeps it, and a removal through this
-   * service forgets it. A connection that answers for an account other
-   * than the one it was first signed in as is another connection.
-   */
-  private referenceConnections(rows: Row[]): void {
-    const refs = this.options.store.connections();
-    let changed = false;
-    for (const row of rows) {
-      const { id, account } = row.connection;
-      const known = refs[id];
-      if (!known || (known.account !== null && account !== null && known.account !== account)) {
-        refs[id] = { ref: `c-${randomUUID()}`, account };
-        changed = true;
-      } else if (known.account === null && account !== null) {
-        refs[id] = { ...known, account };
-        changed = true;
-      }
-      row.ref = refs[id]?.ref ?? "";
-    }
-    if (changed) this.options.store.writeConnections(refs);
   }
 
   /**
@@ -1630,6 +1609,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       health: row.connection.health,
       paused: row.settings.paused === true,
       ...(row.connection.runs !== undefined ? { runs: row.connection.runs } : {}),
+      ...(row.connection.canEditRuns ? { canEditRuns: true as const } : {}),
       ...(row.connection.door ? { door: row.connection.door } : {}),
       ...(row.connection.signIn ? { signIn: true as const } : {}),
       ...(row.binding.client ? { client: row.binding.client() } : {}),

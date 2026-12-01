@@ -184,6 +184,7 @@ export function mcpIntegration(
   const launched = store.read();
   let servers = launched ?? [];
   const links = new Map<string, Promise<Link>>();
+  const editing = new Map<string, string>();
   const idleMs = options.idleMs ?? IDLE_MS;
   const now = options.now ?? Date.now;
   const signInStore = new McpSignInStore(options.root);
@@ -208,8 +209,8 @@ export function mcpIntegration(
   const brokerNetworks = new Map<string, NonNullable<McpSavedServer["network"]>>();
 
   const save = (next: McpSavedServer[]) => {
+    store.write(next);
     servers = next;
-    store.write(servers);
   };
   const saveSignIns = (next: McpSavedSignIn[]) => {
     signIns = next;
@@ -806,8 +807,10 @@ export function mcpIntegration(
     } catch (error) {
       // A server that started but could not list is closed here, or its program runs on.
       await started?.client.close().catch(() => undefined);
-      if (links.get(id) === starting) links.delete(id);
-      if (!(error instanceof McpSignedOutError)) setHealth(id, "unavailable");
+      if (links.get(id) === starting) {
+        links.delete(id);
+        if (!(error instanceof McpSignedOutError)) setHealth(id, "unavailable");
+      }
       throw error;
     }
   };
@@ -831,8 +834,10 @@ export function mcpIntegration(
   };
 
   const refresh = async (id: string, link: Link) => {
+    const active = links.get(id);
+    if ((await active) !== link) return;
     const lists = await listed(link.client);
-    update(id, { ...savedLists(lists, serverOf(id)), health: "ok" });
+    if (links.get(id) === active) update(id, { ...savedLists(lists, serverOf(id)), health: "ok" });
   };
 
   /** Ask the server to tell about every resource it listed, once for each start. */
@@ -958,6 +963,7 @@ export function mcpIntegration(
     health: server.health,
     name: server.name,
     runs: server.runs,
+    ...(!isAddress(server.runs) ? { canEditRuns: true as const } : {}),
     actions: actionsOf(server),
     ...(server.subscribe && server.resources.length > 0 ? { events: [eventOf()] } : {}),
     ...(signIns.some((entry) => entry.id === server.id) ? { signIn: true as const } : {}),
@@ -1070,6 +1076,72 @@ export function mcpIntegration(
       }
     },
 
+    editRuns: async (id, typed, beforeSave) => {
+      const before = serverOf(id);
+      const earlier = parseRuns(before.runs);
+      const proposed = parseRuns(typed);
+      if (earlier.kind !== "program" || proposed.kind !== "program")
+        throw new McpConnectError(m.integrationsMcpEditUnavailable());
+      if (editing.has(id)) throw new McpConnectError(m.integrationsMcpEditChanged());
+      if (before.runs === typed) return;
+      for (const [name, ref] of Object.entries(proposed.keys))
+        if (!Object.hasOwn(earlier.keys, name) || earlier.keys[name] !== ref)
+          throw new McpConnectError(m.integrationsMcpEditForeignKey());
+
+      // The candidate has its own broker identity; probing it cannot replace the live link.
+      const candidateId = randomUUID();
+      const line = [before.runs.trim().slice(0, earlier.assignmentsEnd), typed]
+        .filter(Boolean)
+        .join(" ");
+      const keys = options.keys;
+      editing.set(id, candidateId);
+      adding.set(candidateId, { name: before.name, runs: line });
+      let kept: string[] = [];
+      let link: Link | undefined;
+      try {
+        const parsed = parseRuns(line);
+        const needsSecrets =
+          parsed.kind === "program" &&
+          Object.keys(parsed.env).some((key) => !STAYS_ON_LINE.has(key));
+        const moved =
+          needsSecrets && keys?.shown() ? await keepValues(keys, before.name, line) : undefined;
+        if (needsSecrets && !moved) throw new McpConnectError(m.integrationsMcpEditSecretsLocked());
+        kept = moved?.kept ?? [];
+        const runs = moved?.runs ?? runsWithKeys(line, {});
+        if (runs.length > RUNS_LENGTH) throw new McpConnectError(m.integrationsMcpEditTooLong());
+        if (runs === before.runs) return;
+        adding.set(candidateId, { name: before.name, runs });
+        link = await connect({ id: candidateId, name: before.name, runs });
+        const discovered = await listed(link.client);
+        const current = serverOf(id);
+        if (current.runs !== before.runs || editing.get(id) !== candidateId)
+          throw new McpConnectError(m.integrationsMcpEditChanged());
+        const lists = savedLists(discovered, current);
+        beforeSave();
+        save(
+          servers.map((entry) =>
+            entry === current ? { ...entry, runs, health: "ok", ...lists } : entry,
+          ),
+        );
+        const stopped = stop(id);
+        links.set(id, Promise.resolve(touch(id, link)));
+        link = undefined;
+        kept = [];
+        await stopped;
+        if (keys) await forgetKept(keys, Object.values(earlier.keys));
+      } catch (error) {
+        // A candidate can print its environment before it answers.
+        throw error instanceof McpConnectError || error instanceof McpRunsError
+          ? error
+          : new McpConnectError(m.integrationsMcpEditCannotConnect());
+      } finally {
+        await link?.client.close().catch(() => undefined);
+        adding.delete(candidateId);
+        if (editing.get(id) === candidateId) editing.delete(id);
+        if (keys && kept.length > 0) await forgetKept(keys, kept);
+      }
+    },
+
     signInAgain: async (id, handle) => {
       const server = serverOf(id);
       if (!isAddress(server.runs))
@@ -1114,6 +1186,7 @@ export function mcpIntegration(
     },
 
     remove: async (id) => {
+      editing.delete(id);
       const removed = servers.find((entry) => entry.id === id);
       void stop(id);
       save(servers.filter((entry) => entry.id !== id));

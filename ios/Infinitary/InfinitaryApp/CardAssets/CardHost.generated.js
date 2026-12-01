@@ -51144,6 +51144,249 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Add ${name}`;
   }
+  function integrationsMcpEditCannotConnect() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لم يستجب الأمر الجديد كخادم MCP. لم يتغيّر الأمر المحفوظ.`;
+      case "de":
+        return `Der neue Befehl hat nicht als MCP-Server geantwortet. Der gespeicherte Befehl bleibt unverändert.`;
+      case "es":
+        return `El nuevo comando no respondió como servidor MCP. El comando guardado no ha cambiado.`;
+      case "fr":
+        return `La nouvelle commande n’a pas répondu comme un serveur MCP. La commande enregistrée n’a pas changé.`;
+      case "ja":
+        return `新しいコマンドは MCP サーバーとして応答しませんでした。保存済みのコマンドは変更されていません。`;
+      case "ko":
+        return `새 명령이 MCP 서버로 응답하지 않았습니다. 저장된 명령은 변경되지 않았습니다.`;
+      case "pt-BR":
+        return `O novo comando não respondeu como servidor MCP. O comando salvo não mudou.`;
+      case "zh-Hans":
+        return `新命令未以 MCP 服务器的身份响应。已保存的命令未更改。`;
+      case "zh-Hant":
+        return `新命令未以 MCP 伺服器的身分回應。已儲存的命令未變更。`;
+      case "en-XA":
+        return `[Ţĥé ñéŵ çöɱɱáñð ðîð ñöţ áñšŵéŕ áš áñ ṀÇÞ šéŕṽéŕ. Ţĥé šáṽéð çöɱɱáñð ĥáš ñöţ çĥáñĝéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The new command did not answer as an MCP server. The saved command has not changed.‬`;
+    }
+    return `The new command did not answer as an MCP server. The saved command has not changed.`;
+  }
+  function integrationsMcpEditChanged() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تغيّر الاتصال أثناء الحفظ. افتحه مرة أخرى وأعد المحاولة.`;
+      case "de":
+        return `Die Verbindung hat sich beim Speichern geändert. Öffne sie erneut und versuche es noch einmal.`;
+      case "es":
+        return `La conexión cambió al guardar. Ábrela de nuevo e inténtalo otra vez.`;
+      case "fr":
+        return `La connexion a changé pendant l’enregistrement. Rouvrez-la et réessayez.`;
+      case "ja":
+        return `保存中に接続が変更されました。もう一度開いてやり直してください。`;
+      case "ko":
+        return `저장 중에 연결이 변경되었습니다. 다시 열고 시도하세요.`;
+      case "pt-BR":
+        return `A conexão mudou ao salvar. Abra-a novamente e tente de novo.`;
+      case "zh-Hans":
+        return `保存时连接发生了变化。请重新打开后重试。`;
+      case "zh-Hant":
+        return `儲存時連線已變更。請重新開啟後再試。`;
+      case "en-XA":
+        return `[Ţĥé çöññéçţîöñ çĥáñĝéð ŵĥîļé šáṽîñĝ. Öþéñ îţ áĝáîñ áñð ŕéţŕý. ~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The connection changed while saving. Open it again and retry.‬`;
+    }
+    return `The connection changed while saving. Open it again and retry.`;
+  }
+  function integrationsMcpEditCommand() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تحرير الأمر`;
+      case "de":
+        return `Befehl bearbeiten`;
+      case "es":
+        return `Editar comando`;
+      case "fr":
+        return `Modifier la commande`;
+      case "ja":
+        return `コマンドを編集`;
+      case "ko":
+        return `명령 편집`;
+      case "pt-BR":
+        return `Editar comando`;
+      case "zh-Hans":
+        return `编辑命令`;
+      case "zh-Hant":
+        return `編輯命令`;
+      case "en-XA":
+        return `[Éðîţ çöɱɱáñð ~~~~]`;
+      case "ar-XB":
+        return `‮Edit command‬`;
+    }
+    return `Edit command`;
+  }
+  function integrationsMcpEditForeignKey() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `استخدم فقط المفاتيح المحفوظة لهذا الاتصال.`;
+      case "de":
+        return `Verwende nur die für diese Verbindung gespeicherten Schlüssel.`;
+      case "es":
+        return `Usa solo las claves que ya guarda esta conexión.`;
+      case "fr":
+        return `Utilisez uniquement les clés déjà enregistrées pour cette connexion.`;
+      case "ja":
+        return `この接続用に保存済みのキーだけを使用してください。`;
+      case "ko":
+        return `이 연결에 이미 저장된 키만 사용하세요.`;
+      case "pt-BR":
+        return `Use apenas as chaves já salvas para esta conexão.`;
+      case "zh-Hans":
+        return `只能使用为此连接保存的密钥。`;
+      case "zh-Hant":
+        return `只能使用為此連線儲存的金鑰。`;
+      case "en-XA":
+        return `[Ûšé öñļý ţĥé ķéýš áļŕéáðý šáṽéð ƒöŕ ţĥîš çöññéçţîöñ. ~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Use only the keys already saved for this connection.‬`;
+    }
+    return `Use only the keys already saved for this connection.`;
+  }
+  function integrationsMcpEditHint() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يتلقى الأمر الجديد المفاتيح المحفوظة. يعيد Infinitary فحص إجراءاته ويلغي الموافقات السابقة.`;
+      case "de":
+        return `Der neue Befehl erhält die gespeicherten Schlüssel. Infinitary prüft seine Aktionen erneut und widerruft frühere Freigaben.`;
+      case "es":
+        return `El nuevo comando recibe las claves guardadas. Infinitary vuelve a comprobar sus acciones y borra las aprobaciones anteriores.`;
+      case "fr":
+        return `La nouvelle commande reçoit les clés enregistrées. Infinitary vérifie de nouveau ses actions et retire les autorisations précédentes.`;
+      case "ja":
+        return `新しいコマンドに保存済みのキーが渡されます。Infinitary はアクションを再確認し、以前の承認を取り消します。`;
+      case "ko":
+        return `새 명령에 저장된 키가 전달됩니다. Infinitary가 작업을 다시 확인하고 이전 승인을 지웁니다.`;
+      case "pt-BR":
+        return `O novo comando recebe as chaves salvas. O Infinitary verifica as ações de novo e remove as aprovações anteriores.`;
+      case "zh-Hans":
+        return `新命令会收到已保存的密钥。Infinitary 会重新检查操作并清除之前的批准。`;
+      case "zh-Hant":
+        return `新命令會收到已儲存的金鑰。Infinitary 會重新檢查動作並清除先前的核准。`;
+      case "en-XA":
+        return `[Ţĥé ñéŵ çöɱɱáñð ŕéçéîṽéš ţĥé šáṽéð ķéýš. Îñƒîñîţáŕý çĥéçķš îţš áçţîöñš áĝáîñ áñð çļéáŕš þŕîöŕ áþþŕöṽáļš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The new command receives the saved keys. Infinitary checks its actions again and clears prior approvals.‬`;
+    }
+    return `The new command receives the saved keys. Infinitary checks its actions again and clears prior approvals.`;
+  }
+  function integrationsMcpEditSave() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `حفظ`;
+      case "de":
+        return `Speichern`;
+      case "es":
+        return `Guardar`;
+      case "fr":
+        return `Enregistrer`;
+      case "ja":
+        return `保存`;
+      case "ko":
+        return `저장`;
+      case "pt-BR":
+        return `Salvar`;
+      case "zh-Hans":
+        return `保存`;
+      case "zh-Hant":
+        return `儲存`;
+      case "en-XA":
+        return `[Šáṽé ~~]`;
+      case "ar-XB":
+        return `‮Save‬`;
+    }
+    return `Save`;
+  }
+  function integrationsMcpEditSecretsLocked() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `افتح قفل الأسرار أو أعدّها قبل إضافة مفتاح إلى هذا الأمر.`;
+      case "de":
+        return `Entsperre oder richte Secrets ein, bevor du diesem Befehl einen Schlüssel hinzufügst.`;
+      case "es":
+        return `Desbloquea o configura Secretos antes de añadir una clave a este comando.`;
+      case "fr":
+        return `Déverrouillez ou configurez Secrets avant d’ajouter une clé à cette commande.`;
+      case "ja":
+        return `このコマンドにキーを追加する前に、シークレットのロックを解除するか設定してください。`;
+      case "ko":
+        return `이 명령에 키를 추가하기 전에 비밀을 설정하거나 잠금을 해제하세요.`;
+      case "pt-BR":
+        return `Desbloqueie ou configure Segredos antes de adicionar uma chave a este comando.`;
+      case "zh-Hans":
+        return `向此命令添加密钥前，请先解锁或设置密钥库。`;
+      case "zh-Hant":
+        return `在此命令新增金鑰前，請先解鎖或設定密鑰庫。`;
+      case "en-XA":
+        return `[Ûñļöçķ öŕ šéţ ûþ Šéçŕéţš ƀéƒöŕé áððîñĝ á ķéý ţö ţĥîš çöɱɱáñð. ~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Unlock or set up Secrets before adding a key to this command.‬`;
+    }
+    return `Unlock or set up Secrets before adding a key to this command.`;
+  }
+  function integrationsMcpEditTooLong() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الأمر طويل جدًا بعد حفظ مفاتيحه في الأسرار.`;
+      case "de":
+        return `Der Befehl ist zu lang, nachdem seine Schlüssel in Secrets gespeichert wurden.`;
+      case "es":
+        return `El comando es demasiado largo después de guardar sus claves en Secretos.`;
+      case "fr":
+        return `La commande est trop longue après l’enregistrement de ses clés dans Secrets.`;
+      case "ja":
+        return `キーをシークレットに保存すると、コマンドが長すぎます。`;
+      case "ko":
+        return `키를 비밀에 저장한 후 명령이 너무 깁니다.`;
+      case "pt-BR":
+        return `O comando ficou longo demais depois que as chaves foram salvas em Segredos.`;
+      case "zh-Hans":
+        return `将密钥保存到密钥库后，命令过长。`;
+      case "zh-Hant":
+        return `將金鑰儲存到密鑰庫後，命令過長。`;
+      case "en-XA":
+        return `[Ţĥé çöɱɱáñð îš ţöö ļöñĝ öñçé îţš ķéýš áŕé ķéþţ îñ Šéçŕéţš. ~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The command is too long once its keys are kept in Secrets.‬`;
+    }
+    return `The command is too long once its keys are kept in Secrets.`;
+  }
+  function integrationsMcpEditUnavailable() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يمكن هنا تعديل أمر خادم MCP محلي فقط.`;
+      case "de":
+        return `Hier lässt sich nur der Befehl eines lokalen MCP-Servers bearbeiten.`;
+      case "es":
+        return `Aquí solo se puede editar el comando de un servidor MCP local.`;
+      case "fr":
+        return `Seule la commande d’un serveur MCP local peut être modifiée ici.`;
+      case "ja":
+        return `ここで編集できるのはローカル MCP サーバーのコマンドだけです。`;
+      case "ko":
+        return `여기서는 로컬 MCP 서버의 명령만 편집할 수 있습니다.`;
+      case "pt-BR":
+        return `Só é possível editar aqui o comando de um servidor MCP local.`;
+      case "zh-Hans":
+        return `这里只能编辑本地 MCP 服务器的命令。`;
+      case "zh-Hant":
+        return `這裡只能編輯本機 MCP 伺服器的命令。`;
+      case "en-XA":
+        return `[Öñļý á ļöçáļ ṀÇÞ šéŕṽéŕ’š çöɱɱáñð çáñ ƀé éðîţéð ĥéŕé. ~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Only a local MCP server’s command can be edited here.‬`;
+    }
+    return `Only a local MCP server’s command can be edited here.`;
+  }
   function integrationsMcpNameTooLong(input2) {
     const max = input2.max;
     switch (currentLanguage()) {
@@ -130791,6 +131034,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     integrationsGoogleWithoutDrive,
     integrationsGoogleWithoutDriveDetail,
     integrationsMcpAdd,
+    integrationsMcpEditCannotConnect,
+    integrationsMcpEditChanged,
+    integrationsMcpEditCommand,
+    integrationsMcpEditForeignKey,
+    integrationsMcpEditHint,
+    integrationsMcpEditSave,
+    integrationsMcpEditSecretsLocked,
+    integrationsMcpEditTooLong,
+    integrationsMcpEditUnavailable,
     integrationsMcpNameTooLong,
     integrationsMcpNeedsSignIn,
     integrationsMcpOfferBody,
@@ -134964,6 +135216,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "integrationsGoogleWithoutDrive": [],
     "integrationsGoogleWithoutDriveDetail": [],
     "integrationsMcpAdd": ["name"],
+    "integrationsMcpEditCannotConnect": [],
+    "integrationsMcpEditChanged": [],
+    "integrationsMcpEditCommand": [],
+    "integrationsMcpEditForeignKey": [],
+    "integrationsMcpEditHint": [],
+    "integrationsMcpEditSave": [],
+    "integrationsMcpEditSecretsLocked": [],
+    "integrationsMcpEditTooLong": [],
+    "integrationsMcpEditUnavailable": [],
     "integrationsMcpNameTooLong": ["max"],
     "integrationsMcpNeedsSignIn": [],
     "integrationsMcpOfferBody": ["name"],

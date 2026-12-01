@@ -1533,6 +1533,15 @@
 "integrationsGoogleWithoutDrive" = "Drive, Documentos y Hojas de cálculo sin añadir";
 "integrationsGoogleWithoutDriveDetail" = "Tu inicio de sesión de Google deja fuera Drive, Documentos y Hojas de cálculo. Gmail y Calendar siguen funcionando. Para añadirlos, vuelve a iniciar sesión y pulsa Select all en la página de Google.";
 "integrationsMcpAdd" = "Añadir %1$@";
+"integrationsMcpEditCannotConnect" = "El nuevo comando no respondió como servidor MCP. El comando guardado no ha cambiado.";
+"integrationsMcpEditChanged" = "La conexión cambió al guardar. Ábrela de nuevo e inténtalo otra vez.";
+"integrationsMcpEditCommand" = "Editar comando";
+"integrationsMcpEditForeignKey" = "Usa solo las claves que ya guarda esta conexión.";
+"integrationsMcpEditHint" = "El nuevo comando recibe las claves guardadas. Infinitary vuelve a comprobar sus acciones y borra las aprobaciones anteriores.";
+"integrationsMcpEditSave" = "Guardar";
+"integrationsMcpEditSecretsLocked" = "Desbloquea o configura Secretos antes de añadir una clave a este comando.";
+"integrationsMcpEditTooLong" = "El comando es demasiado largo después de guardar sus claves en Secretos.";
+"integrationsMcpEditUnavailable" = "Aquí solo se puede editar el comando de un servidor MCP local.";
 "integrationsMcpNameTooLong" = "El nombre puede tener como máximo %1$@ caracteres.";
 "integrationsMcpNeedsSignIn" = "necesita volver a iniciar sesión";
 "integrationsMcpOfferBody" = "%1$@ pide iniciar sesión, lo que haces en tu navegador. Después, sus herramientas te preguntan en una tarjeta hasta que eliges «Siempre permitida».";

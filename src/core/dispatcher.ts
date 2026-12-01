@@ -1357,7 +1357,10 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       services.integrationInbox.link();
       return services.integrations.changed();
     },
-    "inf:integrations:configure": (id, patch) => services.integrations.configure(id, patch),
+    "inf:integrations:configure": (id, patch) =>
+      "runs" in patch
+        ? services.integrations.editRuns(id, patch.runs)
+        : services.integrations.configure(id, patch),
     "inf:integrations:rule": (id, action, allowed) =>
       services.integrations.setRule(id, action, allowed),
     "inf:integrations:places": () => services.integrations.places(),

@@ -1,5 +1,5 @@
 ---
-source: 686c0903317ca238
+source: 3a3eced04291b562
 title: Integrações
 description: Conecte GitHub, GitLab, Bitbucket, Google e servidores MCP para que seu imediato e sua tripulação possam alcançá-los, e escolha o que cada um pode fazer sem perguntar a você.
 ---
@@ -148,6 +148,11 @@ O Infinitary move a chave para [Segredos](/pt-br/secrets/), e a linha guarda só
 O servidor recebe a chave toda vez que é iniciado, sem perguntar a você.
 Seu imediato e sua tripulação nunca a veem.
 Remover o servidor esquece as chaves dele.
+
+Para mudar o comando de um servidor local, abra a linha dele, escolha **Editar comando** e depois **Salvar**.
+O Infinitary mantém as chaves salvas, verifica as ações do novo programa e só remove as aprovações anteriores quando ele responde.
+Se o novo programa não conseguir se conectar, o comando salvo permanece.
+Você também pode pedir ao imediato que faça a mudança; dê a ele o novo comando sem as chaves.
 
 ### Um servidor que pede login {#a-server-that-asks-you-to-sign-in}
 

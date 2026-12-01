@@ -843,7 +843,10 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
       cancelSignIn: () => invoke("inf:integrations:sign-in-cancel"),
       signInReturn: (id, address) => invoke("inf:integrations:sign-in-return", { id, address }),
       linkInbox: () => invoke("inf:integrations:inbox-link"),
-      configure: (id, patch) => invoke("inf:integrations:configure", id, patch),
+      configure: (id, patch) =>
+        readableRequest("inf:integrations:configure", () =>
+          invoke("inf:integrations:configure", id, patch),
+        ),
       rule: (id, action, allowed) => invoke("inf:integrations:rule", id, action, allowed),
       places: () => invoke("inf:integrations:places"),
       forgetPlace: (id, action, scope) =>

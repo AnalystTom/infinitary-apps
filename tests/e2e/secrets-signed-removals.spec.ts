@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
+import { hostPlatform } from "../../src/core/platform";
 import * as m from "../../src/shared/i18n/messages.generated";
 import {
   SAVED_DECISION_WORDS,
@@ -114,6 +115,8 @@ for (const fromHome of [false, true])
         ({ name }) => name === AIR,
       );
       if (!paired) throw new Error("The home did not list the linked window");
+      expect(hostPlatform()).toBe("darwin");
+      expect(paired.system).toBe("macos");
 
       await openSecrets(page);
       const section = settingsSection(page, "secrets");

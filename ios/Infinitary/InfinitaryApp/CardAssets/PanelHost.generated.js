@@ -11227,29 +11227,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function accountsCustomApiFindReasoningHint() {
     switch (currentLanguage()) {
       case "ar":
-        return `قد يرسل البحث عند التحقق ما يصل إلى أربعة طلبات اختبار قصيرة لكل نموذج قبل التحقق من المستويات التي يجدها.`;
+        return `يقارن البحث الردود ليرى ما إذا كان الاستدلال يبدأ أم يتوقف. قد يرسل حتى أربعة طلبات اختبار قصيرة لكل نموذج قبل التحقق من المستويات.`;
       case "de":
-        return `Beim Ermitteln können bis zu vier kurze Testanfragen pro Modell gesendet werden, bevor die gefundenen Stufen geprüft werden.`;
+        return `Die Suche vergleicht Antworten und prüft, ob das Denken beginnt oder aufhört. Vor der Prüfung der Stufen sind bis zu vier kurze Anfragen pro Modell möglich.`;
       case "es":
-        return `La detección puede enviar hasta cuatro solicitudes de prueba breves por modelo antes de comprobar los niveles encontrados.`;
+        return `La detección compara respuestas para ver si el razonamiento empieza o se detiene. Puede enviar hasta cuatro solicitudes breves por modelo antes de comprobar los niveles encontrados.`;
       case "fr":
-        return `La détection peut envoyer jusqu’à quatre courtes requêtes de test par modèle avant de vérifier les niveaux trouvés.`;
+        return `La détection compare les réponses pour voir si le raisonnement commence ou s’arrête. Elle peut envoyer jusqu’à quatre requêtes courtes par modèle avant de vérifier les niveaux trouvés.`;
       case "ja":
-        return `確認時に検出すると、見つけたレベルの確認前に、モデルごとに最大4件の短いテストリクエストを送信する場合があります。`;
+        return `検出では応答を比較し、推論が始まるか止まるかを確認します。見つけたレベルの確認前に、モデルごとに最大4件の短いリクエストを送る場合があります。`;
       case "ko":
-        return `확인할 때 찾기는 찾은 수준을 확인하기 전에 모델별로 최대 4개의 짧은 테스트 요청을 보낼 수 있습니다.`;
+        return `탐색은 응답을 비교해 추론이 시작되거나 멈추는지 확인해요. 찾은 수준을 확인하기 전에 모델마다 짧은 요청을 최대 4개 보낼 수 있어요.`;
       case "pt-BR":
-        return `A detecção pode enviar até quatro solicitações curtas de teste por modelo antes de verificar os níveis encontrados.`;
+        return `A detecção compara respostas para ver se o raciocínio começa ou para. Pode enviar até quatro solicitações curtas por modelo antes de verificar os níveis encontrados.`;
       case "zh-Hans":
-        return `检查时查找可能会先为每个模型发送最多四次简短测试请求，再检查找到的级别。`;
+        return `查找会比较回复，观察推理是否开始或停止。检查找到的级别前，每个模型最多可能收到四次简短的测试请求。`;
       case "zh-Hant":
-        return `檢查時尋找可能會先為每個模型傳送最多四次簡短測試請求，再檢查找到的等級。`;
+        return `尋找會比較回覆，觀察推理是否開始或停止。檢查找到的等級前，每個模型最多可能收到四次簡短的測試請求。`;
       case "en-XA":
-        return `[Ƒîñð ŵĥéñ çĥéçķîñĝ çáñ šéñð ûþ ţö ƒöûŕ šĥöŕţ ţéšţ ŕéǫûéšţš þéŕ ɱöðéļ ƀéƒöŕé çĥéçķîñĝ ţĥé ļéṽéļš îţ ƒîñðš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ƒîñð çöɱþáŕéš ŕéþļîéš ţö šéé îƒ ŕéášöñîñĝ šţáŕţš öŕ šţöþš. Îţ çáñ šéñð ûþ ţö ƒöûŕ šĥöŕţ ţéšţ ŕéǫûéšţš þéŕ ɱöðéļ ƀéƒöŕé çĥéçķîñĝ ţĥé ļéṽéļš îţ ƒîñðš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Find when checking can send up to four short test requests per model before checking the levels it finds.‬`;
+        return `‮Find compares replies to see if reasoning starts or stops. It can send up to four short test requests per model before checking the levels it finds.‬`;
     }
-    return `Find when checking can send up to four short test requests per model before checking the levels it finds.`;
+    return `Find compares replies to see if reasoning starts or stops. It can send up to four short test requests per model before checking the levels it finds.`;
   }
   function accountsCustomApiFirstMate() {
     switch (currentLanguage()) {
@@ -14240,6 +14240,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Saved key kept · type to replace‬`;
     }
     return `Saved key kept · type to replace`;
+  }
+  function accountsCustomApiSavedReasoning() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إعداد الاستدلال المحفوظ`;
+      case "de":
+        return `Gespeicherte Denkaufwand-Einstellung`;
+      case "es":
+        return `Ajuste de razonamiento guardado`;
+      case "fr":
+        return `Réglage de raisonnement enregistré`;
+      case "ja":
+        return `保存済みの推論設定`;
+      case "ko":
+        return `저장된 추론 설정`;
+      case "pt-BR":
+        return `Configuração de raciocínio salva`;
+      case "zh-Hans":
+        return `已保存的推理设置`;
+      case "zh-Hant":
+        return `已儲存的推理設定`;
+      case "en-XA":
+        return `[Šáṽéð ŕéášöñîñĝ šéţţîñĝ ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Saved reasoning setting‬`;
+    }
+    return `Saved reasoning setting`;
   }
   function accountsCustomApiSavedValueKept() {
     switch (currentLanguage()) {
@@ -128673,6 +128700,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     accountsCustomApiSaveFailed,
     accountsCustomApiSavePaused,
     accountsCustomApiSavedKeyKept,
+    accountsCustomApiSavedReasoning,
     accountsCustomApiSavedValueKept,
     accountsCustomApiSaving,
     accountsCustomApiSecret,
@@ -132809,6 +132837,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "accountsCustomApiSaveFailed": [],
     "accountsCustomApiSavePaused": [],
     "accountsCustomApiSavedKeyKept": [],
+    "accountsCustomApiSavedReasoning": [],
     "accountsCustomApiSavedValueKept": [],
     "accountsCustomApiSaving": [],
     "accountsCustomApiSecret": [],

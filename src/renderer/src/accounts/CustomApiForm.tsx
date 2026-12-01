@@ -1623,12 +1623,13 @@ export function CustomApiForm({
                           </select>
                         </label>
                         <p className="fm-custom-hint">
-                          {m.accountsCustomApiCapabilityHint()}{" "}
                           {!defined &&
-                            !model.reasoningProfile &&
-                            model.reasoningChoice !== "own" &&
-                            canFindCustomReasoning(model, profiles, protocol) &&
-                            m.accountsCustomApiFindReasoningHint()}
+                          !model.reasoningProfile &&
+                          model.reasoningChoice !== "own" &&
+                          (model.statedReasoning?.discovered ||
+                            canFindCustomReasoning(model, profiles, protocol))
+                            ? m.accountsCustomApiFindReasoningHint()
+                            : m.accountsCustomApiCapabilityHint()}
                         </p>
                         {model.state === "ok" && (
                           <CustomReasoningDetail way={model.statedReasoning?.discovered} />

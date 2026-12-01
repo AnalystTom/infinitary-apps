@@ -137,7 +137,8 @@ This is a transport lifetime, not the account Pause policy.
    Listing never imports endpoints, headers, executable configuration, prices or any other capability claim.
    It never checks or activates a model, and saving still needs at least one model.
    Startup and Settings never wait for discovery.
-5. A model's check uses fixed synthetic instructions and the in-memory `firstmate_echo` tool only: two text requests per offered reasoning level (once with no level when none is offered) followed by an optional tool-picture request, 60 seconds total, each request first sent with at most 128 output tokens (or the smaller documented output cap).
+5. Discovery, when selected, compares the first reply with up to four short probes before the offered-level check.
+   A model's check uses fixed synthetic instructions and the in-memory `firstmate_echo` tool only: two text requests per offered reasoning level (once with no level when none is offered) followed by an optional tool-picture request, 60 seconds total, each request first sent with at most 128 output tokens (or the smaller documented output cap).
    The two text requests must finish valid text/tool/result replay.
    A reply that stops at that allowance having only reasoned (thinking blocks or counted reasoning tokens, with no words or tool call) is asked once more, that request alone, with room to reason: 2,048 output tokens or the smaller documented output cap, inside the same 60 seconds; a model that thinks by default spends its first 128 tokens thinking.
    A reply that reasoned to a request whose body carried no reasoning field (no level and no explicit off, `sendsReasoning`), the first try and the retry alike, marks that model **Reasons on its own**, saved beside the check and bound to its fingerprint like the picture result.

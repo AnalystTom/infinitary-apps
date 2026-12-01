@@ -161,7 +161,7 @@
 "accountsCustomApiFileUnreadable" = "Infinitary はこのファイルを読み込めません。接続は前回読み込んだ内容のままです。";
 "accountsCustomApiFileUnused" = "ここでは使わない設定：%1$@";
 "accountsCustomApiFindReasoning" = "確認時に検出";
-"accountsCustomApiFindReasoningHint" = "確認時に検出すると、見つけたレベルの確認前に、モデルごとに最大4件の短いテストリクエストを送信する場合があります。";
+"accountsCustomApiFindReasoningHint" = "検出では応答を比較し、推論が始まるか止まるかを確認します。見つけたレベルの確認前に、モデルごとに最大4件の短いリクエストを送る場合があります。";
 "accountsCustomApiFirstMate" = "一等航海士";
 "accountsCustomApiFootHint" = "「保存」を押すと%1$@をこのアドレスに送信し、各モデルをチェックします。少量のトークンを使うことがあります。";
 "accountsCustomApiFullAddress" = "https:// または http:// で始まる完全なアドレスを、クエリやサインイン情報を含めずに入力してください。";
@@ -268,6 +268,7 @@
 "accountsCustomApiSaveFailed" = "この接続を保存できませんでした。";
 "accountsCustomApiSavePaused" = "チェックせずに一時停止で保存";
 "accountsCustomApiSavedKeyKept" = "保存したキーを保持 · 入力すると置き換え";
+"accountsCustomApiSavedReasoning" = "保存済みの推論設定";
 "accountsCustomApiSavedValueKept" = "保存した値を保持。入力すると置き換えます";
 "accountsCustomApiSaving" = "保存中…";
 "accountsCustomApiSecret" = "シークレット";

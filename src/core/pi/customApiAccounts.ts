@@ -381,15 +381,18 @@ export class CustomApiAccountOwner {
         !draft.input.file &&
         !draft.input.home &&
         !customExactProfile(customCapabilityProfiles(this.catalog()), candidate.protocol, modelId);
-      const proof = await checkCustomApiModel({ ...candidate, findReasoning }, draft.abort.signal);
+      const { discoveredReasoning, ...proof } = await checkCustomApiModel(
+        { ...candidate, findReasoning },
+        draft.abort.signal,
+      );
       if (this.drafts.get(draftId) !== draft || draft.abort.signal.aborted)
         throw new CustomApiError("cancelled");
-      if (model && proof.discoveredReasoning) {
-        model.statedReasoning = proof.discoveredReasoning;
+      if (model && discoveredReasoning) {
+        model.statedReasoning = discoveredReasoning;
         draft.capabilities ??= {};
         draft.capabilities[modelId] = customStatedCapabilities(
           candidate.protocol,
-          proof.discoveredReasoning,
+          discoveredReasoning,
         );
       }
       draft.proofs[modelId] = proof;

@@ -95,7 +95,14 @@ export function CustomReasoningPicker({
       <select
         aria-label={m.accountsCustomApiReasoningFor({ name })}
         disabled={locked}
-        value={model.reasoningProfile ?? (canFind && model.reasoningChoice !== "own" ? "find" : "")}
+        value={
+          model.reasoningProfile ??
+          (model.statedReasoning?.discovered
+            ? "saved"
+            : canFind && model.reasoningChoice !== "own"
+              ? "find"
+              : "")
+        }
         onChange={(event) => {
           const value = event.currentTarget.value;
           onPick({
@@ -104,6 +111,11 @@ export function CustomReasoningPicker({
           });
         }}
       >
+        {model.statedReasoning?.discovered && (
+          <option value="saved" disabled>
+            {m.accountsCustomApiSavedReasoning()}
+          </option>
+        )}
         {canFind && <option value="find">{m.accountsCustomApiFindReasoning()}</option>}
         <option value="">
           {model.statedReasoning && !model.statedReasoning.discovered

@@ -161,7 +161,7 @@
 "accountsCustomApiFileUnreadable" = "O Infinitary não consegue ler este arquivo. As conexões dele mantêm a última leitura.";
 "accountsCustomApiFileUnused" = "Não usado aqui: %1$@";
 "accountsCustomApiFindReasoning" = "Detectar ao verificar";
-"accountsCustomApiFindReasoningHint" = "A detecção pode enviar até quatro solicitações curtas de teste por modelo antes de verificar os níveis encontrados.";
+"accountsCustomApiFindReasoningHint" = "A detecção compara respostas para ver se o raciocínio começa ou para. Pode enviar até quatro solicitações curtas por modelo antes de verificar os níveis encontrados.";
 "accountsCustomApiFirstMate" = "Imediato";
 "accountsCustomApiFootHint" = "Salvar envia %1$@ para este endereço e depois verifica cada modelo. Pode usar alguns tokens.";
 "accountsCustomApiFullAddress" = "Digite o endereço completo, começando com https:// ou http://, sem consulta nem dados de login.";
@@ -268,6 +268,7 @@
 "accountsCustomApiSaveFailed" = "Não foi possível salvar esta conexão.";
 "accountsCustomApiSavePaused" = "Salvar pausada sem verificar";
 "accountsCustomApiSavedKeyKept" = "Chave salva mantida · digite para substituir";
+"accountsCustomApiSavedReasoning" = "Configuração de raciocínio salva";
 "accountsCustomApiSavedValueKept" = "Valor salvo mantido; digite para substituí-lo";
 "accountsCustomApiSaving" = "Salvando…";
 "accountsCustomApiSecret" = "Secreto";

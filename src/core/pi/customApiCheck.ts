@@ -103,7 +103,6 @@ export type CustomModelProof = {
    * model reasons at its server's own default. Absent on older saved checks.
    */
   reasonsOnItsOwn?: boolean;
-  discoveredReasoning?: CustomStatedReasoning;
 };
 
 /**
@@ -170,7 +169,8 @@ export function customModelProofMatches(
 }
 
 /**
- * Two text requests per offered level, then one optional tool-picture request,
+ * Discovery compares the first unprofiled reply with one request per way.
+ * The retained path checks two text requests per offered level and an optional picture,
  * with fixed synthetic input and one in-memory echo action. The only retry
  * asks a request once more with room to reason when its reply ran out having
  * only reasoned. The caller discloses possible charges before invoking this.
@@ -183,7 +183,7 @@ export async function checkCustomApiModel(
   makeTransport: (
     options: CustomApiTransportOptions,
   ) => CustomApiTransport = createCustomApiTransport,
-): Promise<CustomModelProof> {
+): Promise<CustomModelProof & { discoveredReasoning?: CustomStatedReasoning }> {
   // Capture a candidate revision once; UI edits while the check runs cannot
   // silently change the second request or the proof it returns.
   const captured: CustomConnectionCandidate = {
@@ -202,7 +202,7 @@ export async function checkCustomApiModel(
         }
       : {}),
   };
-  const fingerprint = customModelFingerprint(captured);
+  customModelFingerprint(captured);
   const transport = makeTransport({ ...captured, generation: "check" });
   const deadline = AbortSignal.timeout(CHECK_DEADLINE_MS);
   const cancellation = signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -225,47 +225,46 @@ export async function checkCustomApiModel(
       messages: [{ role: "user", content: "Run the connection check.", timestamp: 0 }],
     });
     const roomToReason = Math.min(CHECK_REASONING_TOKENS, captured.limits.output);
-    const run = async (capabilities: CustomCapabilities | undefined) => {
-      const base = {
-        protocol: captured.protocol,
-        model: captured.model,
-        limits: captured.limits,
-        storage: captured.storage,
-        capabilities,
-        cacheRetention: captured.cacheRetention,
-        sessionId: customModelFingerprint({ ...captured, capabilities }),
-        maxOutput: Math.min(CHECK_OUTPUT_TOKENS, captured.limits.output),
-      };
+    const generation = (capabilities: CustomCapabilities | undefined) => ({
+      protocol: captured.protocol,
+      model: captured.model,
+      limits: captured.limits,
+      storage: captured.storage,
+      capabilities,
+      cacheRetention: captured.cacheRetention,
+      sessionId: customModelFingerprint({ ...captured, capabilities }),
+      maxOutput: Math.min(CHECK_OUTPUT_TOKENS, captured.limits.output),
+    });
+    const send = async (input: Parameters<typeof generateCustomApi>[1], abort = cancellation) => {
+      let reasoningSent = true;
+      const reply = await generateCustomApi(transport, input, abort, undefined, (sent) => {
+        reasoningSent = sent.reasoning;
+      });
+      return { reply, reasoningSent };
+    };
+    const run = async (
+      capabilities: CustomCapabilities | undefined,
+      firstReply?: Awaited<ReturnType<typeof send>>,
+    ): Promise<CustomModelProof> => {
+      const base = generation(capabilities);
       const levels = piReasoningCapabilities(customPiModel(base))?.levels ?? [];
       let reasonsOnItsOwn = false;
-      let baselineReasoned = false;
-      const ask = async (input: Parameters<typeof generateCustomApi>[1], baseline = false) => {
-        const send = async (maxOutput: number) => {
-          // Read from the body Pi wrote for this request, so an explicit off counts as sent.
-          let reasoningSent = true;
-          const reply = await generateCustomApi(
-            transport,
-            { ...input, maxOutput },
-            cancellation,
-            undefined,
-            (sent) => {
-              reasoningSent = sent.reasoning;
-            },
-          );
-          // Recorded per reply, before a retry replaces it or a later request fails.
-          if (!reasoningSent && reasoned(reply)) {
-            reasonsOnItsOwn = true;
-            if (baseline) baselineReasoned = true;
-          }
-          return reply;
-        };
-        const reply = await send(base.maxOutput);
+      const observe = ({ reply, reasoningSent }: Awaited<ReturnType<typeof send>>) => {
+        if (!reasoningSent && reasoned(reply)) reasonsOnItsOwn = true;
+        return reply;
+      };
+      const ask = async (
+        input: Parameters<typeof generateCustomApi>[1],
+        initial?: typeof firstReply,
+      ) => {
+        const reply = observe(initial ?? (await send(input)));
         return onlyReasonedOutOfRoom(reply) && base.maxOutput < roomToReason
-          ? send(roomToReason)
+          ? observe(await send({ ...input, maxOutput: roomToReason }))
           : reply;
       };
       for (const reasoning of levels.length ? levels : [undefined]) {
-        const first = await ask({ ...base, reasoning, context }, true);
+        const first = await ask({ ...base, reasoning, context }, firstReply);
+        firstReply = undefined;
         const calls = first.content.filter((part): part is ToolCall => part.type === "toolCall");
         const call = calls[0];
         if (
@@ -363,56 +362,39 @@ export async function checkCustomApiModel(
           // An optional picture refusal leaves text proof intact; caller cancel never does.
         }
       if (signal?.aborted) throw new CustomApiError("cancelled");
-      return { base, baselineReasoned, readsPictures, reasonsOnItsOwn };
+      return {
+        profile: customApiProfile(captured.protocol),
+        fingerprint: base.sessionId,
+        checkedAt: Date.now(),
+        readsPictures,
+        reasonsOnItsOwn,
+      };
     };
-    const baseline = await run(captured.capabilities);
-    const proof: CustomModelProof = {
-      profile: customApiProfile(captured.protocol),
-      fingerprint,
-      checkedAt: Date.now(),
-      readsPictures: baseline.readsPictures,
-      reasonsOnItsOwn: baseline.reasonsOnItsOwn,
-    };
-    if (!captured.findReasoning || captured.capabilities) return proof;
+    if (!captured.findReasoning || captured.capabilities) return await run(captured.capabilities);
+    const baseline = await send({ ...generation(undefined), context });
+    const baselineReasoned = reasoned(baseline.reply);
     for (const way of waysFor(captured.protocol)) {
       if (cancellation.aborted) break;
       const stated = statedWay(way);
       const capabilities = customStatedCapabilities(captured.protocol, stated);
       const probeSignal = AbortSignal.any([cancellation, AbortSignal.timeout(DISCOVERY_PROBE_MS)]);
       try {
-        let sent = false;
-        const reply = await generateCustomApi(
-          transport,
+        const { reply, reasoningSent } = await send(
           {
-            ...baseline.base,
-            capabilities,
-            reasoning: baseline.baselineReasoned ? undefined : "high",
+            ...generation(capabilities),
+            reasoning: baselineReasoned ? undefined : "high",
             context,
           },
           probeSignal,
-          undefined,
-          (value) => {
-            sent = value.reasoning;
-          },
         );
-        if (!sent || reasoned(reply) === baseline.baselineReasoned) continue;
-        // A truncated non-reasoning reply cannot establish that the model stopped thinking.
-        if (baseline.baselineReasoned && reply.stopReason === "length") continue;
-        const checked = await run(capabilities);
-        return {
-          ...proof,
-          fingerprint: checked.base.sessionId,
-          checkedAt: Date.now(),
-          readsPictures: checked.readsPictures,
-          reasonsOnItsOwn: false,
-          discoveredReasoning: stated,
-        };
+        if (!reasoningSent || reasoned(reply) === baselineReasoned) continue;
+        if (baselineReasoned && reply.stopReason === "length") continue;
+        return { ...(await run(capabilities)), discoveredReasoning: stated };
       } catch {
-        // A refusal or failed level check never discards the already compatible baseline.
+        // A refused probe or failed level check does not rule out other ways or the fallback.
       }
     }
-    if (signal?.aborted) throw new CustomApiError("cancelled");
-    return proof;
+    return await run(undefined, baseline);
   } catch (error) {
     if (cancellation.aborted) throw new CustomApiError(signal?.aborted ? "cancelled" : "timeout");
     throw error instanceof CustomApiError ? error : new CustomApiError("malformed");

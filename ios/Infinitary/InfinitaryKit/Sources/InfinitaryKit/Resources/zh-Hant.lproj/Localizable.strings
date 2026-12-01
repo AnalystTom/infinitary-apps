@@ -161,7 +161,7 @@
 "accountsCustomApiFileUnreadable" = "Infinitary 無法讀取這個檔案。其中的連線保持上次讀取的內容。";
 "accountsCustomApiFileUnused" = "此處不使用：%1$@";
 "accountsCustomApiFindReasoning" = "檢查時尋找";
-"accountsCustomApiFindReasoningHint" = "檢查時尋找可能會先為每個模型傳送最多四次簡短測試請求，再檢查找到的等級。";
+"accountsCustomApiFindReasoningHint" = "尋找會比較回覆，觀察推理是否開始或停止。檢查找到的等級前，每個模型最多可能收到四次簡短的測試請求。";
 "accountsCustomApiFirstMate" = "大副";
 "accountsCustomApiFootHint" = "「儲存」會把%1$@傳送到這個位址，然後逐一檢查每個模型。可能會用掉少量 token。";
 "accountsCustomApiFullAddress" = "請輸入完整位址，以 https:// 或 http:// 開頭，不含查詢參數或登入資訊。";
@@ -268,6 +268,7 @@
 "accountsCustomApiSaveFailed" = "無法儲存這個連線。";
 "accountsCustomApiSavePaused" = "儲存為暫停，不檢查";
 "accountsCustomApiSavedKeyKept" = "已保留儲存的金鑰 · 輸入即可取代";
+"accountsCustomApiSavedReasoning" = "已儲存的推理設定";
 "accountsCustomApiSavedValueKept" = "已保留儲存的值；輸入即可取代";
 "accountsCustomApiSaving" = "儲存中…";
 "accountsCustomApiSecret" = "機密";

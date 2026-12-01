@@ -161,7 +161,7 @@
 "accountsCustomApiFileUnreadable" = "Infinitary ne peut pas lire ce fichier. Ses connexions gardent leur dernière lecture.";
 "accountsCustomApiFileUnused" = "Non utilisé ici : %1$@";
 "accountsCustomApiFindReasoning" = "Détecter lors de la vérification";
-"accountsCustomApiFindReasoningHint" = "La détection peut envoyer jusqu’à quatre courtes requêtes de test par modèle avant de vérifier les niveaux trouvés.";
+"accountsCustomApiFindReasoningHint" = "La détection compare les réponses pour voir si le raisonnement commence ou s’arrête. Elle peut envoyer jusqu’à quatre requêtes courtes par modèle avant de vérifier les niveaux trouvés.";
 "accountsCustomApiFirstMate" = "Second";
 "accountsCustomApiFootHint" = "Enregistrer envoie %1$@ à cette adresse, puis vérifie chaque modèle. Quelques jetons peuvent être consommés.";
 "accountsCustomApiFullAddress" = "Saisissez l’adresse complète, commençant par https:// ou http://, sans requête ni identifiants.";
@@ -268,6 +268,7 @@
 "accountsCustomApiSaveFailed" = "Cette connexion n’a pas pu être enregistrée.";
 "accountsCustomApiSavePaused" = "Enregistrer en pause sans vérifier";
 "accountsCustomApiSavedKeyKept" = "Clé enregistrée conservée · saisissez pour la remplacer";
+"accountsCustomApiSavedReasoning" = "Réglage de raisonnement enregistré";
 "accountsCustomApiSavedValueKept" = "Valeur enregistrée conservée ; saisissez pour la remplacer";
 "accountsCustomApiSaving" = "Enregistrement…";
 "accountsCustomApiSecret" = "Secret";

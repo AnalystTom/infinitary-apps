@@ -275,6 +275,7 @@ public enum PhoneMessages {
     public static func `accountsCustomApiSaveFailed`() -> String { PhoneWords.format("accountsCustomApiSaveFailed", []) }
     public static func `accountsCustomApiSavePaused`() -> String { PhoneWords.format("accountsCustomApiSavePaused", []) }
     public static func `accountsCustomApiSavedKeyKept`() -> String { PhoneWords.format("accountsCustomApiSavedKeyKept", []) }
+    public static func `accountsCustomApiSavedReasoning`() -> String { PhoneWords.format("accountsCustomApiSavedReasoning", []) }
     public static func `accountsCustomApiSavedValueKept`() -> String { PhoneWords.format("accountsCustomApiSavedValueKept", []) }
     public static func `accountsCustomApiSaving`() -> String { PhoneWords.format("accountsCustomApiSaving", []) }
     public static func `accountsCustomApiSecret`() -> String { PhoneWords.format("accountsCustomApiSecret", []) }
@@ -5608,6 +5609,7 @@ extension PhoneWords {
         "accountsCustomApiSaveFailed": [],
         "accountsCustomApiSavePaused": [],
         "accountsCustomApiSavedKeyKept": [],
+        "accountsCustomApiSavedReasoning": [],
         "accountsCustomApiSavedValueKept": [],
         "accountsCustomApiSaving": [],
         "accountsCustomApiSecret": [],

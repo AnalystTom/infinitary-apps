@@ -118,6 +118,7 @@ function SecretsPage() {
   // A read's failure and an action's are kept apart, so a read that works never hides a failed action.
   const [readError, setReadError] = useState<string | null>(null);
   const [actError, setActError] = useState<string | null>(null);
+  const [pairedCopyMessage, setPairedCopyMessage] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [managing, setManaging] = useState(false);
   const managementBack = useRef<HTMLButtonElement>(null);
@@ -202,9 +203,13 @@ function SecretsPage() {
   }, [linkReturns, refresh]);
   const act: Act = async (input) => {
     setActError(null);
+    setPairedCopyMessage(null);
     setBusy(true);
     try {
       const next = await window.infinitary.secrets.action(input);
+      // A home refresh knows the authorization, not the paired clipboard's outcome.
+      if (there !== null && view?.pairedCopyHere && input.kind === "copy")
+        setPairedCopyMessage(next.message);
       setView(next);
       setReadError(null);
       if (next.offeredCard) {
@@ -251,6 +256,7 @@ function SecretsPage() {
     }
   };
   const beginEntry = (entry: Entry | "new", trigger: HTMLButtonElement) => {
+    setPairedCopyMessage(null);
     entryTrigger.current = trigger;
     setEditing(entry);
   };
@@ -353,6 +359,7 @@ function SecretsPage() {
   const crewOff = view ? secretsCrewOff(view) : false;
   const confirmsElsewhere = canWrite && view?.allows === "elsewhere";
   const waiting = (view?.uses ?? []).filter((use) => use.state === "waiting");
+  const message = pairedCopyMessage ?? view?.message;
   return (
     <section
       ref={root}
@@ -381,7 +388,7 @@ function SecretsPage() {
       ) : (
         <>
           {/* While storage is locked or unavailable, every message sits inside the notice under Unlock instead. */}
-          {view.message && (canWrite || recoveryNeeded) && <p role="status">{view.message}</p>}
+          {message && (canWrite || recoveryNeeded) && <p role="status">{message}</p>}
           {view.question?.handedOff && view.signedRemovalsHere && (
             <SecretQuestion question={view.question} answering={busy} onAnswer={answer} />
           )}

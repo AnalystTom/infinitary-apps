@@ -162,14 +162,30 @@ test("an enrolled Mac copies to its own clipboard and the first mate names it in
         (globalThis as SecretsJourneyGlobal).secretsJourney.clipboard.refuseWrite = true;
       });
       await pressKey(copy, "Enter");
+      await expect
+        .poll(() =>
+          mac.app.evaluate(() => {
+            const { clipboard } = (globalThis as SecretsJourneyGlobal).secretsJourney;
+            return { empty: clipboard.held === null, writes: clipboard.writes };
+          }),
+        )
+        .toEqual({ empty: true, writes: 2 });
+      await expect(copy).toBeEnabled();
+      const added = "Staging signing token";
+      await home.page.evaluate(
+        ({ label, value }) =>
+          window.infinitary.secrets.entry({
+            label,
+            value,
+            expectedVersion: 0,
+            expectedRevision: null,
+            environment: "staging",
+          }),
+        { label: added, value: "disposable-staging-signing-token" },
+      );
+      await expect(section.locator("[data-secret-row]").filter({ hasText: added })).toBeVisible();
       await expect(section.getByRole("status")).toHaveText(SECRET_COPY_WORDS.unavailable);
       await expect(clear).toHaveCount(0);
-      expect(
-        await mac.app.evaluate(() => {
-          const { clipboard } = (globalThis as SecretsJourneyGlobal).secretsJourney;
-          return { empty: clipboard.held === null, writes: clipboard.writes };
-        }),
-      ).toEqual({ empty: true, writes: 2 });
       await pressKey(
         homeSection.getByRole("button", { name: m.settingsSecretsRefresh(), exact: true }),
         "Enter",

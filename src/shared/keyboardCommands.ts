@@ -1301,8 +1301,8 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandAllowanceRecheckWords());
     },
   },
-  // Devices, focused on Update now of the first computer whose update's save
-  // passed its limit and let it go (docs/devices.md, "Saving work before an
+  // Devices, with the first computer whose update's save passed its limit and
+  // let it go chosen and focus on its Update now (docs/devices.md, "Saving work before an
   // update"); chosen by name, and only where Devices shows.
   "devices.update-now": {
     get label() {

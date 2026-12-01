@@ -243,7 +243,10 @@ export class CrewSteer {
     const unplaced =
       record !== undefined &&
       (this.waitsToStart(record) || this.opensNow(record)) &&
-      !this.core.options.tasks.starts.startAttemptOf(taskId);
+      // A start's live entry is made just before it reads the computer it
+      // runs on; its published attempt comes earlier, before routing and
+      // placement, so it cannot say where the pictures belong.
+      !this.core.tasks.has(taskId);
     const { section, riding, images } = await this.core.briefs.steerPictures(
       taskId,
       carry,

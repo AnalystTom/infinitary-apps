@@ -167,7 +167,7 @@ describe("a first mate steer's pictures past the riding count", () => {
     await started;
     expect(h.tasks.get(taskId)).toMatchObject({ status: "open", startPolicy: "on-request" });
     const carry = sixPictures();
-    // The steer's message is attached to the task before the steer, as the tool does.
+    // The steer's message is attached to the task, as the tool does.
     h.tasks.capture.openAsk({ id: "ask-dialog", text: "compare these", attachments: carry });
     h.tasks.capture.attachAsk("ask-dialog", taskId, "tool:steer_crewmate");
 

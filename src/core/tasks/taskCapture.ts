@@ -527,7 +527,9 @@ export class TaskCapture {
           const carried = choiceCarriedRecordSchema.safeParse(event.data?.carried);
           return carried.success ? (carried.data.pictures ?? []) : [];
         }
-        return event.kind === "ask" && event.ref
+        // A message only a refused steer attached is about the task, but its
+        // pictures were never sent there.
+        return event.kind === "ask" && event.ref && event.data?.refused !== true
           ? (this.writer.asks.get(event.ref)?.attachments ?? [])
           : [];
       })
@@ -764,6 +766,7 @@ export class TaskCapture {
     via: AskAttachedVia,
     starts?: boolean,
     tie?: boolean,
+    refused?: boolean,
   ): boolean {
     const at = this.writer.now();
     const run = this.writer.write((): boolean => {
@@ -771,6 +774,10 @@ export class TaskCapture {
       if (!ask) throw new Error(`Unknown ask "${askId}".`);
       this.writer.mustGet(taskId);
       const already = this.writer.events.askEvent(taskId, askId);
+      // A message a refused steer attached joins the task's pictures once an
+      // action for it is taken there.
+      if (already && !refused && already.data?.refused === true)
+        this.writer.events.clearAskRefused(already.id);
       // A steer to a task the message is tied to - "carry on" after its
       // answer - passes guidance on and leaves the tie as it is.
       if (already?.data?.tie === true && via === "tool:steer_crewmate") return false;
@@ -796,6 +803,7 @@ export class TaskCapture {
           // that did (`taskOrigin.ts`, `startedBy`).
           ...(starts === undefined ? {} : { starts }),
           ...(tie ? { tie: true } : {}),
+          ...(refused ? { refused: true } : {}),
           ...(ask.images.length > 0 ? { images: ask.images.length } : {}),
         },
         ref: askId,

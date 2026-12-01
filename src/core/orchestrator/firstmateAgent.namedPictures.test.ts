@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { deferred } from "../../../tests/helpers/deferred";
 import {
   drained,
   fakeClockEachTest,
@@ -9,6 +10,7 @@ import {
   toolsOf,
 } from "../../../tests/helpers/firstmateHarness";
 import { solidPng } from "../../../tests/helpers/images";
+import { keepImages } from "../attachments";
 import { crewmateTempDir } from "../paths";
 import { InboxStore } from "../storage/inboxStore";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
@@ -188,19 +190,127 @@ describe("work that names several messages carries all their pictures", () => {
   it("a steer naming a message no turn read is refused, and nothing reaches the crewmate", async () => {
     const f = setup({ silent: true });
     const taskId = await runningCrewmate(f);
-    await f.agent.converse({ text: "and after clicking Save", images: [solidPng(9, 9, 9)] });
+    // A read message whose pictures overflow one turn, and one still waiting for its own turn.
+    await f.agent.converse({
+      text: "here is how it looks now",
+      images: Array.from({ length: 5 }, (_, n) => solidPng(9 * n, 9, 9)),
+    });
     const [read] = f.tasks.capture.listAsks().slice(-1);
+    const waiting = f.tasks.capture.openAsk({
+      id: "ask-waiting",
+      text: "and after clicking Save",
+      attachments: keepImages(
+        "ask-waiting",
+        Array.from({ length: 5 }, (_, n) => solidPng(9, 9 * n, 9)),
+      ),
+    });
     const before = handed(f, taskId).length;
     await expect(
       run(f, "steer_crewmate", {
         task_id: taskId,
-        message: "Compare this screen with your fix.",
+        message: "Compare these screens with your fix.",
         response_mode: "guidance-only",
-        ask_id: [read?.id, "ask-never-read"],
+        ask_id: [read?.id, waiting.id],
       }),
-    ).rejects.toThrow("ask_id must name an open message");
+    ).rejects.toThrow("ask_id must name a message a step has read");
     expect(handed(f, taskId)).toHaveLength(before);
     expect(existsSync(handoverIn(f, taskId))).toBe(false);
+    expect(f.tasks.capture.getAsk(waiting.id)?.taskId).toBeNull();
+    await finish(f);
+  });
+
+  it("a steer to a task still starting leaves its pictures to the brief, and a refused one sends none", async () => {
+    const f = setup({ silent: true });
+    // The start waits after it is published, before routing and placement.
+    const held = deferred<void>();
+    const startTask = f.supervisor.starts.startTask.bind(f.supervisor.starts);
+    vi.spyOn(f.supervisor.starts, "startTask").mockImplementation(async (spec) => {
+      await held.promise;
+      return startTask(spec);
+    });
+    await f.agent.converse("fix the settings dialog");
+    const text = await run(f, "spawn_crewmate", {
+      title: "Fix the settings dialog",
+      goal: "The settings dialog opens and closes cleanly.",
+      user_words: "fix the settings dialog",
+    });
+    const taskId = text.match(/task (\w{8})/)?.[1] ?? "";
+    const shown = Array.from({ length: 6 }, (_, n) => solidPng(30 * n, 40, 200 - 30 * n));
+    const unsent = solidPng(250, 250, 10);
+    await f.agent.converse({ text: "here is how it looks now", images: shown });
+    const [looks] = f.tasks.capture.listAsks().slice(-1);
+    await f.agent.converse({ text: "and this one too", images: [unsent] });
+    const [also] = f.tasks.capture.listAsks().slice(-1);
+
+    // Refused: its message is about the task, but its picture is never sent there.
+    await expect(
+      run(f, "steer_crewmate", {
+        task_id: taskId,
+        message: "and this one too",
+        files_from: "t-none",
+        ask_id: [also?.id],
+      }),
+    ).rejects.toThrow("There is no task t-none to hand files from.");
+    expect(f.tasks.capture.getAsk(also?.id ?? "")?.taskId).toBe(taskId);
+    // Accepted while the start is published but has not chosen its computer.
+    await run(f, "steer_crewmate", {
+      task_id: taskId,
+      message: "Compare these screens with your fix.",
+      response_mode: "guidance-only",
+      ask_id: [looks?.id],
+    });
+    expect(f.tasks.starts.startAttemptOf(taskId)).toBeDefined();
+    expect(existsSync(handoverIn(f, taskId))).toBe(false);
+    expect(JSON.stringify(new InboxStore(f.db).pending(taskId).map((row) => row.facts))).toContain(
+      "2 more are named by path in your brief's pictures section",
+    );
+
+    held.resolve();
+    await started(f, taskId);
+    const [brief] = handed(f, taskId);
+    const named = [...(brief?.text ?? "").matchAll(/^- .+: (\/.+)$/gm)].map(
+      (line) => line[1] ?? "",
+    );
+    for (const path of named) expect(path.startsWith(handoverIn(f, taskId))).toBe(true);
+    expect(named.map((path) => readFileSync(path).toString("base64"))).toEqual(
+      shown.map((picture) => picture.data),
+    );
+    await finish(f);
+  });
+
+  it("a message a refused steer named reaches the brief once a later steer naming it is accepted", async () => {
+    const f = setup({ silent: true });
+    const held = deferred<void>();
+    const startTask = f.supervisor.starts.startTask.bind(f.supervisor.starts);
+    vi.spyOn(f.supervisor.starts, "startTask").mockImplementation(async (spec) => {
+      await held.promise;
+      return startTask(spec);
+    });
+    await f.agent.converse("fix the settings dialog");
+    const text = await run(f, "spawn_crewmate", {
+      title: "Fix the settings dialog",
+      goal: "The settings dialog opens and closes cleanly.",
+      user_words: "fix the settings dialog",
+    });
+    const taskId = text.match(/task (\w{8})/)?.[1] ?? "";
+    const picture = solidPng(250, 250, 10);
+    await f.agent.converse({ text: "and this one too", images: [picture] });
+    const [also] = f.tasks.capture.listAsks().slice(-1);
+    const steer = (params: Record<string, unknown>) =>
+      run(f, "steer_crewmate", {
+        task_id: taskId,
+        message: "and this one too",
+        response_mode: "guidance-only",
+        ask_id: [also?.id],
+        ...params,
+      });
+    await expect(steer({ files_from: "t-none" })).rejects.toThrow("There is no task t-none");
+    await steer({});
+
+    held.resolve();
+    await started(f, taskId);
+    const [brief] = handed(f, taskId);
+    expect(brief?.images?.map((image) => image.data)).toEqual([picture.data]);
     await finish(f);
   });
 });

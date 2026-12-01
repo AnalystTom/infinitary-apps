@@ -7,9 +7,10 @@ import { githubScript, loadYamlFile, root, workflowValue } from "./helpers/relea
 
 // The Mac placement probe asks GitHub for a hosted Mac outside any batch and
 // records what the run's later jobs see when GitHub never places a leg
-// (docs/testing.md, "A probe of a job GitHub never placed"). No label makes
-// GitHub refuse, so these tests stand in GitHub's own record of a refusal:
-// batch #91's Mac group 4/4, which GitHub cancelled without a runner.
+// (docs/testing.md, "A probe of a job GitHub never placed"). These tests
+// replay a probe run in which GitHub never placed the leg in the called
+// workflow, and stand in batch #91's Mac group 4/4, which GitHub cancelled
+// without a runner, for the paths that run did not take.
 
 type Job = {
   id: number;
@@ -28,6 +29,24 @@ type CheckRun = {
   conclusion: string | null;
   check_suite: { id: number };
 };
+/** One attempt as GitHub recorded it: the run, its jobs, the annotations on its bare jobs and the checks at its version. */
+type Recording = {
+  run: { id: number; head_sha: string; check_suite_id: number };
+  jobs: Job[];
+  annotations: Record<string, string[]>;
+  checkRuns: CheckRun[];
+};
+
+// Probe run 46719780632's only attempt: GitHub placed the leg in this
+// workflow, never placed the leg in the called workflow after 29 minutes,
+// and placed the retry (each placed job's steps cut to its first).
+const probeRun = JSON.parse(
+  readFileSync(
+    new URL("./fixtures/mac-placement-probe/run-46719780632.json", import.meta.url),
+    "utf8",
+  ),
+) as Recording;
+const REFUSED_LEG = 142901711626;
 
 const batch91 = JSON.parse(
   readFileSync(new URL("./fixtures/unplaced-jobs/batch-pull-91.json", import.meta.url), "utf8"),
@@ -49,6 +68,9 @@ const nameOf = (key: keyof typeof PURPOSES) =>
     ? `${lead}Mac placement probe (called workflow) / ${lead}${PURPOSES.called}`
     : `${lead}${PURPOSES[key]}`;
 
+// GitHub lists a job that skipped under its name's unrendered expression.
+const unrendered = `${String(probeRun.jobs.find((each) => each.conclusion === "skipped")?.name).split(" · ")[0]} · `;
+
 /** A probe job GitHub placed and ran to `conclusion`, or one it never placed, as batch #91's record. */
 function job(
   key: keyof typeof PURPOSES,
@@ -61,20 +83,27 @@ function job(
     id,
     run_id: RUN,
     run_attempt: 1,
-    name: nameOf(key),
+    name: ended === "skipped" ? `${unrendered}${PURPOSES[key]}` : nameOf(key),
     conclusion: ended === "refused" ? "cancelled" : ended,
     ...(ended === "skipped" ? { runner_id: 0, runner_name: "", steps: [] } : {}),
   };
 }
 
-/** GitHub's API in memory: one attempt's jobs, their annotations, the run and its version's check runs. */
-function gitHub(jobs: Job[], checkRuns: CheckRun[] = []) {
-  const annotationsRead: number[] = [];
-  const words = new Map(
+/** An attempt of a probe run made from `jobs`, each job cancelled with no step carrying batch #91's refusal. */
+const attempt = (jobs: Job[], checkRuns: CheckRun[] = []): Recording => ({
+  run: { id: RUN, head_sha: SHA, check_suite_id: SUITE },
+  jobs,
+  annotations: Object.fromEntries(
     jobs
       .filter((each) => each.conclusion === "cancelled" && each.steps.length === 0)
-      .map((each) => [each.id, refusedWords]),
-  );
+      .map((each) => [String(each.id), refusedWords]),
+  ),
+  checkRuns,
+});
+
+/** GitHub's API in memory: one attempt's jobs, their annotations, the run and its version's check runs. */
+function gitHub(given: Recording) {
+  const annotationsRead: number[] = [];
   const github = {
     rest: {
       actions: {
@@ -85,32 +114,32 @@ function gitHub(jobs: Job[], checkRuns: CheckRun[] = []) {
           run_id: number;
           attempt_number: number;
         }) => ({
-          data: jobs.filter(
+          data: given.jobs.filter(
             (each) => each.run_id === run_id && each.run_attempt === attempt_number,
           ),
         }),
         getWorkflowRun: async ({ run_id }: { run_id: number }) => ({
-          data: run_id === RUN ? { id: RUN, head_sha: SHA, check_suite_id: SUITE } : undefined,
+          data: run_id === given.run.id ? given.run : undefined,
         }),
       },
       checks: {
         listAnnotations: async ({ check_run_id }: { check_run_id: number }) => {
           annotationsRead.push(check_run_id);
           return {
-            data: (words.get(check_run_id) ?? []).map((message) => ({
+            data: (given.annotations[String(check_run_id)] ?? []).map((message) => ({
               message,
             })),
           };
         },
         listForRef: async ({ ref }: { ref: string }) => ({
-          data: ref === SHA ? checkRuns : [],
+          data: ref === given.run.head_sha ? given.checkRuns : [],
         }),
       },
     },
     paginate: async <T>(list: (params: T) => Promise<{ data: unknown[] }>, params: T) =>
       (await list(params)).data,
   };
-  return { github, annotationsRead };
+  return { github, annotationsRead, runId: given.run.id };
 }
 
 function core() {
@@ -166,7 +195,7 @@ async function runStep(
   env: Record<string, string>,
 ) {
   const reported = core();
-  const context = { repo: project, runId: RUN };
+  const context = { repo: project, runId: api.runId };
   await githubScript(scriptOf(key), ["github", "context", "core", "process", "require"])(
     api.github,
     context,
@@ -185,6 +214,34 @@ const vars = {
 };
 
 describe("the Mac placement probe", () => {
+  it("replays the recorded refusal of the called leg: later jobs read `abandoned`, the retry passed, and the leg's check stays red", async () => {
+    const reading = gitHub(probeRun);
+    const read = await runStep("read", reading, {});
+    expect(read.outputs.get("retry")).toBe("true");
+    expect(reading.annotationsRead).toEqual([REFUSED_LEG]);
+
+    // The verdict job's `needs` results, as its log shows GitHub set them.
+    const reported = await runStep("verdict", gitHub(probeRun), {
+      DIRECT: "success",
+      CALLED: "abandoned",
+    });
+    expect(reported.failed).toEqual([]);
+    const [text = ""] = reported.summary.text;
+    expect(text).toContain("| In this workflow | success | GitHub Actions 1000055945 |");
+    expect(text).toContain("| In a called workflow | cancelled | none | 0 | yes | abandoned |");
+    expect(text).toContain("| `!cancelled()` | ran |");
+    expect(text).toContain("| `cancelled()` | skipped |");
+    expect(text).toContain("| `failure()` | skipped |");
+    expect(text).toContain("| retry on a hosted Mac | success |");
+    expect(text).toContain(
+      "**passed** (GitHub never placed a leg, and the retry in the same attempt passed)",
+    );
+    expect(text).toContain(`GitHub's annotation: \`${NEVER_PLACED} even after multiple attempts\``);
+    expect(text).toContain(
+      `The app's reading of this run's checks holds on 1, whatever the verdict:\n\n- ${nameOf("called")} (cancelled)`,
+    );
+  });
+
   it("counts a leg as never placed only by GitHub's own record of a refusal", () => {
     expect(refusedWords[0]?.startsWith(NEVER_PLACED)).toBe(true);
     expect(legFacts(job("direct", 1, "refused"), refusedWords)).toEqual({
@@ -235,12 +292,14 @@ describe("the Mac placement probe", () => {
   });
 
   it("asks for the retry only when GitHub never placed a leg, reading annotations of bare jobs alone", async () => {
-    const refusedApi = gitHub([job("direct", 11, "refused"), job("called", 12, "success")]);
+    const refusedApi = gitHub(
+      attempt([job("direct", 11, "refused"), job("called", 12, "success")]),
+    );
     const asked = await runStep("read", refusedApi, {});
     expect(asked.outputs.get("retry")).toBe("true");
     expect(refusedApi.annotationsRead).toEqual([11]);
 
-    const placedApi = gitHub([job("direct", 11, "success"), job("called", 12, "success")]);
+    const placedApi = gitHub(attempt([job("direct", 11, "success"), job("called", 12, "success")]));
     const notAsked = await runStep("read", placedApi, {});
     expect(notAsked.outputs.get("retry")).toBe("false");
     expect(placedApi.annotationsRead).toEqual([]);
@@ -324,7 +383,7 @@ describe("the Mac placement probe", () => {
         check_suite: { id: SUITE + 1 },
       },
     ];
-    const reported = await runStep("verdict", gitHub(jobs, checkRuns), {
+    const reported = await runStep("verdict", gitHub(attempt(jobs, checkRuns)), {
       DIRECT: "cancelled",
       CALLED: "success",
     });
@@ -347,11 +406,13 @@ describe("the Mac placement probe", () => {
   it("fails the run when the retry was refused too, and says so when GitHub placed both legs", async () => {
     const twice = await runStep(
       "verdict",
-      gitHub([
-        job("direct", 31, "refused"),
-        job("called", 32, "success"),
-        job("retry", 33, "refused"),
-      ]),
+      gitHub(
+        attempt([
+          job("direct", 31, "refused"),
+          job("called", 32, "success"),
+          job("retry", 33, "refused"),
+        ]),
+      ),
       { DIRECT: "cancelled", CALLED: "success" },
     );
     expect(twice.failed).toEqual([
@@ -360,7 +421,7 @@ describe("the Mac placement probe", () => {
 
     const none = await runStep(
       "verdict",
-      gitHub([job("direct", 41, "success"), job("called", 42, "success")]),
+      gitHub(attempt([job("direct", 41, "success"), job("called", 42, "success")])),
       { DIRECT: "success", CALLED: "success" },
     );
     expect(none.failed).toEqual([]);

@@ -880,14 +880,18 @@ Two legs ask for that Mac, one a job of the probe and one in `mac-placement-prob
 Once both end, `read` judges each with `neverPlaced` from `scripts/unplaced-jobs.mjs`, and when GitHub never placed one, `retry` asks for the same Mac again in the same attempt.
 Three jobs gated on `!cancelled()`, `cancelled()` and `failure()` show which status a later job reads after the legs.
 The last job writes the job summary: how each leg ended, its runner, steps and `needs` result, which gated jobs ran, how the retry ended, GitHub's annotation, and the verdict a batch's follow-on job would give.
-That verdict passes when each leg passed, or when each leg that did not was never placed and the retry passed; the run fails when it does not.
+That verdict passes when each leg passed, or when each leg that did not was never placed and the retry passed; the last job fails when it does not.
 The summary also lists the checks at the run's version that the app reads as red (`src/shared/checkSnapshot.ts`).
+A leg GitHub never placed in a called workflow gives later jobs `needs.<job>.result` `abandoned`, neither `failure` nor `cancelled`, so `cancelled()` and `failure()` read false, `!cancelled()` and `always()` hold, and a job that waits for a `failure` result skips.
+GitHub then ends the run `failure`, with its own `Internal server error` annotation on the workflow, even when the retry and every later job passed.
 GitHub's newest-checks list keeps a cancelled check of an attempt even beside a later check of the same name in that attempt, so the app's reading holds on the cancelled leg whatever the verdict.
+A later job can therefore retry in the same attempt and decide a verdict, yet neither the run's conclusion nor its checks carry it: a batch ends its hold on that verdict only once the app reads it in place of the cancelled check.
+GitHub lists a job that skipped under its name's unrendered expression, so the probe reads a skipped job's purpose after the trigger.
 No label makes GitHub refuse a job: a larger Mac or a retired image waits or is placed, and a larger Mac is billed by the minute, so a larger label is asked for only with the captain's yes.
 The probe meets a refusal only when GitHub is short of Macs, most likely soon after a batch's Mac job was never placed, and a run that meets none says so and shows nothing about one.
 Its Macs count among the five hosted Macs a batch's `native` jobs use, and only one probe runs at a time.
 It holds only Actions and check reads, uses no secret beyond its own token, and runs on GitHub's own machines.
-`tests/mac-placement-probe.test.ts` runs the workflow's own steps on batch #91's recorded refusal.
+`tests/mac-placement-probe.test.ts` runs the workflow's own steps on a recorded probe run whose called leg GitHub never placed, and on batch #91's recorded refusal for the paths that run did not take.
 
 ## A batch pull request
 

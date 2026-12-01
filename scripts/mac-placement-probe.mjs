@@ -40,7 +40,14 @@ export const RED = Object.freeze([
   "stale",
 ]);
 
-const purposeOf = (job) => splitLevel(String(job.name).split(" / ").at(-1))?.purpose;
+// GitHub lists a job that skipped under its name's unrendered expression, so
+// a skipped job's purpose is read after the separator, its trigger unread.
+const purposeOf = (job) => {
+  const level = String(job.name).split(" / ").at(-1) ?? "";
+  if (!level.startsWith("${{")) return splitLevel(level)?.purpose;
+  const at = level.indexOf(" · ");
+  return at < 0 ? undefined : level.slice(at + " · ".length);
+};
 
 /** The probe's jobs of one attempt by their place in it, each `undefined` until GitHub lists it. */
 export function probeJobs(jobs) {

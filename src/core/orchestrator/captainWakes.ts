@@ -21,6 +21,7 @@ import type { Through } from "@shared/through";
 import { browserCommand } from "../browser/commandWords";
 import { FROM_THE_COMMAND } from "../integrations/commandWords";
 import { appCardThreadPreamble } from "../prompts/appCardThread";
+import { browserSlotFreeWords } from "../prompts/browserSlotFree";
 import {
   ABANDON,
   APPROVE_AND_BUILD,
@@ -213,6 +214,14 @@ export type CaptainFacts =
       url: string;
       /** The saved start the host ran first and how it failed (docs/task-browser.md, "Starting a page again"). */
       start?: { command: string; exit?: number | null; ranOut?: true; log: string };
+    }
+  | {
+      /**
+       * A browser stopped on the computer that runs the task, whose
+       * crewmate's open the limit refused (docs/task-browser.md, "How many
+       * run at once"): its one steer for that stop, to open it again.
+       */
+      kind: "browser-slot-free";
     }
   | {
       /**
@@ -706,6 +715,7 @@ export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
     ].join("\n"),
   "browser-returned": (facts) => renderBrowserReturned(facts),
   "page-unanswered": (facts) => pageUnansweredWords(facts),
+  "browser-slot-free": () => browserSlotFreeWords(),
   "answer-missing": (facts) => renderAnswerMissing(facts),
   "taken-back": (facts) => renderTakenBack(facts),
 };

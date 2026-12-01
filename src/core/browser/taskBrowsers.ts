@@ -82,6 +82,7 @@ import { type SignedInSite, signInSite } from "./webSignIns";
 export type {
   BrowserFrameSink,
   BrowserReturned,
+  BrowserSlotFree,
   CrewmateBrowser,
   PageUnanswered,
   ProjectPage,
@@ -198,6 +199,14 @@ export class TaskBrowsers {
   private readonly browsers = new Map<string, Browser>();
   /** Why a task's last browser stopped, told to its crewmate once. */
   private readonly stopped = new Map<string, string>();
+  /**
+   * The tasks whose crewmate's open the limit refused, in the order they
+   * were refused, until a browser here stops and wakes them or they open one
+   * (docs/task-browser.md, "What a crewmate has").
+   */
+  private readonly waiting = new Set<string>();
+  /** How many slot wakes this run has told: each one's name follows. */
+  private slotWakes = 0;
   /** A task's last browser, stopped, as the captain reads it until the app quits. */
   private readonly ended = new Map<string, Extract<TaskBrowserFact, { state: "stopped" }>>();
   /** The project folder a task's stopped browser served, so Open again serves it afresh. */
@@ -275,6 +284,7 @@ export class TaskBrowsers {
       session: this.session,
       browsers: this.browsers,
       stopped: this.stopped,
+      waiting: this.waiting,
       max: this.max,
       timer: this.timer,
       lastBook: (taskId) => this.books.get(taskId) ?? 0,
@@ -1016,6 +1026,7 @@ export class TaskBrowsers {
     this.allowed.delete(taskId);
     this.outages.forget(taskId);
     this.stopped.delete(taskId);
+    this.waiting.delete(taskId);
   }
 
   /**
@@ -1112,6 +1123,7 @@ export class TaskBrowsers {
     if (options.captains) page.allowCopies();
     this.generations.set(taskId, browser.generation);
     this.browsers.set(taskId, browser);
+    this.waiting.delete(taskId);
     // A view maximized or restored while it opened: the page follows.
     if (!sameSize(browser.size, this.pageSize(taskId))) this.resizePages(taskId);
     this.ended.delete(taskId);
@@ -1535,6 +1547,25 @@ export class TaskBrowsers {
         });
       }
       this.options.onChange?.(taskId);
+    }
+    if (why) this.wakeWaiting();
+  }
+
+  /**
+   * A browser stopped for a reason, so there is room again: every crewmate
+   * the limit refused is woken once, and the first to open again takes the
+   * room; one refused again waits for the next stop. The app's quit wakes
+   * nobody, since no browser opens again in this run.
+   */
+  private wakeWaiting(): void {
+    if (this.browsers.size >= this.max) return;
+    const woken = [...this.waiting];
+    this.waiting.clear();
+    for (const taskId of woken) {
+      this.slotWakes += 1;
+      this.options.onSlotFree?.(taskId, {
+        once: `browser-slot-free:${this.session}:${taskId}:${this.slotWakes}`,
+      });
     }
   }
 

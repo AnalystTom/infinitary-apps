@@ -31,6 +31,8 @@ The browser stays open across the crewmate's turns.
 It stops on `infinitary-browser-axi stop`, on the captain's Stop browser, when its task closes done or dropped (except a browser the captain's own click on a page from the project started, which is the captain's, below), after half an hour with no command while nobody watches it and the captain does not hold it, when its page stops working, or when the app quits.
 Whatever stopped it is told to the crewmate once, and the next open is a fresh browser, signed in only where the task may still use a kept sign-in ("What a task keeps").
 At most four task browsers run on this Mac at once; the next one is refused in words, and none is stopped to make room.
+The refused task is remembered on that computer until it opens a browser or closes: when any browser there stops for a reason (its crewmate's `stop`, the captain's Stop browser, its task's close, or the idle half hour), every crewmate waiting there is woken once (`browser-slot-free`, `docs/inbox.md`) to open it again, the first to open takes the room, and one refused again waits for the next stop.
+The app's quit wakes nobody.
 One command runs at a time per task, in the order they came, and each answers within 30 seconds, in words when the page did not finish.
 
 `TaskBrowsers` (`src/core/browser/taskBrowsers.ts`) is the one owner of every task browser and every word a crewmate reads from one.

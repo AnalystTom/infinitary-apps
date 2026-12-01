@@ -58,6 +58,9 @@ export function startTaskBrowsers(options: {
     // wake for that outage (docs/task-browser.md, "When nothing answers").
     onUnanswered: (taskId, unanswered) =>
       cardStack()?.cardActions.pageUnanswered(taskId, unanswered),
+    // A browser stopped here: each crewmate the limit refused is woken once
+    // (docs/task-browser.md, "What a crewmate has").
+    onSlotFree: (taskId, free) => cardStack()?.cardActions.browserSlotFree(taskId, free),
     // A stopped page is kept in its task's folder, so a restart can open it again.
     kept: keptPagesIn((taskId) => join(paths.crewmatesDir, taskId)),
     // A page's saved start, beside it, run when nothing answers there.
@@ -83,6 +86,7 @@ export function startTaskBrowsers(options: {
     onReturned: (taskId, returned) => cardStack()?.cardActions.browserReturned(taskId, returned),
     onUnanswered: (taskId, unanswered) =>
       cardStack()?.cardActions.pageUnanswered(taskId, unanswered),
+    onSlotFree: (taskId, free) => cardStack()?.cardActions.browserSlotFree(taskId, free),
   });
   // A change takes effect at once in every open browser, here and on each computer that runs work.
   privateSites.onChange((sites) => {

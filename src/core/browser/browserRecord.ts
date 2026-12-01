@@ -164,6 +164,8 @@ export type BrowsersCore = {
   readonly browsers: Map<string, Browser>;
   /** Why a task's last browser stopped, told to its crewmate once. */
   readonly stopped: Map<string, string>;
+  /** The tasks whose crewmate's open the limit refused, woken once a browser here stops. */
+  readonly waiting: Set<string>;
   /** Task browsers this Mac runs at once. */
   readonly max: number;
   readonly timer: (ms: number, fn: () => void) => () => void;

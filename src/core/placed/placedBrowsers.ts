@@ -30,6 +30,7 @@ import { offeredSignIn } from "../browser/savedSignInGrants";
 import type {
   BrowserFrameSink,
   BrowserReturned,
+  BrowserSlotFree,
   CrewmateBrowser,
   PageUnanswered,
   ProjectPage,
@@ -96,6 +97,8 @@ export type PlacedBrowsersOptions = {
   onReturned: (taskId: string, returned: BrowserReturned) => void;
   /** Nothing answers at a task's page there: its crewmate's one wake for that outage. */
   onUnanswered?: (taskId: string, unanswered: PageUnanswered) => void;
+  /** A browser stopped there while a task waited for room: its crewmate's one wake for that stop. */
+  onSlotFree?: (taskId: string, free: BrowserSlotFree) => void;
   now?: () => number;
   log?: (line: string) => void;
 };
@@ -170,6 +173,9 @@ export class PlacedBrowsers implements PlacedBrowserSink {
           once: event.once,
           ...(event.start ? { start: event.start } : {}),
         });
+        return;
+      case "slot-free":
+        this.options.onSlotFree?.(task, { once: event.once });
         return;
       case "sign-in":
         // A retired copy from an older computer: nothing on this Mac keeps one.

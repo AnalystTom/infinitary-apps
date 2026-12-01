@@ -81,7 +81,41 @@ async function waitServed(served: string[], before: number, what: string): Promi
   return served.slice(before).join("\n\n");
 }
 
+/**
+ * The zone a first mate case's process runs in while its host is open. The first mate's context names
+ * the computer's zone with its offset on the first mate's clock, so in a zone with daylight saving a
+ * run sheet measured on one side of a switch would not admit its live run on the other. The first
+ * mate's clock itself stays the wall clock: its inbox, timers and answer checks compare against
+ * times the rest of the host records on that clock.
+ */
+const FIRSTMATE_ZONE = "America/Phoenix";
+
 export const intakeHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
+  if ((test as IntakeCase).turn.kind === "sender") return intakeAttempts(test, dir, model, protectedDirs);
+  const zone = process.env.TZ;
+  const restore = () => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  };
+  process.env.TZ = FIRSTMATE_ZONE;
+  try {
+    const host = await intakeAttempts(test, dir, model, protectedDirs);
+    const close = host.close.bind(host);
+    host.close = async () => {
+      try {
+        await close();
+      } finally {
+        restore();
+      }
+    };
+    return host;
+  } catch (error) {
+    restore();
+    throw error;
+  }
+};
+
+const intakeAttempts: typeof approvalHost = async (test, dir, model, protectedDirs) => {
   let host = await intakeAttempt(test, join(dir, "attempt-1"), model, protectedDirs);
   // The served frame quotes an id that reads as a number, which changes the turn's text and so
   // the run sheet's fingerprint between the dry run and the live run. Fresh ids each attempt.

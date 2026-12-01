@@ -205,8 +205,8 @@ export class TaskBrowsers {
    * (docs/task-browser.md, "What a crewmate has").
    */
   private readonly waiting = new Set<string>();
-  /** How many slot wakes this run has told: each one's name follows. */
-  private slotWakes = 0;
+  /** Browsers whose start has claimed room under the limit and not yet opened or failed. */
+  private starting = 0;
   /** A task's last browser, stopped, as the captain reads it until the app quits. */
   private readonly ended = new Map<string, Extract<TaskBrowserFact, { state: "stopped" }>>();
   /** The project folder a task's stopped browser served, so Open again serves it afresh. */
@@ -286,6 +286,7 @@ export class TaskBrowsers {
       stopped: this.stopped,
       waiting: this.waiting,
       max: this.max,
+      full: () => this.full(),
       timer: this.timer,
       lastBook: (taskId) => this.books.get(taskId) ?? 0,
       fact: (taskId) => this.fact(taskId),
@@ -845,7 +846,7 @@ export class TaskBrowsers {
       if (this.browsers.has(taskId)) {
         return { ok: false, text: "This task's browser opened meanwhile; press the button again." };
       }
-      if (this.browsers.size >= this.max) {
+      if (this.full()) {
         return {
           ok: false,
           text: `${NUMBER_WORDS[this.max] ?? this.max} task browsers are already open on ${HERE.this}. Stop one, then press the button again.`,
@@ -1004,6 +1005,11 @@ export class TaskBrowsers {
     this.options.starts?.turn(taskId, running, this.browsers.has(taskId));
   }
 
+  /** Whether the task's crewmate waits for room under the limit, so its close must forget it. */
+  waits(taskId: string): boolean {
+    return this.waiting.has(taskId);
+  }
+
   /** The task closed: its browser goes, with nothing kept and nothing to tell. */
   closeTask(taskId: string, options: { gone?: boolean } = {}): void {
     // A closed task's build is never started again, and one the host started stops.
@@ -1072,6 +1078,28 @@ export class TaskBrowsers {
     url: string,
     opened: string,
     options: { captains?: boolean; kept?: boolean } = {},
+  ): Promise<Browser | undefined> {
+    // The check and the claim run with no await between them, so two opens
+    // racing for the last room under the limit never both take it.
+    if (this.full()) return undefined;
+    this.starting += 1;
+    try {
+      return await this.startClaimed(taskId, url, opened, options);
+    } finally {
+      this.starting -= 1;
+    }
+  }
+
+  /** No room under the limit: browsers open and browsers still starting both take it. */
+  private full(): boolean {
+    return this.browsers.size + this.starting >= this.max;
+  }
+
+  private async startClaimed(
+    taskId: string,
+    url: string,
+    opened: string,
+    options: { captains?: boolean; kept?: boolean },
   ): Promise<Browser | undefined> {
     const allowed = this.allowanceOf(taskId);
     // A page the captain's own click opens is his, signed in to nothing of the task's.
@@ -1548,7 +1576,7 @@ export class TaskBrowsers {
       }
       this.options.onChange?.(taskId);
     }
-    if (why) this.wakeWaiting();
+    if (why) this.wakeWaiting(`${this.session}:${taskId}:${browser.generation}`);
   }
 
   /**
@@ -1557,15 +1585,12 @@ export class TaskBrowsers {
    * room; one refused again waits for the next stop. The app's quit wakes
    * nobody, since no browser opens again in this run.
    */
-  private wakeWaiting(): void {
-    if (this.browsers.size >= this.max) return;
+  private wakeWaiting(stopped: string): void {
+    if (this.full()) return;
     const woken = [...this.waiting];
     this.waiting.clear();
     for (const taskId of woken) {
-      this.slotWakes += 1;
-      this.options.onSlotFree?.(taskId, {
-        once: `browser-slot-free:${this.session}:${taskId}:${this.slotWakes}`,
-      });
+      this.options.onSlotFree?.(taskId, { once: `browser-slot-free:${stopped}` });
     }
   }
 
@@ -1655,7 +1680,7 @@ export class TaskBrowsers {
       server?.close();
       return { ok: false, text: check.reason };
     }
-    if (this.browsers.size >= this.max) {
+    if (this.full()) {
       server?.close();
       return {
         ok: false,

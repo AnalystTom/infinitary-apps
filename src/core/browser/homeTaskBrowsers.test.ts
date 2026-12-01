@@ -73,3 +73,20 @@ describe("a closed task's browser", () => {
     expect(await browsers.reopen("t3")).toMatchObject({ ok: false });
   });
 });
+
+// INF-7971: a crewmate the four-browser limit refused has no browser yet, so
+// only its wait tells the task channel's watch that its close must reach it.
+describe("a closed task the browser limit refused", () => {
+  it("is forgotten at its close, so a later stop wakes nobody", async () => {
+    const { browsers, status, close, slotFree } = await wired();
+    for (const task of ["t1", "t2", "t3", "t4", "t5"]) {
+      status.set(task, "active");
+      await browsers.forTask(task).navigate({ url: "http://localhost:5173/" });
+    }
+    expect(browsers.waits("t5")).toBe(true);
+    close("t5", "dropped");
+    expect(browsers.waits("t5")).toBe(false);
+    browsers.stopByCaptain("t1");
+    expect(slotFree).toEqual([]);
+  });
+});

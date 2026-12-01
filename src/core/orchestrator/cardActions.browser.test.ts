@@ -824,7 +824,7 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
   it("wakes the crewmate once for a browser stop that frees room under the limit", async () => {
     const h = await crewmateWithBrowser();
     const prompts = h.crewmate.promptCalls.length;
-    const free = { once: "browser-slot-free:run-1:t1:1" };
+    const free = { once: "browser-slot-free:run-1:t2:1" };
     const wake = renderWake({ facts: { kind: "browser-slot-free" } });
     const told = () => [
       ...h.crewmate.promptCalls.slice(prompts),

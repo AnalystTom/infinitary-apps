@@ -122,7 +122,7 @@ export type PageUnanswered = {
 
 /** A browser stopped and left room for one a task was refused: what its crewmate's one wake says. */
 export type BrowserSlotFree = {
-  /** This stop's own name for the task: the run, the task and how many such wakes this run has told. */
+  /** The stop's own name: the run, the stopped browser's task and its generation; each recipient's inbox keys it apart. */
   once: string;
 };
 

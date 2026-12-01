@@ -73,7 +73,7 @@ Do not add a second store of website sign-ins: each computer's signed-in sites l
 - The browser never sends a form twice: a page that answers a sent form is never reloaded (`FORM_RESEND`), whoever asks.
 - No retry replays a browser commitment: a redelivered wake is words alone, and a restart keeps no browser or form, only a stopped browser's address for Open again (`docs/task-browser.md`, "After a restart").
 - A card whose browser is gone still answers on the click, and the crewmate is steered once that its browser was gone (`attachmentStanding`).
-- A crash or quit while the captain holds a browser keeps nothing and wakes nobody.
+- A crash or quit while the captain holds a browser keeps nothing and wakes not its own crewmate; a crash, unlike a quit, wakes a crewmate waiting for room under the limit.
 - A site may end or refuse a copied session; the crewmate then asks again, and the card offers only `Sign in myself`.
 
 ## Uses

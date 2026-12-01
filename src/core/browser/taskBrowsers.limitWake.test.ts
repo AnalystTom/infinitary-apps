@@ -51,8 +51,9 @@ describe("a browser open refused at the four-browser limit", () => {
     it(`wakes its crewmate once a slot frees, and its open then works: ${way}`, async () => {
       const { h } = await fillAndRefuseFifth();
       await free(h, way);
+      // Named for the stop: t1's first browser in this run.
       expect(h.slotFree).toEqual([
-        { taskId: "t5", free: { once: "browser-slot-free:run-1:t5:1" } },
+        { taskId: "t5", free: { once: "browser-slot-free:run-1:t1:1" } },
       ]);
       const again = await h.browsers.forTask("t5").navigate(PAGE);
       expect(again.text).toContain("Opened");
@@ -69,8 +70,29 @@ describe("a browser open refused at the four-browser limit", () => {
     expect(refusedAgain.text).toBe(REFUSAL);
     expect(h.slotFree.map((wake) => wake.taskId)).toEqual(["t5", "t6"]);
     h.browsers.stopByCaptain("t2");
-    expect(h.slotFree.map((wake) => wake.taskId)).toEqual(["t5", "t6", "t6"]);
-    expect(h.slotFree[2]?.free.once).toBe("browser-slot-free:run-1:t6:3");
+    expect(h.slotFree).toEqual([
+      { taskId: "t5", free: { once: "browser-slot-free:run-1:t1:1" } },
+      { taskId: "t6", free: { once: "browser-slot-free:run-1:t1:1" } },
+      { taskId: "t6", free: { once: "browser-slot-free:run-1:t2:1" } },
+    ]);
+  });
+
+  it("lets only one of two woken crewmates opening at once take the room", async () => {
+    const { h } = await fillAndRefuseFifth();
+    await h.browsers.forTask("t6").navigate(PAGE);
+    h.browsers.stopByCaptain("t1");
+    expect(h.slotFree.map((wake) => wake.taskId)).toEqual(["t5", "t6"]);
+    const [fifth, sixth] = await Promise.all([
+      h.browsers.forTask("t5").navigate(PAGE),
+      h.browsers.forTask("t6").navigate(PAGE),
+    ]);
+    expect([fifth.text.includes("Opened"), sixth.text]).toEqual([true, REFUSAL]);
+    expect(["t2", "t3", "t4", "t5", "t6"].filter((task) => h.browsers.isOpen(task))).toEqual([
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+    ]);
   });
 
   it("wakes nobody for a refused task that closed before the slot freed", async () => {

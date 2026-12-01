@@ -168,6 +168,8 @@ export type BrowsersCore = {
   readonly waiting: Set<string>;
   /** Task browsers this Mac runs at once. */
   readonly max: number;
+  /** No room under the limit, counting browsers still starting. */
+  full(): boolean;
   readonly timer: (ms: number, fn: () => void) => () => void;
   /** The last ref book a task's browsers numbered in this run, or 0. */
   lastBook(taskId: string): number;

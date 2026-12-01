@@ -150,7 +150,7 @@ export class PlacedBrowsers implements PlacedBrowserSink {
   }
 
   heardEvent(
-    _deviceId: string,
+    deviceId: string,
     task: string,
     event: InvokeRequest<"inf:work:browser-event">[0]["event"],
   ): void {
@@ -175,6 +175,8 @@ export class PlacedBrowsers implements PlacedBrowserSink {
         });
         return;
       case "slot-free":
+        // Room there helps only a task that still runs there.
+        if (this.options.deviceOf(task) !== deviceId) return;
         this.options.onSlotFree?.(task, { once: event.once });
         return;
       case "sign-in":
@@ -661,6 +663,11 @@ export class HomeBrowsers {
 
   fact(taskId: string): TaskBrowserFact | undefined {
     return this.there.holds(taskId) ? this.there.fact(taskId) : this.local.fact(taskId);
+  }
+
+  /** A task held elsewhere waits there, and that computer forgets it as its conversation closes. */
+  waits(taskId: string): boolean {
+    return !this.there.holds(taskId) && this.local.waits(taskId);
   }
 
   withCaptain(taskId: string): boolean {

@@ -1224,6 +1224,7 @@ The step is dispatched from main with the version twice and one mode, and each d
 
 Every mode first opens or resumes the submission's journal, a public issue the tool keeps, so a stopped run resumes where it stopped.
 Both jobs run in the `ios-release` environment, which only main reaches.
+After checkout, both jobs drop any old monitor variable credential setting from the run's settings copies without changing the approved checkout.
 Each tool checkout uses `APP_REVIEW_SUBMIT_DEPLOY_KEY`, a read-only key of the tool's repository, without keeping checkout credentials.
 Without the key, the workflow stops by name before the checkout can try HTTPS with the built-in token.
 The step that runs the tool with Apple uses the Infinitary Labs team key TestFlight uses.

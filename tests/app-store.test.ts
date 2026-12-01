@@ -863,6 +863,7 @@ describe("the App Store workflows", () => {
             event(218, 322, "1.10.0", "submission_completed"),
           ],
         ],
+        218: [[event(218, 323, "1.11.0", "submission_completed")]],
       });
       expect(selected).toBe("");
     });

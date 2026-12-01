@@ -22,10 +22,17 @@ type Workflow = {
   >;
 };
 const workflow = loadYamlFile(".github/workflows/app-store.yml") as Workflow;
+const settingsPath = "packaging/app-store/app-review.config.json";
+const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+const legacySettings = {
+  ...settings,
+  env: { ...settings.env, monitorVariableToken: "APP_STORE_VARIABLE_TOKEN" },
+};
 // Fixture commits and the workflow's own checkout read no global or system git settings, so this computer's signing or
 // hooks never run.
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 
+// INF-8006: a listing commit older than the token removal remains approved without restoring that credential.
 describe("the App Store step's checkout", () => {
   it.each(["prepare", "apple"])("checks out the approved record's commit in %s", (job) => {
     const checkout = workflow.jobs[job]?.steps.find(
@@ -33,6 +40,7 @@ describe("the App Store step's checkout", () => {
     );
     expect(checkout?.run).toBeDefined();
     const repo = scratchDir("app-store-checkout-");
+    const temp = scratchDir("app-store-checkout-settings-");
     const git = (...args: string[]) =>
       execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
         cwd: repo,
@@ -42,17 +50,22 @@ describe("the App Store step's checkout", () => {
     git("init", "-q", "-b", "main");
     mkdirSync(join(repo, "packaging/app-store/manifests"), { recursive: true });
     writeFileSync(join(repo, "packaging/app-store/manifests/1.0.0.json"), "{}\n");
+    writeFileSync(join(repo, settingsPath), JSON.stringify(legacySettings));
     git("add", ".");
     git("commit", "-q", "-m", "approve 1.0.0");
     const approved = git("rev-parse", "HEAD");
-    git("commit", "-q", "--allow-empty", "-m", "later work");
+    writeFileSync(
+      join(repo, settingsPath),
+      JSON.stringify({ ...settings, app: { ...settings.app, name: "Later name" } }),
+    );
+    git("commit", "-qam", "later settings");
     const later = git("rev-parse", "HEAD");
     // GitHub runs a step's script with bash -e and pipefail.
     const run = (version: string) =>
       spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", checkout?.run ?? ""], {
         cwd: repo,
         encoding: "utf8",
-        env: { ...gitEnv, APP_STORE_VERSION: version },
+        env: { ...gitEnv, APP_STORE_VERSION: version, RUNNER_TEMP: temp },
       });
     const missing = run("9.9.9");
     expect(missing.status).toBe(1);
@@ -62,6 +75,19 @@ describe("the App Store step's checkout", () => {
     expect(git("rev-parse", "HEAD")).toBe(later);
     expect(run("1.0.0").status).toBe(0);
     expect(git("rev-parse", "HEAD")).toBe(approved);
+    expect(git("diff-index", "--name-only", "HEAD", "--")).toBe("");
+    const consumer = workflow.jobs[job]?.steps.find(
+      (each) =>
+        each.name ===
+        (job === "prepare"
+          ? "Open the submission's journal"
+          : "Check the record, listing, pictures and evidence"),
+    );
+    const effective = workflowString(consumer?.env?.APP_REVIEW_CONFIG ?? "", {
+      github: { workspace: repo },
+      runner: { temp },
+    });
+    expect(JSON.parse(readFileSync(effective, "utf8"))).toEqual(settings);
   });
 });
 
@@ -71,6 +97,7 @@ describe("the App Store step's run with Apple", () => {
   const apple = workflow.jobs.apple?.steps.find(
     (each) => each.name === "Run the shared tool's step with Apple",
   );
+  const reviewDetails = { ...settings.reviewDetails, contactFirstName: "Review" };
   const run = (mode: string, contactFails = false) => {
     const folder = scratchDir("app-store-apple-step-");
     mkdirSync(join(folder, "bin"));
@@ -80,13 +107,13 @@ describe("the App Store step's run with Apple", () => {
 if [ "$1" = scripts/app-store.ts ]; then
   printf '%s\n' "$2" >> "$RUNNER_TEMP/calls"
   [ "$2" = contact ] && [ ${contactFails ? "1" : "0"} = 0 ] || exit 1
-  [ "$3" = --out ] && [ "$4" = "$APP_REVIEW_CONFIG" ] || exit 2
+  [ "$3" = --out ] || exit 2
   [ "$APP_STORE_CONNECT_KEY_ID:$APP_STORE_CONNECT_ISSUER_ID:$APP_STORE_CONNECT_API_KEY" = "test-key-id:test-issuer:dGVzdA==" ] || exit 3
   [ "\${GITHUB_TOKEN+x}" = "" ] || exit 4
-  printf '%s\n' '{}' > "$4"
+  cp "$RUNNER_TEMP/contact-output.json" "$4"
 else
   printf '%s\n' "$1 $2" >> "$RUNNER_TEMP/calls"
-  test -f "$APP_REVIEW_CONFIG" &&
+  cp "$APP_REVIEW_CONFIG" "$RUNNER_TEMP/tool-config.json" &&
     [ "$GITHUB_TOKEN" = "test-github-token" ] && [ "\${APP_STORE_VARIABLE_TOKEN+x}" = "" ] &&
     [ "$APP_STORE_CONNECT_KEY_ID:$APP_STORE_CONNECT_ISSUER_ID:$APP_STORE_CONNECT_API_KEY" = "test-key-id:test-issuer:dGVzdA==" ]
 fi
@@ -94,6 +121,10 @@ fi
     );
     chmodSync(join(folder, "bin/node"), 0o755);
     writeFileSync(join(folder, "app-store-evidence"), "evidence");
+    writeFileSync(
+      join(folder, "contact-output.json"),
+      JSON.stringify({ ...legacySettings, reviewDetails }),
+    );
     const stepEnv = Object.fromEntries(
       Object.entries(apple?.env ?? {}).map(([name, value]) => [
         name,
@@ -125,10 +156,14 @@ fi
     const calls = existsSync(join(folder, "calls"))
       ? readFileSync(join(folder, "calls"), "utf8").trim().split("\n")
       : [];
+    const received = join(folder, "tool-config.json");
     return {
       status: result.status,
       calls,
-      settingsKept: existsSync(join(folder, "app-review.config.json")),
+      toolSettings: existsSync(received) ? JSON.parse(readFileSync(received, "utf8")) : undefined,
+      settingsKept: [stepEnv.APP_REVIEW_CONFIG, `${stepEnv.APP_REVIEW_CONFIG}.contact`].some(
+        (file) => existsSync(file),
+      ),
     };
   };
 
@@ -136,6 +171,7 @@ fi
     expect(run("submit")).toEqual({
       status: 0,
       calls: ["contact", ".app-review-submit/app_review_pipeline.js submit"],
+      toolSettings: { ...settings, reviewDetails },
       settingsKept: false,
     });
   });
@@ -144,6 +180,7 @@ fi
     expect(run(mode)).toEqual({
       status: 0,
       calls: ["contact", `.app-review-submit/app_review_pipeline.js ${mode}`],
+      toolSettings: { ...settings, reviewDetails },
       settingsKept: false,
     });
   });

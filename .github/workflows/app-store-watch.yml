@@ -18,7 +18,7 @@ jobs:
   submitted-version:
     name: ${{ github.event_name == 'workflow_dispatch' && 'Manual request' || 'Every four hours' }} · Find the submitted App Store version
     if: github.repository == 'infinitary-labs/infinitary-apps' && github.ref == 'refs/heads/main'
-    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       issues: read

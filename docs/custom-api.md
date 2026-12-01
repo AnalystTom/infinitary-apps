@@ -138,6 +138,8 @@ This is a transport lifetime, not the account Pause policy.
    It never checks or activates a model, and saving still needs at least one model.
    Startup and Settings never wait for discovery.
 5. Discovery, when selected, compares the first reply with up to four short probes before the offered-level check.
+   A reply cut short without visible reasoning cannot establish the baseline.
+   Probing and qualifying candidates together have a separate 32-second budget, so a stalled candidate cannot consume the remaining ordinary check time.
    A model's check uses fixed synthetic instructions and the in-memory `firstmate_echo` tool only: two text requests per offered reasoning level (once with no level when none is offered) followed by an optional tool-picture request, 60 seconds total, each request first sent with at most 128 output tokens (or the smaller documented output cap).
    The two text requests must finish valid text/tool/result replay.
    A reply that stops at that allowance having only reasoned (thinking blocks or counted reasoning tokens, with no words or tool call) is asked once more, that request alone, with room to reason: 2,048 output tokens or the smaller documented output cap, inside the same 60 seconds; a model that thinks by default spends its first 128 tokens thinking.
@@ -231,7 +233,7 @@ The notice names possible charges, automatic server caching and the difference b
 A successful ordinary check proves interoperability, not that reasoning ran or a cache hit occurred.
 For **Find when checking**, a checked Save compares the first unprofiled reply with one short request per way: Chat tries effort, chat-template switch, top-level switch and DeepSeek switch, in that order; Responses and Messages try their native setting.
 It keeps the first way that visibly stops reasoning at None or starts it at High, and passes the check at every offered level.
-A refusal or no visible change leaves the baseline check intact; the connection's approved address, output limit and total check timeout still apply.
+A refusal or no visible change leaves the baseline check intact; the connection's approved address and output limit still apply.
 Save binds the discovered way to the proof as stated reasoning.
 Startup and launch rechecks use that checked way, never discover a new one.
 The checked model line says **Follows your reasoning level** for effort, or **Reasoning on at every level** for a switch.

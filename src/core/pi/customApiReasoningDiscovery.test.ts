@@ -18,7 +18,10 @@ const candidate = {
   findReasoning: true,
 } as const;
 
-function qwen(thinks: (body: Record<string, unknown>) => boolean, stallBaseline = false) {
+function qwen(
+  thinks: (body: Record<string, unknown>) => boolean,
+  baseline?: "reasoning-length" | "plain-length",
+) {
   const requests: Record<string, unknown>[] = [];
   const makeTransport = (): CustomApiTransport => ({
     async request(operation, raw) {
@@ -26,7 +29,7 @@ function qwen(thinks: (body: Record<string, unknown>) => boolean, stallBaseline 
       const body = JSON.parse(raw);
       requests.push(body);
       if (body.reasoning_effort === "none") return new Response("Invalid effort", { status: 400 });
-      if (stallBaseline && requests.length === 1) {
+      if (baseline === "reasoning-length" && requests.length === 1) {
         return new Response(
           chatFrame({ reasoning_content: "I am still working through the tool instructions." }) +
             chatFrame({}, "length") +
@@ -35,11 +38,15 @@ function qwen(thinks: (body: Record<string, unknown>) => boolean, stallBaseline 
         );
       }
       const result = JSON.stringify(body.messages).includes('"role":"tool"');
+      const call = customChatCall("firstmate_echo", JSON.stringify({ text: token }));
+      const reply = result
+        ? customChatText(token)
+        : baseline === "plain-length" && requests.length === 1
+          ? call.replace(chatFrame({}, "tool_calls"), chatFrame({}, "length"))
+          : call;
       return new Response(
         (thinks(body) ? chatFrame({ reasoning_content: "I should echo the check text." }) : "") +
-          (result
-            ? customChatText(token)
-            : customChatCall("firstmate_echo", JSON.stringify({ text: token }))),
+          reply,
         { headers: { "Content-Type": "text/event-stream" } },
       );
     },
@@ -60,7 +67,10 @@ function fields(requests: Record<string, unknown>[]) {
 
 describe("Save discovery for an unlisted model (INF-7872 part 2)", () => {
   it("compares against an unmodified baseline, skips refusal and ignored ways, and binds the first working switch to the proof", async () => {
-    const { requests, makeTransport } = qwen((body) => body.enable_thinking !== false, true);
+    const { requests, makeTransport } = qwen(
+      (body) => body.enable_thinking !== false,
+      "reasoning-length",
+    );
     const proof = await checkCustomApiModel(candidate, undefined, makeTransport);
     const none = [undefined, undefined, undefined, undefined];
     expect(fields(requests)).toEqual([
@@ -111,5 +121,16 @@ describe("Save discovery for an unlisted model (INF-7872 part 2)", () => {
       "high",
     ]);
     expect(proof.discoveredReasoning?.discovered).toBe("effort");
+  });
+
+  it("does not take a length-truncated plain baseline as evidence that a model does not reason", async () => {
+    const { requests, makeTransport } = qwen(
+      (body) => body.reasoning_effort !== undefined,
+      "plain-length",
+    );
+    const proof = await checkCustomApiModel(candidate, undefined, makeTransport);
+    expect(requests.map((body) => body.reasoning_effort)).toEqual([undefined, undefined]);
+    expect(proof.discoveredReasoning).toBeUndefined();
+    expect(customModelProofMatches(candidate, proof)).toBe(true);
   });
 });

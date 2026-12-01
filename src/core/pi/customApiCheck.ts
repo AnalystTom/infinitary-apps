@@ -34,6 +34,7 @@ import { piReasoningCapabilities } from "./reasoning";
 const CHECK_TOKEN = "FIRSTMATE_CUSTOM_API_OK";
 const CHECK_DEADLINE_MS = 60_000;
 const DISCOVERY_PROBE_MS = 8_000;
+const DISCOVERY_TOTAL_MS = 32_000;
 const CHAT_WAYS = ["effort", "chat-template", "top-level", "deepseek"] as const;
 const CHAT_FORMATS = {
   effort: "openai",
@@ -204,8 +205,12 @@ export async function checkCustomApiModel(
   };
   customModelFingerprint(captured);
   const transport = makeTransport({ ...captured, generation: "check" });
-  const deadline = AbortSignal.timeout(CHECK_DEADLINE_MS);
-  const cancellation = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  const bounded = (ms: number) => {
+    const timeout = AbortSignal.timeout(ms);
+    return signal ? AbortSignal.any([signal, timeout]) : timeout;
+  };
+  const startedAt = performance.now();
+  let cancellation = bounded(CHECK_DEADLINE_MS);
   try {
     const tools: Tool[] = [
       {
@@ -245,6 +250,7 @@ export async function checkCustomApiModel(
     const run = async (
       capabilities: CustomCapabilities | undefined,
       firstReply?: Awaited<ReturnType<typeof send>>,
+      runSignal = cancellation,
     ): Promise<CustomModelProof> => {
       const base = generation(capabilities);
       const levels = piReasoningCapabilities(customPiModel(base))?.levels ?? [];
@@ -257,9 +263,9 @@ export async function checkCustomApiModel(
         input: Parameters<typeof generateCustomApi>[1],
         initial?: typeof firstReply,
       ) => {
-        const reply = observe(initial ?? (await send(input)));
+        const reply = observe(initial ?? (await send(input, runSignal)));
         return onlyReasonedOutOfRoom(reply) && base.maxOutput < roomToReason
-          ? observe(await send({ ...input, maxOutput: roomToReason }))
+          ? observe(await send({ ...input, maxOutput: roomToReason }, runSignal))
           : reply;
       };
       for (const reasoning of levels.length ? levels : [undefined]) {
@@ -299,8 +305,7 @@ export async function checkCustomApiModel(
           textOf(second).trim() !== CHECK_TOKEN
         )
           throw new CustomApiError("incompatible");
-        if (cancellation.aborted)
-          throw new CustomApiError(signal?.aborted ? "cancelled" : "timeout");
+        if (runSignal.aborted) throw new CustomApiError(signal?.aborted ? "cancelled" : "timeout");
       }
       let readsPictures = false;
       if (!captured.textOnly)
@@ -373,11 +378,16 @@ export async function checkCustomApiModel(
     if (!captured.findReasoning || captured.capabilities) return await run(captured.capabilities);
     const baseline = await send({ ...generation(undefined), context });
     const baselineReasoned = reasoned(baseline.reply);
+    if (!baselineReasoned && baseline.reply.stopReason === "length")
+      return await run(undefined, baseline);
+    // Reserve the unused ordinary-check budget for the fallback while candidates run.
+    const fallbackMs = Math.max(0, CHECK_DEADLINE_MS - Math.ceil(performance.now() - startedAt));
+    const discovery = bounded(DISCOVERY_TOTAL_MS);
     for (const way of waysFor(captured.protocol)) {
-      if (cancellation.aborted) break;
+      if (discovery.aborted) break;
       const stated = statedWay(way);
       const capabilities = customStatedCapabilities(captured.protocol, stated);
-      const probeSignal = AbortSignal.any([cancellation, AbortSignal.timeout(DISCOVERY_PROBE_MS)]);
+      const probeSignal = AbortSignal.any([discovery, AbortSignal.timeout(DISCOVERY_PROBE_MS)]);
       try {
         const { reply, reasoningSent } = await send(
           {
@@ -389,11 +399,12 @@ export async function checkCustomApiModel(
         );
         if (!reasoningSent || reasoned(reply) === baselineReasoned) continue;
         if (baselineReasoned && reply.stopReason === "length") continue;
-        return { ...(await run(capabilities)), discoveredReasoning: stated };
+        return { ...(await run(capabilities, undefined, discovery)), discoveredReasoning: stated };
       } catch {
         // A refused probe or failed level check does not rule out other ways or the fallback.
       }
     }
+    cancellation = bounded(fallbackMs);
     return await run(undefined, baseline);
   } catch (error) {
     if (cancellation.aborted) throw new CustomApiError(signal?.aborted ? "cancelled" : "timeout");

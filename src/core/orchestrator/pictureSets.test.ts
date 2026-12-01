@@ -7,7 +7,8 @@
  * first mate through its harness with real PNGs.
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { type Card, withAnythingElse } from "@shared/cards";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -23,14 +24,19 @@ import {
   setup as setupFirstmate,
   tick as tickFirstmate,
 } from "../../../tests/helpers/firstmateHarness";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { talkChannels } from "../../shared/channels/talk";
 import { keepImages } from "../attachments";
+import { crewmateHandoverDir } from "../paths";
 import { EMIT_CARD_TOOL } from "../pi/cardTool";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import { bindTool } from "../session/tools";
+import type { MergeAuthorization } from "../storage/taskRecordTypes";
+import { keepHandoverFiles } from "../tasks/handoverFiles";
 import { seedTask } from "../tasks/seedTask";
 import type { CrewmateSpec } from "./crewSession";
 import { splitSteerPictures } from "./pictureHandover";
+import { renderWake } from "./wakes";
 
 fakeCrewTimersEachTest();
 
@@ -136,11 +142,15 @@ describe("a nine-picture line queued behind a working crewmate", () => {
 const MINI = "mini-device";
 
 /** A crewmate's card on a task placed on another computer, which takes hand-over files once `takes()`. */
-async function cardOnAnotherComputer(takes: () => boolean, answer = false) {
+async function cardOnAnotherComputer(
+  takes: () => boolean,
+  answer = false,
+  copy?: (machine: string, taskId: string, file: string) => Promise<string>,
+) {
   const delivered: string[] = [];
-  const sourceFile = vi.fn(async (_machine: string, taskId: string, file: string) => {
+  const sourceFile = vi.fn(async (machine: string, taskId: string, file: string) => {
     delivered.push(file);
-    return `/mini/temp/${taskId}/${file}`;
+    return copy ? copy(machine, taskId, file) : `/mini/temp/${taskId}/${file}`;
   });
   const crewmate = fakeCrewmate();
   const h = setup(crewmate, {
@@ -177,6 +187,29 @@ async function cardOnAnotherComputer(takes: () => boolean, answer = false) {
   return { ...h, crewmate, taskId, decision, note, delivered };
 }
 
+/** The captain's standing approval to merge the task's change, as his merge card's click keeps it. */
+const KEPT_MERGE: MergeAuthorization = {
+  version: 1,
+  id: "approval",
+  generation: 1,
+  issuer: "captain",
+  at: 1,
+  card: { id: "merge-card", offerId: "offer-1", actionId: "merge" },
+  target: {
+    repoId: "settings",
+    host: "github.com",
+    owner: "example",
+    name: "settings",
+    prNumber: 41,
+    branch: "inf/settings-page",
+    delivery: "direct-pr",
+    method: "squash",
+  },
+  approvedHead: "a".repeat(40),
+  proceedWithOpen: false,
+  status: "standing",
+  lineage: [],
+};
 const fieldOfNine = (words: string) => ({ answers: withAnythingElse([], words), images: nine });
 const FINDING = {
   title: "The settings page drops its search field",
@@ -293,10 +326,12 @@ describe("a card send on a computer that cannot take the extra pictures", () => 
   });
 });
 
-// INF-8051's review: a line sent while the one before it is still delivering its other pictures
-// keeps its place behind that one on the task's lane.
-describe("a line sent while the one before it is still delivering pictures", () => {
-  it("lands on the task's lane after it, in the order they were sent", async () => {
+// INF-8051's review: a line whose other pictures are still crossing to the task's computer
+// holds its place on the task's lane from the moment it is accepted, with the mark that holds
+// the captain's kept merge, and what is sent after it - a card reply, the first mate's steer
+// with files - is read after it.
+describe("a line sent while its other pictures are still crossing", () => {
+  it("is recorded and holds the lane at once, and the crewmate reads it and what followed in order", async () => {
     let arrive = () => {};
     const arrived = new Promise<void>((resolve) => {
       arrive = resolve;
@@ -305,40 +340,54 @@ describe("a line sent while the one before it is still delivering pictures", () 
       await arrived;
       return `/mini/temp/${taskId}/${file}`;
     });
-    const crewmate = fakeCrewmate();
-    const h = setup(crewmate, {
-      machines: workComputer(MINI, "Studio Mac mini", { sourceFile, takesHandover: () => true }),
-    });
-    const { taskId } = await h.supervisor.intake.commission({
-      title: "Redesign the settings page",
-      intent: intentOf("redesign the settings page"),
-    });
-    await tick();
-    crewmate.emit({ type: "turn_end", taskId });
-    crewmate.finishPrompt();
-    await tick();
-    h.tasks.placement.setDevice(taskId, MINI);
+    const h = await cardOnAnotherComputer(() => true, false, sourceFile);
+    const { taskId, crewmate } = h;
+    h.tasks.delivery.recordPermissionRecords(taskId, { mergeAuthorization: KEPT_MERGE });
+    seedTask(h.tasks, { id: "t-finder", title: "Find the logo", status: "idle" });
+    const logo = join(scratchDir("infinitary-handed-"), "logo.svg");
+    writeFileSync(logo, "<svg/>");
+    await keepHandoverFiles([logo], crewmateHandoverDir(h.paths, "t-finder"));
+    const heard = () => [
+      ...crewmate.promptCalls,
+      ...crewmate.steer.mock.calls.map(([text]) => text),
+    ];
+    const before = heard().length;
 
     const first = h.supervisor.steer.steerFromCrewmateTab(taskId, "Match all of these", {
       images: nine,
     });
     await vi.waitFor(() => expect(sourceFile).toHaveBeenCalled());
-    const second = h.supervisor.steer.steerFromCrewmateTab(taskId, "Then keep the header");
-    await tick();
+    h.supervisor.cardActions.replyToCard(h.decision.id, "Then keep the header");
+    await h.supervisor.steer.steerAfterFiles("t-finder", taskId, "And use this logo", {
+      response: { mode: "guidance-only" as const },
+    });
+
+    // Before any copy arrives, each message holds its place on the lane in the order sent; the
+    // line says what stays true if its pictures never arrive, and its mark holds the kept merge.
+    const lane = h.inbox.pending(taskId).map((row) => renderWake(row));
+    const at = (words: string) => lane.findIndex((text) => text.includes(words));
+    expect(at("Match all of these")).toBe(0);
+    expect(at("Then keep the header")).toBeGreaterThan(at("Match all of these"));
+    expect(at("And use this logo")).toBeGreaterThan(at("Then keep the header"));
+    expect(lane[0]).toContain(
+      "5 more pictures than ride with it; they did not reach your hand-over folder.",
+    );
+    expect(lane[0]).toContain("[kept merge]");
+    expect(h.tasks.timeline(taskId).some((event) => event.data?.mergeGuidance !== undefined)).toBe(
+      true,
+    );
+    expect(heard()).toHaveLength(before);
+
     arrive();
     expect(await first).toEqual({ ok: true });
-    expect(await second).toEqual({ ok: true });
-
-    const lane = h.tasks
-      .timeline(taskId)
-      .filter((event) => event.kind === "steered")
-      .map((event) => ({ text: event.text ?? "", inboxId: Number(event.data?.inboxId) }))
-      .sort((a, b) => a.inboxId - b.inboxId)
-      .map(({ text }) => text);
-    const pictures = lane.findIndex((text) => text.includes("Match all of these"));
-    const after = lane.findIndex((text) => text.includes("Then keep the header"));
-    expect(pictures).toBeGreaterThanOrEqual(0);
-    expect(after).toBeGreaterThan(pictures);
+    await vi.waitFor(() => expect(heard().slice(before).join("\n")).toContain("And use this logo"));
+    const read = heard().slice(before).join("\n");
+    expect(read.indexOf("Match all of these")).toBeLessThan(read.indexOf("Then keep the header"));
+    expect(read.indexOf("Then keep the header")).toBeLessThan(read.indexOf("And use this logo"));
+    expect(read).toContain("This message carries 5 more pictures than ride with it.");
+    for (const picture of nine.slice(4))
+      expect(read).toMatch(new RegExp(`- ${picture.name.replace(".", "\\.")}: /mini/temp/`));
+    expect(read).not.toContain("did not reach your hand-over folder");
   });
 });
 

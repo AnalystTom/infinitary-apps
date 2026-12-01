@@ -4,6 +4,7 @@ import type { CardNote } from "@shared/cardNotes";
 import { TURN_IMAGES_MAX, type TurnImage } from "@shared/cards";
 import type { AskedResponsePolicy, ResponsePolicy } from "@shared/crewResponses";
 import type { CrewSendResult } from "@shared/crewTranscript";
+import { ridingAndMore } from "@shared/pictureSets";
 import { CREWMATE_TAB_VIA, type TASK_CARD_VIA } from "@shared/provenance";
 import { keepImages } from "../attachments";
 import { capWithOverflow, type MessageFile } from "../overflow";
@@ -36,6 +37,7 @@ import {
   withAttachmentsDropped,
   withAttachmentsKept,
   withGuidanceMark,
+  withHandedNamed,
 } from "./wakes";
 
 /**
@@ -66,12 +68,6 @@ export class CrewSteer {
    * recorded on it meanwhile is read after the files, in the order sent.
    */
   private readonly handing = new Map<string, Promise<void>>();
-
-  /**
-   * A task's last steer whose pictures past those that ride are still being delivered: each
-   * steer to the task meanwhile waits behind it, so the lane keeps the order they were sent.
-   */
-  private readonly splitting = new Map<string, Promise<void>>();
 
   constructor(private readonly core: CrewCore) {}
 
@@ -495,36 +491,57 @@ export class CrewSteer {
      */
     held = false,
   ): Promise<SteerDelivery> {
-    const ahead = this.splitting.get(taskId);
-    const steer = (split?: SteerPictures) =>
-      this.steerRecorded(taskId, body, given, images, response, behind, held, split, attachments);
-    // Past the first few, a steer's pictures are delivered into the task's folder, to be named
-    // under its words, before anything is recorded.
-    const count = attachments?.length ?? 0;
-    if (count <= TURN_IMAGES_MAX && !ahead)
-      return steer(attachments?.length ? { riding: [...attachments], handed: [] } : undefined);
-    const refused = this.pictureSetRefusal(taskId, count);
-    if (refused) throw new Error(refused);
-    let release = () => {};
-    const place = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    this.splitting.set(taskId, place);
-    void place.then(() => {
-      if (this.splitting.get(taskId) === place) this.splitting.delete(taskId);
-    });
-    try {
-      await ahead;
-      // Every steer records itself before its first wait, so the next one is let in only once
-      // this one holds its place on the lane.
-      return steer(
-        attachments?.length
-          ? await splitSteerPictures(this.pictureHost(taskId), attachments)
-          : undefined,
+    // Behind a hand-over still crossing, every steer is recorded now and read after it.
+    const holds = held || this.handingOver(taskId);
+    const { riding, more } = ridingAndMore(attachments ?? []);
+    if (more.length === 0) {
+      const split = riding.length ? { riding, handed: [] } : undefined;
+      return this.steerRecorded(
+        taskId,
+        body,
+        given,
+        images,
+        response,
+        behind,
+        holds,
+        split,
+        attachments,
       );
-    } finally {
-      release();
     }
+    const refused = this.pictureSetRefusal(taskId, attachments?.length ?? 0);
+    if (refused) throw new Error(refused);
+    // Past the first few, a steer's pictures cross into the task's folder as a hand-over does: the
+    // steer is recorded now, with its place on the lane and any guidance mark, saying they have not
+    // arrived, and the lane is held until they do and the row names them.
+    let row: { id: number; body: WakeBody } | undefined;
+    const recorded = this.steerRecorded(
+      taskId,
+      body,
+      given,
+      images,
+      response,
+      behind,
+      true,
+      { riding, handed: [], pending: more.length },
+      attachments,
+      (id, durable) => {
+        row = { id, body: durable };
+      },
+    );
+    // Recording runs to its end before its first wait, so `row` is set unless it was refused.
+    const kept = row;
+    if (!kept) return recorded;
+    const before = this.handing.get(taskId) ?? Promise.resolve();
+    const copied = splitSteerPictures(this.pictureHost(taskId), attachments ?? []).then(
+      ({ handed }) => {
+        this.core.options.inbox.revise(kept.id, withHandedNamed(kept.body, handed));
+      },
+    );
+    const crossing = Promise.all([before, copied.catch(() => undefined)]).then(() => undefined);
+    this.handing.set(taskId, crossing);
+    void crossing.then(() => this.handOverEnded(taskId, crossing));
+    if (!behind) await copied;
+    return recorded;
   }
 
   /** A steer recorded on the task's lane, with its pictures past those that ride already delivered. */
@@ -536,8 +553,9 @@ export class CrewSteer {
     response: ResponsePolicy | undefined,
     behind: boolean,
     held: boolean,
-    split: SteerPictures | undefined,
+    split: (SteerPictures & { pending?: number }) | undefined,
     attachments: readonly AttachmentRef[] | undefined,
+    onRecorded?: (inboxId: number, durable: WakeBody) => void,
   ): Promise<SteerDelivery> {
     let message = renderWake(body);
     // A reply the captain typed under a card: the record reads the captain's words in the message.
@@ -563,7 +581,7 @@ export class CrewSteer {
     const hasImages = Boolean(images?.length);
     const withPictures = (guidance: WakeBody): WakeBody =>
       split?.riding.length
-        ? withAttachmentsKept(guidance, split.riding, split.handed)
+        ? withAttachmentsKept(guidance, split.riding, split.handed, split.pending)
         : hasImages
           ? withAttachmentsDropped(guidance)
           : guidance;
@@ -626,6 +644,7 @@ export class CrewSteer {
         return requested.inboxId;
       });
       if (guidance) this.captainRows.add(id);
+      onRecorded?.(id, durable);
       return id;
     };
     const task = this.core.tasks.get(taskId);

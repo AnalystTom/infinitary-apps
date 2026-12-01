@@ -44,6 +44,7 @@ import {
   type HandedPicture,
   handedPicturesLines,
   morePicturesFirstmateHint,
+  pendingPicturesLine,
 } from "./handedPictures";
 import type { HoldWay } from "./holds";
 import { IDLE_WORDS, type IdleFacts } from "./idleWakes";
@@ -133,6 +134,8 @@ type CarrierFacts =
       attachments: AttachmentRef[];
       /** The message's pictures past those that ride, delivered into the task's hand-over folder. */
       handed?: HandedPicture[];
+      /** How many past those that ride are not in the task's hand-over folder yet (`withHandedNamed`). */
+      pending?: number;
     }
   | {
       /**
@@ -305,7 +308,11 @@ const CARRIER_WORDS: KindWords<CarrierFacts> = {
         ? facts.guidance
         : renderWake({ facts: facts.guidance, ...(wake.ways ? { ways: wake.ways } : {}) })
     }\n\n[attached: ${attachmentWords(facts.attachments)}]${
-      facts.handed?.length ? `\n${handedPicturesLines(facts.handed)}` : ""
+      facts.handed?.length
+        ? `\n${handedPicturesLines(facts.handed)}`
+        : facts.pending
+          ? `\n${pendingPicturesLine(facts.pending)}`
+          : ""
     }`,
   "kept-merge-guidance": (facts, wake) =>
     `${
@@ -432,8 +439,9 @@ export function withAttachmentsKept(
   body: WakeBody,
   attachments: readonly AttachmentRef[],
   handed: readonly HandedPicture[] = [],
+  pending = 0,
 ): TypedWake {
-  const more = handed.length ? { handed: [...handed] } : {};
+  const more = handed.length ? { handed: [...handed] } : pending ? { pending } : {};
   if (typeof body === "string") {
     return {
       facts: { kind: "attachments-kept", guidance: body, attachments: [...attachments], ...more },
@@ -448,6 +456,27 @@ export function withAttachmentsKept(
     },
     ...(body.ways ? { ways: body.ways } : {}),
   };
+}
+
+/**
+ * A recorded steer's body once its pictures past those that ride reached the task's folder:
+ * its `attachments-kept` wrapper names them, under any response wrapper around it.
+ */
+export function withHandedNamed(body: WakeBody, handed: readonly HandedPicture[]): WakeBody {
+  if (typeof body === "string") return body;
+  const named = (facts: WakeFacts): WakeFacts => {
+    if (facts.kind === "attachments-kept") {
+      const { pending: _arrived, ...kept } = facts;
+      return { ...kept, handed: [...handed] };
+    }
+    if (
+      (facts.kind === "response-request" || facts.kind === "responses-cancelled") &&
+      typeof facts.guidance !== "string"
+    )
+      return { ...facts, guidance: named(facts.guidance) };
+    return facts;
+  };
+  return { ...body, facts: named(body.facts) };
 }
 
 /**

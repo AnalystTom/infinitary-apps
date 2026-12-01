@@ -694,16 +694,19 @@ describe("the App Store workflows", () => {
     const checkout = jobOf(preflight, "tool").steps.find(
       (each) => each.with?.repository === "kunchenguid/app-review-submit",
     );
-    expect(checkout?.with).toMatchObject({
-      "ssh-key": "${{ secrets.APP_REVIEW_SUBMIT_DEPLOY_KEY }}",
-      "persist-credentials": false,
-    });
+    const deployKey = "-----BEGIN OPENSSH PRIVATE KEY-----";
+    expect(
+      workflowString(checkout?.with?.["ssh-key"] ?? "", {
+        secrets: { APP_REVIEW_SUBMIT_DEPLOY_KEY: deployKey },
+      }),
+    ).toBe(deployKey);
+    expect(checkout?.with?.["persist-credentials"]).toBe(false);
     expect(checkout?.with?.token).toBeUndefined();
     // GitHub reads a secret the environment lacks as empty; the check sees only whether the key is there.
     const present = jobOf(preflight, "tool").steps[0]?.env?.DEPLOY_KEY_SET ?? "";
     expect(
       workflowString(present, {
-        secrets: { APP_REVIEW_SUBMIT_DEPLOY_KEY: "-----BEGIN OPENSSH PRIVATE KEY-----" },
+        secrets: { APP_REVIEW_SUBMIT_DEPLOY_KEY: deployKey },
       }),
     ).toBe("true");
     expect(workflowString(present, { secrets: { APP_REVIEW_SUBMIT_DEPLOY_KEY: "" } })).toBe(

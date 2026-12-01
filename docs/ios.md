@@ -1229,7 +1229,8 @@ Each tool checkout uses `APP_REVIEW_SUBMIT_DEPLOY_KEY`, a read-only key of the t
 Without the key, the workflow stops by name before the checkout can try HTTPS with the built-in token.
 The step that runs the tool with Apple uses the Infinitary Labs team key TestFlight uses, and `APP_STORE_VARIABLE_TOKEN`, which lets the tool arm the watch.
 Before running the tool, `node scripts/app-store.ts contact` reads the four review contact fields from TestFlight into the run's temporary settings copy, as in "The preflight" below.
-A missing contact field stops the Apple step before it creates the watch variable or writes to Apple. The earlier journal step is unchanged.
+A missing contact field stops the Apple step before it creates the watch variable or writes to Apple.
+The earlier journal step is unchanged.
 The contact command receives no GitHub token, the watch-variable command receives no Apple key, and the step removes the settings copy on exit.
 Neither the Apple key nor the variable token reaches the evidence or verify, which `tests/app-store.test.ts` holds.
 

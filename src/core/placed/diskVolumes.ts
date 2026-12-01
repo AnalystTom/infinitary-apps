@@ -38,6 +38,7 @@ const READ_VOLUME = `
 `;
 const VOLUME_WORKER_LIMIT = 8;
 const VOLUME_STRANDED_LIMIT = 32;
+const VOLUME_PROVEN_LIMIT = 32;
 
 type PathReading = Omit<VolumeSpace, "location"> | null | undefined;
 
@@ -52,17 +53,19 @@ function readPath(path: string): Promise<PathReading> {
 }
 
 export class DiskVolumeReader {
-  private readonly pending = new Set<string>();
+  private readonly pending = new Map<string, "known" | "unknown">();
+  private readonly known = new Set<string>();
   private readonly completed = new Map<string, { at: number; result: PathReading }>();
   private changed?: () => void;
   private next = 0;
 
   private start(path: string): void {
-    this.pending.add(path);
+    this.pending.set(path, this.known.has(path) ? "known" : "unknown");
     void readPath(path)
       .catch(() => undefined)
       .then((result) => {
         this.pending.delete(path);
+        if (result && this.known.size < VOLUME_PROVEN_LIMIT) this.known.add(path);
         this.completed.set(path, { at: performance.now(), result });
         this.changed?.();
       });
@@ -71,6 +74,9 @@ export class DiskVolumeReader {
   async read(paths: readonly DiskPath[]): Promise<VolumeRead> {
     const unique = new Map<string, DiskPath>();
     for (const entry of paths) if (!unique.has(entry.path)) unique.set(entry.path, entry);
+    for (const path of this.known) {
+      if (!unique.has(path) && !this.pending.has(path)) this.known.delete(path);
+    }
     const ordered = [...unique.values()];
     const at = performance.now();
     for (const [path, reading] of this.completed)
@@ -91,16 +97,19 @@ export class DiskVolumeReader {
           outstanding--;
           started.delete(path);
         }
-        while (
-          remaining > 0 &&
-          outstanding < VOLUME_WORKER_LIMIT &&
-          this.pending.size < VOLUME_STRANDED_LIMIT
-        ) {
+        while (remaining > 0 && outstanding < VOLUME_WORKER_LIMIT) {
           const entry = ordered[cursor];
           cursor = (cursor + 1) % ordered.length;
           this.next = cursor;
           remaining--;
           if (!entry || this.pending.has(entry.path) || this.completed.has(entry.path)) continue;
+          // An admitted path keeps its own slot; unidentified mounts cannot occupy it.
+          if (
+            !this.known.has(entry.path) &&
+            [...this.pending.values()].filter((status) => status === "unknown").length >=
+              VOLUME_STRANDED_LIMIT
+          )
+            continue;
           this.start(entry.path);
           started.add(entry.path);
           outstanding++;

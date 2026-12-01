@@ -36,6 +36,14 @@ export class DiskDiagnosis {
   private readonly results = new Map<bigint, Ready>();
   private readonly folders = new Map<bigint, DiskFrame<FolderSize>>();
 
+  forget(device: bigint): void {
+    this.since.delete(device);
+    this.results.delete(device);
+    this.folders.delete(device);
+    if (this.files)
+      this.files.entries = this.files.entries.filter((entry) => entry.device !== device);
+  }
+
   sample(
     at: number,
     falling: ReadonlyMap<bigint, number>,
@@ -44,9 +52,7 @@ export class DiskDiagnosis {
   ): void {
     for (const device of this.since.keys()) {
       if (falling.has(device)) continue;
-      this.since.delete(device);
-      this.results.delete(device);
-      this.folders.delete(device);
+      this.forget(device);
     }
     for (const device of falling.keys()) {
       if (!this.since.has(device)) this.since.set(device, at);

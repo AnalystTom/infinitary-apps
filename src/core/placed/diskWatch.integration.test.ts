@@ -69,6 +69,61 @@ it("delivers a steady-low warning after the only work root disappears", async ()
   expect(watch.observe(absent, [], 32_000, 3, processes).volumes).toEqual([]);
 });
 
+it("keeps a warning on its original root when a replacement reuses its device number", async () => {
+  // INF-7973 scopes cleanup consent to the affected volume, not a reused native number.
+  const root = scratchDir("infinitary-disk-replacement-");
+  const replacement = join(root, "replacement");
+  await mkdir(replacement);
+  const original = { path: root, location: { kind: "app-data" as const } };
+  const next = { path: replacement, location: { kind: "work-area" as const } };
+  const reader = new DiskVolumeReader();
+  const before = await reader.read([original]);
+  const after = await reader.read([next]);
+  const first = before.volumes[0];
+  const second = after.volumes[0];
+  if (!first || !second) throw new Error("The native roots were not read");
+  expect(second.device).toBe(first.device);
+  expect(second.volumeIdentity).not.toBe(first.volumeIdentity);
+  const watch = new DiskWatch({ roots: [original, next], tasks: () => [] });
+  const processes = { processes: [], owners: new Map<number, string>() };
+  watch.observe(
+    { ...before, volumes: [{ ...first, freeBytes: 10 * 1024 ** 3 }] },
+    [],
+    0,
+    1,
+    processes,
+  );
+  const reconnect = watch.observe(
+    { ...after, volumes: [{ ...second, freeBytes: 38 * 1024 ** 3 }] },
+    [],
+    30_000,
+    2,
+    processes,
+  );
+  expect(reconnect.volumes).toMatchObject([
+    { id: 2, volumeIdentity: second.volumeIdentity, location: next.location },
+    {
+      id: 1,
+      volumeIdentity: first.volumeIdentity,
+      location: original.location,
+      qualifying: { state: "low" },
+    },
+  ]);
+  expect(reconnect.volumes[0]?.qualifying).toBeUndefined();
+  watch.acknowledge({ epoch: "d46b67d1-a5e2-41a2-aec4-4373fbc33d9e", through: 2, volumes: [2] });
+  expect(
+    watch
+      .observe(
+        { ...after, volumes: [{ ...second, freeBytes: 38 * 1024 ** 3 }] },
+        [],
+        32_000,
+        3,
+        processes,
+      )
+      .volumes.map(({ id }) => id),
+  ).toEqual([2, 1]);
+});
+
 it.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
   "attributes a bounded self-feeding file via real OS descriptors without sending process numbers or absolute paths",
   async () => {

@@ -246,6 +246,18 @@ describe("a first mate steer's pictures past the riding count", () => {
     for (const text of texts) expect(text.split(line)).toHaveLength(2);
     expect(texts[0]).toContain("does this flow work?");
     expect(texts[1]).toContain("never mind the dialog");
+    // Both keep their three riding pictures and their response instructions.
+    const riding = pictures.map((ref) => readFileSync(attachmentPath(ref)).toString("base64"));
+    for (const [, images] of h.crewmate.steer.mock.calls)
+      expect(images?.map((image) => image.data)).toEqual(riding);
+    const asked = texts[0] ?? "";
+    const requested = [...asked.matchAll(/Response requested: (\S+)\./g)].map((m) => m[1]);
+    expect(requested).toContain(open.request.id);
+    expect(requested.filter((id) => id !== open.request.id)).toHaveLength(1);
+    expect(asked.lastIndexOf("Response requested:")).toBeGreaterThan(
+      asked.indexOf("does this flow work?"),
+    );
+    expect(texts[1]).toContain(`The first mate cancelled response requests ${open.request.id}.`);
   });
 
   it("refuses a hand-over of files whose task was placed on a computer that cannot take the pictures while they were prepared", async () => {

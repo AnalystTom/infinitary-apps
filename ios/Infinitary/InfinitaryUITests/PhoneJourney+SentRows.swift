@@ -63,6 +63,7 @@ extension PhoneJourney {
         tapOnPhone(sentTile(north, in: message))
         sentViewerShows(north)
         XCTAssertFalse(sentPosition("1 of 2").exists, "One picture read, the viewer counts no pages")
+        XCTAssertFalse(app.buttons["Next picture"].exists, "One picture read, the viewer offers no paging")
         _ = try await sentGate("ask", 2, "release", which: "words")
         XCTAssertTrue(sentPosition("1 of 2").waitForPresence(timeout: 10), "The second picture joins after the first\n\(app.debugDescription)")
         sentViewerShows(north)

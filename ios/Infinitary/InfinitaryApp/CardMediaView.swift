@@ -62,14 +62,15 @@ struct CardMediaView: View {
                                      close: { dismiss() }).id(pictures[at]["key"].text ?? String(at))
                     Text(pictures[at]["alt"].text ?? "").font(PhoneFont.caption)
                     if pictures.count > 1 {
-                        pager(kept: false)
+                        pager
                     } else if selected != nil {
                         // A list that grows keeps this row's room, unseen and unread, while it holds one picture: the row
                         // arriving with a second page would shrink the picture's view, and WebKit puts a zoom set in code
                         // back to the page's own scale when its view changes size, so the picture shown would lose its
                         // zoom. The kept row is the row itself, its count laid out as for two pictures, so it wraps alike.
-                        // Hidden from accessibility, its words still reach a UI test, so its count holds no number.
-                        pager(kept: true).opacity(0).accessibilityHidden(true).allowsHitTesting(false)
+                        // A UI test still reads a view hidden from accessibility, so an empty stand-in replaces the
+                        // kept row's whole accessibility: neither its count nor its buttons can be found.
+                        pager.opacity(0).allowsHitTesting(false).accessibilityRepresentation { Color.clear }
                     }
                 }
             }.background(PhoneTheme.background)
@@ -81,11 +82,10 @@ struct CardMediaView: View {
         .onChange(of: index) { _, now in onIndex?(now) }
             .task { if presentation["type"].text == "demo" { await loadRecording() } }
     }
-    private func pager(kept: Bool) -> some View {
+    private var pager: some View {
         HStack {
             Button(PhoneMessages.phoneMediaPreviousPicture()) { page(to: at - 1) }.disabled(at == 0)
-            // A figure space (U+2007) is as wide as an equal-width digit and, like one, never breaks a line.
-            let count = Text(PhoneMessages.phoneMediaPicturePosition(count: max(pictures.count, 2), position: kept ? "\u{2007}" : String(at + 1)))
+            let count = Text(PhoneMessages.phoneMediaPicturePosition(count: max(pictures.count, 2), position: String(at + 1)))
             // Equal-width digits keep the kept row's count as wide as the shown row's, so both wrap alike.
             if selected != nil { count.monospacedDigit() } else { count }
             // INF-7148: the card's own name for the picture's column or section, such as After.

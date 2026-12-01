@@ -125,6 +125,7 @@
   "integrationsMcpEditSecretsLocked": "Desbloqueie ou configure Segredos antes de adicionar uma chave a este comando.",
   "integrationsMcpEditTooLong": "O comando ficou longo demais depois que as chaves foram salvas em Segredos.",
   "integrationsMcpEditUnavailable": "Só é possível editar aqui o comando de um servidor MCP local.",
+  "integrationsMcpGrantStale": "Reabra a aba Integrações e revise o comando antes de aprová-lo novamente.",
   "integrationsMcpNameTooLong": "O nome pode ter no máximo {max} caracteres.",
   "integrationsMcpNeedsSignIn": "precisa fazer login de novo",
   "integrationsMcpOfferBody": "{name} pede um login, que você faz no seu navegador. Depois, as ferramentas dele perguntam a você em um cartão até você escolher “Sempre permitida”.",

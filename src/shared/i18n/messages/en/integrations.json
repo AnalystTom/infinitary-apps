@@ -121,6 +121,7 @@
   "integrationsMcpEditSecretsLocked": "Unlock or set up Secrets before adding a key to this command.",
   "integrationsMcpEditTooLong": "The command is too long once its keys are kept in Secrets.",
   "integrationsMcpEditUnavailable": "Only a local MCP server’s command can be edited here.",
+  "integrationsMcpGrantStale": "Reopen the Integrations tab and review the command before granting approval again.",
   "integrationsMcpNameTooLong": "A name can be at most {max} characters long.",
   "integrationsMcpNeedsSignIn": "needs a sign-in again",
   "integrationsMcpOfferBody": "{name} asks for a sign-in, which you make in your browser. Its tools then ask you on a card until you choose Always allow.",

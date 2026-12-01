@@ -137,6 +137,7 @@
   "integrationsMcpEditSecretsLocked": "افتح قفل الأسرار أو أعدّها قبل إضافة مفتاح إلى هذا الأمر.",
   "integrationsMcpEditTooLong": "الأمر طويل جدًا بعد حفظ مفاتيحه في الأسرار.",
   "integrationsMcpEditUnavailable": "يمكن هنا تعديل أمر خادم MCP محلي فقط.",
+  "integrationsMcpGrantStale": "أعد فتح علامة تبويب عمليات التكامل وراجع الأمر قبل منح الموافقة من جديد.",
   "integrationsMcpNameTooLong": "يمكن أن يصل طول الاسم إلى {max} حرفًا على الأكثر.",
   "integrationsMcpNeedsSignIn": "يحتاج إلى تسجيل الدخول مجددًا",
   "integrationsMcpOfferBody": "يطلب {name} تسجيل الدخول، وتُجريه في متصفحك. بعدها تسألك أدواته في بطاقة حتى تختار «مسموح دائمًا».",

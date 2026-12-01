@@ -1666,6 +1666,7 @@
   {"said":{"m":"integrationsMcpEditSecretsLocked"},"words":"Unlock or set up Secrets before adding a key to this command."},
   {"said":{"m":"integrationsMcpEditTooLong"},"words":"The command is too long once its keys are kept in Secrets."},
   {"said":{"m":"integrationsMcpEditUnavailable"},"words":"Only a local MCP server’s command can be edited here."},
+  {"said":{"m":"integrationsMcpGrantStale"},"words":"Reopen the Integrations tab and review the command before granting approval again."},
   {"said":{"m":"integrationsMcpNameTooLong","a":{"max":"‹max›"}},"words":"A name can be at most ‹max› characters long."},
   {"said":{"m":"integrationsMcpNeedsSignIn"},"words":"needs a sign-in again"},
   {"said":{"m":"integrationsMcpOfferBody","a":{"name":"‹name›"}},"words":"‹name› asks for a sign-in, which you make in your browser. Its tools then ask you on a card until you choose Always allow."},

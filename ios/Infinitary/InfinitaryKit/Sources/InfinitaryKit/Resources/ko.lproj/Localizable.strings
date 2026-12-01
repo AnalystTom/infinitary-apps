@@ -1543,6 +1543,7 @@
 "integrationsMcpEditSecretsLocked" = "이 명령에 키를 추가하기 전에 비밀을 설정하거나 잠금을 해제하세요.";
 "integrationsMcpEditTooLong" = "키를 비밀에 저장한 후 명령이 너무 깁니다.";
 "integrationsMcpEditUnavailable" = "여기서는 로컬 MCP 서버의 명령만 편집할 수 있습니다.";
+"integrationsMcpGrantStale" = "연동 탭을 다시 열고 명령을 확인한 뒤 다시 승인하세요.";
 "integrationsMcpNameTooLong" = "이름은 최대 %1$@자까지 입력할 수 있습니다.";
 "integrationsMcpNeedsSignIn" = "다시 로그인해야 함";
 "integrationsMcpOfferBody" = "%1$@은(는) 로그인을 요청해요. 로그인은 브라우저에서 해요. 그 뒤 도구는 “항상 허용”을 고를 때까지 카드로 물어봐요.";

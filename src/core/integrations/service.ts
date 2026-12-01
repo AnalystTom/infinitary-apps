@@ -1020,7 +1020,7 @@ Do not repeat this call; read ${name} to check what happened first.`
   setRule(id: string, action: string, allowed: boolean, expected?: string): IntegrationsView {
     const row = this.byId(id);
     if (allowed && row.connection.canEditRuns && expected !== commandRevision(row))
-      throw new IntegrationRefusal(m.integrationsMcpEditChanged());
+      throw new IntegrationRefusal(m.integrationsMcpGrantStale());
     const spec = row.connection.actions.find((entry) => entry.name === action);
     if (!spec) throw new IntegrationRefusal(`${this.viewOf(row).name} has no action ${action}.`);
     this.grant(row, spec, allowed);

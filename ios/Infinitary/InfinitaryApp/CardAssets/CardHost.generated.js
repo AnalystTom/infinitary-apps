@@ -51414,6 +51414,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Only a local MCP server’s command can be edited here.`;
   }
+  function integrationsMcpGrantStale() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أعد فتح علامة تبويب عمليات التكامل وراجع الأمر قبل منح الموافقة من جديد.`;
+      case "de":
+        return `Öffne den Tab Integrationen erneut und prüfe den Befehl, bevor du die Freigabe erneut erteilst.`;
+      case "es":
+        return `Vuelve a abrir la pestaña Integraciones y revisa el comando antes de volver a aprobarlo.`;
+      case "fr":
+        return `Rouvrez l’onglet Intégrations et vérifiez la commande avant de l’autoriser à nouveau.`;
+      case "ja":
+        return `連携タブを開き直し、コマンドを確認してから再度承認してください。`;
+      case "ko":
+        return `연동 탭을 다시 열고 명령을 확인한 뒤 다시 승인하세요.`;
+      case "pt-BR":
+        return `Reabra a aba Integrações e revise o comando antes de aprová-lo novamente.`;
+      case "zh-Hans":
+        return `重新打开“集成”选项卡，检查命令后再授予批准。`;
+      case "zh-Hant":
+        return `重新開啟「整合」分頁，確認命令後再授予核准。`;
+      case "en-XA":
+        return `[Ŕéöþéñ ţĥé Îñţéĝŕáţîöñš ţáƀ áñð ŕéṽîéŵ ţĥé çöɱɱáñð ƀéƒöŕé ĝŕáñţîñĝ áþþŕöṽáļ áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Reopen the Integrations tab and review the command before granting approval again.‬`;
+    }
+    return `Reopen the Integrations tab and review the command before granting approval again.`;
+  }
   function integrationsMcpNameTooLong(input2) {
     const max = input2.max;
     switch (currentLanguage()) {
@@ -131071,6 +131098,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     integrationsMcpEditSecretsLocked,
     integrationsMcpEditTooLong,
     integrationsMcpEditUnavailable,
+    integrationsMcpGrantStale,
     integrationsMcpNameTooLong,
     integrationsMcpNeedsSignIn,
     integrationsMcpOfferBody,
@@ -135254,6 +135282,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "integrationsMcpEditSecretsLocked": [],
     "integrationsMcpEditTooLong": [],
     "integrationsMcpEditUnavailable": [],
+    "integrationsMcpGrantStale": [],
     "integrationsMcpNameTooLong": ["max"],
     "integrationsMcpNeedsSignIn": [],
     "integrationsMcpOfferBody": ["name"],

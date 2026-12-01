@@ -117,6 +117,7 @@
   "integrationsMcpEditSecretsLocked": "このコマンドにキーを追加する前に、シークレットのロックを解除するか設定してください。",
   "integrationsMcpEditTooLong": "キーをシークレットに保存すると、コマンドが長すぎます。",
   "integrationsMcpEditUnavailable": "ここで編集できるのはローカル MCP サーバーのコマンドだけです。",
+  "integrationsMcpGrantStale": "連携タブを開き直し、コマンドを確認してから再度承認してください。",
   "integrationsMcpNameTooLong": "名前は {max} 文字以内にしてください。",
   "integrationsMcpNeedsSignIn": "もう一度サインインが必要",
   "integrationsMcpOfferBody": "{name} はサインインを求めます。サインインはブラウザで行います。その後、ツールは「常に許可」を選ぶまでカードで確認します。",

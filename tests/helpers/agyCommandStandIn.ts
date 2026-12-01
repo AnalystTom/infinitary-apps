@@ -14,6 +14,7 @@
  * app finds it where the program installs itself (`agyHome` in `tests/e2e/agyStandIn.ts`).
  */
 
+import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
@@ -27,6 +28,11 @@ export type AgyCommandPlay = {
   readCode?: boolean;
   /** Never exits on its own; only a stop ends it. */
   hang?: boolean;
+  /**
+   * Starts a program of its own that keeps its output open after it stops,
+   * as a helper the program left running would; logs that program's pid.
+   */
+  holdOutput?: boolean;
   exit?: number;
 };
 
@@ -61,6 +67,12 @@ log({
   },
 });
 
+if (scenario.holdOutput) {
+  const helper = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], {
+    stdio: ["ignore", "inherit", "ignore"],
+  });
+  log({ helper: helper.pid });
+}
 if (scenario.stdout) process.stdout.write(scenario.stdout);
 if (scenario.stderr) process.stderr.write(scenario.stderr);
 

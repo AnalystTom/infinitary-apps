@@ -56,6 +56,12 @@ export type AgyScenario = {
   ignoreModelSets?: number;
   /** It never answers `initialize`, as a program that hangs at start. */
   silent?: true;
+  /** A startup request it answers with the protocol's sign-in error. */
+  authAt?: "initialize" | "session/resume" | "session/set_config_option";
+  /** It answers a setting change with nothing, confirming no model. */
+  bareConfigReplies?: true;
+  /** Before it answers a model change, it says the conversation moved to this model. */
+  modelUpdateOnSet?: string;
   /** Each prompt's steps, in order across every process the log holds. */
   turns: AgyStep[][];
 };
@@ -265,6 +271,10 @@ async function handle(message: Message): Promise<void> {
   const params = message.params ?? {};
   log({ method: message.method, params: redacted(params) });
   const sessionId = typeof params.sessionId === "string" ? params.sessionId : "";
+  if (scenario.authAt !== undefined && message.method === scenario.authAt) {
+    send({ id: message.id, error: { code: -32000, message: "Authentication required" } });
+    return;
+  }
   switch (message.method) {
     case "initialize":
       if (scenario.silent) return;
@@ -320,7 +330,14 @@ async function handle(message: Message): Promise<void> {
       ) {
         log({ ignoredModelSet: params.value });
       } else if (params.configId === "model") currentModel = String(params.value);
-      send({ id: message.id, result: { configOptions: configOptions() } });
+      if (params.configId === "model" && scenario.modelUpdateOnSet) {
+        currentModel = scenario.modelUpdateOnSet;
+        update(sessionId, { sessionUpdate: "current_model_update", currentModelId: currentModel });
+      }
+      send({
+        id: message.id,
+        result: scenario.bareConfigReplies ? {} : { configOptions: configOptions() },
+      });
       return;
     case "session/prompt": {
       const steps = scenario.turns[promptCount] ?? [{ say: "Nothing more scripted." }];

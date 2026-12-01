@@ -7,7 +7,7 @@ import type { AgyCommandScenario } from "../../../tests/helpers/agyCommandStandI
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { AuthInteractionBridge } from "../pi/piAuth";
 import { ANTIGRAVITY_LOGIN_WORDS, AntigravityAuthBackend, signInLink } from "./antigravityAuth";
-import { readUsageReport } from "./antigravityUsage";
+import { readUsageReport, STOP_GRACE_MS } from "./antigravityUsage";
 
 /**
  * Intent: INF-3776's approved plan, its second pull request - "Sign-in
@@ -199,6 +199,39 @@ describe("reading the Antigravity allowance", () => {
       expect(agy.log()).toContainEqual({ stopped: true });
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("ends a stopped report even while a program it started holds its output open", async () => {
+    // Review of the restored allowance: a stopped read must end, or every
+    // later Recheck waits behind it.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let helper: number | undefined;
+    try {
+      const agy = program({ print: { hang: true, holdOutput: true } });
+      const reading = readUsageReport({ launch: agy.launch(["-p", "/usage"]), waitMs: 200 });
+      while (helper === undefined) {
+        await new Promise((resolve) => setImmediate(resolve));
+        helper = agy.log().find((entry) => typeof entry.helper === "number")?.helper as
+          | number
+          | undefined;
+      }
+      vi.advanceTimersByTime(200);
+      while (!agy.log().some((entry) => entry.stopped === true)) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      vi.advanceTimersByTime(STOP_GRACE_MS);
+      // Real time again, so a read that never ends shows as one.
+      vi.useRealTimers();
+      const ended = await Promise.race([
+        reading,
+        new Promise((resolve) => setTimeout(() => resolve("still reading"), 2_000)),
+      ]);
+
+      expect(ended).toMatchObject({ status: "unreadable" });
+    } finally {
+      vi.useRealTimers();
+      if (helper !== undefined) process.kill(helper);
     }
   });
 });

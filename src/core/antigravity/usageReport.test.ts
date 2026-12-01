@@ -49,4 +49,16 @@ describe("the Antigravity usage report", () => {
     for (const group of bucketsNotList.command.data.groups) group.buckets = { weekly: 0.5 };
     expect(parseUsageReport(JSON.stringify(bucketsNotList), NOW)).toBeUndefined();
   });
+
+  it("leaves out a window whose name it does not know, even one an object carries itself", () => {
+    // A window id goes to the quota store as text; only "weekly" is known.
+    const unknown = JSON.parse(REPORT);
+    for (const group of unknown.command.data.groups) {
+      group.buckets = ["constructor", "toString", "five_hour"].map((window) => ({
+        ...group.buckets[0],
+        window,
+      }));
+    }
+    expect(parseUsageReport(JSON.stringify(unknown), NOW)).toBeUndefined();
+  });
 });

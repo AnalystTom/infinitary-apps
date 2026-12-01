@@ -364,6 +364,41 @@ describe("an Antigravity crewmate", () => {
     expect(run.events.at(-1)).toEqual({ type: "turn_closed", text: "Noted." });
   });
 
+  it("sends no prompt when the program confirms no model, or says during startup it moved off Gemini", async () => {
+    // Gemini only, confirmed at the end of startup: a setting change that
+    // names no model confirms nothing.
+    const bare = setUp({
+      models: [OTHER, GEMINI],
+      currentModel: OTHER.id,
+      bareConfigReplies: true,
+      turns: [[{ say: "Never." }]],
+    });
+    await expect(bare.start()).rejects.toThrow(
+      "Antigravity did not confirm the Gemini model, so Infinitary sent it no work.",
+    );
+    expect(bare.prompts()).toEqual([]);
+
+    const moved = setUp({
+      models: [OTHER, GEMINI],
+      currentModel: OTHER.id,
+      bareConfigReplies: true,
+      modelUpdateOnSet: OTHER.id,
+      turns: [[{ say: "Never." }]],
+    });
+    await expect(moved.start()).rejects.toThrow(
+      `Infinitary runs Antigravity on Gemini models only, and ${OTHER.name} is not one.`,
+    );
+    expect(moved.prompts()).toEqual([]);
+  });
+
+  it("reads a sign-in refused at any startup step as signed out", async () => {
+    for (const authAt of ["initialize", "session/set_config_option"] as const) {
+      const run = setUp({ models: [OTHER, GEMINI], currentModel: OTHER.id, authAt, turns: [] });
+      await expect(run.start()).rejects.toThrow(ANTIGRAVITY_WORDS.signedOut);
+      expect(run.cutOffs).toEqual([["antigravity", { class: "signed_out" }]]);
+    }
+  });
+
   it("says plainly when the program is signed out, too old or cannot reach the app's tools", async () => {
     const signedOut = setUp({ auth: "required", turns: [] });
     await expect(signedOut.start()).rejects.toThrow(ANTIGRAVITY_WORDS.signedOut);

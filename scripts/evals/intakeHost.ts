@@ -1,5 +1,7 @@
 import { join } from "node:path";
 import { Scheduler } from "../../src/core/orchestrator/scheduler.ts";
+import { turnOriginOf } from "../../src/core/orchestrator/turnOrigins.ts";
+import type { InboxRow } from "../../src/core/storage/inboxStore.ts";
 import { GITHUB_READ_TOOL, GITHUB_WRITE_TOOL } from "../../src/core/pi/forgeTools.ts";
 import { bindTool, type CrewmateToolDelegate } from "../../src/core/session/tools.ts";
 import { TaskGraph } from "../../src/core/tasks/taskGraph.ts";
@@ -135,6 +137,8 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
     // dead-wait sweep and the tag look. What they start is kept apart from the model's starts,
     // and what they tell the first mate is served with the turn.
     const beforeTicks = host.served.length;
+    const servedRows: InboxRow[] = [];
+    const stopRows = host.inbox.onEnqueue((row) => servedRows.push(row));
     let startedByTicks: string[] = [];
     const queueLines: Record<string, string | null> = {};
     const readsBefore: Record<string, { blocked_by: string[] | null; waits: string[] | null }> = {};
@@ -231,22 +235,34 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
         JSON.stringify(INTAKE_DIRECTION),
       ].join("\n");
     }
+    stopRows();
     if (!sender) {
       // The evaluated turn runs outside the first mate's own turn, so the app never records the
       // wake's automation run or the captain's message as read and refuses an origin or ask_id
-      // naming one, which a real turn that read it files under. Only names this turn was served
-      // are dropped, as the shared host drops a read card choice; any other still reaches the app.
-      const served = prompt;
-      const read = (name: unknown) =>
-        typeof name === "string" && /^[\w-]{6,}$/.test(name) && served.includes(name);
+      // naming one, which a real turn that read it accepts. Only the exact names the app gives
+      // what this turn was served are dropped: an origin among the served wakes' origin refs
+      // (`turnOriginOf`: the rule's id or its run selector), an ask_id among the asks still open.
+      // The call then runs unnamed, as the shared host does for a read card choice; any other
+      // name, of the wrong kind or partial, still reaches the app and its refusal.
+      const origins = new Set(servedRows.flatMap((row) => turnOriginOf(row, (id) => host.tasks.get(id)?.key)?.refs ?? []));
+      const asks = new Set(host.tasks.capture.listOpenAsks().map((ask) => ask.id));
       tools = tools.map((tool) => ({
         ...tool,
         run: (args: unknown) => {
           const { origin, ask_id, ...rest } = args as Record<string, unknown>;
+          const unread = Array.isArray(ask_id)
+            ? ask_id.filter((id) => !(typeof id === "string" && asks.has(id)))
+            : typeof ask_id === "string" && asks.has(ask_id)
+              ? undefined
+              : ask_id;
           return tool.run({
             ...rest,
-            ...(origin !== undefined && !read(origin) ? { origin } : {}),
-            ...(ask_id !== undefined && !read(ask_id) ? { ask_id } : {}),
+            ...(origin !== undefined && !(typeof origin === "string" && origins.has(origin))
+              ? { origin }
+              : {}),
+            ...(unread !== undefined && !(Array.isArray(unread) && unread.length === 0)
+              ? { ask_id: unread }
+              : {}),
           });
         },
       }));

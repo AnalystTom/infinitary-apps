@@ -1537,7 +1537,7 @@
 "integrationsMcpEditChanged" = "儲存時連線已變更。請重新開啟後再試。";
 "integrationsMcpEditCommand" = "編輯命令";
 "integrationsMcpEditForeignKey" = "只能使用為此連線儲存的金鑰。";
-"integrationsMcpEditHint" = "新命令會收到已儲存的金鑰。Infinitary 會重新檢查動作並清除先前的核准。";
+"integrationsMcpEditHint" = "新命令會收到已儲存的金鑰。Infinitary 會重新檢查動作並清除先前的核准。 儲存後，請在設定 → 自動化中重新連接受影響的事件規則和等待條件。";
 "integrationsMcpEditSave" = "儲存";
 "integrationsMcpEditSecretsLocked" = "在此命令新增金鑰前，請先解鎖或設定密鑰庫。";
 "integrationsMcpEditTooLong" = "將金鑰儲存到密鑰庫後，命令過長。";

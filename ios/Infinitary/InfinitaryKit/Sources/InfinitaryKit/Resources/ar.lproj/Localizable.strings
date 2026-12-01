@@ -1537,7 +1537,7 @@
 "integrationsMcpEditChanged" = "تغيّر الاتصال أثناء الحفظ. افتحه مرة أخرى وأعد المحاولة.";
 "integrationsMcpEditCommand" = "تحرير الأمر";
 "integrationsMcpEditForeignKey" = "استخدم فقط المفاتيح المحفوظة لهذا الاتصال.";
-"integrationsMcpEditHint" = "يتلقى الأمر الجديد المفاتيح المحفوظة. يعيد Infinitary فحص إجراءاته ويلغي الموافقات السابقة.";
+"integrationsMcpEditHint" = "يتلقى الأمر الجديد المفاتيح المحفوظة. يعيد Infinitary فحص إجراءاته ويلغي الموافقات السابقة. بعد الحفظ، أعد ربط قواعد الأحداث وحالات الانتظار المتأثرة في الإعدادات ← الأتمتة.";
 "integrationsMcpEditSave" = "حفظ";
 "integrationsMcpEditSecretsLocked" = "افتح قفل الأسرار أو أعدّها قبل إضافة مفتاح إلى هذا الأمر.";
 "integrationsMcpEditTooLong" = "الأمر طويل جدًا بعد حفظ مفاتيحه في الأسرار.";

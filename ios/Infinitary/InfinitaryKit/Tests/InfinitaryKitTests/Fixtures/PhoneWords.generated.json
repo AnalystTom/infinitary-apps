@@ -1660,7 +1660,7 @@
   {"said":{"m":"integrationsMcpEditChanged"},"words":"The connection changed while saving. Open it again and retry."},
   {"said":{"m":"integrationsMcpEditCommand"},"words":"Edit command"},
   {"said":{"m":"integrationsMcpEditForeignKey"},"words":"Use only the keys already saved for this connection."},
-  {"said":{"m":"integrationsMcpEditHint"},"words":"The new command receives the saved keys. Infinitary checks its actions again and clears prior approvals."},
+  {"said":{"m":"integrationsMcpEditHint"},"words":"The new command receives the saved keys. Infinitary checks its actions again and clears prior approvals. Reconnect affected event rules and holds in Settings → Automation after saving."},
   {"said":{"m":"integrationsMcpEditSave"},"words":"Save"},
   {"said":{"m":"integrationsMcpEditSecretsLocked"},"words":"Unlock or set up Secrets before adding a key to this command."},
   {"said":{"m":"integrationsMcpEditTooLong"},"words":"The command is too long once its keys are kept in Secrets."},

@@ -1537,7 +1537,7 @@
 "integrationsMcpEditChanged" = "保存时连接发生了变化。请重新打开后重试。";
 "integrationsMcpEditCommand" = "编辑命令";
 "integrationsMcpEditForeignKey" = "只能使用为此连接保存的密钥。";
-"integrationsMcpEditHint" = "新命令会收到已保存的密钥。Infinitary 会重新检查操作并清除之前的批准。";
+"integrationsMcpEditHint" = "新命令会收到已保存的密钥。Infinitary 会重新检查操作并清除之前的批准。 保存后，请在设置 → 自动化中重新连接受影响的事件规则和等待条件。";
 "integrationsMcpEditSave" = "保存";
 "integrationsMcpEditSecretsLocked" = "向此命令添加密钥前，请先解锁或设置密钥库。";
 "integrationsMcpEditTooLong" = "将密钥保存到密钥库后，命令过长。";

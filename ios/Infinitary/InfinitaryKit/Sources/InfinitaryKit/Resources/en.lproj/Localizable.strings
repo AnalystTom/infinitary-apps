@@ -1537,7 +1537,7 @@
 "integrationsMcpEditChanged" = "The connection changed while saving. Open it again and retry.";
 "integrationsMcpEditCommand" = "Edit command";
 "integrationsMcpEditForeignKey" = "Use only the keys already saved for this connection.";
-"integrationsMcpEditHint" = "The new command receives the saved keys. Infinitary checks its actions again and clears prior approvals.";
+"integrationsMcpEditHint" = "The new command receives the saved keys. Infinitary checks its actions again and clears prior approvals. Reconnect affected event rules and holds in Settings → Automation after saving.";
 "integrationsMcpEditSave" = "Save";
 "integrationsMcpEditSecretsLocked" = "Unlock or set up Secrets before adding a key to this command.";
 "integrationsMcpEditTooLong" = "The command is too long once its keys are kept in Secrets.";

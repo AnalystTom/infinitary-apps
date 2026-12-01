@@ -51255,29 +51255,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function integrationsMcpEditHint() {
     switch (currentLanguage()) {
       case "ar":
-        return `يتلقى الأمر الجديد المفاتيح المحفوظة. يعيد Infinitary فحص إجراءاته ويلغي الموافقات السابقة.`;
+        return `يتلقى الأمر الجديد المفاتيح المحفوظة. يعيد Infinitary فحص إجراءاته ويلغي الموافقات السابقة. بعد الحفظ، أعد ربط قواعد الأحداث وحالات الانتظار المتأثرة في الإعدادات ← الأتمتة.`;
       case "de":
-        return `Der neue Befehl erhält die gespeicherten Schlüssel. Infinitary prüft seine Aktionen erneut und widerruft frühere Freigaben.`;
+        return `Der neue Befehl erhält die gespeicherten Schlüssel. Infinitary prüft seine Aktionen erneut und widerruft frühere Freigaben. Verbinde betroffene Ereignisregeln und Haltebedingungen nach dem Speichern unter Einstellungen → Automatisierung erneut.`;
       case "es":
-        return `El nuevo comando recibe las claves guardadas. Infinitary vuelve a comprobar sus acciones y borra las aprobaciones anteriores.`;
+        return `El nuevo comando recibe las claves guardadas. Infinitary vuelve a comprobar sus acciones y borra las aprobaciones anteriores. Después de guardar, vuelve a conectar las reglas de eventos y las esperas afectadas en Configuración → Automatización.`;
       case "fr":
-        return `La nouvelle commande reçoit les clés enregistrées. Infinitary vérifie de nouveau ses actions et retire les autorisations précédentes.`;
+        return `La nouvelle commande reçoit les clés enregistrées. Infinitary vérifie de nouveau ses actions et retire les autorisations précédentes. Après l’enregistrement, reconnectez les règles d’événement et les attentes concernées dans Réglages → Automatisation.`;
       case "ja":
-        return `新しいコマンドに保存済みのキーが渡されます。Infinitary はアクションを再確認し、以前の承認を取り消します。`;
+        return `新しいコマンドに保存済みのキーが渡されます。Infinitary はアクションを再確認し、以前の承認を取り消します。 保存したら、設定 → オートメーションで対象のイベントルールと保留を再接続してください。`;
       case "ko":
-        return `새 명령에 저장된 키가 전달됩니다. Infinitary가 작업을 다시 확인하고 이전 승인을 지웁니다.`;
+        return `새 명령에 저장된 키가 전달됩니다. Infinitary가 작업을 다시 확인하고 이전 승인을 지웁니다. 저장한 뒤 설정 → 자동화에서 영향을 받는 이벤트 규칙과 대기를 다시 연결하세요.`;
       case "pt-BR":
-        return `O novo comando recebe as chaves salvas. O Infinitary verifica as ações de novo e remove as aprovações anteriores.`;
+        return `O novo comando recebe as chaves salvas. O Infinitary verifica as ações de novo e remove as aprovações anteriores. Depois de salvar, reconecte as regras de evento e as esperas afetadas em Configurações → Automação.`;
       case "zh-Hans":
-        return `新命令会收到已保存的密钥。Infinitary 会重新检查操作并清除之前的批准。`;
+        return `新命令会收到已保存的密钥。Infinitary 会重新检查操作并清除之前的批准。 保存后，请在设置 → 自动化中重新连接受影响的事件规则和等待条件。`;
       case "zh-Hant":
-        return `新命令會收到已儲存的金鑰。Infinitary 會重新檢查動作並清除先前的核准。`;
+        return `新命令會收到已儲存的金鑰。Infinitary 會重新檢查動作並清除先前的核准。 儲存後，請在設定 → 自動化中重新連接受影響的事件規則和等待條件。`;
       case "en-XA":
-        return `[Ţĥé ñéŵ çöɱɱáñð ŕéçéîṽéš ţĥé šáṽéð ķéýš. Îñƒîñîţáŕý çĥéçķš îţš áçţîöñš áĝáîñ áñð çļéáŕš þŕîöŕ áþþŕöṽáļš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥé ñéŵ çöɱɱáñð ŕéçéîṽéš ţĥé šáṽéð ķéýš. Îñƒîñîţáŕý çĥéçķš îţš áçţîöñš áĝáîñ áñð çļéáŕš þŕîöŕ áþþŕöṽáļš. Ŕéçöññéçţ áƒƒéçţéð éṽéñţ ŕûļéš áñð ĥöļðš îñ Šéţţîñĝš → Åûţöɱáţîöñ áƒţéŕ šáṽîñĝ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮The new command receives the saved keys. Infinitary checks its actions again and clears prior approvals.‬`;
+        return `‮The new command receives the saved keys. Infinitary checks its actions again and clears prior approvals. Reconnect affected event rules and holds in Settings → Automation after saving.‬`;
     }
-    return `The new command receives the saved keys. Infinitary checks its actions again and clears prior approvals.`;
+    return `The new command receives the saved keys. Infinitary checks its actions again and clears prior approvals. Reconnect affected event rules and holds in Settings → Automation after saving.`;
   }
   function integrationsMcpEditSave() {
     switch (currentLanguage()) {

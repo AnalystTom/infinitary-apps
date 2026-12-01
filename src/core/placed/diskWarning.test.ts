@@ -147,7 +147,7 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
     read();
     sampleClear(900);
     expect(inbox.wokenNames("", "disk-clear:")).toEqual([]);
-    // The paired proof for INF-8007 received a fresh CPU and memory reply between disk samples.
+    // Full resource sampling can finish before disk discovery, so a successful reply can omit disk facts.
     at += 2_000;
     read("omitted");
     expect(inbox.wokenNames("", "disk-clear:")).toEqual([]);

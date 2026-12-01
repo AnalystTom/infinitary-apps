@@ -22,6 +22,7 @@ export type DiskComputerSample = {
   computerId: string | null;
   label: string;
   sample?: DiskObservation;
+  resourceOnlyEpoch?: string;
 };
 export type DiskWarningVolume = DiskResources["volumes"][number];
 const clearName = (id: string) => `${CLEAR}${id.slice(WARNING.length)}`;
@@ -79,7 +80,9 @@ export class DiskWarning {
         return {
           computerId,
           label,
-          sample: sample?.disk ? { ...sample, disk: sample.disk } : undefined,
+          ...(sample?.disk
+            ? { sample: { ...sample, disk: sample.disk } }
+            : { resourceOnlyEpoch: sample?.epoch }),
         };
       }),
     );
@@ -88,14 +91,16 @@ export class DiskWarning {
   observeDisks(computers: readonly DiskComputerSample[], complete = true): void {
     const at = (this.options.now ?? (() => performance.now()))();
     const seen = new Set<string | null>();
-    for (const { computerId, label, sample } of computers) {
+    for (const { computerId, label, sample, resourceOnlyEpoch } of computers) {
       seen.add(computerId);
       const open = this.open.get(computerId);
+      const last = this.last.get(computerId);
       if (!sample) {
-        if (open) open.quietSince = undefined;
+        // Full resource sampling does not wait for discovery. A reply without disk facts
+        // cannot advance the quiet window; the next disk sample must still meet the gap limit.
+        if (open && (!last || resourceOnlyEpoch !== last.epoch)) open.quietSince = undefined;
         continue;
       }
-      const last = this.last.get(computerId);
       if (last?.epoch === sample.epoch && last.sequence >= sample.sequence) continue;
       if (open && (!last || last.epoch !== sample.epoch || at - last.at > MAX_SAMPLE_GAP))
         open.quietSince = undefined;

@@ -32,42 +32,45 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
   let watch = start();
   const epoch = randomUUID();
   let sequence = 0;
-  const read = (state?: DiskWarningVolume["state"], other?: DiskWarningVolume) => {
+  const read = (state?: DiskWarningVolume["state"] | "omitted", other?: DiskWarningVolume) => {
     const view: ComputerResourcesView = {
       computers: [
         {
           computerId: null,
           label: "This Mac",
-          reading: {
-            status: "fresh",
-            ageMs: 0,
-            observation: {
-              status: "sampled",
-              epoch,
-              sequence: ++sequence,
-              sampleMs: 250,
-              cpu: { logicalCpus: 8, idleFraction: 0.5 },
-              memory: { totalBytes: 16 * GIB, freeBytes: 3 * GIB },
-              ...(state
-                ? {
-                    disk: {
-                      incomplete: false,
-                      volumes: [
-                        {
-                          id: 1,
-                          state,
-                          freeBytes: (state === "low" ? 10 : 38) * GIB,
-                          totalBytes: 256 * GIB,
-                          diagnosing: false,
-                          growth: [],
-                        },
-                        ...(other ? [other] : []),
-                      ],
-                    },
-                  }
-                : {}),
-            },
-          },
+          reading:
+            state === undefined
+              ? { status: "unknown", reason: "out-of-reach" }
+              : {
+                  status: "fresh",
+                  ageMs: 0,
+                  observation: {
+                    status: "sampled",
+                    epoch,
+                    sequence: ++sequence,
+                    sampleMs: 250,
+                    cpu: { logicalCpus: 8, idleFraction: 0.5 },
+                    memory: { totalBytes: 16 * GIB, freeBytes: 3 * GIB },
+                    ...(state !== "omitted"
+                      ? {
+                          disk: {
+                            incomplete: false,
+                            volumes: [
+                              {
+                                id: 1,
+                                state,
+                                freeBytes: (state === "low" ? 10 : 38) * GIB,
+                                totalBytes: 256 * GIB,
+                                diagnosing: false,
+                                growth: [],
+                              },
+                              ...(other ? [other] : []),
+                            ],
+                          },
+                        }
+                      : {}),
+                  },
+                },
         },
       ],
     };
@@ -143,6 +146,10 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
     at += 2_000;
     read();
     sampleClear(900);
+    expect(inbox.wokenNames("", "disk-clear:")).toEqual([]);
+    // The paired proof for INF-8007 received a fresh CPU and memory reply between disk samples.
+    at += 2_000;
+    read("omitted");
     expect(inbox.wokenNames("", "disk-clear:")).toEqual([]);
     sampleClear(1);
     expect(inbox.wokenNames("", "disk-clear:")).toEqual([`disk-clear:${first}`]);

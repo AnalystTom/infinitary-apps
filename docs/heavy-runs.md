@@ -131,7 +131,8 @@ The comparison uses allocated bytes where available; on Windows, logical folder 
 Windows uses the folder comparison without reading open files.
 The home records one Activity warning and wakes the first mate once per episode, including across a restart.
 If it confirms a new open task’s file writer later, the home sends one internal steer request under the same warning, without an Activity line or another card allowance.
-After 30 minutes of clear readings it wakes the first mate once to withdraw an unanswered offer, without asking for a card.
+After 30 minutes of clear disk readings it wakes the first mate once to withdraw an unanswered offer, without asking for a card.
+A fresh CPU and memory reply without disk facts does not count as a disk reading or break the quiet stretch by itself; a failed, incomplete or interrupted disk stream still resets the stretch.
 The first mate steers an available crewmate when its task owns the writer and shows a card only when no task owns it, the data is needed, or no crewmate can act.
 For an unowned writer or a low disk with no identified writer, it offers the disk look while Computer cleanup is on.
 The captain’s yes authorizes a read-only look on the reporting computer and affected volume, not removal.

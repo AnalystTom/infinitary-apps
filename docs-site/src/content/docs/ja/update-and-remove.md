@@ -1,5 +1,5 @@
 ---
-source: ef5bb091529f56f5
+source: 9d4a1acd91fab44f
 title: Infinitary のアップデートと削除
 description: インストール方法ごとに新しい安定版を入手する方法と、保存した作業を残したまま Infinitary を削除する方法です。
 ---

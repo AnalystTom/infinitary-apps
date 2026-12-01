@@ -1,5 +1,5 @@
 ---
-source: ef5bb091529f56f5
+source: 9d4a1acd91fab44f
 title: 更新與移除 Infinitary
 description: 每種安裝方式如何取得新的穩定版，以及如何移除 Infinitary 並保留你保存的工作。
 ---

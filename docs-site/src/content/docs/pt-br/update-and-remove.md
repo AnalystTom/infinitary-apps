@@ -1,5 +1,5 @@
 ---
-source: ef5bb091529f56f5
+source: 9d4a1acd91fab44f
 title: Atualizar e remover o Infinitary
 description: Como cada tipo de instalação recebe uma nova versão estável e como remover o Infinitary mantendo seu trabalho salvo.
 ---

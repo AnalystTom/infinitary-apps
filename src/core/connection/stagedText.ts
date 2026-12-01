@@ -160,17 +160,30 @@ export function holdStaged(connection: object, isView: boolean, frame: StageFram
 }
 
 /**
- * Request `asked` read on `channel` with the strings `connection` sent ahead of it back in
- * place, or with the refusal it is answered with when one never arrived.
+ * Request `asked` read on its channel in this home's spelling (`spelled`) with the strings
+ * `connection` sent ahead of it back in place, or the refusal it is answered with: a string
+ * sent ahead never arrived, or the home answers no request on that channel (`answers`).
  */
 export function readRequest<
-  A extends { id: number | string; args: unknown; staged?: true },
+  A extends { id: number | string; channel: string; args: unknown; staged?: true },
   C extends string,
->(connection: object, asked: A, channel: C): { frame: A & { channel: C }; missing?: string } {
+>(
+  connection: object,
+  asked: A,
+  spelled: (channel: string) => C,
+  answers: ReadonlySet<string>,
+): { frame: Omit<A, "channel"> & { channel: C }; refused?: string } {
+  const channel = spelled(asked.channel);
   const ahead = byConnection.get(connection)?.take(asked.id);
+  let args: unknown;
   try {
-    return { frame: { ...asked, channel, args: readStaged(asked, channel, ahead) } };
+    args = readStaged(asked, channel, ahead);
   } catch (error) {
-    return { frame: { ...asked, channel }, missing: (error as Error).message };
+    return { frame: { ...asked, channel }, refused: (error as Error).message };
   }
+  const frame = { ...asked, channel, args };
+  // i18n-exempt: a connection refusal, as every other refusal the home answers is English
+  if (!answers.has(channel))
+    return { frame, refused: `${channel} is not a request this home answers.` };
+  return { frame };
 }

@@ -153,8 +153,7 @@ export class IntegrationsService {
     );
   }
 
-  view(): IntegrationsView {
-    const rows = this.rows();
+  view(rows = this.rows()): IntegrationsView {
     const connected = new Set(rows.map((row) => row.binding.kind));
     return {
       integrations: rows.map((row) => this.viewOf(row)),
@@ -1404,13 +1403,29 @@ Do not repeat this call; read ${name} to check what happened first.`
   }
 
   async editRuns(id: string, runs: string, expected?: string): Promise<IntegrationsView> {
-    const row = this.byId(id);
+    const rows = this.rows();
+    const row = this.byId(id, rows);
     if (!row.binding.editRuns || !row.connection.canEditRuns)
       throw new IntegrationRefusal(m.integrationsMcpEditUnavailable());
     if (expected !== undefined && expected !== commandRevision(row))
       throw new IntegrationRefusal(m.integrationsMcpEditChanged());
-    await row.binding.editRuns(id, runs, (save) => replaceCommand(this.options.store, row, save));
-    return this.changed();
+    let saved: Row | undefined;
+    await row.binding.editRuns(id, runs, (save) => {
+      const ref = replaceCommand(this.options.store, row, save);
+      const connection = row.binding.connections().find((entry) => entry.id === id);
+      if (connection)
+        saved = { ...row, connection, ref, settings: this.options.store.read()[id] ?? {} };
+    });
+    try {
+      return this.changed();
+    } catch (error) {
+      if (!saved || !(error instanceof Error) || !("code" in error)) throw error;
+      // A view snapshot is not used to authorize calls, and must not be pushed as a fresh global read.
+      console.warn("[integrations] command saved; could not refresh integrations");
+      const updated = saved;
+      const snapshot = this.view(rows.map((entry) => (entry === row ? updated : entry)));
+      return { ...snapshot, refreshPending: true };
+    }
   }
 
   configure(id: string, patch: IntegrationSettingsPatch): IntegrationsView {

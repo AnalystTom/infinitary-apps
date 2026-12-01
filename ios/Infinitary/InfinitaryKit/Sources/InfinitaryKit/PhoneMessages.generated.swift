@@ -1606,6 +1606,7 @@ public enum PhoneMessages {
     public static func `integrationsMcpEditCommand`() -> String { PhoneWords.format("integrationsMcpEditCommand", []) }
     public static func `integrationsMcpEditForeignKey`() -> String { PhoneWords.format("integrationsMcpEditForeignKey", []) }
     public static func `integrationsMcpEditHint`() -> String { PhoneWords.format("integrationsMcpEditHint", []) }
+    public static func `integrationsMcpEditRefreshPending`() -> String { PhoneWords.format("integrationsMcpEditRefreshPending", []) }
     public static func `integrationsMcpEditSave`() -> String { PhoneWords.format("integrationsMcpEditSave", []) }
     public static func `integrationsMcpEditSecretsLocked`() -> String { PhoneWords.format("integrationsMcpEditSecretsLocked", []) }
     public static func `integrationsMcpEditTooLong`() -> String { PhoneWords.format("integrationsMcpEditTooLong", []) }
@@ -6985,6 +6986,7 @@ extension PhoneWords {
         "integrationsMcpEditCommand": [],
         "integrationsMcpEditForeignKey": [],
         "integrationsMcpEditHint": [],
+        "integrationsMcpEditRefreshPending": [],
         "integrationsMcpEditSave": [],
         "integrationsMcpEditSecretsLocked": [],
         "integrationsMcpEditTooLong": [],

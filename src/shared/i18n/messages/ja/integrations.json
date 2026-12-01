@@ -112,6 +112,7 @@
   "integrationsMcpEditCommand": "コマンドを編集",
   "integrationsMcpEditForeignKey": "この接続用に保存済みのキーだけを使用してください。",
   "integrationsMcpEditHint": "新しいコマンドに保存済みのキーが渡されます。Infinitary はアクションを再確認し、以前の承認を取り消します。 保存したら、設定 → オートメーションで対象のイベントルールと保留を再接続してください。",
+  "integrationsMcpEditRefreshPending": "コマンドを保存しました。連携の一覧を更新できませんでした。",
   "integrationsMcpEditSave": "保存",
   "integrationsMcpEditSecretsLocked": "このコマンドにキーを追加する前に、シークレットのロックを解除するか設定してください。",
   "integrationsMcpEditTooLong": "キーをシークレットに保存すると、コマンドが長すぎます。",

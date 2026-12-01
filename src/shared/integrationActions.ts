@@ -199,6 +199,8 @@ export const integrationLines = {
       if (!expected) throw new Error(m.integrationsMcpEditUnavailable());
       return [v.id, { runs: patch.runs, expected }];
     },
+    answers: (result) =>
+      (result as IntegrationsView).refreshPending ? { saved: true, refreshPending: true } : {},
     readValue: (c) => ({ integrations: integrationsBrief(c as IntegrationsView) }),
     trailOf: ([id, changes], result, before) => {
       const earlier = before as IntegrationsView;

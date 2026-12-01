@@ -51487,6 +51487,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `The new command receives the saved keys. Infinitary checks its actions again and clears prior approvals. Reconnect affected event rules and holds in Settings → Automation after saving.`;
   }
+  function integrationsMcpEditRefreshPending() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تم حفظ الأمر. تعذّر تحديث قائمة عمليات التكامل.`;
+      case "de":
+        return `Befehl gespeichert. Die Integrationsliste konnte nicht aktualisiert werden.`;
+      case "es":
+        return `Comando guardado. No se pudo actualizar la lista de integraciones.`;
+      case "fr":
+        return `Commande enregistrée. Impossible d’actualiser la liste des intégrations.`;
+      case "ja":
+        return `コマンドを保存しました。連携の一覧を更新できませんでした。`;
+      case "ko":
+        return `명령을 저장했습니다. 연동 목록을 새로 고치지 못했습니다.`;
+      case "pt-BR":
+        return `Comando salvo. Não foi possível atualizar a lista de integrações.`;
+      case "zh-Hans":
+        return `命令已保存，但无法刷新集成列表。`;
+      case "zh-Hant":
+        return `命令已儲存，但無法重新整理整合清單。`;
+      case "en-XA":
+        return `[Çöɱɱáñð šáṽéð. Ţĥé îñţéĝŕáţîöñš ļîšţ çöûļð ñöţ ŕéƒŕéšĥ. ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Command saved. The integrations list could not refresh.‬`;
+    }
+    return `Command saved. The integrations list could not refresh.`;
+  }
   function integrationsMcpEditSave() {
     switch (currentLanguage()) {
       case "ar":
@@ -131247,6 +131274,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     integrationsMcpEditCommand,
     integrationsMcpEditForeignKey,
     integrationsMcpEditHint,
+    integrationsMcpEditRefreshPending,
     integrationsMcpEditSave,
     integrationsMcpEditSecretsLocked,
     integrationsMcpEditTooLong,
@@ -135429,6 +135457,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "integrationsMcpEditCommand": [],
     "integrationsMcpEditForeignKey": [],
     "integrationsMcpEditHint": [],
+    "integrationsMcpEditRefreshPending": [],
     "integrationsMcpEditSave": [],
     "integrationsMcpEditSecretsLocked": [],
     "integrationsMcpEditTooLong": [],

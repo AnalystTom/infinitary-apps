@@ -260,7 +260,10 @@ export function lookFor(channel: string, value: unknown, unread: readonly string
     const view = value as { integrations?: object[]; view?: { integrations: object[] } };
     const strip = (rows: object[]) => rows.map((row) => without(row, ["runsRevision"]));
     if (Array.isArray(view.integrations))
-      return { ...view, integrations: strip(view.integrations) };
+      return {
+        ...(without(view, ["refreshPending"]) as object),
+        integrations: strip(view.integrations),
+      };
     if (Array.isArray(view.view?.integrations))
       return { ...view, view: { ...view.view, integrations: strip(view.view.integrations) } };
   }

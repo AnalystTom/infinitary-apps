@@ -59,7 +59,7 @@ export function replaceCommand(
   store: IntegrationSettingsStore,
   row: ConnectionRow,
   save: () => void,
-): void {
+): string {
   const { id } = row.connection;
   const refs = store.connections();
   const earlier = refs[id];
@@ -67,11 +67,13 @@ export function replaceCommand(
     throw new IntegrationRefusal(m.integrationsMcpEditChanged());
   // Older builds only fence grants by reference. Rotate it before publishing the
   // new program, so an interruption between files can only lose authority.
-  store.writeConnections({ ...refs, [id]: { ...earlier, ref: `c-${randomUUID()}` } });
+  const ref = `c-${randomUUID()}`;
+  store.writeConnections({ ...refs, [id]: { ...earlier, ref } });
   try {
     save();
   } catch (error) {
     store.writeConnections(refs);
     throw error;
   }
+  return ref;
 }

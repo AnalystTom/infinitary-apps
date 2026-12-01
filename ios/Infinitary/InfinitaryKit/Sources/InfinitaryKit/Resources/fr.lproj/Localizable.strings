@@ -1538,6 +1538,7 @@
 "integrationsMcpEditCommand" = "Modifier la commande";
 "integrationsMcpEditForeignKey" = "Utilisez uniquement les clés déjà enregistrées pour cette connexion.";
 "integrationsMcpEditHint" = "La nouvelle commande reçoit les clés enregistrées. Infinitary vérifie de nouveau ses actions et retire les autorisations précédentes. Après l’enregistrement, reconnectez les règles d’événement et les attentes concernées dans Réglages → Automatisation.";
+"integrationsMcpEditRefreshPending" = "Commande enregistrée. Impossible d’actualiser la liste des intégrations.";
 "integrationsMcpEditSave" = "Enregistrer";
 "integrationsMcpEditSecretsLocked" = "Déverrouillez ou configurez Secrets avant d’ajouter une clé à cette commande.";
 "integrationsMcpEditTooLong" = "La commande est trop longue après l’enregistrement de ses clés dans Secrets.";

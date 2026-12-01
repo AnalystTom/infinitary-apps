@@ -1538,6 +1538,7 @@
 "integrationsMcpEditCommand" = "Editar comando";
 "integrationsMcpEditForeignKey" = "Use apenas as chaves já salvas para esta conexão.";
 "integrationsMcpEditHint" = "O novo comando recebe as chaves salvas. O Infinitary verifica as ações de novo e remove as aprovações anteriores. Depois de salvar, reconecte as regras de evento e as esperas afetadas em Configurações → Automação.";
+"integrationsMcpEditRefreshPending" = "Comando salvo. Não foi possível atualizar a lista de integrações.";
 "integrationsMcpEditSave" = "Salvar";
 "integrationsMcpEditSecretsLocked" = "Desbloqueie ou configure Segredos antes de adicionar uma chave a este comando.";
 "integrationsMcpEditTooLong" = "O comando ficou longo demais depois que as chaves foram salvas em Segredos.";

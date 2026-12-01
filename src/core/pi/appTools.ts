@@ -376,7 +376,10 @@ export function createAppTools(delegate: AppToolsDelegate) {
             : await asked(line.change as CoreInvokeChannel, args);
           // A window answers its whole value with the change, checked as it
           // arrives, so a change it made is never lost to a read after it.
-          const result = window ? answer : await asked(line.current as CoreInvokeChannel, []);
+          const result =
+            window || action === "integration-settings"
+              ? answer
+              : await asked(line.current as CoreInvokeChannel, []);
           return {
             text: JSON.stringify({
               action,

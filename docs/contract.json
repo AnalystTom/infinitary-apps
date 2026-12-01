@@ -37270,6 +37270,10 @@
               ]
             }
           },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
+          },
           "addable": {
             "maxItems": 16,
             "type": "array",
@@ -37904,6 +37908,10 @@
               ]
             }
           },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
+          },
           "addable": {
             "maxItems": 16,
             "type": "array",
@@ -38490,6 +38498,10 @@
                 "actions"
               ]
             }
+          },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
           },
           "addable": {
             "maxItems": 16,
@@ -39418,6 +39430,10 @@
               ]
             }
           },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
+          },
           "addable": {
             "maxItems": 16,
             "type": "array",
@@ -39997,6 +40013,10 @@
                 "actions"
               ]
             }
+          },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
           },
           "addable": {
             "maxItems": 16,
@@ -40594,6 +40614,10 @@
               ]
             }
           },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
+          },
           "addable": {
             "maxItems": 16,
             "type": "array",
@@ -41187,6 +41211,10 @@
                 "actions"
               ]
             }
+          },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
           },
           "addable": {
             "maxItems": 16,
@@ -41804,6 +41832,10 @@
                   ]
                 }
               },
+              "refreshPending": {
+                "type": "boolean",
+                "const": true
+              },
               "addable": {
                 "maxItems": 16,
                 "type": "array",
@@ -42390,6 +42422,10 @@
               ]
             }
           },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
+          },
           "addable": {
             "maxItems": 16,
             "type": "array",
@@ -42962,6 +42998,10 @@
                 "actions"
               ]
             }
+          },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
           },
           "addable": {
             "maxItems": 16,
@@ -43571,6 +43611,10 @@
                     "actions"
                   ]
                 }
+              },
+              "refreshPending": {
+                "type": "boolean",
+                "const": true
               },
               "addable": {
                 "maxItems": 16,
@@ -44201,6 +44245,10 @@
               ]
             }
           },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
+          },
           "addable": {
             "maxItems": 16,
             "type": "array",
@@ -44773,6 +44821,10 @@
                 "actions"
               ]
             }
+          },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
           },
           "addable": {
             "maxItems": 16,
@@ -124470,6 +124522,10 @@
                 "actions"
               ]
             }
+          },
+          "refreshPending": {
+            "type": "boolean",
+            "const": true
           },
           "addable": {
             "maxItems": 16,

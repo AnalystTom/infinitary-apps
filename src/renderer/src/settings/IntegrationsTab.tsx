@@ -598,12 +598,12 @@ export function IntegrationsTab() {
                   runs={integration.runs}
                   revision={integration.runsRevision}
                   onSave={async (runs, expected) => {
-                    setView(
-                      await window.infinitary.integrations.configure(integration.id, {
-                        runs,
-                        expected,
-                      }),
-                    );
+                    const next = await window.infinitary.integrations.configure(integration.id, {
+                      runs,
+                      expected,
+                    });
+                    setView(next);
+                    setError(next.refreshPending ? m.integrationsMcpEditRefreshPending() : null);
                   }}
                 />
               )}

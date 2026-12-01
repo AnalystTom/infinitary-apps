@@ -60,6 +60,48 @@ describe("a conversation held on a computer that runs work", () => {
     expect(at.home.events.filter((record) => record.event.type === "turn_ended")).toHaveLength(1);
   });
 
+  // Finding 1: a shutdown or crash must not turn a known provider failure into a generic interruption.
+  it("recovers the failed order from a stopped worker after its events were acknowledged", async () => {
+    const tasks = new PlacedTasks(scratchDir("infinitary-placed-interrupted-failure-"));
+    const failure = {
+      type: "turn_failed" as const,
+      taskId: TASK,
+      error: "Claude Code could not complete the provider request.",
+    };
+    tasks.writeState(TASK, {
+      turn: 2,
+      seq: 15,
+      kept: 15,
+      closed: false,
+      running: { turn: 2, orderId: "rows:25", failure },
+    });
+    const home = standInHome();
+    const host = new SessionHost({
+      tasks,
+      ask: (channel, args) => home.dispatch(channel, args),
+      factories: {},
+      homeChanges: () => ["joined-crew-prompt"],
+      bind: async () => ({ backend: "pi", runtime }),
+      log: () => {},
+    });
+    try {
+      expect(tasks.outbox(TASK, 15)).toMatchObject([
+        {
+          seq: 16,
+          event: {
+            type: "turn_ended",
+            turn: 2,
+            orderId: "rows:25",
+            outcome: "interrupted",
+            failure,
+          },
+        },
+      ]);
+    } finally {
+      await host.close();
+    }
+  });
+
   // INF-151: the home's answer to events a stopped run sent can arrive after
   // the run that started next from the same folder has gone on.
   it("keeps the saved turn of the run that started next when a stopped run's events answer arrives late (INF-151)", async () => {

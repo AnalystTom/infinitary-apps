@@ -146,6 +146,7 @@ export async function scriptedClaudeWorld(
   controls: {
     beforeTool?: () => Promise<void>;
     beforeInterruptResult?: () => Promise<void>;
+    beforeJoinedReplay?: () => Promise<void>;
     failAfterTool?: string;
     beforeToolRecord?: () => Promise<void>;
     /**
@@ -163,6 +164,7 @@ export async function scriptedClaudeWorld(
     fold: () => void;
     endClient: (error?: Error) => void;
     finishTurn: (text: string, next?: "running-before-replay") => void;
+    readQueuedInput: () => void;
     /** The stand-in client's own folder, where its config and transcripts live. */
     clientDir: string;
   }
@@ -619,6 +621,19 @@ export async function scriptedClaudeWorld(
         session_id: clientOf(attachment).sessionId,
       });
     },
+    readQueuedInput: () => {
+      const attachment = attachments.at(-1);
+      if (!attachment) throw new Error("No client is attached.");
+      const client = clientOf(attachment);
+      const input = client.turn?.steers.shift();
+      if (!input) throw new Error("No joined input is queued.");
+      client.history.push(textOf(input));
+      record(client, {
+        type: "attachment",
+        attachment: { type: "queued_command", prompt: textOf(input), source_uuid: input.uuid },
+      });
+      attachment.emit(says.ack(input));
+    },
     finishTurn: (text, next) => {
       const attachment = attachments.at(-1);
       if (!attachment) throw new Error("No client is attached.");
@@ -635,8 +650,18 @@ export async function scriptedClaudeWorld(
         client.turn = { steers: [], toolDone: false, requests: 0 };
         attachment.emit(says.running);
         for (const input of pending) {
-          attachment.emit(says.ack(input));
           client.history.push(textOf(input));
+          if (controls.beforeJoinedReplay) {
+            record(client, {
+              type: "attachment",
+              attachment: {
+                type: "queued_command",
+                prompt: textOf(input),
+                source_uuid: input.uuid,
+              },
+            });
+            void controls.beforeJoinedReplay().then(() => attachment.emit(says.ack(input)));
+          } else attachment.emit(says.ack(input));
         }
         void request(client);
       }

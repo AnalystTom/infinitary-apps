@@ -128680,6 +128680,11 @@
                 },
                 "failure": {
                   "type": "string"
+                },
+                "promptOrderId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
                 }
               },
               "required": [
@@ -128698,6 +128703,9 @@
             "ok": {
               "type": "boolean",
               "const": true
+            },
+            "promptUnread": {
+              "type": "boolean"
             }
           },
           "required": [

@@ -331,7 +331,7 @@ type Held = {
   chain: Promise<unknown>;
   /** Settles once the prompt's turn running here has ended and its end is written. */
   turnOver: Promise<void> | undefined;
-  turnFailure?: Extract<SessionEvent, { type: "turn_failed" }>;
+  settledPrompt?: { orderId: string; unread: boolean };
   /** The working copy's orders being done now, by id: one asked again waits for the same. */
   copying: Map<string, Promise<unknown>>;
   /** Its folder was removed (`inf:session:remove`): nothing of it is written again. */
@@ -410,9 +410,7 @@ export class SessionHost {
         this.writeOut(held);
       }
       if (held.state.running) {
-        const { turn } = held.state.running;
-        held.state = { ...held.state, running: undefined };
-        this.record(held, { type: "turn_ended", turn, outcome: "interrupted", undelivered: [] });
+        this.interruptNumberedTurn(held);
         this.writeOut(held);
       }
       this.interruptContinuation(held);
@@ -605,9 +603,7 @@ export class SessionHost {
     const sessions: ModelSession[] = [];
     for (const held of this.held.values()) {
       if (held.state.running) {
-        const { turn } = held.state.running;
-        held.state = { ...held.state, running: undefined };
-        this.record(held, { type: "turn_ended", turn, outcome: "interrupted", undelivered: [] });
+        this.interruptNumberedTurn(held);
       }
       this.interruptContinuation(held);
       await held.unsubscribe?.();
@@ -715,11 +711,19 @@ export class SessionHost {
         if (!held.session) return { ok: true };
         // The turn is told to stop before its waiting tools answer, so the
         // model does not take their answers as a reason to go on.
-        const stopping = held.session.abort(abort.failure);
+        const session = held.session;
+        const stopping = session.abort(abort.failure);
         held.waits.abort();
         held.waits = new AbortController();
         await stopping;
-        answer = { ok: true };
+        const promptUnread = !abort.promptOrderId
+          ? undefined
+          : held.state.running?.orderId === abort.promptOrderId
+            ? (session.hasUnreadPrompt?.() ?? false)
+            : held.settledPrompt?.orderId === abort.promptOrderId
+              ? held.settledPrompt.unread
+              : undefined;
+        answer = { ok: true, ...(promptUnread !== undefined ? { promptUnread } : {}) };
         break;
       }
       case "inf:session:detach": {
@@ -810,7 +814,9 @@ export class SessionHost {
           task,
           open: held.session !== null,
           closed: held.state.closed,
-          ...(held.state.running ? { running: held.state.running } : {}),
+          ...(held.state.running
+            ? { running: { turn: held.state.running.turn, orderId: held.state.running.orderId } }
+            : {}),
           seq: held.state.seq,
           ...(state ? { state } : {}),
           ...(copies ? { workingCopy: copies.has(task) } : {}),
@@ -1026,7 +1032,10 @@ export class SessionHost {
             // A cut-off is a fact about the account that served the turn: this
             // computer's own, kept in its own store and never the home's.
             if (event.type === "turn_failed") {
-              if (held.state.running) held.turnFailure = event;
+              if (held.state.running) {
+                held.state = { ...held.state, running: { ...held.state.running, failure: event } };
+                this.writeOut(held);
+              }
               if (event.cutOff && held.account)
                 this.options.accounts?.noteCutOff(held.account, event.cutOff);
             }
@@ -1233,7 +1242,6 @@ export class SessionHost {
     const session = this.conversation(held);
     if (held.state.running) throw new Error("A turn is already running here.");
     const turn = held.state.turn + 1;
-    held.turnFailure = undefined;
     held.state = {
       ...held.state,
       turn,
@@ -1282,6 +1290,7 @@ export class SessionHost {
     const running = held.state.running;
     if (running?.turn !== turn || !held.session) return;
     const undelivered = held.session.takeUndeliveredSteers();
+    held.settledPrompt = { orderId: running.orderId, unread: promptUnread === true };
     held.state = { ...held.state, running: undefined };
     // The home told the crewmate why with this turn's prompt, so a home
     // that opens it again later hears of no move.
@@ -1294,7 +1303,7 @@ export class SessionHost {
       ...(unstarted ? { unstarted } : {}),
       ...(promptUnread ? { promptUnread } : {}),
       ...(listsChange(this.options.homeChanges?.(), JOINED_CREW_PROMPT)
-        ? { orderId: running.orderId, failure: held.turnFailure }
+        ? { orderId: running.orderId, failure: running.failure }
         : {}),
       undelivered,
       state: this.stateOf(held),
@@ -1307,14 +1316,25 @@ export class SessionHost {
     this.updates.homeAsked();
   }
 
+  private interruptNumberedTurn(held: Held): void {
+    const running = held.state.running;
+    if (!running) return;
+    held.state = { ...held.state, running: undefined };
+    this.record(held, {
+      type: "turn_ended",
+      turn: running.turn,
+      outcome: "interrupted",
+      ...(listsChange(this.options.homeChanges?.(), JOINED_CREW_PROMPT)
+        ? { orderId: running.orderId, failure: running.failure }
+        : {}),
+      undelivered: [],
+    });
+  }
+
   private async closeTask(held: Held): Promise<void> {
     if (held.state.closed) return;
     if (held.opening) await held.opening.catch(() => undefined);
-    if (held.state.running) {
-      const { turn } = held.state.running;
-      held.state = { ...held.state, running: undefined };
-      this.record(held, { type: "turn_ended", turn, outcome: "interrupted", undelivered: [] });
-    }
+    this.interruptNumberedTurn(held);
     held.state = { ...held.state, closed: true };
     this.writeOut(held);
     await held.unsubscribe?.();

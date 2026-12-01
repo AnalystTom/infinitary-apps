@@ -284,15 +284,28 @@ export class PlacedSession implements ModelSession {
 
   async abort(failure?: string): Promise<void> {
     if (this.disposed) return;
+    const promptOrderId = this.running?.orderId ?? this.prompts.keys().next().value;
     const asked = this.send("inf:session:abort", [
-      { orderId: `abort:${randomUUID()}`, task: this.link.task, ...(failure ? { failure } : {}) },
+      {
+        orderId: `abort:${randomUUID()}`,
+        task: this.link.task,
+        ...(failure ? { failure } : {}),
+        ...(promptOrderId ? { promptOrderId } : {}),
+      },
     ]);
     // Out of reach, it goes once the computer is back; nothing here waits for that.
     if (!this.link.inReach()) {
       void asked.catch(() => undefined);
       return;
     }
-    await asked;
+    const { promptUnread } = await asked;
+    if (promptUnread !== undefined) {
+      this.unreadPrompt = promptUnread;
+      if (promptOrderId) {
+        const prompt = this.prompts.get(promptOrderId);
+        if (prompt) prompt.unread = promptUnread;
+      }
+    }
   }
 
   async detach(): Promise<void> {
@@ -508,7 +521,10 @@ export class PlacedSession implements ModelSession {
     event: Extract<PlacedEvent, { type: "turn_ended" }>,
     unheard = false,
   ): Promise<void> {
-    if (event.orderId && !this.running) this.started(event.turn, event.orderId);
+    // A bare interruption leaves stranded rows to catch-up, not the provider retry lane.
+    if (event.orderId && !this.running && (event.outcome !== "interrupted" || event.failure))
+      this.started(event.turn, event.orderId);
+    const knownFailure = event.failure?.error ?? this.heardFailure;
     if (event.failure && this.heardFailure !== event.failure.error) this.emit(event.failure);
     this.heardFailure = undefined;
     if (event.state) this.state = event.state;
@@ -538,7 +554,7 @@ export class PlacedSession implements ModelSession {
         return;
       }
       // A turn cut off by a quit there is its task's failed turn, whose words go again.
-      if (event.outcome === "interrupted")
+      if (event.outcome === "interrupted" && knownFailure === undefined)
         this.emit({ type: "turn_failed", taskId: this.link.task, error: error as string });
       this.unreadPrompt = event.promptUnread === true;
       asked.resolve(this.unreadPrompt ? "unread" : undefined);
@@ -552,7 +568,7 @@ export class PlacedSession implements ModelSession {
           ? { type: "continuation_ended", unheard: true, promptUnread: true }
           : {
               type: "continuation_ended",
-              ...(error !== undefined ? { error } : {}),
+              ...(error !== undefined && knownFailure === undefined ? { error } : {}),
               ...(event.promptUnread ? { promptUnread: true } : {}),
             },
       );

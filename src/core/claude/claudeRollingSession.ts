@@ -952,17 +952,14 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     }
     if (record.type === "user" && record.isReplay === true && typeof record.uuid === "string") {
       this.acksSeen = true;
+      const joined = this.joinedInput?.input;
       const pushed =
-        this.turn.kind === "starting"
-          ? undefined
-          : this.turn.pushed.find((entry) => entry.uuid === record.uuid);
-      if (pushed && !pushed.acked) {
-        pushed.acked = true;
-        this.emit({
-          type: "input_read",
-          textSha256: sha256(pushed.text),
-        });
-      }
+        joined?.uuid === record.uuid
+          ? joined
+          : this.turn.kind === "starting"
+            ? undefined
+            : this.turn.pushed.find((entry) => entry.uuid === record.uuid);
+      if (pushed) this.acknowledge(pushed);
     }
     if (record.type === "stream_event" && record.event?.type === "message_start") {
       // One model request begins: the per-inference clock starts over.
@@ -1116,6 +1113,29 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
     if (prompt) this.settle();
   }
 
+  private acknowledge(input: Pushed): void {
+    if (input.acked) return;
+    input.acked = true;
+    this.emit({ type: "input_read", textSha256: sha256(input.text) });
+  }
+
+  private async settleJoined(joined: {
+    input?: Pushed;
+    resolve: (read: undefined | "unread") => void;
+  }): Promise<void> {
+    const input = joined.input;
+    // The transcript can name the exact consumed input before its replay
+    // reaches this stream, including when idle and replay arrive in different reads.
+    if (input && !input.acked && (await this.record.hasRecordedInput(this.id, input.uuid)))
+      this.acknowledge(input);
+    joined.resolve(input?.acked ? undefined : "unread");
+    setImmediate(() => {
+      const pending = this.afterJoined;
+      this.afterJoined = undefined;
+      for (const apply of pending ?? []) apply();
+    });
+  }
+
   /** One exit for a prompt or continuation: return inputs, record, then notify its owner. */
   private settle(caught?: unknown): void {
     const turn = this.turn;
@@ -1152,12 +1172,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
         // boundary and its events must follow that settlement, not replace it.
         this.afterJoined = [];
         setImmediate(() => {
-          joined.resolve(joined.input?.acked ? undefined : "unread");
-          setImmediate(() => {
-            const pending = this.afterJoined;
-            this.afterJoined = undefined;
-            for (const apply of pending ?? []) apply();
-          });
+          void this.settleJoined(joined);
         });
       }
     } else {

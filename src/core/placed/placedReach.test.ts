@@ -744,14 +744,23 @@ describe("a task that runs on a computer that runs work", () => {
     "reads then fails before the checkpoint",
     "misses before the checkpoint",
     "starts again before replaying",
+    "starts again before replaying in a later read",
     "is cancelled before the home settles",
+    "is cancelled after the worker reads",
+    "is cancelled after the home adopts",
   ] as const)(
     "keeps a placed task active when a client continuation %s the racing prompt",
     async (delivery) => {
       const reads = delivery.startsWith("reads");
       const checkpoint = delivery.endsWith("the checkpoint");
-      const consecutive = delivery === "starts again before replaying";
-      const cancelled = delivery === "is cancelled before the home settles";
+      const consecutive = delivery.startsWith("starts again before replaying");
+      const delayedReplay = delivery.endsWith("a later read");
+      const replay = gate();
+      const cancelled = delivery.startsWith("is cancelled");
+      const cancelRead = delivery.endsWith("the worker reads");
+      const cancelAdopted = delivery.endsWith("the home adopts");
+      let readHeld = false;
+      let holdRead = false;
       const failure = delivery.includes("fails")
         ? "Claude Code could not complete the provider request."
         : undefined;
@@ -762,6 +771,7 @@ describe("a task that runs on a computer that runs work", () => {
       const claude = await scriptedClaudeWorld({
         beforeTool: () => tool.held,
         failAfterTool: failure,
+        ...(delayedReplay && { beforeJoinedReplay: () => replay.held }),
         ...(cancelled && {
           beforeInterruptResult: () => {
             interruptReceived = true;
@@ -800,6 +810,10 @@ describe("a task that runs on a computer that runs work", () => {
             if (event.type === "continuation_started") nextStarted ??= seq;
           }
           return accepted;
+        }
+        if (holdRead && events.some(({ event }) => event.type === "input_read")) {
+          readHeld = true;
+          await replay.held;
         }
         if (!checkpoint) return answer(device, channel, request);
         const end = events.find(({ seq, event }) => event.type === "turn_ended" && seq > lastEnd);
@@ -853,14 +867,29 @@ describe("a task that runs on a computer that runs work", () => {
         if (!row) throw new Error("The racing guidance is not in the inbox.");
         const before = claude.served().length;
         if (cancelled) {
-          await home.supervisor.sessions.interruptCrewmate(taskId, "cancel");
+          if (cancelRead) {
+            holdRead = true;
+            claude.readQueuedInput();
+            await expect.poll(() => readHeld).toBe(true);
+          }
+          if (cancelAdopted) {
+            orders.mockRestore();
+            await at.restartHome(undefined, (current) => {
+              orders = observe(current);
+            });
+            await at.inReach(taskId);
+            await expect.poll(() => at.home().tasks.get(taskId)?.activity).toBe("running");
+          }
+          const owner = at.home();
+          await owner.supervisor.sessions.interruptCrewmate(taskId, "cancel");
           expect(interruptReceived).toBe(true);
           expect(abortAnswered).toBe(true);
           expect(ledger.place().ended).toBe(lastEnd);
-          expect(home.tasks.get(taskId)?.closedReason).toBe("cancelled");
-          expect(home.tasks.timeline(taskId).map((event) => event.text)).toContainEqual(
-            expect.stringMatching(/never delivered.*Check the header too/s),
-          );
+          expect(owner.tasks.get(taskId)?.closedReason).toBe("cancelled");
+          const receipt = owner.tasks
+            .timeline(taskId)
+            .some((event) => /never delivered.*Check the header too/s.test(event.text ?? ""));
+          expect(receipt).toBe(!cancelRead);
           return;
         }
         if (consecutive) {
@@ -871,6 +900,7 @@ describe("a task that runs on a computer that runs work", () => {
           expect(ledger.place().ended).toBe(joinedEnded);
           expect(home.tasks.get(taskId)?.activity).toBe("running");
           expect(home.inbox.get(row.id)).toBeUndefined();
+          replay.open();
           claude.finishTurn("The background check passed too.");
           await expect.poll(() => home.tasks.get(taskId)?.activity).toBe("idle");
           expect(promptIds).toHaveLength(1);
@@ -930,6 +960,7 @@ describe("a task that runs on a computer that runs work", () => {
         orders.mockRestore();
         numbered.mockRestore();
         terminal.open();
+        replay.open();
         tool.open();
         if (!cancelled) claude.endClient();
       }

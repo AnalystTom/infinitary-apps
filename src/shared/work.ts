@@ -1288,8 +1288,11 @@ export const workOrders = {
   },
   "inf:session:abort": {
     effect: "change",
-    request: ordered({ failure: z.string().optional() }),
-    response: doneSchema,
+    request: ordered({
+      failure: z.string().optional(),
+      promptOrderId: workOrderIdSchema.optional(),
+    }),
+    response: doneSchema.extend({ promptUnread: z.boolean().optional() }),
   },
   /**
    * The quiet watchdog's ask (INF-2603, major 15): each of

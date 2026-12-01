@@ -901,9 +901,22 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   // SHA-256; this computer gets the deb with its own key and root installs it
   // under sudo. Once installed, the answer goes and this run ends, so its
   // service starts the new program. Nothing installed changes nothing here.
+  const packageKind = (): SystemPackageKind | null =>
+    options.packageKind !== undefined
+      ? options.packageKind
+      : options.packaged
+        ? packageKindHere(process.resourcesPath)
+        : null;
   const packageInstall = async (args: unknown): Promise<WorkPackageAnswer> => {
-    const [order] = packageOrders[WORK_PACKAGE_ORDER].request.parse(args);
+    const [{ password: typed, ...order }] = packageOrders[WORK_PACKAGE_ORDER].request.parse(args);
     if (updating || downloading || building) return { updating: true };
+    // Root's steps install a deb: any other run, such as an AppImage, a
+    // source run or another package, starts no sudo, whatever its home sent.
+    if (packageKind() !== "deb") {
+      // i18n-exempt: a line in that computer's own log, never shown
+      log("a package install order came for a run that is not from the Ubuntu package");
+      return { failed: "install" };
+    }
     building = true;
     progress = { received: 0, state: "installing" };
     let installed: Awaited<ReturnType<typeof installPackageHere>>;
@@ -912,6 +925,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
         dataDir,
         grant: dialing,
         order,
+        password: Buffer.from(typed, "utf8"),
         signal: stopUpdating.signal,
         log,
         ...(options.now ? { now: options.now } : {}),
@@ -962,12 +976,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
         background: options.background ?? null,
         ...(options.sourceRun ? { fromSource: true } : {}),
       }),
-    packageKind: () =>
-      options.packageKind !== undefined
-        ? options.packageKind
-        : options.packaged
-          ? packageKindHere(process.resourcesPath)
-          : null,
+    packageKind,
     // A home that reaches this computer through its own SSH connection is
     // dialed at the route its connection keeps now, never at the grant's
     // address; with no route the dial fails, and the link keeps trying.

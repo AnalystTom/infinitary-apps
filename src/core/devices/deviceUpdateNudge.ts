@@ -112,6 +112,15 @@ export class DeviceUpdateNudge {
   constructor(private readonly options: DeviceUpdateNudgeOptions) {}
 
   /**
+   * The list changed: a card up for a computer says again what moved under
+   * it, such as the line that updates its package by hand once this Mac
+   * looked that line up.
+   */
+  listChanged(devices: readonly DeviceView[]): void {
+    for (const device of devices) if (this.raised.has(device.id)) this.refresh(device.id);
+  }
+
+  /**
    * The device list changed: the app open on each computer gets its card
    * when it said it cannot get this computer's version by itself, or that
    * getting it did not go through (docs/devices.md, "Updating the app open

@@ -302,13 +302,15 @@ export type HomeConnection = {
    * never change - it reaches one that takes no work too. Refused at
    * once with `DeviceOutOfReachError` when the device is not connected or
    * its welcome said it takes no work, and with it too when the connection
-   * goes before the answer; never asked again here.
+   * goes before the answer; never asked again here. With `secret` - an
+   * order that carries a credential - the frame is made only at its turn to
+   * be written, and its bytes are zeroed once written or dropped.
    */
   ask(
     deviceId: string,
     channel: string,
     args: unknown,
-    options?: { anyVersion?: boolean },
+    options?: { anyVersion?: boolean; secret?: boolean },
   ): Promise<unknown>;
   /**
    * Hears each computer that runs work come into reach, welcomed and taking

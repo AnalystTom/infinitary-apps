@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type DeviceView, deviceLabel } from "@shared/devices";
+import { type DeviceChip, type DeviceView, deviceLabel } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import { type Said, said } from "@shared/i18n/said";
 import {
@@ -29,10 +29,12 @@ import type { DeviceUpdateEvent } from "./computersOptions";
 export type PackageRouteHost = {
   device: DeviceView;
   work: WorkDevices;
-  /** The deb this Mac sends: its size and SHA-256, or why it could not be had. */
-  deb: () => Promise<{ size: number; sha256: string } | { refusal: RemoteLoginRefusal }>;
-  /** The line that updates the package there by hand, for an administrator; null when none is known. */
-  line: () => Promise<string | null>;
+  /** The deb this Mac sends for that chip: its size and SHA-256, or why it could not be had. */
+  deb: (
+    chip: DeviceChip,
+  ) => Promise<{ size: number; sha256: string } | { refusal: RemoteLoginRefusal }>;
+  /** The lines that update the package there by hand, for an administrator. */
+  lines: PackageLines;
   countEveryMs: number;
   sayUpdate: (event: DeviceUpdateEvent) => void;
   /** Says the refusal's lines and rejects with them. */
@@ -124,7 +126,9 @@ export async function installPackageOverConnection(
     say("updating", remoteLoginWords.gettingBuild(label), "info", {
       copy: { state: "preparing" },
     });
-    const deb = await host.deb();
+    const deb = device.chip
+      ? await host.deb(device.chip)
+      : { refusal: "no-build" as RemoteLoginRefusal };
     if (host.current()) return host.ranThisVersion();
     if ("refusal" in deb) return refuse(deb.refusal);
     const run = { id: `copy-${randomUUID()}` };
@@ -146,6 +150,7 @@ export async function installPackageOverConnection(
       answer = packageOrders[WORK_PACKAGE_ORDER].response.parse(
         await work.ask(device.id, WORK_PACKAGE_ORDER, [{ password, ...deb }], {
           anyVersion: true,
+          secret: true,
         }),
       );
     } catch (caught) {
@@ -153,7 +158,10 @@ export async function installPackageOverConnection(
       copy.end();
       if (host.current()) return host.ranThisVersion();
       if (!(caught instanceof DeviceOutOfReachError)) {
-        console.warn(`[devices] could not install the package on ${label}:`, caught);
+        // Only the error's kind: a refusal's own words may echo the order it refused.
+        console.warn(
+          `[devices] could not install the package on ${label}: ${caught instanceof Error ? caught.name : typeof caught}`,
+        );
         return refuse("failed");
       }
       // The order is never sent again with this password: back on its old
@@ -175,7 +183,9 @@ export async function installPackageOverConnection(
       return question(true);
     }
     if ("refused" in answer) {
-      const line = await host.line();
+      const line = device.chip
+        ? (host.lines.for(device, undefined) ?? (await host.lines.ask(device.chip)))
+        : null;
       const facts: [Said, Said] = [
         said("devicesPackageCannotInstall", { device: label }),
         line ? said("devicesPackageAdminLine", { line }) : said("devicesPackageAdminUpdate"),
@@ -210,35 +220,48 @@ export async function installPackageOverConnection(
 }
 
 /**
- * The line that updates Infinitary's Ubuntu package by hand, once looked up:
- * the first read starts the lookup, and the list is pushed again when it
- * answers. A lookup that did not answer is tried again after ten minutes.
+ * The line that updates Infinitary's Ubuntu package by hand for each chip,
+ * once looked up: the first read starts the lookup, and the list is pushed
+ * again when it answers. A lookup that did not answer is tried again after
+ * ten minutes.
  */
 export class PackageLines {
-  private kept: { line: string | null; at: number } | undefined;
-  private asking: Promise<string | null> | undefined;
+  private readonly kept = new Map<DeviceChip, { line: string | null; at: number }>();
+  private readonly asking = new Map<DeviceChip, Promise<string | null>>();
 
   constructor(
-    private readonly lookUp: () => Promise<string | null>,
+    private readonly lookUp: (chip: DeviceChip) => Promise<string | null>,
     private readonly now: () => number,
     private readonly found: () => void,
   ) {}
 
-  known(): string | undefined {
-    const kept = this.kept;
-    if (!kept || (!kept.line && kept.at <= this.now() - 10 * 60_000)) void this.ask();
+  known(chip: DeviceChip): string | undefined {
+    const kept = this.kept.get(chip);
+    if (!kept || (!kept.line && kept.at <= this.now() - 10 * 60_000)) void this.ask(chip);
     return kept?.line ?? undefined;
   }
 
-  ask(): Promise<string | null> {
-    this.asking ??= this.lookUp()
-      .catch(() => null)
-      .then((line) => {
-        this.kept = { line, at: this.now() };
-        this.asking = undefined;
-        if (line) this.found();
-        return line;
-      });
-    return this.asking;
+  ask(chip: DeviceChip): Promise<string | null> {
+    const asking =
+      this.asking.get(chip) ??
+      this.lookUp(chip)
+        .catch(() => null)
+        .then((line) => {
+          this.kept.set(chip, { line, at: this.now() });
+          this.asking.delete(chip);
+          if (line) this.found();
+          return line;
+        });
+    this.asking.set(chip, asking);
+    return asking;
+  }
+
+  /**
+   * The line for a computer that may run Infinitary's Ubuntu package: none
+   * for one whose hello names another package, or that names no chip.
+   */
+  for(device: DeviceView, version: WorkDeviceVersion | undefined): string | undefined {
+    if (!device.chip || (version?.packageKind && version.packageKind !== "deb")) return undefined;
+    return this.known(device.chip);
   }
 }

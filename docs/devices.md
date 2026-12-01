@@ -1395,12 +1395,14 @@ Devices lists it with `packageOrder`, and its row says Match "asks for the passw
    Before anything there is saved or paused, the home answers the password question (`asks: "password"`, `for: "update"`, `connection: true`), which Devices shows in that computer's row with the words of Remote Login's password question.
    The update by itself never sends `connection`, so it never asks a password: it raises the card.
 2. The password typed comes back with `connection`.
-   Its crew's work is saved, this Mac gets its Ubuntu package for Intel and AMD chips (`packageDeb`, the published deb, checked), and asks the order with the password and the deb's size and SHA-256.
+   Its crew's work is saved, this Mac gets its Ubuntu package for that computer's chip (`packageDeb`, the published deb, checked), and asks the order with the password and the deb's size and SHA-256.
 3. That computer gets the deb from this Mac at `/firstmate` with its own key (`package: "deb"`), counted as "Sending Infinitary to Mac mini…", and installs it under `sudo -S` with root's staging and install steps (`docs/helper.md`, "Installing its package").
 4. It answers `{ restarts: true }` and its run ends, so its user service starts the new program; the home waits for it back on this Mac's version, as above.
    `{ restarts: false }` says it was updated and starts again once started there.
 
-The password lives only in this call and in that computer's memory for the order: it is never in the outbox, the journal, a log, the feed or a task, and that computer zeroes its copy once written to sudo.
+The password lives only in this call and in that computer's memory for the order: it is never in the journal, a log, the feed or a task.
+The order is a `secret` ask: its frame is made only at its turn to be written, never while it waits behind others, and the outbox zeroes its bytes once written or dropped (`Outbox.sendSecretOrder`); a refused order is logged by its error's kind alone.
+That computer zeroes its copy once written to sudo, before it fetches the deb.
 The order is never sent again with it: a connection that drops before the answer asks the password again once the computer is back on its old version, ends as updated once it is back on this Mac's version, or says the install may have run there when it does not come back.
 
 - **Wrong password**: the order answers `wrong`; nothing is installed, the feed says Remote Login's wrong-password lines, and the row asks again with them.
@@ -1409,9 +1411,10 @@ The order is never sent again with it: a connection that drops before the answer
 - **A deb that does not match**: `failed: "mismatch"`, refused as `build-unverified`; any other failure is `failed`.
 
 An older computer that does not list the change keeps the Remote Login route of "Updating" above where SSH reaches it.
-Where it does not, the address form in its row, and the card, show the line that updates Infinitary's Ubuntu package by hand for this Mac's version (`linuxUpdateCommand`, `packageLine` on its row and `line` on the `package-address` question), with Copy in the row.
-Only the Ubuntu package has a published line; a computer on another package kind gets none.
-A view whose hello lacks `package-install-order` gets the list without `packageOrder` and `packageLine`, and Devices there sends no `connection` to a home that does not list the change.
+Where it does not, the address form in its row, and the card, show the line that updates Infinitary's Ubuntu package by hand for this Mac's version and that computer's chip (`linuxUpdateCommand`, `packageLine` on its row and `line` on the `package-address` question), with Copy in the row; the card's Update it opens that row.
+The line is looked up once per chip, and a card already up says it again once it is known (`DeviceUpdateNudge.listChanged`).
+Only the Ubuntu package has a published line: a computer whose hello names another package kind, or that names no chip, gets none.
+A view whose hello lacks `package-install-order` gets the list without `packageOrder` and `packageLine`, and the `package-address` question without `line`; Devices there sends no `connection` to a home that does not list the change.
 
 ### A copy that does not start
 

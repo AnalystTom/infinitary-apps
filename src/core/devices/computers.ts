@@ -159,7 +159,7 @@ export class Computers {
   private readonly updating = new Set<string>();
   /** The line that updates Infinitary's Ubuntu package by hand, once looked up. */
   private readonly packageLines = new PackageLines(
-    () => this.options.packageLine?.() ?? Promise.resolve(null),
+    (chip) => this.options.packageLine?.(chip) ?? Promise.resolve(null),
     () => this.options.now(),
     () => this.changed(),
   );
@@ -305,7 +305,7 @@ export class Computers {
         // On this computer's version, its work's version is said as it is.
         ...(version?.app && !otherVersion ? { workVersion: version.app } : {}),
         ...systemPackageFact(device, version),
-        ...packageRouteFact(device, version, () => this.packageLines.known()),
+        ...packageRouteFact(device, version, () => this.packageLines.for(device, version)),
         ...(app ? { appVersion: app } : {}),
         ...(seenAt !== undefined ? { seenAt } : {}),
         ...(connectedAt !== undefined ? { connectedAt } : {}),
@@ -483,7 +483,7 @@ export class Computers {
       (peer && device.user
         ? parseRemoteLoginAddress(`${device.user}@${peer.includes(":") ? `[${peer}]` : peer}`)
         : null);
-    const line = this.packageLines.known();
+    const line = this.packageLines.for(device, this.options.work.version(deviceId));
     if (!address) return { asks: "package-address", ...(line ? { line } : {}) };
     try {
       return await this.update(deviceId, { address });
@@ -509,8 +509,8 @@ export class Computers {
       {
         device,
         work: this.options.work,
-        deb: async () => (await this.options.packageDeb?.()) ?? { refusal: "cannot-send" },
-        line: async () => this.packageLines.known() ?? (await this.packageLines.ask()),
+        deb: async (chip) => (await this.options.packageDeb?.(chip)) ?? { refusal: "cannot-send" },
+        lines: this.packageLines,
         countEveryMs: this.options.countEveryMs ?? COUNT_EVERY_MS,
         sayUpdate: (event) => this.sayUpdate(event),
         refused: (refusal, lines, facts, uncertain = false) => {

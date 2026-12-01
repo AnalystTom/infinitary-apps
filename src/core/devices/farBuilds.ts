@@ -93,12 +93,14 @@ export class FarBuilds {
    * Where this version's Ubuntu package is published, for the line that
    * updates an older one there; null where none is, or none could be read.
    */
-  async ubuntuPackageDownload(): Promise<{ url: string; sha256: string } | null> {
+  async ubuntuPackageDownload(
+    chip: DeviceChip = "x64",
+  ): Promise<{ url: string; sha256: string } | null> {
     try {
       return (
         (await this.options.published?.downloadFor({
           system: "linux",
-          chip: "x64",
+          chip,
           kind: "deb",
         })) ?? null
       );

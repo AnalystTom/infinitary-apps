@@ -1669,14 +1669,16 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       const client = workClient(deviceId, askOptions?.anyVersion === true);
       if (!client) return Promise.reject(new DeviceOutOfReachError());
       const id = nextAsk++;
-      let text: string;
-      try {
-        text = JSON.stringify({
+      const frame = () =>
+        JSON.stringify({
           t: "invoke",
           id,
           channel: channelIn(channel, client.spelling),
           args: invokeArgs(args),
         });
+      let text: string | undefined;
+      try {
+        if (!askOptions?.secret) text = frame();
       } catch (error) {
         return Promise.reject(error instanceof Error ? error : new Error(String(error)));
       }
@@ -1694,11 +1696,25 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
             cut(client, CONNECTION_CLOSE.behind, "behind");
             return;
           }
-          client.out.sendOrder(text, (error) => {
+          const sent = (error?: Error) => {
             if (!error || !client.asked.has(id)) return;
             client.asked.delete(id);
             reject(new DeviceOutOfReachError());
-          });
+          };
+          if (text !== undefined) {
+            client.out.sendOrder(text, sent);
+            return;
+          }
+          // A credential's frame is made only now, never held while it waits its turn.
+          let bytes: Buffer;
+          try {
+            bytes = Buffer.from(frame(), "utf8");
+          } catch (error) {
+            client.asked.delete(id);
+            reject(error instanceof Error ? error : new Error(String(error)));
+            return;
+          }
+          client.out.sendSecretOrder(bytes, sent);
         });
       });
     },

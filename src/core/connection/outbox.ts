@@ -103,7 +103,19 @@ export class Outbox {
     this.write(text, true, done);
   }
 
-  private write(text: string, order: boolean, done?: (error?: Error) => void): void {
+  /**
+   * Sends an order that carries a credential, as `sendOrder` does, from
+   * `data`, which the outbox owns from here: it is zeroed once its last
+   * piece is written, or once it is dropped or never sent.
+   */
+  sendSecretOrder(data: Buffer, done?: (error?: Error) => void): void {
+    this.write(data, true, (error) => {
+      data.fill(0);
+      done?.(error);
+    });
+  }
+
+  private write(text: string | Buffer, order: boolean, done?: (error?: Error) => void): void {
     if (this.ws.readyState !== WebSocket.OPEN || this.ended) {
       const error = this.ended
         ? new Error("The connection is closing.")
@@ -111,7 +123,7 @@ export class Outbox {
       if (done) queueMicrotask(() => done(error));
       return;
     }
-    const data = Buffer.from(text, "utf8");
+    const data = typeof text === "string" ? Buffer.from(text, "utf8") : text;
     const size = this.pieceSize();
     const parted = this.parts && data.length > size;
     if (parted) this.queuePiece({ data: partsHeader(data.length), fin: true, first: true });

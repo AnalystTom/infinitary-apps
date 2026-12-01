@@ -234,4 +234,28 @@ describe("the outbox that paces what the home writes to a device", () => {
     ]);
     expect(socket.bytes()).toBe(4);
   });
+
+  // The package install order (docs/devices.md, "Updating a package over the
+  // connection"): the account's password is held only for that order, so the
+  // bytes the outbox was handed are zeroed once written, or once dropped.
+  it("zeroes a credential order's bytes once its last piece is written, and when the connection drops first", () => {
+    const { socket, out } = outbox({ pieceBytes: 4, aheadMs: 1_000 });
+    const written = Buffer.from('{"password":"correct horse"}', "utf8");
+    out.sendSecretOrder(written);
+    socket.answerAll();
+    expect(Buffer.concat(socket.pieces.map((piece) => piece.data)).toString("utf8")).toBe(
+      '{"password":"correct horse"}',
+    );
+    expect(written.every((byte) => byte !== 0)).toBe(true);
+    socket.pieces.at(-1)?.done?.();
+    expect(written.every((byte) => byte === 0)).toBe(true);
+
+    // A device that answers nothing more: the rest of the order waits, and the close drops it.
+    const slow = outbox({ pieceBytes: 4, aheadMs: 1_000 });
+    const dropped = Buffer.from('{"password":"battery staple"}', "utf8");
+    slow.out.sendSecretOrder(dropped);
+    expect(slow.socket.pieces).toHaveLength(1);
+    slow.socket.close();
+    expect(dropped.every((byte) => byte === 0)).toBe(true);
+  });
 });

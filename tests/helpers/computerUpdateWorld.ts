@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Spelling } from "@shared/codeNames";
 import { PLACED_WORK_SINCE, WORK_UPDATE_SINCE } from "@shared/contractFeatures";
-import type { DeviceView } from "@shared/devices";
+import type { DeviceChip, DeviceView } from "@shared/devices";
 import { englishOf, type Said } from "@shared/i18n/said";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import type { UpdateDownload } from "@shared/workUpdate";
@@ -107,9 +107,10 @@ export async function world(
     restartOverSsh?: NonNullable<ConstructorParameters<typeof Computers>[0]["restartOverSsh"]>;
     /**
      * The Ubuntu package this Mac sends a computer that takes the package
-     * install order, and the line that updates it there by hand.
+     * install order, and the line that updates it there by hand. `named`
+     * stands in for a SHA-256 the order names that the bytes do not match.
      */
-    deb?: { bytes: Buffer; line?: string };
+    deb?: { bytes: Buffer; line?: string; named?: string };
   } = {},
 ) {
   const userData = scratchDir("infinitary-update-home-");
@@ -135,6 +136,7 @@ export async function world(
         path: join(scratchDir("infinitary-update-deb-"), "infinitary.deb"),
         sha256: createHash("sha256").update(options.deb.bytes).digest("hex"),
         size: options.deb.bytes.length,
+        named: options.deb.named,
       }
     : null;
   if (deb && options.deb) writeFileSync(deb.path, options.deb.bytes);
@@ -192,8 +194,12 @@ export async function world(
     ...(options.restartOverSsh ? { restartOverSsh: options.restartOverSsh } : {}),
     ...(deb
       ? {
-          packageDeb: async () => ({ size: deb.size, sha256: deb.sha256 }),
-          packageLine: async () => options.deb?.line ?? null,
+          packageDeb: async (chip: DeviceChip) =>
+            chip === "x64"
+              ? { size: deb.size, sha256: deb.named ?? deb.sha256 }
+              : { refusal: "no-build" as const },
+          packageLine: async (chip: DeviceChip) =>
+            chip === "x64" ? (options.deb?.line ?? null) : null,
         }
       : {}),
     // Every count is said and asked for at once, so a short download shows some.
@@ -217,7 +223,10 @@ export async function world(
         await asked?.pause?.(() => assert.fail("That computer is out of reach."));
         return pairing.list().find((device) => device.id === deviceId) as DeviceView;
       }),
-    emit: (list) => pushed.push(list),
+    emit: (list) => {
+      pushed.push(list);
+      nudge?.listChanged(list);
+    },
     onProblem: () => {},
     now: Date.now,
     bootedAt: () => 0,

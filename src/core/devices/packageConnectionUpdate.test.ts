@@ -1,15 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { DeviceGrant, DeviceView } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
-import type { RemoteLoginPasswordQuestion } from "@shared/remoteLogin";
+import { type RemoteLoginPasswordQuestion, remoteLoginWords } from "@shared/remoteLogin";
+import { type SystemPackageKind, WORK_PACKAGE_ORDER } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import type { BackgroundContext } from "../helper/background";
+import { installPackageHere, packageKindHere } from "../helper/packageInstall";
 import { hostEnv } from "../hostEnv";
 import * as platform from "../platform";
+import { PACKAGE_TYPE_FILE } from "../update/linuxInstall";
 import { RemoteLoginRefusedError } from "./remoteLogin";
 
 /**
@@ -88,10 +92,9 @@ function standInSudo(account: Account) {
     [
       "#!/bin/sh",
       `PATH=${q(`${bin}:/usr/bin:/bin`)}; export PATH`,
-      'if [ "$1 $2" = "-n true" ]; then echo "sudo: a password is required" >&2; exit 1; fi',
       `printf '%s\\n' "$*" >> ${q(join(at, "asked"))}`,
-      '[ "$1" = -S ] || exit 1',
-      "shift 4",
+      '[ "$1 $2" = "-k -S" ] || exit 1',
+      "shift 5",
       'printf "%s" "infinitary%password:" >&2',
       "IFS= read -r typed || exit 1",
       `if [ "$typed" != ${q(PASSWORD)} ]; then echo "Sorry, try again." >&2; exit 1; fi`,
@@ -152,13 +155,23 @@ function filesHolding(text: string, ...folders: string[]): string[] {
 
 async function ubuntuComputer(
   account: Account,
-  options: { changes?: readonly string[]; nudge?: boolean } = {},
+  options: {
+    changes?: readonly string[];
+    nudge?: boolean;
+    /** A SHA-256 the order names that the deb does not match. */
+    named?: string;
+    /** Remote Login reaches it, and updates it there. */
+    reachable?: boolean;
+    /** What its own resources say it was installed from. */
+    packageKind?: SystemPackageKind | null;
+  } = {},
 ) {
   vi.spyOn(platform, "hostPlatform").mockReturnValue("linux");
   vi.spyOn(platform, "thisDeviceSystem").mockReturnValue({ system: "linux", chip: "x64" });
   const bytes = debFile(scratchDir("infinitary-package-order-deb-"));
   // No Remote Login reaches it: an Ubuntu computer with no SSH server.
   const updateByAddress = vi.fn(async (_id: string, asked: { address?: string } | undefined) => {
+    if (options.reachable) return at.view() as DeviceView;
     throw new RemoteLoginRefusedError("unreachable", [
       `Could not reach ${asked?.address}.`,
       "Check that Remote Login is on there, then ask again.",
@@ -169,7 +182,7 @@ async function ubuntuComputer(
     waitMs: 5_000,
     ...(options.nudge ? { nudge: true } : {}),
     updateByAddress,
-    deb: { bytes, line: LINE },
+    deb: { bytes, line: LINE, ...(options.named ? { named: options.named } : {}) },
   });
   const there = standInSudo(account);
   const background = userSystemd(at.dataDir, at.appData);
@@ -178,7 +191,7 @@ async function ubuntuComputer(
       {
         appVersion: app,
         systemPackage: true,
-        packageKind: "deb",
+        packageKind: options.packageKind === undefined ? "deb" : options.packageKind,
         sudo: there.sudo,
         ...(options.changes ? { changes: options.changes } : {}),
       },
@@ -287,6 +300,62 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(there.asked()).toBe("");
   });
 
+  it("refuses a package that does not match the SHA-256 the order named, and installs nothing", async () => {
+    const { at, there } = await ubuntuComputer("password", { named: "0".repeat(64) });
+    const answer = at.computers.update(at.deviceId, {
+      password: PASSWORD,
+      packageFallback: true,
+      connection: true,
+    });
+    const [unverified] = remoteLoginWords.refused("build-unverified", {
+      address: "Mac mini",
+      name: "Mac mini",
+      doing: "update",
+    });
+    await expect(answer).rejects.toThrow(unverified);
+    expect(there.asked()).not.toBe("");
+    expect(there.installed()).toBeNull();
+    expect(at.work.version(at.deviceId)?.app).toBe(OLD);
+  });
+
+  it("starts no sudo for an order sent to a run that is not from the Ubuntu package", async () => {
+    const { at, there, bytes } = await ubuntuComputer("password", { packageKind: null });
+    expect(at.view()?.packageOrder).toBeUndefined();
+    const answer = await at.work.ask(
+      at.deviceId,
+      WORK_PACKAGE_ORDER,
+      [{ password: PASSWORD, size: bytes.length, sha256: "0".repeat(64) }],
+      { anyVersion: true, secret: true },
+    );
+    expect(answer).toEqual({ failed: "install" });
+    expect(there.asked()).toBe("");
+  });
+
+  it("leaves an older computer that Remote Login reaches to Remote Login", async () => {
+    const { at, there, updateByAddress } = await ubuntuComputer("password", {
+      changes: CONTRACT_CHANGES.names.filter((name) => name !== "package-install-order"),
+      reachable: true,
+    });
+    await at.computers.update(at.deviceId, {
+      address: "sam@ubuntu-box.local",
+      packageFallback: true,
+      connection: true,
+    });
+    expect(updateByAddress).toHaveBeenCalledOnce();
+    expect(there.asked()).toBe("");
+  });
+
+  it("names the line that updates an older computer there on its card, when nothing reaches it", async () => {
+    const { at } = await ubuntuComputer("password", {
+      changes: CONTRACT_CHANGES.names.filter((name) => name !== "package-install-order"),
+      nudge: true,
+    });
+    await expect.poll(() => at.view()?.packageLine).toBe(LINE);
+    // The card's words are HTML, so the line's `&&` reads `&amp;&amp;` there.
+    const shown = LINE.replaceAll("&", "&amp;");
+    await expect.poll(() => at.nudged.raised.some((card) => card.body.includes(shown))).toBe(true);
+  });
+
   it("is never updated by itself, which raises the card naming its password over the connection", async () => {
     const { at, there } = await ubuntuComputer("password", { nudge: true });
     await expect.poll(() => at.nudged.raised.length).toBe(1);
@@ -294,5 +363,30 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(at.nudged.raised[0]?.body).toContain(m.devicesPackageOrderCard());
     expect(at.crew).toEqual([]);
     expect(there.asked()).toBe("");
+  });
+});
+
+describe("the computer's own side of the package install order", () => {
+  it("reads which package it runs from the file its package keeps in its resources", () => {
+    const resources = scratchDir("infinitary-package-kind-");
+    expect(packageKindHere(resources)).toBeNull();
+    writeFileSync(join(resources, PACKAGE_TYPE_FILE), "deb\n");
+    expect(packageKindHere(resources)).toBe("deb");
+  });
+
+  it("zeroes the password's bytes once they are on sudo's input, before root's step ends", async () => {
+    const there = standInSudo("held");
+    const password = Buffer.from(PASSWORD, "utf8");
+    const installing = installPackageHere({
+      dataDir: scratchDir("infinitary-package-zeroed-"),
+      grant: {} as DeviceGrant,
+      order: { size: 10, sha256: "0".repeat(64) },
+      password,
+      sudo: there.sudo,
+    });
+    await expect.poll(() => there.asked()).not.toBe("");
+    await expect.poll(() => password.every((byte) => byte === 0)).toBe(true);
+    there.release();
+    await expect(installing).resolves.toEqual({ failed: "fetch" });
   });
 });

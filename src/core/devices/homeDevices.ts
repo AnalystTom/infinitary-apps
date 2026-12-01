@@ -701,10 +701,10 @@ export async function startHomeDevices(options: {
         // The Ubuntu package a computer on it installs over its connection
         // (docs/devices.md, "Updating a package over the connection"): got and
         // checked here, its size and SHA-256 named in the order it is sent.
-        packageDeb: async () => {
+        packageDeb: async (chip) => {
           const far = farSystemNamed("linux");
           if (!far) return { refusal: "other-system" };
-          const build = await farBuilds.for(far, "x64", "deb");
+          const build = await farBuilds.for(far, chip, "deb");
           if ("refusal" in build) return { refusal: build.refusal };
           if (build.form === "bundle") return { refusal: "cannot-send" };
           const size = await stat(build.path).then(
@@ -714,9 +714,9 @@ export async function startHomeDevices(options: {
           return size > 0 ? { size, sha256: build.sha256 } : { refusal: "no-build" };
         },
         // The line that updates an older Ubuntu package there by hand.
-        packageLine: async () => {
-          const published = await farBuilds.ubuntuPackageDownload();
-          return published ? linuxUpdateCommand({ chip: "x64", package: "deb" }, published) : null;
+        packageLine: async (chip) => {
+          const published = await farBuilds.ubuntuPackageDownload(chip);
+          return published ? linuxUpdateCommand({ chip, package: "deb" }, published) : null;
         },
         // Where a Mac updated over the connection downloads this computer's
         // version itself, looked up without downloading it here
@@ -738,6 +738,7 @@ export async function startHomeDevices(options: {
         emit: (view) => {
           emit("inf:devices", view);
           updateNudge?.appsChanged(view);
+          updateNudge?.listChanged(view);
           emit("inf:computers:presence", computerPresenceOf(view));
           deviceSignIns.reachChanged(view);
           deviceSetup?.reachChanged(view);

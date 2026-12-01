@@ -436,9 +436,11 @@ A development run may stand in the publisher check with `INFINITARY_CODESIGN`; a
 
 From `package-install-order`, a run from Infinitary's Ubuntu package names its kind in its hello (`packageKind`, read from `resources/package-type`) and answers its home's package install order, `inf:package:install`, with the account's password the captain typed on the home and the deb's size and SHA-256 (`installPackageHere`, `src/core/helper/packageInstall.ts`; `docs/devices.md`, "Updating a package over the connection"):
 
-1. It asks `sudo -n true` in the C locale whether this account may install with no password, with one, or not at all; not at all answers `refused: "cannot-install"`.
-2. It starts root's staging step (`STAGE_AS_ROOT`) under `sudo -S`, writes the password once on its input and zeroes its own copy, then waits for the step to say it is ready, so no byte of the package is read as a password. sudo asking again, or saying the password did not work, answers `wrong`; sudo saying the account is not in the sudoers file answers `refused`.
-3. It gets the home's deb at `/firstmate` with its own key, written into the step's input as it arrives, and only once the step says it arrived whole and matched does it write the install line, so root installs its own checked copy (`INSTALL_AS_ROOT`).
+1. A run not from the Ubuntu package, such as an AppImage, a run from source or another package, answers `failed: "install"` and starts no sudo, whatever its home sent.
+2. It starts root's staging step (`STAGE_AS_ROOT`) under `sudo -k -S` in the C locale, so sudo checks the typed password for that step itself, never a ticket an earlier command left, and judges this account's right to run that step.
+   It writes the password once on the step's input and zeroes its bytes as soon as they are written, before the package is fetched, then waits for the step to say it is ready, so no byte of the package is read as a password; a step sudo runs with no password skips that line.
+   sudo asking again, or saying the password did not work, answers `wrong`; sudo saying the account may not run the step answers `refused: "cannot-install"`.
+3. It gets the home's deb for its own chip at `/firstmate` with its own key, written into the step's input as it arrives; a deb larger than its home named, or a step that stopped first, lets the request go, and only once the step says it arrived whole and matched does it write the install line, so root installs its own checked copy (`INSTALL_AS_ROOT`).
    A deb that did not arrive or match answers `failed` with `fetch` or `mismatch`, and an installer that failed answers `failed: "install"`; nothing installed changes nothing here.
 4. Installed, it answers `{ restarts }` as the update order does, says the updated lines, and its run ends as `updated`, so its service starts the new program.
 

@@ -1,15 +1,9 @@
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { Writable } from "node:stream";
 import { FETCH_APP_PATH } from "@shared/connection";
 import type { DeviceGrant } from "@shared/devices";
 import { REMOTE_LOGIN_TIME_LIMIT_MS } from "@shared/remoteLogin";
-import {
-  SYSTEM_PACKAGE_KINDS,
-  type SystemPackageKind,
-  type WorkPackageAnswer,
-} from "@shared/workUpdate";
+import type { SystemPackageKind, WorkPackageAnswer } from "@shared/workUpdate";
 import { fetchFromHome } from "../devices/dial";
 import {
   STAGE_DEB_LINE,
@@ -23,7 +17,8 @@ import {
   writeSecret,
 } from "../devices/ubuntuPackage";
 import { hostEnv } from "../hostEnv";
-import { PACKAGE_TYPE_FILE } from "../update/linuxInstall";
+import { thisDeviceSystem } from "../platform";
+import { readLinuxInstallation } from "../update/linuxInstall";
 import { homeDialOptions } from "./route";
 
 /**
@@ -44,13 +39,19 @@ const INSTALL_MISMATCH_EXIT = 65;
 const NOT_A_SUDOER =
   /is not in the sudoers file|is not allowed to (run sudo|execute)|may not run sudo/i;
 
-/** The order's request: the password, and the deb's size and SHA-256 its home named. */
-export type PackageOrder = { password: string; size: number; sha256: string };
+/** The deb's size and SHA-256 its home named. */
+export type PackageOrder = { size: number; sha256: string };
 
 export type PackageInstallOptions = {
   dataDir: string;
   grant: DeviceGrant;
   order: PackageOrder;
+  /**
+   * The account's password as the home sent it. The install owns these
+   * bytes: it zeroes them once they are on sudo's input, or as soon as it
+   * knows they never will be.
+   */
+  password: Buffer;
   now?: () => number;
   /** The run stops: sudo's step is let go, and nothing installs once it has not begun. */
   signal?: AbortSignal;
@@ -72,42 +73,20 @@ export type PackageInstalled = Exclude<WorkPackageAnswer, { updating: true }> | 
  */
 export function packageKindHere(resourcesDir: string | undefined): SystemPackageKind | null {
   if (!resourcesDir) return null;
-  try {
-    const named = readFileSync(join(resourcesDir, PACKAGE_TYPE_FILE), "utf8").trim();
-    return (SYSTEM_PACKAGE_KINDS as readonly string[]).includes(named)
-      ? (named as SystemPackageKind)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Whether this account may run root's step: with no password, with one, or
- * not at all. sudo's own words are read in the C locale, where they are
- * the same on every Ubuntu.
- */
-async function sudoRight(sudo: string): Promise<"free" | "password" | "no"> {
-  const probe = spawn(sudo, ["-n", "true"], {
-    env: { ...hostEnv(), LC_ALL: "C" },
-    stdio: ["ignore", "ignore", "pipe"],
+  const { package: kind } = readLinuxInstallation({
+    chip: process.arch,
+    resourcesDir,
+    execPath: process.execPath,
+    env: process.env,
   });
-  let said = "";
-  probe.stderr.setEncoding("utf8");
-  probe.stderr.on("data", (chunk: string) => {
-    if (said.length < 4096) said += chunk;
-  });
-  const code = await new Promise<number | null>((resolve) => {
-    probe.once("error", () => resolve(null));
-    probe.once("close", resolve);
-  });
-  if (code === 0) return "free";
-  return /a password is required/i.test(said) ? "password" : "no";
+  return kind === "appimage" ? null : kind;
 }
 
 /**
  * Gets the home's deb and installs it here under sudo, the password on
- * sudo's input once and zeroed. Answers `installed` once the installer
+ * sudo's input once and zeroed. sudo checks the typed password for root's
+ * step itself (`-k`), never a ticket an earlier command left, and judges
+ * this account's right to run that step, not some other command. Answers `installed` once the installer
  * finished, or why nothing was installed: `wrong` when sudo refused the
  * password, `refused` when this account may not install software, or
  * `failed` with the step that stopped it.
@@ -115,16 +94,12 @@ async function sudoRight(sudo: string): Promise<"free" | "password" | "no"> {
 export async function installPackageHere(
   options: PackageInstallOptions,
 ): Promise<PackageInstalled> {
-  const { order } = options;
+  const { order, password } = options;
   const log = options.log ?? (() => {});
   const sudo = options.sudo ?? "sudo";
-  // The password's bytes, zeroed whatever happens; never logged or written anywhere else.
-  const secret = Buffer.from(order.password, "utf8");
   try {
-    const right = await sudoRight(sudo);
-    if (right === "no") return { refused: "cannot-install" };
-    const [, ...args] = sudoStageCommand(order.size, order.sha256, right === "password");
-    const child = spawn(sudo, args, {
+    const [, ...args] = sudoStageCommand(order.size, order.sha256, true);
+    const child = spawn(sudo, ["-k", ...args], {
       env: { ...hostEnv(), LC_ALL: "C" },
       stdio: ["pipe", "pipe", "pipe"],
     });
@@ -174,7 +149,15 @@ export async function installPackageHere(
     let fetched = true;
     let installing = false;
     try {
-      if (right === "password") await writeSecret(secret, child.stdin);
+      // An account sudo lets run root's step with no password still gets
+      // the line, which the step skips up to the deb's.
+      try {
+        await writeSecret(password, child.stdin);
+      } catch {
+        // A step that ended before reading it says why by its exit.
+      } finally {
+        password.fill(0);
+      }
       if (await ready.said) {
         child.stdin.write(`${STAGE_DEB_LINE}\n`);
         try {
@@ -209,7 +192,7 @@ export async function installPackageHere(
       options.signal?.removeEventListener("abort", stop);
     }
   } finally {
-    secret.fill(0);
+    password.fill(0);
   }
 }
 
@@ -219,6 +202,11 @@ export async function installPackageHere(
  */
 async function fetchDeb(options: PackageInstallOptions, into: Writable): Promise<number> {
   let sent = 0;
+  // A sink that refuses a piece stops the request, never the process: its
+  // error is heard here and the answer is let go.
+  const cancel = new AbortController();
+  const stop = () => cancel.abort();
+  let refused: Error | undefined;
   const sink = new Writable({
     write(chunk: Buffer, _encoding, done) {
       sent += chunk.length;
@@ -243,13 +231,29 @@ async function fetchDeb(options: PackageInstallOptions, into: Writable): Promise
       into.once("close", go);
     },
   });
+  sink.once("error", (error) => {
+    refused = error;
+    stop();
+  });
+  if (options.signal?.aborted) stop();
+  else options.signal?.addEventListener("abort", stop, { once: true });
   const dial = homeDialOptions(options.dataDir, options.grant, options.now);
-  await fetchFromHome(
-    options.grant,
-    sink,
-    { ...dial, ...(options.signal ? { signal: options.signal } : {}) },
-    { path: FETCH_APP_PATH, body: { system: "linux", chip: "x64", package: "deb" } },
-  );
+  try {
+    await fetchFromHome(
+      options.grant,
+      sink,
+      { ...dial, signal: cancel.signal },
+      {
+        path: FETCH_APP_PATH,
+        body: { system: "linux", chip: thisDeviceSystem().chip, package: "deb" },
+      },
+    );
+  } catch (error) {
+    throw refused ?? error;
+  } finally {
+    options.signal?.removeEventListener("abort", stop);
+  }
+  if (refused) throw refused;
   return sent;
 }
 

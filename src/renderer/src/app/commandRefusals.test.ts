@@ -4,6 +4,7 @@ import { panelCommandId } from "@shared/keyboard";
 import type { TaskView } from "@shared/tasks";
 import { describe, expect, it, vi } from "vitest";
 import { lendTaskTabs, taskTabsOf } from "../cards/taskTabs";
+import { cardReadyForCommands } from "./cardStage";
 import { commandRefusal, type RefusalState, type WindowFacts } from "./commandRefusals";
 
 /** The board as a card's head reads it: which task each card is about. */
@@ -89,6 +90,54 @@ describe("why a window command cannot run now", () => {
       expect(commandRefusal(command, state, arriving)).toBeNull();
     expect(commandRefusal("cards.previous", { ...state, cardIndex: 1 }, arriving)).toBeNull();
     expect(commandRefusal("cards.maximize", state, CLEAR)).toBeNull();
+  });
+
+  // INF-7928, approved part 2: no prior completion lets a different card act.
+  it("requires the selected card and overlay to finish across interrupted arrivals", () => {
+    const ids = ["a", "b"] as const;
+    let seed = 0x7928;
+    const next = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed >>> 16;
+    };
+    for (let history = 0; history < 1024; history++) {
+      let selected: (typeof ids)[number] = "a";
+      let finished: (typeof ids)[number] | null = null;
+      let overlayComingIn = false;
+      let mustWait = true;
+      for (let event = 0; event < 16; event++) {
+        switch (next() % 6) {
+          case 0:
+            selected = selected === "a" ? "b" : "a";
+            finished = null;
+            mustWait = true;
+            break;
+          case 1:
+            finished = selected;
+            mustWait = overlayComingIn;
+            break;
+          case 2:
+            if (mustWait && finished === null) finished = selected === "a" ? "b" : "a";
+            break;
+          case 3:
+            overlayComingIn = true;
+            mustWait = true;
+            break;
+          case 4:
+            overlayComingIn = false;
+            mustWait = finished !== selected;
+            break;
+        }
+        const ready = cardReadyForCommands(
+          { readyCardId: finished, cardOverlayArriving: overlayComingIn },
+          selected,
+        );
+        const state = { ...HOME, cardIndex: selected === "a" ? 0 : 1 };
+        expect(commandRefusal("cards.maximize", state, { ...CLEAR, cardArriving: !ready })).toBe(
+          mustWait ? "The card is still coming up" : null,
+        );
+      }
+    }
   });
 
   // INF-1228, the captain's answer control=all: of a first mate started by a

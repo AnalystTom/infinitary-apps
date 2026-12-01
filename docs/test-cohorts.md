@@ -215,6 +215,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `tests/apt-install.test.ts` | `scripts/apt-install.sh` with stand-in `sudo` and `apt-get` replaying apt's simulated plans | 5 s default |
 | `tests/on-screen.test.ts` | `scripts/on-screen.sh` with stand-in `xvfb-run` and `node` answering the pointer's park | 5 s default |
 | `tests/wsl-evidence.test.ts` | `scripts/wsl-evidence.sh` and `scripts/wsl-computer.sh`'s `seal` with the system's `openssl`: two 3072-bit RSA keys made, an archive sealed and opened | 5 s default (Mac fastest of the slowest case 0.38 s) |
+| `tests/wsl-over-ssh.test.ts` | `scripts/wsl-over-ssh.sh` with stand-in `ssh` and `scp` recording each command line and copying into a scratch folder standing in for the PC's | 5 s default (Mac whole file 0.7 s) |
 | `tests/installer-reuse.test.ts` | scratch git histories and ZIP extraction, recorded forge metadata and streamed artifact-integrity checks; no network or signing | 5 s default |
 | `src/core/hostEnv.test.ts` | stub login shells; real git for the variables it lists and a child's answer | 10 s on the hang test |
 | `tests/export-tasks.test.ts` | node, pnpm | 60 s |
@@ -248,8 +249,8 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `src/core/orchestrator/crewWatch.git.test.ts` | real git and `chmod` for closed tasks' working copies and the check watch, at the run's own priority | 60 s on the working copies describe, kept; 5 s default elsewhere (Mac slowest case 0.6 s) |
 | `src/core/orchestrator/idleLadder.waits.test.ts` | real git for one wait case, at the run's own priority | 5 s default (Mac slowest case 0.7 s) |
 | `src/core/orchestrator/idleLadder.mergeLine.test.ts` | real git in the kept merge fixture's project folder, at the run's own priority | 5 s default (Mac slowest case 1.0 s) |
-| `src/core/orchestrator/ownBatchChange.test.ts` | real git in two cases' project folders, for a repair declared after a send-back and a task branch renamed in its working copy, at the run's own priority | 5 s default (Mac slowest case 0.3 s) |
-| `src/core/orchestrator/ownBatchChange.held.test.ts` | real git in one case's project folder, for a fix declared after its approval, at the run's own priority | 5 s default (Mac slowest case 0.3 s) |
+| `src/core/orchestrator/ownBatchChange.test.ts` | real git in two cases' project folders, for a repair declared after a send-back and a task branch renamed in its working copy, at the run's own priority | 5 s default (Mac whole file 0.7 s) |
+| `src/core/orchestrator/ownBatchChange.held.test.ts` | real git in one case's project folder, for a fix declared after its approval, at the run's own priority | 5 s default (Mac whole file 0.7 s) |
 | `src/core/orchestrator/inPlaceWork.folders.test.ts` | real git in a project's folder, at the run's own priority | 60 s on each real-git describe, kept above the rule's 10 s (Mac slowest case 1.2 s) |
 | `src/core/orchestrator/intake.git.test.ts` | real git for settle facts, delivery overrides, typed results and branch_from, at the run's own priority | 5 s default; 60 s on branch_from, kept (Mac slowest case 0.6 s) |
 | `src/core/orchestrator/repositoryMoves.git.test.ts` | real git for a started task moving to another repository of its project, at the run's own priority | 5 s default (Mac slowest case 0.9 s) |

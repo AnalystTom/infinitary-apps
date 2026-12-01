@@ -223,6 +223,32 @@ A check that needs one:
 
 A check whose home must be a computer elsewhere, which this machine reaches, instead makes a throwaway home and its link for an Ubuntu package computer there, runs `scripts/wsl-evidence.sh key` in a folder of its own evidence, requests `wsl.yml` with `packages_run`, `home_link` and `evidence_key`, does the home's part while the run waits, and downloads `wsl-evidence` and opens it.
 
+## A WSL computer on a PC of your own
+
+`scripts/wsl-over-ssh.sh` makes the same computer on a Windows PC that runs WSL 2, from a computer that reaches the PC over SSH, such as a Mac on the same private network, so the home can be the Mac app itself and the evidence stays on the two computers.
+It signs in as one standard user of the PC, with WSL already installed, and keeps everything in a folder `infinitary-wsl` in that user's own folder and a distribution of the same name, both of which `remove` deletes.
+`INF_WSL_SSH_CONFIG` names an SSH config file to read instead of your own, such as one naming that user and its key.
+
+- `check` says whether WSL 2 runs on the PC.
+- `make <folder>` imports the Ubuntu image `wsl.yml` pins, checked by its SHA-256, and runs `scripts/wsl-computer.sh`'s `first`, `boot` and `install` phases there, with the Ubuntu package and `SHA256SUMS` from a `linux-packages` artifact downloaded into `<folder>`.
+- `hold` holds the computer running: WSL stops a distribution once no `wsl.exe` holds it, and the work's service with it.
+- `join` reads the home's one-use link from standard input and hands it to the worker as a file only the PC's user can read, deleted once the join is done.
+- `sample` looks at the work as a `wsl.yml` run does, and exits 3 once the home removed it.
+- `fetch <folder>` records the computer and copies its evidence into `<folder>`.
+
+The PC's SSH server may start cmd or Windows PowerShell, so each step there is one plain command line that both read alike.
+Files cross with scp, since Windows PowerShell passes neither standard input nor an exit code unchanged.
+WSL 2's own network reaches what Windows reaches.
+
+The Mac app as the home is the isolated app `tests/e2e/launch.ts` starts, with `INFINITARY_STAND_IN_ADDRESSES` set to the Mac's address on the network the PC reaches, so its links name that address and it listens there (`docs/devices.md`).
+A check there:
+
+1. runs `check`, then `make` with the packages run's artifact;
+2. keeps `hold` running while the work runs;
+3. launches the isolated app and gives its link for a computer that runs work to `join`;
+4. does the home's part, with `sample` for the computer's side;
+5. runs `fetch` into its own evidence, then `remove`.
+
 ## Automatic startup for joined work
 
 Infinitary sets up automatic startup through systemd on Linux, not through every Linux startup system.

@@ -15,7 +15,8 @@
 #   install      root: the Ubuntu package from INF_WSL_PACKAGES, checked
 #                against that folder's SHA256SUMS, installed with apt
 #   join         worker: the package's own program joins the home in
-#                INF_WSL_LINK, answering its question with yes
+#                INF_WSL_LINK, or in the file INF_WSL_LINK_FILE names,
+#                answering its question with yes
 #   home         root, for a check: Node, pnpm and the run's own source from
 #                the checkout in INF_WSL_SOURCE, with its packages installed,
 #                in /opt/infinitary-home, apart from anything the worker runs
@@ -154,7 +155,9 @@ case "$PHASE" in
 
   join)
     user_session
-    link="${INF_WSL_LINK:?}"
+    link="${INF_WSL_LINK:-}"
+    [[ -n "$link" || -z "${INF_WSL_LINK_FILE:-}" ]] || read -r link < "$INF_WSL_LINK_FILE" || true
+    [[ -n "$link" ]] || fail "No link: set INF_WSL_LINK, or INF_WSL_LINK_FILE to a file holding it."
     printf 'yes\n' | "$PROGRAM" work join --background "$EVIDENCE/background.txt" "$link" > "$EVIDENCE/join.txt" 2>&1
     code=$?
     say "join: exit $code; in the background: $(cat "$EVIDENCE/background.txt" 2> /dev/null || echo unknown)"

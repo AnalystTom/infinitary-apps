@@ -4235,6 +4235,7 @@
 "settingsSecretsBackupNote" = "儲存一份加密副本和另外存放的復原金鑰。請把兩者分開保管：同時擁有兩者的人就能讀取儲存的值。金鑰無法重設。";
 "settingsSecretsBroughtFrom" = "從 %1$@ 匯入";
 "settingsSecretsCancel" = "取消";
+"settingsSecretsCancelRequest" = "取消請求";
 "settingsSecretsClearNow" = "立即清除";
 "settingsSecretsCopiedByYou" = "由你複製";
 "settingsSecretsCopiedOn" = "你於 %1$@ 複製";

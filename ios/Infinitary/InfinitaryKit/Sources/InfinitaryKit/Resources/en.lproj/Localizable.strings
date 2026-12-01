@@ -4235,6 +4235,7 @@
 "settingsSecretsBackupNote" = "Save an encrypted copy and a separate recovery key. Keep them apart: anyone with both can read the saved values. There is no key reset.";
 "settingsSecretsBroughtFrom" = "Brought from %1$@";
 "settingsSecretsCancel" = "Cancel";
+"settingsSecretsCancelRequest" = "Cancel request";
 "settingsSecretsClearNow" = "Clear now";
 "settingsSecretsCopiedByYou" = "Copied by you";
 "settingsSecretsCopiedOn" = "Copied by you on %1$@";

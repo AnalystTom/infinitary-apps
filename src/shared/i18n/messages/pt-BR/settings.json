@@ -1260,6 +1260,7 @@
   "settingsSecretsBackupNote": "Salve uma cópia criptografada e uma chave de recuperação separada. Guarde as duas em lugares diferentes: quem tiver ambas pode ler os valores salvos. Não há como redefinir a chave.",
   "settingsSecretsBroughtFrom": "Trazido de {tool}",
   "settingsSecretsCancel": "Cancelar",
+  "settingsSecretsCancelRequest": "Cancelar pedido",
   "settingsSecretsClearNow": "Limpar agora",
   "settingsSecretsCopiedByYou": "Copiado por você",
   "settingsSecretsCopiedOn": "Copiado por você em {when}",

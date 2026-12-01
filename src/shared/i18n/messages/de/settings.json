@@ -1230,6 +1230,7 @@
   "settingsSecretsBackupNote": "Sichere eine verschlüsselte Kopie und einen separaten Wiederherstellungsschlüssel. Bewahre sie getrennt auf: Wer beides hat, kann die gespeicherten Werte lesen. Der Schlüssel lässt sich nicht zurücksetzen.",
   "settingsSecretsBroughtFrom": "Übernommen aus {tool}",
   "settingsSecretsCancel": "Abbrechen",
+  "settingsSecretsCancelRequest": "Anfrage abbrechen",
   "settingsSecretsClearNow": "Jetzt entfernen",
   "settingsSecretsCopiedByYou": "Von dir kopiert",
   "settingsSecretsCopiedOn": "Von dir kopiert am {when}",

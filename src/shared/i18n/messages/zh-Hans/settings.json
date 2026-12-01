@@ -1200,6 +1200,7 @@
   "settingsSecretsBackupNote": "保存一份加密副本和一个单独的恢复密钥。请将它们分开保管：同时拥有两者的人都能读取已保存的值。密钥无法重置。",
   "settingsSecretsBroughtFrom": "从 {tool} 导入",
   "settingsSecretsCancel": "取消",
+  "settingsSecretsCancelRequest": "取消请求",
   "settingsSecretsClearNow": "立即清除",
   "settingsSecretsCopiedByYou": "由你复制",
   "settingsSecretsCopiedOn": "你于 {when} 复制",

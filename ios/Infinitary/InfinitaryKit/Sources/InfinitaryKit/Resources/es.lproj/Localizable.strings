@@ -4235,6 +4235,7 @@
 "settingsSecretsBackupNote" = "Guarda una copia cifrada y una clave de recuperación aparte. Guárdalas por separado: quien tenga ambas puede leer los valores guardados. La clave no se puede restablecer.";
 "settingsSecretsBroughtFrom" = "Traído de %1$@";
 "settingsSecretsCancel" = "Cancelar";
+"settingsSecretsCancelRequest" = "Cancelar solicitud";
 "settingsSecretsClearNow" = "Borrar ahora";
 "settingsSecretsCopiedByYou" = "Copiado por ti";
 "settingsSecretsCopiedOn" = "Copiado por ti el %1$@";

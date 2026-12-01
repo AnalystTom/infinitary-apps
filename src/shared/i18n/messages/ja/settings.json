@@ -1200,6 +1200,7 @@
   "settingsSecretsBackupNote": "暗号化したコピーと、それとは別の復元キーを保存します。2つは別々に保管してください：両方を持つ人は誰でも保存された値を読めます。キーのリセットはできません。",
   "settingsSecretsBroughtFrom": "{tool} から取り込み",
   "settingsSecretsCancel": "キャンセル",
+  "settingsSecretsCancelRequest": "リクエストを取り消す",
   "settingsSecretsClearNow": "今すぐ消去",
   "settingsSecretsCopiedByYou": "あなたがコピー",
   "settingsSecretsCopiedOn": "{when} にあなたがコピー",

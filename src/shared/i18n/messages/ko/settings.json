@@ -1194,6 +1194,7 @@
   "settingsSecretsBackupNote": "암호화된 사본과 별도의 복구 키를 저장하세요. 둘은 따로 보관하세요: 둘 다 가진 사람은 저장된 값을 읽을 수 있어요. 키를 재설정하는 방법은 없어요.",
   "settingsSecretsBroughtFrom": "{tool}에서 가져옴",
   "settingsSecretsCancel": "취소",
+  "settingsSecretsCancelRequest": "요청 취소",
   "settingsSecretsClearNow": "지금 지우기",
   "settingsSecretsCopiedByYou": "직접 복사함",
   "settingsSecretsCopiedOn": "{when}에 직접 복사함",

@@ -1350,6 +1350,7 @@
   "settingsSecretsBackupNote": "احفظ نسخة مشفّرة ومفتاح استرداد منفصلًا. أبقهما منفصلين: يستطيع أي شخص يملكهما معًا قراءة القيم المحفوظة. لا يمكن إعادة تعيين المفتاح.",
   "settingsSecretsBroughtFrom": "جُلب من {tool}",
   "settingsSecretsCancel": "إلغاء",
+  "settingsSecretsCancelRequest": "إلغاء الطلب",
   "settingsSecretsClearNow": "المسح الآن",
   "settingsSecretsCopiedByYou": "نسختها أنت",
   "settingsSecretsCopiedOn": "نسختها أنت في {when}",

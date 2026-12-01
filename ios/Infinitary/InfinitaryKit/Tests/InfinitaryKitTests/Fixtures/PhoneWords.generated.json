@@ -3553,6 +3553,7 @@
   {"said":{"m":"settingsSecretsBackupNote"},"words":"Save an encrypted copy and a separate recovery key. Keep them apart: anyone with both can read the saved values. There is no key reset."},
   {"said":{"m":"settingsSecretsBroughtFrom","a":{"tool":"‹tool›"}},"words":"Brought from ‹tool›"},
   {"said":{"m":"settingsSecretsCancel"},"words":"Cancel"},
+  {"said":{"m":"settingsSecretsCancelRequest"},"words":"Cancel request"},
   {"said":{"m":"settingsSecretsClearNow"},"words":"Clear now"},
   {"said":{"m":"settingsSecretsCopiedByYou"},"words":"Copied by you"},
   {"said":{"m":"settingsSecretsCopiedOn","a":{"when":"‹when›"}},"words":"Copied by you on ‹when›"},

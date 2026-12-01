@@ -107,7 +107,7 @@ test("a new address drops the tag the old server's check earned", async () => {
   }
 });
 
-/** The same connection as a connection file defines it, with plain-model's output since raised. */
+/** The same connection as a connection file defines it, leaving plain-model's output to each computer. */
 const DEFINITION: CustomFileDefinition = {
   label: SAVED.label,
   baseUrl: SAVED.baseUrl,
@@ -115,29 +115,36 @@ const DEFINITION: CustomFileDefinition = {
   headers: [],
   models: [
     { id: "qwen3:4b", context: 32_768, output: 8192 },
-    { id: "plain-model", context: 32_768, output: 16_384 },
+    { id: "plain-model", context: 32_768, output: 0 },
   ],
 };
 
-test("a file-defined connection's Edit keeps the tag a matching saved check earned", async () => {
-  const { mount, root } = mounted();
-  root.render(
-    <CustomApiForm
-      original={{
-        ...SAVED,
-        models: SAVED.models.map((model) => ({ ...model, reasonsOnItsOwn: true })),
-      }}
-      fromFile={{ name: "local-ollama", definition: DEFINITION }}
-      onClose={() => root.render(null)}
-    />,
-  );
-  try {
-    await shown(".fm-custom-body");
-    expect(line(mount, "qwen3:4b").textContent).toContain("Reasons on its own");
-    // Its saved check was for an output of 8,192, which the file no longer says.
-    expect(line(mount, "plain-model").textContent).not.toContain("Reasons on its own");
-  } finally {
-    root.unmount();
-    mount.remove();
-  }
-});
+for (const [state, stands] of [
+  ["current", true],
+  ["changed", false],
+] as const)
+  test(`a file-defined Edit shows a saved tag ${stands ? "while the file still says what was checked" : "no longer once the file changed"}`, async () => {
+    const { mount, root } = mounted();
+    root.render(
+      <CustomApiForm
+        original={{
+          ...SAVED,
+          file: { name: "local-ollama", state },
+          models: SAVED.models.map((model) => ({ ...model, reasonsOnItsOwn: true })),
+        }}
+        fromFile={{ name: "local-ollama", definition: DEFINITION }}
+        onClose={() => root.render(null)}
+      />,
+    );
+    try {
+      await shown(".fm-custom-body");
+      // plain-model's output is the home's saved 8,192, not the file's blank.
+      for (const id of ["qwen3:4b", "plain-model"]) {
+        expect(line(mount, id).textContent?.includes("Reasons on its own")).toBe(stands);
+        expect(line(mount, id).getAttribute("data-state")).toBe(stands ? "ok" : null);
+      }
+    } finally {
+      root.unmount();
+      mount.remove();
+    }
+  });

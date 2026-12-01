@@ -276,6 +276,13 @@ export function CustomApiForm({
       headersSummary.current;
     if (target) focusWithRing(target);
   }, [headers, id]);
+  const sourceCurrent = (original?.file ?? original?.home)?.state === "current";
+  const checkedFromSource = (modelId: string): Pick<FormModel, "state" | "reasonsOnItsOwn"> => {
+    const saved = sourceCurrent
+      ? original?.models.find((model) => model.id === modelId && model.checked)
+      : undefined;
+    return saved ? { state: "ok", reasonsOnItsOwn: saved.reasonsOnItsOwn } : {};
+  };
   const [models, setModels] = useState<FormModel[]>(
     defined?.models.map(
       ({ id, context, output, reasoningProfile, cacheRetention, name, cost }) => ({
@@ -288,19 +295,9 @@ export function CustomApiForm({
         context,
         output,
         uiId: crypto.randomUUID(),
-        // The saved check describes this line only while the definition still matches it.
-        reasonsOnItsOwn:
-          original?.baseUrl === defined.baseUrl &&
-          original.models.some(
-            (saved) =>
-              saved.checked &&
-              saved.reasonsOnItsOwn &&
-              saved.id === id &&
-              saved.context === context &&
-              saved.output === output &&
-              saved.reasoningProfile === reasoningProfile &&
-              saved.cacheRetention === cacheRetention,
-          ),
+        // The home judged whether its saved check still stands for what the
+        // file or that computer says now; the line shows that, tag and status alike.
+        ...checkedFromSource(id),
       }),
     ) ??
       original?.models.map(
@@ -425,7 +422,8 @@ export function CustomApiForm({
   const edited = (...fields: Field[]) => {
     setPausedDraft(undefined);
     setSummary("");
-    // The connection's name and its model lines are not what a check proved; anything else is.
+    // The name is no part of a check. A line's own edit drops that line's tag
+    // (changeModel); any other field was sent with every check, so all go.
     if (!fields.length || fields.some((field) => field !== "name" && field !== "models"))
       setModels((rows) =>
         rows.some((row) => row.reasonsOnItsOwn)

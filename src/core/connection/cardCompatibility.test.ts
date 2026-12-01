@@ -544,6 +544,7 @@ describe("sent files compatibility", () => {
       liveReads: true,
       answeredByCrewmate: true,
       sent: true,
+      fileOrigins: true,
     };
     const pushed = (sentFiles: boolean) =>
       JSON.parse(cardPushFor(entry, OWN_SPELLING, { ...reads, sentFiles })).payload;

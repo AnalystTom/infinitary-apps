@@ -84,11 +84,12 @@ async function procFiles(processes: readonly ProcessReading[]): Promise<DiskFile
     const base = `/proc/${pid}`;
     // As on the Mac, do not inspect another user's open names.
     if ((await stat(base).catch(() => undefined))?.uid !== uid) continue;
-    const [name, descriptors] = await Promise.all([
-      readFile(`${base}/comm`, "utf8").catch(() => ""),
+    const [executable, descriptors] = await Promise.all([
+      readlink(`${base}/exe`).catch(() => ""),
       readdir(`${base}/fd`).catch(() => []),
     ]);
-    const program = basename(name.trimEnd());
+    // comm can hold a thread name rather than the executable that owns the file.
+    const program = basename(executable.replace(/ \(deleted\)$/, ""));
     if (!program) continue;
     for (const fd of descriptors) {
       if (performance.now() >= until) break;

@@ -340,11 +340,18 @@ test("a rule's run files its reader's reproduce step with no card on Start it, i
         { timeout: 45_000 },
       )
       .toBe(true);
-    expect(
-      (await page.evaluate(() => window.infinitary.cards.list())).some(
-        (one) => one.title === title,
+    // No Build offer waits for the captain any more: none kept on the reader,
+    // and no card, standalone or the run card's row, shows one.
+    const pendingRows = readSavedData(app.userDataDir, (db) =>
+      (new TaskStore(db).get(reader?.id ?? "")?.delivery?.writeAsks ?? []).filter(
+        (ask) => ask.kind === "build" && ask.outcome === undefined,
       ),
-    ).toBe(false);
+    ).length;
+    expect(pendingRows).toBe(0);
+    const shownRows = (await cards()).filter((one) =>
+      one.body.includes("data-inf-build-row"),
+    ).length;
+    expect(shownRows).toBe(0);
     if (evidence) {
       writeFileSync(
         join(evidence, "standing-kept-after.txt"),
@@ -359,7 +366,8 @@ test("a rule's run files its reader's reproduce step with no card on Start it, i
           )}`,
           `activity: ${keptLine}`,
           `later plan: ${after?.title}: ${after?.status}`,
-          `reader card open: false`,
+          `build offers kept on the reader: ${pendingRows}`,
+          `cards showing a build row: ${shownRows}`,
         ].join("\n"),
       );
     }

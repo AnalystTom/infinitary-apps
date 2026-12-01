@@ -1,5 +1,5 @@
 ---
-source: 86499a04d3f48cdb
+source: 74c66c62beef5b3a
 title: Une tournée de réception
 description: Faites lire par votre équipage les nouveaux tickets et demandes de tirage d’un projet selon un horaire, rédiger les réponses et publier les plus simples sous une consigne dans vos propres mots.
 ---
@@ -46,7 +46,7 @@ Voir [Qui suit une consigne](/fr/knowledge/#who-follows-a-direction).
 
 Quand l’équipier qui lit propose du travail sur un ticket, comme reproduire un bug ou planifier une idée, sa carte vous demande s’il faut le lancer.
 Pour répondre une fois pour toutes les tournées, choisissez **Démarrer maintenant** ou **Garder pour plus tard** sur cette ligne et cochez **Désormais**, qui nomme l’automatisation.
-Sur la carte de l’automatisation, laisse **Classer comme choisi** comme réponse de cette ligne et choisis **Envoyer mes choix**.
+Quand la ligne du lecteur sur la carte de l’automatisation ne contient que des propositions de lancer du travail, laisse sa réponse sur **Classer comme choisi** et choisis **Envoyer mes choix**.
 Tant que l’automatisation est activée, Infinitary enregistre alors ce travail sans carte, jusqu’à 8 par tournée.
 Pour changer ou effacer cette réponse, demandez-le à votre second.
 

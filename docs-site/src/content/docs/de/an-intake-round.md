@@ -1,5 +1,5 @@
 ---
-source: 86499a04d3f48cdb
+source: 74c66c62beef5b3a
 title: Eine Eingangsrunde
 description: Lass deine Crew die neuen Issues und Pull Requests eines Projekts nach Zeitplan lesen, die Antworten entwerfen und die einfachen unter einer Vorgabe in deinen eigenen Worten posten.
 ---
@@ -46,7 +46,7 @@ Siehe [Wer einer Vorgabe folgt](/de/knowledge/#who-follows-a-direction).
 
 Wenn das Crewmitglied, das liest, Arbeit an einem Issue vorschlägt, etwa einen Fehler nachzustellen oder eine Idee zu planen, fragt dich seine Karte, ob sie starten soll.
 Um einmal für jede Runde zu antworten, wähl in dieser Zeile **Jetzt starten** oder **Für später behalten** und hak **Ab jetzt** an, das die Automatisierung nennt.
-Auf der Karte der Automatisierung lass **Wie gewählt ablegen** als Antwort dieser Zeile stehen und wähl **Meine Wahl senden**.
+Enthält die Zeile des Lesers auf der Karte der Automatisierung nur Angebote, Arbeit zu starten, lass ihre Antwort auf **Wie gewählt ablegen** und wähl **Meine Wahl senden**.
 Solange die Automatisierung eingeschaltet ist, legt Infinitary diese Arbeit dann ohne Karte an, bis zu 8 pro Runde.
 Um diese Antwort zu ändern oder zu löschen, bitte deinen ersten Offizier darum.
 

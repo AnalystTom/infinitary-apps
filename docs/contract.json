@@ -94813,7 +94813,6 @@
                     }
                   },
                   "planParts": {
-                    "maxItems": 12,
                     "type": "array",
                     "items": {
                       "type": "object",

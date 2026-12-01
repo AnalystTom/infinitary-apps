@@ -906,7 +906,7 @@ describe("a run's card listing an unsafe data reader's approval card", () => {
       "comment",
     ]);
     const left = h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "note");
-    expect(left?.outcome).toEqual({ kind: "refused", why: NOT_ALLOWED_WHY });
+    expect(left?.outcome).toEqual({ kind: "refused", why: NOT_ALLOWED_WHY, declined: true });
     // The Build row's own pick reached it: Don't file, so nothing was filed.
     const row = h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "row");
     expect(row?.outcome).toEqual({

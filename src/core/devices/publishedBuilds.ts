@@ -35,7 +35,8 @@ import { LINUX_APP_FILE } from "./farSystems";
  * tap a test names (`standInTapFetch`), or nothing, so it keeps link pairing.
  */
 
-export type PublishedKind = "zip" | "appimage" | "deb";
+/** A Linux system package other than the deb is published only in the builds file, with no file here. */
+export type PublishedKind = "zip" | "appimage" | "deb" | "rpm" | "arch" | "nix";
 
 export type PublishedWant = { system: "macos" | "linux"; chip: DeviceChip; kind: PublishedKind };
 
@@ -109,8 +110,8 @@ export class PublishedBuilds {
 
   /** Looks up the published address and checksum without fetching the app here. */
   async downloadFor(want: PublishedWant): Promise<{ url: string; sha256: string } | null> {
+    if (!publicTagFor(this.options.version)) return null;
     const asset = publishedAssetName(this.options.version, want);
-    if (!asset || !publicTagFor(this.options.version)) return null;
     return this.publishedDownload(want, asset, AbortSignal.timeout(5_000));
   }
 
@@ -153,11 +154,12 @@ export class PublishedBuilds {
   /**
    * Where the build downloads from and its SHA-256: the builds file's entry
    * when a channel there offers this version, else the release's own
-   * `.sha256` beside the file. Null when nothing is published there.
+   * `.sha256` beside the file, for a kind with a known file name. Null when
+   * nothing is published there.
    */
   private async publishedDownload(
     want: PublishedWant,
-    asset: string,
+    asset: string | null,
     signal?: AbortSignal,
   ): Promise<{ url: string; sha256: string } | null> {
     const { version } = this.options;
@@ -175,6 +177,7 @@ export class PublishedBuilds {
         const download = entry.systems[want.system]?.[want.chip]?.[want.kind];
         if (download) return download;
       }
+      if (!asset) continue;
       const url = buildDownloadUrl(version, asset, source.names);
       const sidecar = await this.readText(`${url}.sha256`, signal, allowUnreachable);
       if (sidecar === null) continue;

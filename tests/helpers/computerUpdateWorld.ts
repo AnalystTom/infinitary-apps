@@ -12,7 +12,7 @@ import { PLACED_WORK_SINCE, WORK_UPDATE_SINCE } from "@shared/contractFeatures";
 import type { DeviceChip, DeviceView } from "@shared/devices";
 import { englishOf, type Said } from "@shared/i18n/said";
 import { PROTOCOL_VERSION } from "@shared/ipc";
-import type { UpdateDownload } from "@shared/workUpdate";
+import type { SystemPackageKind, UpdateDownload } from "@shared/workUpdate";
 import { assert, expect } from "vitest";
 import { startConnection } from "../../src/core/connection/connection";
 import { Computers, type DeviceUpdateEvent } from "../../src/core/devices/computers";
@@ -110,7 +110,8 @@ export async function world(
      * install order, and the line that updates it there by hand. `named`
      * stands in for a SHA-256 the order names that the bytes do not match.
      */
-    deb?: { bytes: Buffer; line?: string; named?: string };
+    /** The deb this Mac sends, and the line that updates each kind of package there by hand. */
+    deb?: { bytes: Buffer; lines?: Partial<Record<SystemPackageKind, string>>; named?: string };
   } = {},
 ) {
   const userData = scratchDir("infinitary-update-home-");
@@ -198,8 +199,8 @@ export async function world(
             chip === "x64"
               ? { size: deb.size, sha256: deb.named ?? deb.sha256 }
               : { refusal: "no-build" as const },
-          packageLine: async (chip: DeviceChip) =>
-            chip === "x64" ? (options.deb?.line ?? null) : null,
+          packageLine: async (chip: DeviceChip, kind: SystemPackageKind) =>
+            chip === "x64" ? (options.deb?.lines?.[kind] ?? null) : null,
         }
       : {}),
     // Every count is said and asked for at once, so a short download shows some.

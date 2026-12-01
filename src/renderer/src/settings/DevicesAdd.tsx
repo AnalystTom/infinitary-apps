@@ -421,7 +421,7 @@ function PackageLine({ line }: { line: string | null | undefined }) {
   if (!line) return null;
   return (
     <div data-device-package-line="">
-      <div className="fm-devices-aside-say">{m.devicesPackageLineUbuntu()}</div>
+      <div className="fm-devices-aside-say">{m.devicesPackageLineByHand()}</div>
       <div className="fm-devices-panel-line">
         <code className="fm-devices-link">{line}</code>
         <Button size="sm" type="button" onClick={() => void copy(line)}>

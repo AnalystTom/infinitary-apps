@@ -7,7 +7,12 @@ import {
   type RemoteLoginRefusal,
   remoteLoginWords,
 } from "@shared/remoteLogin";
-import { packageOrders, WORK_PACKAGE_ORDER, type WorkPackageAnswer } from "@shared/workUpdate";
+import {
+  packageOrders,
+  type SystemPackageKind,
+  WORK_PACKAGE_ORDER,
+  type WorkPackageAnswer,
+} from "@shared/workUpdate";
 import { DeviceOutOfReachError, type WorkDeviceVersion } from "../connection/connection";
 import type { WorkDevices } from "../placed/workDevices";
 import { copyCount } from "./appArchive";
@@ -220,48 +225,50 @@ export async function installPackageOverConnection(
 }
 
 /**
- * The line that updates Infinitary's Ubuntu package by hand for each chip,
- * once looked up: the first read starts the lookup, and the list is pushed
- * again when it answers. A lookup that did not answer is tried again after
- * ten minutes.
+ * The line that updates Infinitary's system package by hand for each chip
+ * and kind, once looked up: the first read starts the lookup, and the list
+ * is pushed again when it answers. A lookup that did not answer is tried
+ * again after ten minutes.
  */
 export class PackageLines {
-  private readonly kept = new Map<DeviceChip, { line: string | null; at: number }>();
-  private readonly asking = new Map<DeviceChip, Promise<string | null>>();
+  private readonly kept = new Map<string, { line: string | null; at: number }>();
+  private readonly asking = new Map<string, Promise<string | null>>();
 
   constructor(
-    private readonly lookUp: (chip: DeviceChip) => Promise<string | null>,
+    private readonly lookUp: (chip: DeviceChip, kind: SystemPackageKind) => Promise<string | null>,
     private readonly now: () => number,
     private readonly found: () => void,
   ) {}
 
-  known(chip: DeviceChip): string | undefined {
-    const kept = this.kept.get(chip);
-    if (!kept || (!kept.line && kept.at <= this.now() - 10 * 60_000)) void this.ask(chip);
+  known(chip: DeviceChip, kind: SystemPackageKind = "deb"): string | undefined {
+    const kept = this.kept.get(`${chip} ${kind}`);
+    if (!kept || (!kept.line && kept.at <= this.now() - 10 * 60_000)) void this.ask(chip, kind);
     return kept?.line ?? undefined;
   }
 
-  ask(chip: DeviceChip): Promise<string | null> {
+  ask(chip: DeviceChip, kind: SystemPackageKind = "deb"): Promise<string | null> {
+    const key = `${chip} ${kind}`;
     const asking =
-      this.asking.get(chip) ??
-      this.lookUp(chip)
+      this.asking.get(key) ??
+      this.lookUp(chip, kind)
         .catch(() => null)
         .then((line) => {
-          this.kept.set(chip, { line, at: this.now() });
-          this.asking.delete(chip);
+          this.kept.set(key, { line, at: this.now() });
+          this.asking.delete(key);
           if (line) this.found();
           return line;
         });
-    this.asking.set(chip, asking);
+    this.asking.set(key, asking);
     return asking;
   }
 
   /**
-   * The line for a computer that may run Infinitary's Ubuntu package: none
-   * for one whose hello names another package, or that names no chip.
+   * The line for a computer that may run a system package: the kind its
+   * hello names, or Infinitary's Ubuntu package for one older than that
+   * hello. None for one that names no chip.
    */
   for(device: DeviceView, version: WorkDeviceVersion | undefined): string | undefined {
-    if (!device.chip || (version?.packageKind && version.packageKind !== "deb")) return undefined;
-    return this.known(device.chip);
+    if (!device.chip) return undefined;
+    return this.known(device.chip, version?.packageKind ?? "deb");
   }
 }

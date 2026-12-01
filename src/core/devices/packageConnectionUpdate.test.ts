@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { DeviceGrant } from "@shared/devices";
+import type { DeviceGrant, DeviceView } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import { type RemoteLoginPasswordQuestion, remoteLoginWords } from "@shared/remoteLogin";
 import { type SystemPackageKind, WORK_PACKAGE_ORDER } from "@shared/workUpdate";
@@ -38,6 +38,8 @@ const OLD = "0.1.20";
 const PASSWORD = "correct horse 7713";
 const LINE =
   "curl -fsSL https://example.invalid/infinitary.deb -o /tmp/i.deb && sudo apt install /tmp/i.deb";
+const RPM_LINE =
+  "curl -fsSL https://example.invalid/infinitary.rpm -o /tmp/i.rpm && sudo dnf install /tmp/i.rpm";
 
 /** A real Debian package, as `ar` makes one: small unless it carries `extra` bytes that do not compress. */
 function debFile(at: string, extra = 0): Buffer {
@@ -176,24 +178,33 @@ async function ubuntuComputer(
     packageKind?: SystemPackageKind | null;
     /** Bytes the deb carries beyond its small fixture. */
     extra?: number;
+    /** Remote Login reaches it at an address, and updates it there. */
+    sshServer?: boolean;
   } = {},
 ) {
   vi.spyOn(platform, "hostPlatform").mockReturnValue("linux");
   vi.spyOn(platform, "thisDeviceSystem").mockReturnValue({ system: "linux", chip: "x64" });
   const bytes = debFile(scratchDir("infinitary-package-order-deb-"), options.extra);
-  // No Remote Login reaches it: an Ubuntu computer with no SSH server.
+  let started: { stop: () => Promise<void>; runOn: (app: string) => unknown } | undefined;
+  // Without an SSH server, no Remote Login reaches it. With one, Remote
+  // Login installs this Mac's package there (remoteLoginUbuntu.test.ts) and
+  // its service starts the new program.
   const updateByAddress = vi.fn(async (_id: string, asked: { address?: string } | undefined) => {
-    throw new RemoteLoginRefusedError("unreachable", [
-      `Could not reach ${asked?.address}.`,
-      "Check that Remote Login is on there, then ask again.",
-    ]);
+    if (!options.sshServer)
+      throw new RemoteLoginRefusedError("unreachable", [
+        `Could not reach ${asked?.address}.`,
+        "Check that Remote Login is on there, then ask again.",
+      ]);
+    await started?.stop();
+    started?.runOn(HOME_APP);
+    return at.view() as DeviceView;
   });
   const at = await world({
     fromAnotherMac: true,
     waitMs: 5_000,
     ...(options.nudge ? { nudge: true } : {}),
     updateByAddress,
-    deb: { bytes, line: LINE, ...(options.named ? { named: options.named } : {}) },
+    deb: { bytes, lines: { deb: LINE, rpm: RPM_LINE }, ...(options.named ? { named: options.named } : {}) },
   });
   const there = standInSudo(account);
   const background = userSystemd(at.dataDir, at.appData);
@@ -209,6 +220,7 @@ async function ubuntuComputer(
       background,
     );
   const run = runOn(OLD);
+  started = { stop: async () => run.stop(), runOn };
   await expect.poll(() => run.state().contact).toBe("in-reach");
   await expect.poll(() => at.view()?.otherVersion?.updateBy).toBe("connection");
   return { at, there, bytes, run, runOn, updateByAddress };
@@ -341,6 +353,31 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
       connection: true,
     });
     expect(answer).toMatchObject({ asks: "package-address", line: LINE });
+    expect(there.asked()).toBe("");
+  });
+
+  it("leaves an older computer that Remote Login reaches to Remote Login, which updates it", async () => {
+    const { at, there } = await ubuntuComputer("password", {
+      changes: CONTRACT_CHANGES.names.filter((name) => name !== "package-install-order"),
+      sshServer: true,
+    });
+    const sent = vi.spyOn(at.work, "ask");
+    const answer = await at.computers.update(at.deviceId, { address: "sam@192.0.2.10" });
+    expect(answer).toMatchObject({ id: at.deviceId });
+    await expect.poll(() => at.work.version(at.deviceId)?.app).toBe(HOME_APP);
+    expect(sent.mock.calls.filter(([, order]) => order === WORK_PACKAGE_ORDER)).toEqual([]);
+    expect(there.asked()).toBe("");
+  });
+
+  it("names the line for an rpm package on a computer that runs Infinitary from one, and sends it no order", async () => {
+    const { at, there } = await ubuntuComputer("password", { packageKind: "rpm" });
+    expect(at.view()?.packageOrder).toBeUndefined();
+    await expect.poll(() => at.view()?.packageLine).toBe(RPM_LINE);
+    const answer = await at.computers.update(at.deviceId, {
+      packageFallback: true,
+      connection: true,
+    });
+    expect(answer).toMatchObject({ asks: "package-address", line: RPM_LINE });
     expect(there.asked()).toBe("");
   });
 

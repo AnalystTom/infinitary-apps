@@ -415,7 +415,7 @@ export async function startHomeDevices(options: {
       request.command === "another-mac" && mac
         ? await Promise.all([
             farBuilds.downloadFor(mac, Object.values(mac.chips)[0] ?? "arm64"),
-            farBuilds.ubuntuPackageDownload(),
+            farBuilds.linuxPackageDownload(),
           ])
         : [null, null];
     const invite = devices.invite(
@@ -713,10 +713,10 @@ export async function startHomeDevices(options: {
           );
           return size > 0 ? { size, sha256: build.sha256 } : { refusal: "no-build" };
         },
-        // The line that updates an older Ubuntu package there by hand.
-        packageLine: async (chip) => {
-          const published = await farBuilds.ubuntuPackageDownload(chip);
-          return published ? linuxUpdateCommand({ chip, package: "deb" }, published) : null;
+        // The line that updates a system package there by hand.
+        packageLine: async (chip, kind) => {
+          const published = await farBuilds.linuxPackageDownload(chip, kind);
+          return published ? linuxUpdateCommand({ chip, package: kind }, published) : null;
         },
         // Where a Mac updated over the connection downloads this computer's
         // version itself, looked up without downloading it here

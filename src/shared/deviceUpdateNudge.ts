@@ -229,7 +229,7 @@ export function deviceUpdateBody(facts: DeviceUpdateNudgeFacts): string {
   if (facts.packageLine && !facts.packageOrder)
     paragraphs.push(
       // i18n-exempt: markup around catalog words and the command itself
-      `${bodyHtml([said("devicesPackageLineUbuntu")])} <code class="inf-mono">${escapeHtml(facts.packageLine)}</code>`,
+      `${bodyHtml([said("devicesPackageLineByHand")])} <code class="inf-mono">${escapeHtml(facts.packageLine)}</code>`,
     );
   if (facts.refusal && facts.refusal.length > 0)
     paragraphs.push(

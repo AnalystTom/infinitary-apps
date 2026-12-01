@@ -9,7 +9,7 @@ import type {
   RemoteLoginRefusal,
   RemoteLoginUpdateOptions,
 } from "@shared/remoteLogin";
-import type { UpdateDownload } from "@shared/workUpdate";
+import type { SystemPackageKind, UpdateDownload } from "@shared/workUpdate";
 import type { WorkDevices } from "../placed/workDevices";
 import type { TaskService } from "../tasks/taskService";
 import type { RepoRegistry } from "../workspace/repoRegistry";
@@ -110,11 +110,11 @@ export type ComputersOptions = Pick<RestartHost, "restartOverSsh" | "onNote"> & 
     chip: DeviceChip,
   ) => Promise<{ size: number; sha256: string } | { refusal: RemoteLoginRefusal }>;
   /**
-   * The line that updates Infinitary's Ubuntu package there by hand to this
-   * Mac's version, from where that package is published; null for an
-   * unpublished version, or a lookup that did not answer.
+   * The line that updates Infinitary's system package of `kind` there by
+   * hand to this Mac's version, from where that package is published; null
+   * for an unpublished version, or a lookup that did not answer.
    */
-  packageLine?: (chip: DeviceChip) => Promise<string | null>;
+  packageLine?: (chip: DeviceChip, kind: SystemPackageKind) => Promise<string | null>;
   /** How often a download's count is asked over the connection, and a send's said; a second unless a test says. */
   countEveryMs?: number;
   emitUpdate?: (event: DeviceUpdateEvent) => void;

@@ -62,9 +62,10 @@ export function takesPackageOrder(
 
 /**
  * Its list entry's package route beyond `systemPackage`: `packageOrder` for
- * one that takes the package install order, or for an older one that may
- * run its system package, `packageLine`, the line that updates Infinitary's
- * Ubuntu package there by hand, once this Mac knows it.
+ * one that takes the package install order, or for one that may run its
+ * system package and does not, `packageLine`, the line that updates that
+ * package there by hand, once this Mac knows it. One that lists the order's
+ * change names its package, so it gets no line when it names none.
  */
 export function packageRouteFact(
   device: DeviceView,
@@ -72,8 +73,8 @@ export function packageRouteFact(
   line: () => string | undefined,
 ): Pick<DeviceView, "packageOrder" | "packageLine"> {
   if (takesPackageOrder(device, version)) return { packageOrder: true };
-  if (!systemPackageOf(device, version) || listsChange(version?.changes, PACKAGE_INSTALL_ORDER))
-    return {};
+  if (!systemPackageOf(device, version)) return {};
+  if (listsChange(version?.changes, PACKAGE_INSTALL_ORDER) && !version?.packageKind) return {};
   const packageLine = line();
   return packageLine ? { packageLine } : {};
 }

@@ -1218,8 +1218,8 @@ public enum PhoneMessages {
     public static func `devicesPackageAdminUpdate`() -> String { PhoneWords.format("devicesPackageAdminUpdate", []) }
     public static func `devicesPackageByAddress`() -> String { PhoneWords.format("devicesPackageByAddress", []) }
     public static func `devicesPackageCannotInstall`(`device`: String) -> String { PhoneWords.format("devicesPackageCannotInstall", [`device`]) }
+    public static func `devicesPackageLineByHand`() -> String { PhoneWords.format("devicesPackageLineByHand", []) }
     public static func `devicesPackageLineCopy`() -> String { PhoneWords.format("devicesPackageLineCopy", []) }
-    public static func `devicesPackageLineUbuntu`() -> String { PhoneWords.format("devicesPackageLineUbuntu", []) }
     public static func `devicesPackageMaybeCard`() -> String { PhoneWords.format("devicesPackageMaybeCard", []) }
     public static func `devicesPackageMaybeMatch`() -> String { PhoneWords.format("devicesPackageMaybeMatch", []) }
     public static func `devicesPackageOnly`(`device`: String) -> String { PhoneWords.format("devicesPackageOnly", [`device`]) }
@@ -6549,8 +6549,8 @@ extension PhoneWords {
         "devicesPackageAdminUpdate": [],
         "devicesPackageByAddress": [],
         "devicesPackageCannotInstall": ["device"],
+        "devicesPackageLineByHand": [],
         "devicesPackageLineCopy": [],
-        "devicesPackageLineUbuntu": [],
         "devicesPackageMaybeCard": [],
         "devicesPackageMaybeMatch": [],
         "devicesPackageOnly": ["device"],

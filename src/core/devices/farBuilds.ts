@@ -1,6 +1,7 @@
 import { createReadStream } from "node:fs";
 import type { Readable, Writable } from "node:stream";
 import type { DeviceChip } from "@shared/devices";
+import type { SystemPackageKind } from "@shared/workUpdate";
 import type { RemoteLoginRefusal } from "@shared/remoteLogin";
 import { packApp } from "./appArchive";
 import type { CopyForm, FarSystem } from "./farSystems";
@@ -90,19 +91,17 @@ export class FarBuilds {
   }
 
   /**
-   * Where this version's Ubuntu package is published, for the line that
-   * updates an older one there; null where none is, or none could be read.
+   * Where this version's Linux system package of `kind` is published, for
+   * the line that updates an older one there; null where none is, or none
+   * could be read.
    */
-  async ubuntuPackageDownload(
+  async linuxPackageDownload(
     chip: DeviceChip = "x64",
+    kind: SystemPackageKind = "deb",
   ): Promise<{ url: string; sha256: string } | null> {
     try {
       return (
-        (await this.options.published?.downloadFor({
-          system: "linux",
-          chip,
-          kind: "deb",
-        })) ?? null
+        (await this.options.published?.downloadFor({ system: "linux", chip, kind })) ?? null
       );
     } catch {
       return null;

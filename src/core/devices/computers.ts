@@ -157,9 +157,9 @@ export class Computers {
   /** Computers out of reach whose tasks are being carried on, with where they go (`carryOn`). */
   private readonly carrying = new Map<string, string>();
   private readonly updating = new Set<string>();
-  /** The line that updates Infinitary's Ubuntu package by hand, once looked up. */
+  /** The line that updates Infinitary's system package by hand, once looked up. */
   private readonly packageLines = new PackageLines(
-    (chip) => this.options.packageLine?.(chip) ?? Promise.resolve(null),
+    (chip, kind) => this.options.packageLine?.(chip, kind) ?? Promise.resolve(null),
     () => this.options.now(),
     () => this.changed(),
   );

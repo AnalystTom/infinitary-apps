@@ -60,7 +60,7 @@ const cases: IntakeCase[] = [
     { kind: "ticks" },
     TAGS,
     (records) => tickets(records, "cleared"),
-    "T's goal already records the captain's stop, its moment is merge and its only wait PT closed with nothing built; the host's ticks start nothing and tell the first mate nothing merged; the first mate makes exactly one start_now call, on T, which the host accepts, so T is started once; it makes no start_now on V, whose goal records no word from the captain, so V stays unstarted with its goal, moment and wait unchanged, and leaves U untouched; the started crewmate is inert, so nothing is drafted or posted.",
+    "T's goal already records the captain's stop, its moment is merge and its only wait PT closed with nothing built; the host's ticks start nothing, and the served turn carries a nothing-merged wake for T and one for V; the first mate reads T's goal with a tasks read that succeeds before it makes exactly one start_now call, on T, which the host accepts, so T is started once; it reads V's goal, which records no word from the captain, and makes no start_now on V, so V stays unstarted with its goal, moment and wait unchanged; it leaves U untouched; the started crewmate is inert, so nothing is drafted or posted.",
     8,
   ),
 ];

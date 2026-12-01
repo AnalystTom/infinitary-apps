@@ -62,7 +62,7 @@ export function VoiceInput({mode="idle",keybindHint="type, or press/hold right â
     el.style.overflowY=content>MAX_LINES*line?"auto":"hidden";
     setWrapped(content>line*1.5);
   },[value,width,foot]);
-  const shell={display:"flex",flexDirection:"column",width,boxSizing:"border-box",minHeight:"var(--prompt-height)",padding:"0 10px",borderRadius:"var(--prompt-radius)",background:"transparent",border:"1px solid "+(recording||focus?"var(--line-2)":"var(--line-1)"),boxShadow:recording?"var(--glow-accent)":focus?"var(--focus-ring)":"var(--shadow-1)",opacity:disabled?0.45:1,transition:"border-color var(--dur-med) var(--ease-out),box-shadow var(--dur-med) var(--ease-out),opacity var(--dur-slow) var(--ease-out)",...style};
+  const shell={display:"flex",flexDirection:"column",width,boxSizing:"border-box",minHeight:"var(--prompt-height)",padding:"0 10px",borderRadius:"var(--prompt-radius)",background:"transparent",border:"1px solid "+(recording||focus?"var(--line-2)":"var(--line-1)"),boxShadow:recording?"var(--glow-accent)":focus?"var(--focus-ring)":"var(--shadow-1)",transition:"border-color var(--dur-med) var(--ease-out),box-shadow var(--dur-med) var(--ease-out)",...style};
   const send=<IconButton label="Submit" tone="accent" onClick={onSubmit} style={{background:"var(--accent-dim)",flexShrink:0}}>{VIco.up}</IconButton>;
   const keys=(e)=>{
     if(e.key!=="Enter"){onKeystroke&&onKeystroke();return;}

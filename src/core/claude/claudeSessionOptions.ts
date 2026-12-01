@@ -191,10 +191,6 @@ type ClaudeSessionOptionsInput = {
 };
 
 /**
- * The app's in-process server for the spec's tools, served always-load, with
- * the result length the client serves whole when one is given.
- */
-/**
  * The allow rule for every tool on the app's own server. Bypass already lets
  * them run; a Claude Code policy that turns bypass off
  * (`permissions.disableBypassPermissionsMode`) drops the session to ask-first
@@ -205,6 +201,10 @@ type ClaudeSessionOptionsInput = {
  */
 export const CLAUDE_TOOL_SERVER_RULE = `mcp__${CLAUDE_SEAT_TOOL_SERVER}`;
 
+/**
+ * The app's in-process server for the spec's tools, served always-load, with
+ * the result length the client serves whole when one is given.
+ */
 function toolServer(
   tools: readonly BoundTool[],
   wholeResultCharacters?: number,

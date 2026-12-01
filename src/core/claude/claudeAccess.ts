@@ -98,7 +98,6 @@ export type BedrockClaudeSetup = {
   skipAuth?: boolean;
 };
 
-/** The shared admission check for home and placed Claude work. A failed read is not a safe setting. */
 /**
  * Why a Claude crewmate's turn stopped under a policy that turns permission
  * bypass off (`ClaudeRollingSession.notePermissionMode`): served to the
@@ -108,6 +107,7 @@ export const CLAUDE_BYPASS_WITHHELD_TEXT =
   // i18n-exempt: served to the first mate, which words it for the captain.
   "A Claude Code policy on this computer or in its Claude organization turns permission bypass off, so each of this crewmate's commands and edits would wait for a yes Infinitary cannot give. Its turn stopped. It can go on once an administrator of that policy allows permission bypass, or on a model that is not Claude";
 
+/** The shared admission check for home and placed Claude work. A failed read is not a safe setting. */
 export async function assertClaudeWorkSettings(
   resolve: ResolveClaudeSettings = resolveSettings,
 ): Promise<void> {

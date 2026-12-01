@@ -376,6 +376,7 @@ The client then starts in `default` mode without an error and says so only in it
   A read-only (fenced) session goes on, since the client still runs reads in `default` mode.
 
 `claudeBypassPolicy.integration.test.ts` holds this on the client the product would run, boxed with a local provider stub, through a wrapper that hands the client the policy with its own `--managed-settings` flag; a control run without the policy reports nothing.
+The journey `claude-bypass-policy.spec.ts` seats the first mate on that client in the hermetic app: its answer card arrives, the note is up once, and once put away it does not come back for the next turn.
 
 ## Access a company set up
 

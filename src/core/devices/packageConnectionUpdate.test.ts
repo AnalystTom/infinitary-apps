@@ -59,11 +59,12 @@ function debFile(at: string): Buffer {
 
 /**
  * A stand-in `sudo` for an account that is asked its password (`password`),
- * or that sudo lets install nothing once it typed it (`not-a-sudoer`). It
+ * that sudo lets install nothing once it typed it (`not-a-sudoer`), or
+ * whose root step waits until the test lets it go (`held`). It
  * reads the password as `sudo -S` does, then runs root's step with
  * stand-in `apt-get`, `loginctl`, `mktemp` and, on a Mac, `sha256sum`.
  */
-function standInSudo(account: "password" | "not-a-sudoer") {
+function standInSudo(account: Account) {
   const at = scratchDir("infinitary-package-order-");
   const bin = join(at, "bin");
   mkdirSync(bin);
@@ -94,6 +95,11 @@ function standInSudo(account: "password" | "not-a-sudoer") {
       'printf "%s" "infinitary%password:" >&2',
       "IFS= read -r typed || exit 1",
       `if [ "$typed" != ${q(PASSWORD)} ]; then echo "Sorry, try again." >&2; exit 1; fi`,
+      ...(account === "held"
+        ? [
+            `n=0; while [ ! -f ${q(join(at, "go"))} ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n+1)); done; exit 1`,
+          ]
+        : []),
       account === "not-a-sudoer"
         ? 'echo "sam is not in the sudoers file." >&2; exit 1'
         : 'SUDO_USER=sam exec "$@"',
@@ -103,6 +109,7 @@ function standInSudo(account: "password" | "not-a-sudoer") {
   );
   return {
     sudo,
+    release: () => writeFileSync(join(at, "go"), ""),
     installed: () =>
       existsSync(join(at, "installed.deb")) ? readFileSync(join(at, "installed.deb")) : null,
     /** Each root step sudo was asked to run, as its arguments. */
@@ -110,6 +117,8 @@ function standInSudo(account: "password" | "not-a-sudoer") {
       existsSync(join(at, "asked")) ? readFileSync(join(at, "asked"), "utf8").trim() : "",
   };
 }
+
+type Account = "password" | "not-a-sudoer" | "held";
 
 /** The user's own systemd, which starts the work's service again once its run ends. */
 function userSystemd(dataDir: string, homeDir: string): BackgroundContext {
@@ -142,7 +151,7 @@ function filesHolding(text: string, ...folders: string[]): string[] {
 }
 
 async function ubuntuComputer(
-  account: "password" | "not-a-sudoer",
+  account: Account,
   options: { changes?: readonly string[]; nudge?: boolean } = {},
 ) {
   vi.spyOn(platform, "hostPlatform").mockReturnValue("linux");
@@ -231,6 +240,24 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(there.installed()).toBeNull();
     expect(at.work.version(at.deviceId)?.app).toBe(OLD);
     expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
+  });
+
+  it("asks the password again when the connection drops before the answer, and never sends the order again", async () => {
+    const { at, there } = await ubuntuComputer("held");
+    const sent = vi.spyOn(at.work, "ask");
+    const answer = at.computers.update(at.deviceId, {
+      password: PASSWORD,
+      packageFallback: true,
+      connection: true,
+    });
+    await expect.poll(() => there.asked()).not.toBe("");
+    await at.drop();
+    await expect(answer).resolves.toMatchObject({ asks: "password", connection: true });
+    there.release();
+    const orders = sent.mock.calls.filter(([, order]) => order === "inf:package:install");
+    expect(orders).toHaveLength(1);
+    expect(there.installed()).toBeNull();
+    expect(at.work.version(at.deviceId)?.app).toBe(OLD);
   });
 
   it("refuses an account that cannot install software with the line for someone who can", async () => {

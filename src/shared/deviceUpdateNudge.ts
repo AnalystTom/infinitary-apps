@@ -12,9 +12,11 @@ import {
   installItThereWords,
   userDisplayName,
 } from "./devices";
+import { formatList } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { englishOf, type Said, said, saidMark } from "./i18n/said";
 import { remoteLoginWords } from "./remoteLogin";
+import { UPDATE_SAVE_LIMIT_MS } from "./workUpdate.ts";
 
 /**
  * The card that nudges the captain to update a computer on an older Firstmate
@@ -47,6 +49,12 @@ export type DeviceUpdateNudgeFacts = {
   homeApp?: string | undefined;
   /** What a refused update said, once one was: each line, as a saved fact where the app's catalog words it. */
   refusal?: readonly DeviceUpdateRefusalLine[] | undefined;
+  /**
+   * The update by itself was let go when its save passed its limit, naming
+   * the tasks still running there then (`DeviceView.updateLetGo`): the card
+   * offers Update now, which waits for none of them.
+   */
+  letGo?: readonly string[] | undefined;
 };
 
 export type DeviceUpdateRefusalLine = { text: string; said?: Said | undefined };
@@ -240,6 +248,16 @@ export function deviceUpdateBody(facts: DeviceUpdateNudgeFacts): string {
         ...facts.refusal.map((line) => line.said ?? line.text),
       ]),
     );
+  if (facts.letGo) {
+    const minutes = String(UPDATE_SAVE_LIMIT_MS / 60_000);
+    paragraphs.push(
+      bodyHtml([
+        facts.letGo.length > 0
+          ? said("devicesUpdateLetGoRow", { tasks: formatList(facts.letGo), minutes })
+          : said("devicesUpdateLetGoRowUnnamed", { minutes }),
+      ]),
+    );
+  }
   return paragraphs.map((text) => `<p>${text}</p>`).join("\n");
 }
 
@@ -254,6 +272,21 @@ export function deviceUpdateActions(facts: DeviceUpdateNudgeFacts): CardAction[]
         id: deviceUpdateActionId(DEVICE_UPDATE_ACTIONS.notNow, gap),
         label: "Got it",
         default: true,
+      },
+    ];
+  // An update by itself its save let go: Update now cuts the work it waited for.
+  if (facts.letGo && !command)
+    return [
+      {
+        id: deviceUpdateActionId(DEVICE_UPDATE_ACTIONS.update, gap),
+        label: m.devicesUpdateNow(),
+        default: true,
+        effect: { kind: "open", target: "devices", updateNow: facts.deviceId },
+      },
+      {
+        id: deviceUpdateActionId(DEVICE_UPDATE_ACTIONS.notNow, gap),
+        label: "Not now",
+        variant: "ghost",
       },
     ];
   return [

@@ -821,7 +821,11 @@ function HomeDevicesTab() {
       if (takeArrival()) openAddressForm();
       return;
     }
-    if ("update" in arrival) {
+    if ("update" in arrival && arrival.now) {
+      if (!takeArrival()) return;
+      setSelected(arrival.update);
+      void update(arrival.update, { now: true });
+    } else if ("update" in arrival) {
       void window.infinitary.devices.list().then(
         (listed) => {
           if (!takeArrival()) return;
@@ -982,6 +986,7 @@ function HomeDevicesTab() {
       onFixWork={(id) => void fixWork(id)}
       onUpdateApp={(id) => void updateApp(id)}
       onUpdateLater={(id) => void updateLater(id)}
+      onUpdateNow={(id) => void update(id, { now: true })}
       onRestart={(id) => void restart(id)}
       onAskChangeAddress={setChanging}
       onChangeAddress={(id, address) => void changeAddress(id, address)}

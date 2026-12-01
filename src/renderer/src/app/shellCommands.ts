@@ -42,6 +42,8 @@ import { type ShellState, useShellStore } from "./store";
 import {
   checkForUpdates,
   checksUpdates,
+  installOfferedUpdate,
+  letGoUpdate,
   savingForUpdate,
   setUpdateNoticeOpen,
   updateLater,
@@ -404,6 +406,11 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
   "updates.later": () => {
     void updateLater();
   },
+  // The update panel's Update now: the update goes with no wait for running work.
+  "updates.now": () => {
+    setUpdateNoticeOpen(true);
+    void installOfferedUpdate({ now: true });
+  },
   // Settings → General, with focus on Check for updates, which it presses.
   "updates.check": () => {
     openSettingsAt("general", UPDATE_CHECK);
@@ -447,6 +454,18 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
   },
   // Settings → Devices, where each Mac this Mac stopped trying over its own
   // SSH is tried once more and says how it went.
+  // Settings → Devices, where each computer whose update was let go is updated with no wait.
+  "devices.update-now": () => {
+    useShellStore.setState({ view: "settings", settingsSection: "devices" });
+    void window.infinitary.devices.list().then(
+      (devices) => {
+        for (const device of devices)
+          if (device.updateLetGo)
+            void window.infinitary.devices.update(device.id, { now: true }).catch(() => {});
+      },
+      () => {},
+    );
+  },
   "devices.try-again": () => {
     useShellStore.setState({ view: "settings", settingsSection: "devices" });
     void window.infinitary.devices.tryAgain().catch(() => {});
@@ -591,6 +610,7 @@ function windowFacts(): WindowFacts {
     updateAvailable: useUpdateState.getState().status?.updateAvailable ?? false,
     checksUpdates: checksUpdates(useUpdateState.getState().status),
     savingForUpdate: savingForUpdate(useUpdateState.getState().status),
+    letGoUpdate: letGoUpdate(useUpdateState.getState().status),
     computers: {
       page: crewOrbit().page,
       pages: crewOrbit().pages,

@@ -222,6 +222,7 @@ export class DeviceUpdateNudge {
       packageLine: device.packageLine,
       packageLineUbuntu: device.packageLineUbuntu,
       refusal: this.refusals.get(deviceId),
+      letGo: device.updateLetGo?.tasks,
     };
     const gap = deviceUpdateGap(facts);
     // An update by itself under way: what it answers decides whether the card goes up.
@@ -247,6 +248,7 @@ export class DeviceUpdateNudge {
       facts.packageLine,
       facts.packageLineUbuntu,
       facts.refusal ?? [],
+      facts.letGo ?? null,
     ]);
     if (!forced && (this.raised.get(deviceId) === signature || this.remembered(id, gap, deviceId)))
       return;

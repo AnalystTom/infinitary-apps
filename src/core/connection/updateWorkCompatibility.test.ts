@@ -39,3 +39,35 @@ it("leaves a device's updateWork out of the list for a view without the change",
   await older.close();
   await current.close();
 });
+
+// A computer's update its save's limit let go shows on its row with Update now
+// (`update-save-limit`, INF-7992). A view from before reads a device strictly,
+// so it is never sent the new field; a view naming the change reads it.
+it("leaves a device's updateLetGo out of the list for a view without the change", async () => {
+  const mini: DeviceView = {
+    id: "mini",
+    kind: "mac",
+    name: "Mac mini",
+    pairedAt: 1_000,
+    inReach: true,
+    runs: ["website"],
+    updateLetGo: { tasks: ["Watch the checks"] },
+  };
+  const at = await home({
+    dispatch: (async (channel) => {
+      if (channel === "inf:devices:list") return [mini];
+      throw new Error("Unexpected request");
+    }) as CoreDispatch,
+  });
+  const grant = await at.join();
+  const older = await connectClient(grant, { changes: ["work-update-saving"] });
+  const current = await connectClient(grant, {
+    changes: ["work-update-saving", "update-save-limit"],
+  });
+  const olderList = z.array(deviceViewSchema.omit({ updateLetGo: true }));
+  const { updateLetGo: _letGo, ...without } = mini;
+  expect(olderList.parse(await older.invoke("inf:devices:list", []))).toEqual([without]);
+  expect(await current.invoke("inf:devices:list", [])).toEqual([mini]);
+  await older.close();
+  await current.close();
+});

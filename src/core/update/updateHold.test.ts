@@ -42,7 +42,7 @@ describe("the crew's saved work, held for the window that installs an update", (
     const saving = hold("save", asker.viewer);
     expect(await hold("status", asker.viewer)).toEqual({
       saved: false,
-      work: { state: "saving", tasks: ["Fix the flaky test"] },
+      work: { state: "saving", tasks: ["Fix the flaky test"], until: expect.any(Number) },
     });
     saved();
     expect(await saving).toEqual({ saved: true });

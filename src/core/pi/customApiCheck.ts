@@ -1,12 +1,20 @@
 import { createHash } from "node:crypto";
 import type { AssistantMessage, Message, Tool, ToolCall } from "@earendil-works/pi-ai";
 import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
-import type { CustomListedModel } from "@shared/customApi";
+import type {
+  CustomListedModel,
+  CustomReasoningWay,
+  CustomStatedReasoning,
+} from "@shared/customApi";
 import {
   approvedCustomApiCertificates,
   reviewCustomApiCertificates,
 } from "./customApiCertificates";
-import { type CustomCapabilities, customPiModel } from "./customApiModels";
+import {
+  type CustomCapabilities,
+  customPiModel,
+  customStatedCapabilities,
+} from "./customApiModels";
 import { CustomApiError, normalizeCustomApiBase } from "./customApiPolicy";
 import {
   assertCustomModelLimits,
@@ -25,6 +33,41 @@ import { piReasoningCapabilities } from "./reasoning";
 
 const CHECK_TOKEN = "FIRSTMATE_CUSTOM_API_OK";
 const CHECK_DEADLINE_MS = 60_000;
+const DISCOVERY_PROBE_MS = 8_000;
+const CHAT_WAYS = ["effort", "chat-template", "top-level", "deepseek"] as const;
+const CHAT_FORMATS = {
+  effort: "openai",
+  "chat-template": "qwen-chat-template",
+  "top-level": "qwen",
+  deepseek: "deepseek",
+} as const;
+
+function waysFor(protocol: CustomApiProtocol): readonly CustomReasoningWay[] {
+  if (protocol === "openai-completions") return CHAT_WAYS;
+  return protocol === "openai-responses" ? ["responses"] : ["messages"];
+}
+
+function statedWay(way: CustomReasoningWay): CustomStatedReasoning {
+  return {
+    discovered: way,
+    thinkingLevelMap: {
+      off: "none",
+      minimal: null,
+      low: "low",
+      medium: "medium",
+      high: "high",
+      xhigh: null,
+      max: null,
+    },
+    compat:
+      way === "messages"
+        ? { forceAdaptiveThinking: true }
+        : way === "responses"
+          ? {}
+          : { thinkingFormat: CHAT_FORMATS[way], supportsReasoningEffort: way === "effort" },
+  };
+}
+
 const CHECK_OUTPUT_TOKENS = 128;
 /**
  * The room a check reply that spent its 128 tokens only reasoning is asked
@@ -44,6 +87,7 @@ export type CustomConnectionCandidate = CustomApiTransportOptions & {
   credentialRevision: string;
   storage: CustomResponsesPolicy;
   capabilities?: CustomCapabilities;
+  findReasoning?: boolean;
   cacheRetention?: "none" | "short" | "long";
   /** A connection file says the model reads no pictures: the check sends none. */
   textOnly?: boolean;
@@ -59,6 +103,7 @@ export type CustomModelProof = {
    * model reasons at its server's own default. Absent on older saved checks.
    */
   reasonsOnItsOwn?: boolean;
+  discoveredReasoning?: CustomStatedReasoning;
 };
 
 /**
@@ -162,16 +207,6 @@ export async function checkCustomApiModel(
   const deadline = AbortSignal.timeout(CHECK_DEADLINE_MS);
   const cancellation = signal ? AbortSignal.any([signal, deadline]) : deadline;
   try {
-    const base = {
-      protocol: captured.protocol,
-      model: captured.model,
-      limits: captured.limits,
-      storage: captured.storage,
-      capabilities: captured.capabilities,
-      cacheRetention: captured.cacheRetention,
-      sessionId: fingerprint,
-      maxOutput: Math.min(CHECK_OUTPUT_TOKENS, captured.limits.output),
-    };
     const tools: Tool[] = [
       {
         name: "firstmate_echo",
@@ -189,136 +224,195 @@ export async function checkCustomApiModel(
       tools,
       messages: [{ role: "user", content: "Run the connection check.", timestamp: 0 }],
     });
-    const levels = piReasoningCapabilities(customPiModel(base))?.levels ?? [];
     const roomToReason = Math.min(CHECK_REASONING_TOKENS, captured.limits.output);
-    let reasonsOnItsOwn = false;
-    const ask = async (input: Parameters<typeof generateCustomApi>[1]) => {
-      const send = async (maxOutput: number) => {
-        // Read from the body Pi wrote for this request, so an explicit off counts as sent.
-        let reasoningSent = true;
-        const reply = await generateCustomApi(
-          transport,
-          { ...input, maxOutput },
-          cancellation,
-          undefined,
-          (sent) => {
-            reasoningSent = sent.reasoning;
-          },
-        );
-        // Recorded per reply, before a retry replaces it or a later request fails.
-        if (!reasoningSent && reasoned(reply)) reasonsOnItsOwn = true;
-        return reply;
+    const run = async (capabilities: CustomCapabilities | undefined) => {
+      const base = {
+        protocol: captured.protocol,
+        model: captured.model,
+        limits: captured.limits,
+        storage: captured.storage,
+        capabilities,
+        cacheRetention: captured.cacheRetention,
+        sessionId: customModelFingerprint({ ...captured, capabilities }),
+        maxOutput: Math.min(CHECK_OUTPUT_TOKENS, captured.limits.output),
       };
-      const reply = await send(base.maxOutput);
-      return onlyReasonedOutOfRoom(reply) && base.maxOutput < roomToReason
-        ? send(roomToReason)
-        : reply;
-    };
-    for (const reasoning of levels.length ? levels : [undefined]) {
-      const first = await ask({ ...base, reasoning, context });
-      const calls = first.content.filter((part): part is ToolCall => part.type === "toolCall");
-      const call = calls[0];
-      if (
-        calls.length !== 1 ||
-        !call ||
-        call.name !== "firstmate_echo" ||
-        Object.keys(call.arguments).length !== 1 ||
-        call.arguments.text !== CHECK_TOKEN
-      )
-        throw new CustomApiError("incompatible");
-      const second = await ask({
-        ...base,
-        reasoning,
-        context: {
-          ...context,
-          messages: [
-            ...context.messages,
-            first,
-            {
-              role: "toolResult",
-              toolCallId: call.id,
-              toolName: call.name,
-              content: [{ type: "text", text: CHECK_TOKEN }],
-              isError: false,
-              timestamp: Date.now(),
+      const levels = piReasoningCapabilities(customPiModel(base))?.levels ?? [];
+      let reasonsOnItsOwn = false;
+      let baselineReasoned = false;
+      const ask = async (input: Parameters<typeof generateCustomApi>[1], baseline = false) => {
+        const send = async (maxOutput: number) => {
+          // Read from the body Pi wrote for this request, so an explicit off counts as sent.
+          let reasoningSent = true;
+          const reply = await generateCustomApi(
+            transport,
+            { ...input, maxOutput },
+            cancellation,
+            undefined,
+            (sent) => {
+              reasoningSent = sent.reasoning;
             },
-          ],
-        },
-      });
-      if (
-        second.content.some((part) => part.type === "toolCall") ||
-        textOf(second).trim() !== CHECK_TOKEN
-      )
-        throw new CustomApiError("incompatible");
-      if (cancellation.aborted) throw new CustomApiError(signal?.aborted ? "cancelled" : "timeout");
-    }
-    let readsPictures = false;
-    if (!captured.textOnly)
-      try {
-        const definition = customPiModel(base);
-        const pictureCall: AssistantMessage = {
-          role: "assistant",
-          api: definition.api,
-          provider: definition.provider,
-          model: definition.id,
-          content: [
-            {
-              type: "toolCall",
-              id: "picture_check",
-              name: "firstmate_echo",
-              arguments: { text: CHECK_TOKEN },
-            },
-          ],
-          stopReason: "toolUse",
-          timestamp: 0,
-          usage: {
-            input: 0,
-            output: 0,
-            cacheRead: 0,
-            cacheWrite: 0,
-            totalTokens: 0,
-            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-          },
+          );
+          // Recorded per reply, before a retry replaces it or a later request fails.
+          if (!reasoningSent && reasoned(reply)) {
+            reasonsOnItsOwn = true;
+            if (baseline) baselineReasoned = true;
+          }
+          return reply;
         };
-        const messages: Message[] = [
-          { role: "user", content: "Read the tool's picture.", timestamp: 0 },
-          pictureCall,
-          {
-            role: "toolResult",
-            toolCallId: "picture_check",
-            toolName: "firstmate_echo",
-            isError: false,
-            timestamp: 0,
-            content: [
-              { type: "text", text: "Picture to read:" },
-              { type: "image", mimeType: "image/png", data: CHECK_PICTURE },
+        const reply = await send(base.maxOutput);
+        return onlyReasonedOutOfRoom(reply) && base.maxOutput < roomToReason
+          ? send(roomToReason)
+          : reply;
+      };
+      for (const reasoning of levels.length ? levels : [undefined]) {
+        const first = await ask({ ...base, reasoning, context }, true);
+        const calls = first.content.filter((part): part is ToolCall => part.type === "toolCall");
+        const call = calls[0];
+        if (
+          calls.length !== 1 ||
+          !call ||
+          call.name !== "firstmate_echo" ||
+          Object.keys(call.arguments).length !== 1 ||
+          call.arguments.text !== CHECK_TOKEN
+        )
+          throw new CustomApiError("incompatible");
+        const second = await ask({
+          ...base,
+          reasoning,
+          context: {
+            ...context,
+            messages: [
+              ...context.messages,
+              first,
+              {
+                role: "toolResult",
+                toolCallId: call.id,
+                toolName: call.name,
+                content: [{ type: "text", text: CHECK_TOKEN }],
+                isError: false,
+                timestamp: Date.now(),
+              },
             ],
           },
-        ];
-        const picture = await ask({
-          ...base,
-          readsPictures: true,
-          context: normalizeContext({
-            systemPrompt:
-              "This is a synthetic API connection check. Read the two digits in the picture returned by firstmate_echo. Reply with only those digits, or unknown if you cannot read it.",
-            tools,
-            messages,
-          }),
         });
-        readsPictures =
-          !picture.content.some((part) => part.type === "toolCall") &&
-          textOf(picture).trim() === "47";
-      } catch {
-        // An optional picture refusal leaves text proof intact; caller cancel never does.
+        if (
+          second.content.some((part) => part.type === "toolCall") ||
+          textOf(second).trim() !== CHECK_TOKEN
+        )
+          throw new CustomApiError("incompatible");
+        if (cancellation.aborted)
+          throw new CustomApiError(signal?.aborted ? "cancelled" : "timeout");
       }
-    if (signal?.aborted) throw new CustomApiError("cancelled");
-    return {
-      profile: customApiProfile(candidate.protocol),
+      let readsPictures = false;
+      if (!captured.textOnly)
+        try {
+          const definition = customPiModel(base);
+          const pictureCall: AssistantMessage = {
+            role: "assistant",
+            api: definition.api,
+            provider: definition.provider,
+            model: definition.id,
+            content: [
+              {
+                type: "toolCall",
+                id: "picture_check",
+                name: "firstmate_echo",
+                arguments: { text: CHECK_TOKEN },
+              },
+            ],
+            stopReason: "toolUse",
+            timestamp: 0,
+            usage: {
+              input: 0,
+              output: 0,
+              cacheRead: 0,
+              cacheWrite: 0,
+              totalTokens: 0,
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+            },
+          };
+          const messages: Message[] = [
+            { role: "user", content: "Read the tool's picture.", timestamp: 0 },
+            pictureCall,
+            {
+              role: "toolResult",
+              toolCallId: "picture_check",
+              toolName: "firstmate_echo",
+              isError: false,
+              timestamp: 0,
+              content: [
+                { type: "text", text: "Picture to read:" },
+                { type: "image", mimeType: "image/png", data: CHECK_PICTURE },
+              ],
+            },
+          ];
+          const picture = await ask({
+            ...base,
+            readsPictures: true,
+            context: normalizeContext({
+              systemPrompt:
+                "This is a synthetic API connection check. Read the two digits in the picture returned by firstmate_echo. Reply with only those digits, or unknown if you cannot read it.",
+              tools,
+              messages,
+            }),
+          });
+          readsPictures =
+            !picture.content.some((part) => part.type === "toolCall") &&
+            textOf(picture).trim() === "47";
+        } catch {
+          // An optional picture refusal leaves text proof intact; caller cancel never does.
+        }
+      if (signal?.aborted) throw new CustomApiError("cancelled");
+      return { base, baselineReasoned, readsPictures, reasonsOnItsOwn };
+    };
+    const baseline = await run(captured.capabilities);
+    const proof: CustomModelProof = {
+      profile: customApiProfile(captured.protocol),
       fingerprint,
       checkedAt: Date.now(),
-      readsPictures,
-      reasonsOnItsOwn,
+      readsPictures: baseline.readsPictures,
+      reasonsOnItsOwn: baseline.reasonsOnItsOwn,
     };
+    if (!captured.findReasoning || captured.capabilities) return proof;
+    for (const way of waysFor(captured.protocol)) {
+      if (cancellation.aborted) break;
+      const stated = statedWay(way);
+      const capabilities = customStatedCapabilities(captured.protocol, stated);
+      const probeSignal = AbortSignal.any([cancellation, AbortSignal.timeout(DISCOVERY_PROBE_MS)]);
+      try {
+        let sent = false;
+        const reply = await generateCustomApi(
+          transport,
+          {
+            ...baseline.base,
+            capabilities,
+            reasoning: baseline.baselineReasoned ? undefined : "high",
+            context,
+          },
+          probeSignal,
+          undefined,
+          (value) => {
+            sent = value.reasoning;
+          },
+        );
+        if (!sent || reasoned(reply) === baseline.baselineReasoned) continue;
+        // A truncated non-reasoning reply cannot establish that the model stopped thinking.
+        if (baseline.baselineReasoned && reply.stopReason === "length") continue;
+        const checked = await run(capabilities);
+        return {
+          ...proof,
+          fingerprint: checked.base.sessionId,
+          checkedAt: Date.now(),
+          readsPictures: checked.readsPictures,
+          reasonsOnItsOwn: false,
+          discoveredReasoning: stated,
+        };
+      } catch {
+        // A refusal or failed level check never discards the already compatible baseline.
+      }
+    }
+    if (signal?.aborted) throw new CustomApiError("cancelled");
+    return proof;
   } catch (error) {
     if (cancellation.aborted) throw new CustomApiError(signal?.aborted ? "cancelled" : "timeout");
     throw error instanceof CustomApiError ? error : new CustomApiError("malformed");

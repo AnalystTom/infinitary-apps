@@ -10989,6 +10989,60 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Not used here: ${keys}`;
   }
+  function accountsCustomApiFindReasoning() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `البحث عند التحقق`;
+      case "de":
+        return `Beim Prüfen ermitteln`;
+      case "es":
+        return `Detectar al comprobar`;
+      case "fr":
+        return `Détecter lors de la vérification`;
+      case "ja":
+        return `確認時に検出`;
+      case "ko":
+        return `확인할 때 찾기`;
+      case "pt-BR":
+        return `Detectar ao verificar`;
+      case "zh-Hans":
+        return `检查时查找`;
+      case "zh-Hant":
+        return `檢查時尋找`;
+      case "en-XA":
+        return `[Ƒîñð ŵĥéñ çĥéçķîñĝ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Find when checking‬`;
+    }
+    return `Find when checking`;
+  }
+  function accountsCustomApiFindReasoningHint() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `قد يرسل البحث عند التحقق ما يصل إلى أربعة طلبات اختبار قصيرة لكل نموذج قبل التحقق من المستويات التي يجدها.`;
+      case "de":
+        return `Beim Ermitteln können bis zu vier kurze Testanfragen pro Modell gesendet werden, bevor die gefundenen Stufen geprüft werden.`;
+      case "es":
+        return `La detección puede enviar hasta cuatro solicitudes de prueba breves por modelo antes de comprobar los niveles encontrados.`;
+      case "fr":
+        return `La détection peut envoyer jusqu’à quatre courtes requêtes de test par modèle avant de vérifier les niveaux trouvés.`;
+      case "ja":
+        return `確認時に検出すると、見つけたレベルの確認前に、モデルごとに最大4件の短いテストリクエストを送信する場合があります。`;
+      case "ko":
+        return `확인할 때 찾기는 찾은 수준을 확인하기 전에 모델별로 최대 4개의 짧은 테스트 요청을 보낼 수 있습니다.`;
+      case "pt-BR":
+        return `A detecção pode enviar até quatro solicitações curtas de teste por modelo antes de verificar os níveis encontrados.`;
+      case "zh-Hans":
+        return `检查时查找可能会先为每个模型发送最多四次简短测试请求，再检查找到的级别。`;
+      case "zh-Hant":
+        return `檢查時尋找可能會先為每個模型傳送最多四次簡短測試請求，再檢查找到的等級。`;
+      case "en-XA":
+        return `[Ƒîñð ŵĥéñ çĥéçķîñĝ çáñ šéñð ûþ ţö ƒöûŕ šĥöŕţ ţéšţ ŕéǫûéšţš þéŕ ɱöðéļ ƀéƒöŕé çĥéçķîñĝ ţĥé ļéṽéļš îţ ƒîñðš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Find when checking can send up to four short test requests per model before checking the levels it finds.‬`;
+    }
+    return `Find when checking can send up to four short test requests per model before checking the levels it finds.`;
+  }
   function accountsCustomApiFirstMate() {
     switch (currentLanguage()) {
       case "ar":
@@ -13164,6 +13218,60 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Reasoning profile`;
   }
+  function accountsCustomApiReasoningDetail() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `كيف يرسل الحفظ إعداد الاستدلال`;
+      case "de":
+        return `Wie Speichern den Denkaufwand übermittelt`;
+      case "es":
+        return `Cómo se envía el razonamiento al guardar`;
+      case "fr":
+        return `Comment l’enregistrement transmet le raisonnement`;
+      case "ja":
+        return `保存時の推論設定の送信方法`;
+      case "ko":
+        return `저장 시 추론 설정을 보내는 방법`;
+      case "pt-BR":
+        return `Como o raciocínio é enviado ao salvar`;
+      case "zh-Hans":
+        return `保存时如何发送推理设置`;
+      case "zh-Hant":
+        return `儲存時如何傳送推理設定`;
+      case "en-XA":
+        return `[Ĥöŵ Šáṽé šéñðš ŕéášöñîñĝ ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮How Save sends reasoning‬`;
+    }
+    return `How Save sends reasoning`;
+  }
+  function accountsCustomApiReasoningFollows() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يتّبع مستوى الاستدلال الذي تختاره`;
+      case "de":
+        return `Folgt deiner Denkaufwand-Stufe`;
+      case "es":
+        return `Sigue tu nivel de razonamiento`;
+      case "fr":
+        return `Suit votre niveau de raisonnement`;
+      case "ja":
+        return `選んだ推論レベルに従う`;
+      case "ko":
+        return `선택한 추론 수준을 따름`;
+      case "pt-BR":
+        return `Segue seu nível de raciocínio`;
+      case "zh-Hans":
+        return `遵循你选择的推理级别`;
+      case "zh-Hant":
+        return `遵循你選擇的推理等級`;
+      case "en-XA":
+        return `[Ƒöļļöŵš ýöûŕ ŕéášöñîñĝ ļéṽéļ ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Follows your reasoning level‬`;
+    }
+    return `Follows your reasoning level`;
+  }
   function accountsCustomApiReasoningFor(input2) {
     const name = input2.name;
     switch (currentLanguage()) {
@@ -13218,6 +13326,141 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Model's own · nothing sent‬`;
     }
     return `Model's own · nothing sent`;
+  }
+  function accountsCustomApiReasoningSwitch() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الاستدلال مفعّل في كل المستويات`;
+      case "de":
+        return `Denkt auf jeder Stufe`;
+      case "es":
+        return `Razonamiento activo en todos los niveles`;
+      case "fr":
+        return `Raisonnement actif à tous les niveaux`;
+      case "ja":
+        return `すべてのレベルで推論がオン`;
+      case "ko":
+        return `모든 수준에서 추론 켜짐`;
+      case "pt-BR":
+        return `Raciocínio ativo em todos os níveis`;
+      case "zh-Hans":
+        return `所有级别均开启推理`;
+      case "zh-Hant":
+        return `所有等級均開啟推理`;
+      case "en-XA":
+        return `[Ŕéášöñîñĝ öñ áţ éṽéŕý ļéṽéļ ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Reasoning on at every level‬`;
+    }
+    return `Reasoning on at every level`;
+  }
+  function accountsCustomApiReasoningWayChatTemplate() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مفتاح قالب المحادثة`;
+      case "de":
+        return `Schalter der Chatvorlage`;
+      case "es":
+        return `Interruptor de la plantilla de chat`;
+      case "fr":
+        return `Interrupteur du modèle de chat`;
+      case "ja":
+        return `チャットテンプレートの切り替え`;
+      case "ko":
+        return `채팅 템플릿 스위치`;
+      case "pt-BR":
+        return `Chave do modelo de conversa`;
+      case "zh-Hans":
+        return `聊天模板开关`;
+      case "zh-Hant":
+        return `聊天範本開關`;
+      case "en-XA":
+        return `[Çĥáţ-ţéɱþļáţé šŵîţçĥ ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Chat-template switch‬`;
+    }
+    return `Chat-template switch`;
+  }
+  function accountsCustomApiReasoningWayDeepSeek() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مفتاح DeepSeek`;
+      case "de":
+        return `DeepSeek-Schalter`;
+      case "es":
+        return `Interruptor de DeepSeek`;
+      case "fr":
+        return `Interrupteur DeepSeek`;
+      case "ja":
+        return `DeepSeek の切り替え`;
+      case "ko":
+        return `DeepSeek 스위치`;
+      case "pt-BR":
+        return `Chave do DeepSeek`;
+      case "zh-Hans":
+        return `DeepSeek 开关`;
+      case "zh-Hant":
+        return `DeepSeek 開關`;
+      case "en-XA":
+        return `[ÐééþŠééķ šŵîţçĥ ~~~~~]`;
+      case "ar-XB":
+        return `‮DeepSeek switch‬`;
+    }
+    return `DeepSeek switch`;
+  }
+  function accountsCustomApiReasoningWayEffort() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `حقل جهد الاستدلال`;
+      case "de":
+        return `Feld für Denkaufwand`;
+      case "es":
+        return `Campo de esfuerzo de razonamiento`;
+      case "fr":
+        return `Champ d’effort de raisonnement`;
+      case "ja":
+        return `推論の強度フィールド`;
+      case "ko":
+        return `추론 강도 필드`;
+      case "pt-BR":
+        return `Campo de esforço de raciocínio`;
+      case "zh-Hans":
+        return `推理强度字段`;
+      case "zh-Hant":
+        return `推理強度欄位`;
+      case "en-XA":
+        return `[Ŕéášöñîñĝ éƒƒöŕţ ƒîéļð ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Reasoning effort field‬`;
+    }
+    return `Reasoning effort field`;
+  }
+  function accountsCustomApiReasoningWayTopLevel() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مفتاح المستوى الأعلى`;
+      case "de":
+        return `Schalter auf oberster Ebene`;
+      case "es":
+        return `Interruptor de nivel superior`;
+      case "fr":
+        return `Interrupteur de premier niveau`;
+      case "ja":
+        return `最上位の切り替え`;
+      case "ko":
+        return `최상위 스위치`;
+      case "pt-BR":
+        return `Chave de nível superior`;
+      case "zh-Hans":
+        return `顶层开关`;
+      case "zh-Hant":
+        return `頂層開關`;
+      case "en-XA":
+        return `[Ţöþ-ļéṽéļ šŵîţçĥ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Top-level switch‬`;
+    }
+    return `Top-level switch`;
   }
   function accountsCustomApiReasonsOnItsOwn() {
     switch (currentLanguage()) {
@@ -128113,6 +128356,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     accountsCustomApiFileTitle,
     accountsCustomApiFileUnreadable,
     accountsCustomApiFileUnused,
+    accountsCustomApiFindReasoning,
+    accountsCustomApiFindReasoningHint,
     accountsCustomApiFirstMate,
     accountsCustomApiFootHint,
     accountsCustomApiFullAddress,
@@ -128190,8 +128435,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     accountsCustomApiReadFailed,
     accountsCustomApiReady,
     accountsCustomApiReasoning,
+    accountsCustomApiReasoningDetail,
+    accountsCustomApiReasoningFollows,
     accountsCustomApiReasoningFor,
     accountsCustomApiReasoningOff,
+    accountsCustomApiReasoningSwitch,
+    accountsCustomApiReasoningWayChatTemplate,
+    accountsCustomApiReasoningWayDeepSeek,
+    accountsCustomApiReasoningWayEffort,
+    accountsCustomApiReasoningWayTopLevel,
     accountsCustomApiReasonsOnItsOwn,
     accountsCustomApiRedirect,
     accountsCustomApiRefreshAfter,
@@ -132240,6 +132492,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "accountsCustomApiFileTitle": [],
     "accountsCustomApiFileUnreadable": [],
     "accountsCustomApiFileUnused": ["keys"],
+    "accountsCustomApiFindReasoning": [],
+    "accountsCustomApiFindReasoningHint": [],
     "accountsCustomApiFirstMate": [],
     "accountsCustomApiFootHint": ["sent"],
     "accountsCustomApiFullAddress": [],
@@ -132317,8 +132571,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "accountsCustomApiReadFailed": [],
     "accountsCustomApiReady": ["name"],
     "accountsCustomApiReasoning": [],
+    "accountsCustomApiReasoningDetail": [],
+    "accountsCustomApiReasoningFollows": [],
     "accountsCustomApiReasoningFor": ["name"],
     "accountsCustomApiReasoningOff": [],
+    "accountsCustomApiReasoningSwitch": [],
+    "accountsCustomApiReasoningWayChatTemplate": [],
+    "accountsCustomApiReasoningWayDeepSeek": [],
+    "accountsCustomApiReasoningWayEffort": [],
+    "accountsCustomApiReasoningWayTopLevel": [],
     "accountsCustomApiReasonsOnItsOwn": [],
     "accountsCustomApiRedirect": [],
     "accountsCustomApiRefreshAfter": [],
@@ -150076,7 +150337,16 @@ ${startersHtml()}`;
     "xhigh",
     "max"
   ];
+  const customReasoningWaySchema = _enum([
+    "effort",
+    "chat-template",
+    "top-level",
+    "deepseek",
+    "responses",
+    "messages"
+  ]);
   const customStatedReasoningSchema = object({
+    discovered: customReasoningWaySchema.optional(),
     thinkingLevelMap: partialRecord(_enum(CUSTOM_THINKING_LEVELS), string().max(64).nullable()).optional(),
     compat: record(string().max(64), union([boolean(), string().max(64)])).optional()
   });
@@ -150086,6 +150356,7 @@ ${startersHtml()}`;
     output: number().int().nonnegative(),
     /** Absent on older connections and for Model's own: no reasoning setting is sent. */
     reasoningProfile: string().max(512).optional(),
+    reasoningChoice: _enum(["find", "own"]).optional(),
     cacheRetention: customCacheRetentionSchema.optional(),
     /**
      * What the person calls the model and what it costs, both winning over the

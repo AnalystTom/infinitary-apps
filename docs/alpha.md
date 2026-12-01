@@ -181,6 +181,7 @@ The Mac updater asks once the download is done and before native installation; t
 - **Update now.**
   Update now in the update panel or in command search (`updates.now`, `inf:update:install` with `{ now: true }`) installs with no wait: the save cuts each running turn where it stands rather than stopping it safely, its `turn-resumed` row is written as for a safe stop, and the turn carries on after the restart.
   The save waits for the cut turns as a quit does, at most `QUIT_SETTLE_MS`, even for a call that outlives its abort, and then counts as saved with their rows kept.
+  Its status names no deadline meanwhile, since only an ordinary save is let go at the limit; the held window and the paired desktop repeat it without one.
   It is offered only once the save's limit let that same version go (`UpdateSaving.letGo`, keyed by the version): a press before then, or for a newer version, saves as any update does and cuts nothing.
   An install held by the window (`inf:update:hold`) and the first mate's computer's update asked from another Mac (`inf:home-update:install`) carry the same `now`.
 - **What it records.**

@@ -159,7 +159,8 @@ describe("an update whose save waits on a call that never ends", () => {
   });
 
   // Review INF-8024: Update now waits for a cut call only as a quit does
-  // (`QUIT_SETTLE_MS`), even one that outlives its abort, and keeps its row.
+  // (`QUIT_SETTLE_MS`), even one that outlives its abort, keeps its row, and
+  // names no save deadline meanwhile, since only an ordinary save is let go at one.
   it("updates on Update now within the quit's settle time when the cut call outlives its abort", async () => {
     const { h, watcher, saving, resumedRows } = await watcherAndIdleTask(true);
     void saving.save({ target: "1.2" });
@@ -174,6 +175,8 @@ describe("an update whose save waits on a call that never ends", () => {
     });
     await tick();
     expect(watcher.aborts).toHaveLength(1);
+    expect(saving.status()?.state).toBe("saving");
+    expect(saving.status()).not.toHaveProperty("until");
     await vi.advanceTimersByTimeAsync(QUIT_SETTLE_MS);
     await tick();
     expect(settled).toBe(true);

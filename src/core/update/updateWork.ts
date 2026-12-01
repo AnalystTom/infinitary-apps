@@ -80,14 +80,15 @@ export function createUpdateSaving(
     save: async (options = {}) => {
       if (!work) return true;
       if (saving) return false;
+      // Update now is offered only after a save let this same update go.
+      const cut = options.now === true && letGo !== undefined && letGo.target === options.target;
       // The crew counts the same limit from this same moment (`CrewUpdates.saveForUpdate`).
+      // A cut names none: it ends within a quit's settle time, never at that limit.
       const own = {
         controller: new AbortController(),
         tasks: [] as string[],
-        until: work.limitThere ? undefined : now() + UPDATE_SAVE_LIMIT_MS,
+        until: work.limitThere || cut ? undefined : now() + UPDATE_SAVE_LIMIT_MS,
       };
-      // Update now is offered only after a save let this same update go.
-      const cut = options.now === true && letGo !== undefined && letGo.target === options.target;
       saving = own;
       letGo = undefined;
       try {
@@ -95,7 +96,7 @@ export function createUpdateSaving(
           signal: own.controller.signal,
           waiting: (tasks, until) => {
             own.tasks = tasks;
-            if (work.limitThere) own.until = until;
+            if (work.limitThere && !cut) own.until = until;
           },
           ...(cut ? { now: true } : {}),
         });

@@ -1714,7 +1714,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
             reject(error instanceof Error ? error : new Error(String(error)));
             return;
           }
-          client.out.sendSecretOrder(bytes, sent);
+          if (client.out.sendSecretOrder(bytes, sent)) return;
+          client.asked.delete(id);
+          reject(new Error("A credential's order is longer than one piece."));
         });
       });
     },

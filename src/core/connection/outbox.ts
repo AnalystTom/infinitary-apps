@@ -104,18 +104,36 @@ export class Outbox {
   }
 
   /**
-   * Sends an order that carries a credential, as `sendOrder` does, from
-   * `data`, which the outbox owns from here: it is zeroed once its last
-   * piece is written, or once it is dropped or never sent.
+   * Sends an order that carries a credential from `data`, which the outbox
+   * owns from here: the frame goes to the socket whole and at once, never
+   * into the queue, so the credential never waits here behind the window or
+   * a slow device. Only a frame that joined through `whenClear` and fits one
+   * piece can: any other is refused with false, and `done` is not called.
+   * `data` is zeroed once the socket wrote it, or at once when it was not sent.
    */
-  sendSecretOrder(data: Buffer, done?: (error?: Error) => void): void {
-    this.write(data, true, (error) => {
+  sendSecretOrder(data: Buffer, done?: (error?: Error) => void): boolean {
+    if (this.queue.length || data.length > this.pieceSize()) {
+      data.fill(0);
+      return false;
+    }
+    if (this.ws.readyState !== WebSocket.OPEN || this.ended) {
+      data.fill(0);
+      const error = new Error(this.ended ? "The connection is closing." : "The connection is closed.");
+      if (done) queueMicrotask(() => done(error));
+      return true;
+    }
+    this.writingFrom ??= this.now();
+    this.ws.send(data, { binary: false, fin: true }, (error?: Error) => {
       data.fill(0);
       done?.(error);
     });
+    this.written += data.length;
+    // Named at once, so the device answers for it as for any piece.
+    this.mark();
+    return true;
   }
 
-  private write(text: string | Buffer, order: boolean, done?: (error?: Error) => void): void {
+  private write(text: string, order: boolean, done?: (error?: Error) => void): void {
     if (this.ws.readyState !== WebSocket.OPEN || this.ended) {
       const error = this.ended
         ? new Error("The connection is closing.")
@@ -123,7 +141,7 @@ export class Outbox {
       if (done) queueMicrotask(() => done(error));
       return;
     }
-    const data = typeof text === "string" ? Buffer.from(text, "utf8") : text;
+    const data = Buffer.from(text, "utf8");
     const size = this.pieceSize();
     const parted = this.parts && data.length > size;
     if (parted) this.queuePiece({ data: partsHeader(data.length), fin: true, first: true });

@@ -18,6 +18,7 @@
   "refuseNoReleaseNotesYet": "リリースノートはまだありません",
   "refuseNoUpdateIsAvailable": "利用可能なアップデートはありません",
   "refuseNoUpdateIsSavingWorkNow": "作業を保存中のアップデートはありません",
+  "refuseNoUpdateWasLetGo": "見送られたアップデートはありません",
   "refuseNothingIsBeingFound": "このカードでは何も検索していません",
   "refuseRunbooksFolderOn": "ランブックのフォルダは {computer} にあります",
   "refuseSecretsIsNotInThisBuild": "このビルドにはシークレットがありません",

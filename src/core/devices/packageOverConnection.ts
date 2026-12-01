@@ -18,6 +18,7 @@ import { DeviceOutOfReachError, type WorkDeviceVersion } from "../connection/con
 import { listsChange } from "../connection/contractChanges";
 import type { WorkDevices } from "../placed/workDevices";
 import { copyCount } from "./appArchive";
+import type { WorkSave } from "./computerWorkSaves";
 import type { DeviceUpdateEvent } from "./computersOptions";
 
 /**
@@ -58,9 +59,9 @@ export type PackageRouteHost = {
   view: () => DeviceView;
   /** Marks it updating, or rejects when it already is. */
   begin: () => void;
-  /** Its crew's work saved first; false once Update later let it go. */
-  saveWork: (lost: () => never) => Promise<boolean>;
-  sayLetGo: () => void;
+  /** Its crew's work saved first; anything but saved once Update later or its limit let it go. */
+  saveWork: (lost: () => never) => Promise<WorkSave>;
+  sayLetGo: (why: Exclude<WorkSave, "saved">) => void;
   /** Ends what `begin` started, and carries its crew on once it was paused. */
   end: (paused: boolean) => void;
   /** Its return on this Mac's version, or false once it came back unchanged or the wait ran out. */
@@ -125,8 +126,9 @@ export async function installPackageOverConnection(
   try {
     say("updating", remoteLoginWords.updating(device));
     paused = true;
-    if (!(await host.saveWork(() => refuse("out-of-reach")))) {
-      host.sayLetGo();
+    const saved = await host.saveWork(() => refuse("out-of-reach"));
+    if (saved !== "saved") {
+      host.sayLetGo(saved);
       return host.view();
     }
     if (host.current()) return host.ranThisVersion();

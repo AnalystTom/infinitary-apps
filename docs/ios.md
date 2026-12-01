@@ -1608,6 +1608,7 @@ The captured picture still supplies its own scale, orientation and backing dimen
 An origin within floating-point representation error of the pixel grid takes the integer crop.
 An unreadable supported crop is a missing observation, never a steady blank target; an off-screen target still supplies no pixels.
 `PhoneTargetPixelsTests` checks recorded native allocation and geometry and compares crops with XCTest's own element pictures on real native controls in portrait, both landscapes and a sheet on both devices.
+Each welcome-page target is first dragged wholly below the navigation bar, whose glass alternates between two pictures as above, so the two pictures of a target under it can differ.
 It runs in the `tools` selection, beside the clock-only `PhoneWaitsTests`, and not in the rest part.
 A crewmate orbiting in the scene waits instead until every orbiting crewmate rides its own orbit no faster than that orbit's pace (`PhoneOrbitPace`, INF-2039), since the first mate's warp fidget speeds the crew up until a neighbour reaches the tapped point before the touch lands.
 It is then tapped at its own center, through a coordinate read as the touch is synthesized, since overlapping squares give a touch to the nearer center (`PhoneTouchCell`) while XCTest's element tap aims wherever accessibility's own hit test finds the element, which can be a corner nearer a neighbour (INF-4447).

@@ -45,7 +45,10 @@ type FormModel = {
   output: number;
   uiId: string;
   state?: RowState;
-  /** Its check saw it reason with no reasoning level sent; shown only while the line is ok. */
+  /**
+   * A check that still stands saw it reason with no reasoning setting sent.
+   * Dropped once the line or the connection's checked settings change.
+   */
   reasonsOnItsOwn?: boolean;
   reasoningProfile?: string;
   /** A person chose this line's profile, or it was saved: an exact ID match never replaces it. */
@@ -285,6 +288,19 @@ export function CustomApiForm({
         context,
         output,
         uiId: crypto.randomUUID(),
+        // The saved check describes this line only while the definition still matches it.
+        reasonsOnItsOwn:
+          original?.baseUrl === defined.baseUrl &&
+          original.models.some(
+            (saved) =>
+              saved.checked &&
+              saved.reasonsOnItsOwn &&
+              saved.id === id &&
+              saved.context === context &&
+              saved.output === output &&
+              saved.reasoningProfile === reasoningProfile &&
+              saved.cacheRetention === cacheRetention,
+          ),
       }),
     ) ??
       original?.models.map(
@@ -409,6 +425,13 @@ export function CustomApiForm({
   const edited = (...fields: Field[]) => {
     setPausedDraft(undefined);
     setSummary("");
+    // The connection's name and its model lines are not what a check proved; anything else is.
+    if (!fields.length || fields.some((field) => field !== "name" && field !== "models"))
+      setModels((rows) =>
+        rows.some((row) => row.reasonsOnItsOwn)
+          ? rows.map((row) => ({ ...row, reasonsOnItsOwn: undefined }))
+          : rows,
+      );
     if (fields.length)
       setErrors((current) => {
         const next = { ...current };
@@ -441,7 +464,11 @@ export function CustomApiForm({
     setModels((current) =>
       current.map((model) =>
         model.uiId === uiId
-          ? withExactProfile({ ...model, ...change, state: undefined }, protocol, profiles)
+          ? withExactProfile(
+              { ...model, ...change, state: undefined, reasonsOnItsOwn: undefined },
+              protocol,
+              profiles,
+            )
           : model,
       ),
     );
@@ -1483,7 +1510,7 @@ export function CustomApiForm({
                         <label className="fm-custom-field">
                           <span className="fm-custom-field-head">
                             {m.accountsCustomApiReasoning()}
-                            {model.state === "ok" && model.reasonsOnItsOwn && (
+                            {model.reasonsOnItsOwn && (
                               <Badge>{m.accountsCustomApiReasonsOnItsOwn()}</Badge>
                             )}
                           </span>

@@ -189,19 +189,24 @@ export async function checkCustomApiModel(
       tools,
       messages: [{ role: "user", content: "Run the connection check.", timestamp: 0 }],
     });
-    const model = customPiModel(base);
-    const levels = piReasoningCapabilities(model)?.levels ?? [];
+    const levels = piReasoningCapabilities(customPiModel(base))?.levels ?? [];
     const roomToReason = Math.min(CHECK_REASONING_TOKENS, captured.limits.output);
-    // Pi writes a reasoning field, an explicit off included, only for a model
-    // it marks reasoning, so every request to an unmarked one sends nothing.
-    // A marked model asked no level may still get an off value: never counted.
-    const nothingSent = !model.reasoning;
     let reasonsOnItsOwn = false;
     const ask = async (input: Parameters<typeof generateCustomApi>[1]) => {
       const send = async (maxOutput: number) => {
-        const reply = await generateCustomApi(transport, { ...input, maxOutput }, cancellation);
+        // Read from the body Pi wrote for this request, so an explicit off counts as sent.
+        let reasoningSent = true;
+        const reply = await generateCustomApi(
+          transport,
+          { ...input, maxOutput },
+          cancellation,
+          undefined,
+          (sent) => {
+            reasoningSent = sent.reasoning;
+          },
+        );
         // Recorded per reply, before a retry replaces it or a later request fails.
-        if (nothingSent && reasoned(reply)) reasonsOnItsOwn = true;
+        if (!reasoningSent && reasoned(reply)) reasonsOnItsOwn = true;
         return reply;
       };
       const reply = await send(base.maxOutput);

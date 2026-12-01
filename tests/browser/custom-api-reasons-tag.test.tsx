@@ -1,4 +1,5 @@
 import type { CustomApiView } from "@shared/customApi";
+import type { CustomFileDefinition } from "@shared/customApiFile";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -8,7 +9,9 @@ import { shown } from "./devicesTab";
 
 // INF-7872, part 1 of its approved plan: a model whose check saw it reason with
 // no reasoning level sent says Reasons on its own where its line is, in the
-// Settings list and on the connection form, for as long as that check stands.
+// Settings list and on the connection form, for as long as that check stands:
+// a change to the line or to what the check was sent through drops it, and a
+// rename does not.
 
 /** A local Ollama connection whose qwen3:4b thought unasked during Save's check. */
 const SAVED: CustomApiView = {
@@ -49,27 +52,90 @@ function line(within: Element, id: string): Element {
   return found;
 }
 
-test("the form's line says Reasons on its own while its check stands", async () => {
+function mounted(): { mount: HTMLDivElement; root: ReturnType<typeof createRoot> } {
   const bridge = fakeBridge({ "inf:accounts:custom:profiles": [] });
   Object.defineProperty(window, "infinitary", { configurable: true, value: bridge.api });
   const mount = document.createElement("div");
   document.body.append(mount);
-  const root = createRoot(mount);
+  return { mount, root: createRoot(mount) };
+}
+
+function field(within: Element, value: string): HTMLInputElement {
+  const found = [...within.querySelectorAll<HTMLInputElement>("input")].find(
+    (input) => input.value === value,
+  );
+  if (!found) throw new Error(`No field holding ${value}`);
+  return found;
+}
+
+test("the form's line says Reasons on its own while its check stands", async () => {
+  const { mount, root } = mounted();
   root.render(<CustomApiForm original={SAVED} onClose={() => root.render(null)} />);
   try {
     await shown(".fm-custom-body");
     expect(line(mount, "qwen3:4b").textContent).toContain("Reasons on its own");
     expect(line(mount, "plain-model").textContent).not.toContain("Reasons on its own");
 
-    // Editing the model ID leaves no check standing, so the line says nothing more.
-    const id = line(mount, "qwen3:4b").querySelector<HTMLInputElement>(
-      'input[aria-label="Model ID"]',
-    );
-    if (!id) throw new Error("No Model ID field");
-    await userEvent.fill(id, "qwen3:8b");
+    // A new name is no part of the check.
+    await userEvent.fill(field(mount, SAVED.label), "Ollama on this Mac");
+    expect(line(mount, "qwen3:4b").textContent).toContain("Reasons on its own");
+
+    // A new model ID leaves no check standing for that line.
+    await userEvent.fill(field(mount, "qwen3:4b"), "qwen3:8b");
     await expect
       .poll(() => line(mount, "qwen3:8b").textContent)
       .not.toContain("Reasons on its own");
+  } finally {
+    root.unmount();
+    mount.remove();
+  }
+});
+
+test("a new address drops the tag the old server's check earned", async () => {
+  const { mount, root } = mounted();
+  root.render(<CustomApiForm original={SAVED} onClose={() => root.render(null)} />);
+  try {
+    await shown(".fm-custom-body");
+    expect(line(mount, "qwen3:4b").textContent).toContain("Reasons on its own");
+    await userEvent.fill(field(mount, SAVED.baseUrl), "http://127.0.0.1:11435/v1");
+    await expect
+      .poll(() => line(mount, "qwen3:4b").textContent)
+      .not.toContain("Reasons on its own");
+  } finally {
+    root.unmount();
+    mount.remove();
+  }
+});
+
+/** The same connection as a connection file defines it, with plain-model's output since raised. */
+const DEFINITION: CustomFileDefinition = {
+  label: SAVED.label,
+  baseUrl: SAVED.baseUrl,
+  protocol: SAVED.protocol,
+  headers: [],
+  models: [
+    { id: "qwen3:4b", context: 32_768, output: 8192 },
+    { id: "plain-model", context: 32_768, output: 16_384 },
+  ],
+};
+
+test("a file-defined connection's Edit keeps the tag a matching saved check earned", async () => {
+  const { mount, root } = mounted();
+  root.render(
+    <CustomApiForm
+      original={{
+        ...SAVED,
+        models: SAVED.models.map((model) => ({ ...model, reasonsOnItsOwn: true })),
+      }}
+      fromFile={{ name: "local-ollama", definition: DEFINITION }}
+      onClose={() => root.render(null)}
+    />,
+  );
+  try {
+    await shown(".fm-custom-body");
+    expect(line(mount, "qwen3:4b").textContent).toContain("Reasons on its own");
+    // Its saved check was for an output of 8,192, which the file no longer says.
+    expect(line(mount, "plain-model").textContent).not.toContain("Reasons on its own");
   } finally {
     root.unmount();
     mount.remove();

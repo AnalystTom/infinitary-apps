@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   beginAnthropicStream,
   finishAnthropicStream,
+  writeAnthropicEvent,
   writeAnthropicText,
+  writeAnthropicToolUse,
 } from "../../../tests/helpers/anthropicDialect";
 import {
   chatFrame,
@@ -28,7 +30,7 @@ import {
   customModelProofMatches,
   listCustomApiModels,
 } from "./customApiCheck";
-import { customCapabilities } from "./customApiModels";
+import { customCapabilities, customStatedCapabilities } from "./customApiModels";
 import { CustomApiError } from "./customApiPolicy";
 import {
   type CustomApiProtocol,
@@ -1415,6 +1417,77 @@ describe("a check reply that ran out of room only reasoning", () => {
     };
     const proof = await checkCustomApiModel(config);
     expect(wire).toEqual([128, 2048, 128, 2048, 128, 2048]);
+    expect(proof.reasonsOnItsOwn).toBe(true);
+  });
+
+  it("retries a Messages reply that stopped counting only thinking tokens", async () => {
+    const wire: number[] = [];
+    const base = await fixture(async (req, res) => {
+      const payload = await bodyOf(req);
+      const room = payload.max_tokens as number;
+      wire.push(room);
+      beginAnthropicStream(res, 40, wire.length);
+      if (room <= 128) {
+        writeAnthropicEvent(res, "message_delta", {
+          type: "message_delta",
+          delta: { stop_reason: "max_tokens", stop_sequence: null },
+          usage: { output_tokens: 128, output_tokens_details: { thinking_tokens: 128 } },
+        });
+        writeAnthropicEvent(res, "message_stop", { type: "message_stop" });
+        res.end();
+        return;
+      }
+      const transcript = JSON.stringify(payload);
+      if (transcript.includes('"type":"image"')) writeAnthropicText(res, 0, "47");
+      else if (transcript.includes('"type":"tool_result"'))
+        writeAnthropicText(res, 0, "FIRSTMATE_CUSTOM_API_OK");
+      else {
+        writeAnthropicToolUse(res, 0, {
+          id: `toolu_${wire.length}`,
+          name: "firstmate_echo",
+          args: { text: "FIRSTMATE_CUSTOM_API_OK" },
+        });
+        finishAnthropicStream(res, "tool_use", 20);
+        return;
+      }
+      finishAnthropicStream(res, "end_turn", 20);
+    });
+    const config = {
+      ...candidate(base, "anthropic-messages"),
+      limits: { context: 32_768, output: 8192 },
+    };
+    const proof = await checkCustomApiModel(config);
+    expect(wire).toEqual([128, 2048, 128, 2048, 128, 2048]);
+    expect(proof.reasonsOnItsOwn).toBe(true);
+  });
+
+  it("marks a model that reasoned to a request carrying no reasoning field, though it has levels", async () => {
+    // A connection file's stated way with no off value: the text requests name
+    // Low, Medium and High, and the picture request, naming none, carries nothing.
+    const sent: boolean[] = [];
+    const base = await fixture(async (req, res) => {
+      const payload = await bodyOf(req);
+      sent.push(payload.reasoning_effort !== undefined);
+      const transcript = JSON.stringify(payload);
+      sendCustomStream(
+        res,
+        chatFrame({ reasoning: thought }) +
+          (transcript.includes("data:image/png;base64,")
+            ? customChatText("47")
+            : transcript.includes('"role":"tool"')
+              ? customChatText("FIRSTMATE_CUSTOM_API_OK")
+              : customChatCall("firstmate_echo", '{"text":"FIRSTMATE_CUSTOM_API_OK"}')),
+      );
+    });
+    const config = {
+      ...candidate(base, "openai-completions"),
+      limits: { context: 32_768, output: 8192 },
+      capabilities: customStatedCapabilities("openai-completions", {
+        thinkingLevelMap: { off: null, high: "high" },
+      }),
+    };
+    const proof = await checkCustomApiModel(config);
+    expect(sent).toEqual([true, true, true, true, true, true, false]);
     expect(proof.reasonsOnItsOwn).toBe(true);
   });
 

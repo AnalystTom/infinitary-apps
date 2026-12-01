@@ -72,6 +72,16 @@ import { type TakeOverOutcome, ViewTakeOver, viewTakeOverWords } from "./viewTak
 const HOME_RESET = contractChange("home-reset");
 /** A project's name and tags changed from here (`paired-project-edits.md`). */
 const PAIRED_PROJECT_EDITS = contractChange("paired-project-edits");
+/** Settings -> Secrets from a view (`secrets-from-a-view.md`). */
+const SECRETS_FROM_A_VIEW = contractChange("secrets-from-a-view");
+/** Settings -> Secrets' requests, which a first mate there answers from here only with `secrets-from-a-view`. */
+const SECRETS_PAGE: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>([
+  "inf:secrets:shown",
+  "inf:secrets:view",
+  "inf:secrets:entry",
+  "inf:secrets:action",
+  "inf:secrets:history",
+]);
 
 /** Whether a preview or save sends a schedule with further times of day. */
 function timesSent(channel: string, args: readonly unknown[]): boolean {
@@ -600,6 +610,9 @@ export class ViewBackend {
       ...(this.homeLacks(EVERY_VIEW_ASKS) ? { needsUpdateThere: true as const } : {}),
       ...(this.homeLacks(BROWSER_FROM_ANY_VIEW) ? { browserNeedsUpdateThere: true as const } : {}),
       ...(this.homeLacks(DEVICES_FROM_A_VIEW) ? { devicesNeedUpdateThere: true as const } : {}),
+      ...(state.homeChanges !== null && !listsChange(state.homeChanges, SECRETS_FROM_A_VIEW)
+        ? { secretsNeedUpdateThere: true as const }
+        : {}),
       ...(this.homeLacks(SIGN_IN_RETURN) ? { returnsNeedUpdateThere: true as const } : {}),
       ...(this.signInReturn
         ? { signInReturn: { id: this.signInReturn.id, caught: this.signInReturn.caught } }
@@ -640,6 +653,15 @@ export class ViewBackend {
     if (OWN_APP.has(channel)) return (await this.ownApp(channel, rawArgs)) as InvokeResponse<C>;
     if (viewer && isBrowserWatchChannel(channel))
       return (await this.browsers.view(channel, rawArgs, viewer)) as InvokeResponse<C>;
+    // A first mate there without the change refuses Secrets from here: the tab
+    // still shows, saying to update it there, and nothing is sent.
+    if (
+      SECRETS_PAGE.has(channel) &&
+      !listsChange(this.link.state().homeChanges, SECRETS_FROM_A_VIEW)
+    ) {
+      if (channel === "inf:secrets:shown") return { shown: true } as InvokeResponse<C>;
+      throw new Error(m.viewSecretsUpdateThere({ mac: this.homeName() }));
+    }
     if (!isViewInvokeChannel(channel))
       throw new Error(`${channel} is answered only on ${HOME.the}.`);
     // An Allow on a Secrets use is this Mac's own signed answer, never a press there.

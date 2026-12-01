@@ -1,5 +1,6 @@
 import { dirname, join, resolve } from "node:path";
 import type { Card } from "@shared/cards";
+import type { Said } from "@shared/i18n/said";
 import type { SecretsInstall } from "@shared/secrets";
 import type { CoreEventSink } from "../events";
 import type { HostCapabilities } from "../host";
@@ -8,6 +9,7 @@ import { TaskService } from "../tasks/taskService";
 import type { LinuxPackage } from "../update/releaseBuilds";
 import type { SecretAskEnded } from "./asks";
 import { type SecretBringEnded, SecretBrings } from "./bring";
+import { secretChangeLine } from "./fromAWindow";
 import { ProtectedSecrets } from "./protected";
 import type { WorkingCopy } from "./recipient";
 import type { EndedUseReceipt } from "./requests";
@@ -74,6 +76,12 @@ export function startSecrets(options: {
   supervisor: SecretsSupervisor;
   tasks: Pick<TaskService, "get" | "onChange">;
   emit: CoreEventSink;
+  /** This computer's name, which a refusal sent to another window names. */
+  homeName?: string;
+  /** A paired device's name, for the feed line a change from its window adds. */
+  computerName?: (device: string) => string | undefined;
+  /** Puts a line in the feed. */
+  note?: (line: Said) => void;
 }): { secrets: SecretsSettings; secretBrings: SecretBrings } {
   const { host, userData, supervisor, tasks, emit } = options;
   const hostCards = supervisor.cards.hostCards;
@@ -112,6 +120,11 @@ export function startSecrets(options: {
     taskTitle,
     changed,
     keyBrings: (nonce) => secretBrings.keyBrings(nonce),
+    ...(options.homeName ? { homeName: options.homeName } : {}),
+    changedElsewhere: (change) =>
+      options.note?.(
+        secretChangeLine(change, options.computerName?.(change.window) ?? change.window),
+      ),
   });
   const secretBrings = new SecretBrings({
     owner: async (initialize) => (await secrets.ready(initialize))?.protected,

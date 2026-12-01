@@ -1,5 +1,5 @@
 ---
-source: 121c4c47432e95b1
+source: bc8a1258a6a2f665
 title: Segredos
 description: Guarde as senhas e chaves de que sua tripulação precisa, permita cada uso em um cartão e veja o que as usou.
 ---
@@ -22,7 +22,10 @@ No Mac, a linha abaixo da lista diz “Guardados neste computador. Sua tripulaç
 No Linux e no Windows, ela diz que sua tripulação só os usa com a sua aprovação, mas que qualquer programa que você executa pode alcançá-los enquanto o cofre de segredos do seu sistema estiver desbloqueado.
 
 Os segredos ficam no computador onde seu imediato mora.
-Um computador que controla seu imediato de outro lugar não tem uma seção Segredos própria.
+Em um computador que controla seu imediato de outro lugar, **Ajustes** e depois **Segredos** mostra os mesmos segredos.
+Ali você pode adicionar, substituir e esquecer um segredo, encerrar um acesso, revisar ou cancelar um pedido em espera, e exportar ou excluir o **Histórico de uso**.
+**Copiar valor**, **Desbloquear ou verificar de novo**, **Backup e restauração**, **Começar do zero**, remover uma decisão salva e os dispositivos que aprovam ficam no computador onde seu imediato mora.
+Cada mudança que você faz de outro computador aparece em **Atividade**, com o nome desse computador.
 
 ## Guardar um segredo {#keep-a-secret}
 

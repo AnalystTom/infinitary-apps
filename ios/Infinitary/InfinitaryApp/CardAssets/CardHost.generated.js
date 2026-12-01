@@ -69512,6 +69512,179 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Your Secrets wait for this computer's keychain`;
   }
+  function secretsWindowAdded(input2) {
+    const computer = input2.computer;
+    const secret = input2.secret;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أضاف ${computer} ‏${secret} إلى الأسرار.`;
+      case "de":
+        return `${computer} hat ${secret} zu Geheimnisse hinzugefügt.`;
+      case "es":
+        return `${computer} añadió ${secret} a Secretos.`;
+      case "fr":
+        return `${computer} a ajouté ${secret} à Secrets.`;
+      case "ja":
+        return `${computer} がシークレットに ${secret} を追加しました。`;
+      case "ko":
+        return `${computer}에서 비밀 정보에 ${secret}을(를) 추가했습니다.`;
+      case "pt-BR":
+        return `${computer} adicionou ${secret} a Segredos.`;
+      case "zh-Hans":
+        return `${computer} 在机密中添加了 ${secret}。`;
+      case "zh-Hant":
+        return `${computer} 在機密中新增了 ${secret}。`;
+      case "en-XA":
+        return `[${computer} áððéð ${secret} ţö Šéçŕéţš. ~~~~~~~]`;
+      case "ar-XB":
+        return `${computer}‮ added ‬${secret}‮ to Secrets.‬`;
+    }
+    return `${computer} added ${secret} to Secrets.`;
+  }
+  function secretsWindowCancelled(input2) {
+    const computer = input2.computer;
+    const secret = input2.secret;
+    switch (currentLanguage()) {
+      case "ar":
+        return `ألغى ${computer} الطلب المنتظر لـ ${secret}.`;
+      case "de":
+        return `${computer} hat die wartende Anfrage für ${secret} abgebrochen.`;
+      case "es":
+        return `${computer} canceló la solicitud pendiente de ${secret}.`;
+      case "fr":
+        return `${computer} a annulé la demande en attente pour ${secret}.`;
+      case "ja":
+        return `${computer} が ${secret} の保留中のリクエストを取り消しました。`;
+      case "ko":
+        return `${computer}에서 ${secret}에 대한 대기 중인 요청을 취소했습니다.`;
+      case "pt-BR":
+        return `${computer} cancelou o pedido pendente de ${secret}.`;
+      case "zh-Hans":
+        return `${computer} 取消了对 ${secret} 的待处理请求。`;
+      case "zh-Hant":
+        return `${computer} 取消了對 ${secret} 的待處理請求。`;
+      case "en-XA":
+        return `[${computer} çáñçéļļéð ţĥé ŵáîţîñĝ ŕéǫûéšţ ƒöŕ ${secret}. ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${computer}‮ cancelled the waiting request for ‬${secret}‮.‬`;
+    }
+    return `${computer} cancelled the waiting request for ${secret}.`;
+  }
+  function secretsWindowEnded(input2) {
+    const computer = input2.computer;
+    const secret = input2.secret;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أنهى ${computer} الوصول إلى ${secret}.`;
+      case "de":
+        return `${computer} hat den Zugriff auf ${secret} beendet.`;
+      case "es":
+        return `${computer} terminó el acceso a ${secret}.`;
+      case "fr":
+        return `${computer} a mis fin à l’accès à ${secret}.`;
+      case "ja":
+        return `${computer} が ${secret} へのアクセスを終了しました。`;
+      case "ko":
+        return `${computer}에서 ${secret}에 대한 접근을 끝냈습니다.`;
+      case "pt-BR":
+        return `${computer} encerrou o acesso a ${secret}.`;
+      case "zh-Hans":
+        return `${computer} 结束了对 ${secret} 的访问。`;
+      case "zh-Hant":
+        return `${computer} 結束了對 ${secret} 的存取。`;
+      case "en-XA":
+        return `[${computer} éñðéð áççéšš ţö ${secret}. ~~~~~~]`;
+      case "ar-XB":
+        return `${computer}‮ ended access to ‬${secret}‮.‬`;
+    }
+    return `${computer} ended access to ${secret}.`;
+  }
+  function secretsWindowForgot(input2) {
+    const computer = input2.computer;
+    const secret = input2.secret;
+    switch (currentLanguage()) {
+      case "ar":
+        return `نسي ${computer} ‏${secret} في الأسرار.`;
+      case "de":
+        return `${computer} hat ${secret} in Geheimnisse vergessen.`;
+      case "es":
+        return `${computer} olvidó ${secret} en Secretos.`;
+      case "fr":
+        return `${computer} a oublié ${secret} dans Secrets.`;
+      case "ja":
+        return `${computer} がシークレットの ${secret} を削除しました。`;
+      case "ko":
+        return `${computer}에서 비밀 정보의 ${secret}을(를) 지웠습니다.`;
+      case "pt-BR":
+        return `${computer} esqueceu ${secret} em Segredos.`;
+      case "zh-Hans":
+        return `${computer} 在机密中忘记了 ${secret}。`;
+      case "zh-Hant":
+        return `${computer} 在機密中忘記了 ${secret}。`;
+      case "en-XA":
+        return `[${computer} ƒöŕĝöţ ${secret} îñ Šéçŕéţš. ~~~~~~~]`;
+      case "ar-XB":
+        return `${computer}‮ forgot ‬${secret}‮ in Secrets.‬`;
+    }
+    return `${computer} forgot ${secret} in Secrets.`;
+  }
+  function secretsWindowHistory(input2) {
+    const computer = input2.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `حذف ${computer} سجل استخدام الأسرار.`;
+      case "de":
+        return `${computer} hat den Nutzungsverlauf von Geheimnisse gelöscht.`;
+      case "es":
+        return `${computer} eliminó el historial de uso de Secretos.`;
+      case "fr":
+        return `${computer} a supprimé l’historique d’utilisation de Secrets.`;
+      case "ja":
+        return `${computer} がシークレットの使用履歴を削除しました。`;
+      case "ko":
+        return `${computer}에서 비밀 정보 사용 기록을 삭제했습니다.`;
+      case "pt-BR":
+        return `${computer} excluiu o histórico de uso de Segredos.`;
+      case "zh-Hans":
+        return `${computer} 删除了机密的使用历史记录。`;
+      case "zh-Hant":
+        return `${computer} 刪除了機密的使用歷史紀錄。`;
+      case "en-XA":
+        return `[${computer} ðéļéţéð ţĥé Šéçŕéţš ûšé ĥîšţöŕý. ~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${computer}‮ deleted the Secrets use history.‬`;
+    }
+    return `${computer} deleted the Secrets use history.`;
+  }
+  function secretsWindowReplaced(input2) {
+    const computer = input2.computer;
+    const secret = input2.secret;
+    switch (currentLanguage()) {
+      case "ar":
+        return `استبدل ${computer} ‏${secret} في الأسرار.`;
+      case "de":
+        return `${computer} hat ${secret} in Geheimnisse ersetzt.`;
+      case "es":
+        return `${computer} reemplazó ${secret} en Secretos.`;
+      case "fr":
+        return `${computer} a remplacé ${secret} dans Secrets.`;
+      case "ja":
+        return `${computer} がシークレットの ${secret} を置き換えました。`;
+      case "ko":
+        return `${computer}에서 비밀 정보의 ${secret}을(를) 교체했습니다.`;
+      case "pt-BR":
+        return `${computer} substituiu ${secret} em Segredos.`;
+      case "zh-Hans":
+        return `${computer} 在机密中替换了 ${secret}。`;
+      case "zh-Hant":
+        return `${computer} 在機密中取代了 ${secret}。`;
+      case "en-XA":
+        return `[${computer} ŕéþļáçéð ${secret} îñ Šéçŕéţš. ~~~~~~~~]`;
+      case "ar-XB":
+        return `${computer}‮ replaced ‬${secret}‮ in Secrets.‬`;
+    }
+    return `${computer} replaced ${secret} in Secrets.`;
+  }
   function settingsAccountsCount(input2) {
     const count = formatNumber(input2.count);
     switch (currentLanguage()) {
@@ -102585,6 +102758,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Kept on this computer for your sign-ins in Integrations.`;
   }
+  function settingsSecretsCustodyThere(input2) {
+    const mac = input2.mac;
+    switch (currentLanguage()) {
+      case "ar":
+        return `محفوظة على ${mac} حيث يعمل نائب القبطان. يستخدمها طاقمك لكنه لا يراها أبدًا.`;
+      case "de":
+        return `Auf ${mac} aufbewahrt, wo dein erster Offizier lebt. Deine Crew nutzt sie, sieht sie aber nie.`;
+      case "es":
+        return `Se guardan en ${mac}, donde vive tu primer oficial. Tu tripulación los usa pero nunca los ve.`;
+      case "fr":
+        return `Conservés sur ${mac}, là où vit votre second. Votre équipage les utilise sans jamais les voir.`;
+      case "ja":
+        return `一等航海士がいる ${mac} に保管されます。乗組員は使いますが、値を見ることはありません。`;
+      case "ko":
+        return `일등항해사가 있는 ${mac}에 보관됩니다. 선원들은 사용하지만 보지 못합니다.`;
+      case "pt-BR":
+        return `Guardados em ${mac}, onde vive seu imediato. Sua tripulação os usa, mas nunca os vê.`;
+      case "zh-Hans":
+        return `保存在你的大副所在的 ${mac} 上。船员们会使用它们，但看不到它们。`;
+      case "zh-Hant":
+        return `保存在你的大副所在的 ${mac} 上。船員會使用它們，但看不到它們。`;
+      case "en-XA":
+        return `[Ķéþţ öñ ${mac}, ŵĥéŕé ýöûŕ ƒîŕšţ ɱáţé ļîṽéš. Ýöûŕ çŕéŵ ûšéš ţĥéɱ ƀûţ ñéṽéŕ šééš ţĥéɱ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Kept on ‬${mac}‮, where your first mate lives. Your crew uses them but never sees them.‬`;
+    }
+    return `Kept on ${mac}, where your first mate lives. Your crew uses them but never sees them.`;
+  }
   function settingsSecretsDeleteHistory() {
     switch (currentLanguage()) {
       case "ar":
@@ -103179,6 +103380,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Not requested yet‬`;
     }
     return `Not requested yet`;
+  }
+  function settingsSecretsOnlyThere(input2) {
+    const mac = input2.mac;
+    switch (currentLanguage()) {
+      case "ar":
+        return `فقط في الإعدادات على ${mac}.`;
+      case "de":
+        return `Nur in den Einstellungen auf ${mac}.`;
+      case "es":
+        return `Solo en Ajustes en ${mac}.`;
+      case "fr":
+        return `Seulement dans les Réglages sur ${mac}.`;
+      case "ja":
+        return `${mac} の設定でのみ行えます。`;
+      case "ko":
+        return `${mac}의 설정에서만 할 수 있습니다.`;
+      case "pt-BR":
+        return `Somente nos Ajustes em ${mac}.`;
+      case "zh-Hans":
+        return `只能在 ${mac} 上的设置中进行。`;
+      case "zh-Hant":
+        return `只能在 ${mac} 上的設定中進行。`;
+      case "en-XA":
+        return `[Öñļý îñ Šéţţîñĝš öñ ${mac}. ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Only in Settings on ‬${mac}‮.‬`;
+    }
+    return `Only in Settings on ${mac}.`;
   }
   function settingsSecretsPermissionsRecovery() {
     switch (currentLanguage()) {
@@ -126993,6 +127222,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Send to ${mac}`;
   }
+  function viewSecretsUpdateThere(input2) {
+    const mac = input2.mac;
+    switch (currentLanguage()) {
+      case "ar":
+        return `حدّث Infinitary على ${mac} لإدارة الأسرار من هنا.`;
+      case "de":
+        return `Aktualisiere Infinitary auf ${mac}, um Geheimnisse von hier aus zu verwalten.`;
+      case "es":
+        return `Actualiza Infinitary en ${mac} para gestionar Secretos desde aquí.`;
+      case "fr":
+        return `Mettez Infinitary à jour sur ${mac} pour gérer Secrets d’ici.`;
+      case "ja":
+        return `ここからシークレットを管理するには、${mac} の Infinitary をアップデートしてください。`;
+      case "ko":
+        return `여기서 비밀 정보를 관리하려면 ${mac}의 Infinitary를 업데이트하세요.`;
+      case "pt-BR":
+        return `Atualize o Infinitary em ${mac} para gerenciar Segredos daqui.`;
+      case "zh-Hans":
+        return `请更新 ${mac} 上的 Infinitary，才能从这里管理机密。`;
+      case "zh-Hant":
+        return `請先更新 ${mac} 上的 Infinitary，才能從這裡管理機密。`;
+      case "en-XA":
+        return `[Ûþðáţé Îñƒîñîţáŕý öñ ${mac} ţö ɱáñáĝé Šéçŕéţš ƒŕöɱ ĥéŕé. ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Update Infinitary on ‬${mac}‮ to manage Secrets from here.‬`;
+    }
+    return `Update Infinitary on ${mac} to manage Secrets from here.`;
+  }
   function viewWorkAppPlace(input2) {
     const home = input2.home;
     switch (currentLanguage()) {
@@ -130052,6 +130309,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     secretsMoveWaitingBody,
     secretsMoveWaitingRetry,
     secretsMoveWaitingTitle,
+    secretsWindowAdded,
+    secretsWindowCancelled,
+    secretsWindowEnded,
+    secretsWindowForgot,
+    secretsWindowHistory,
+    secretsWindowReplaced,
     settingsAccountsCount,
     settingsAccountsWaiting,
     settingsAddProjectAdd,
@@ -131187,6 +131450,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsSecretsCustodyLinux,
     settingsSecretsCustodyMac,
     settingsSecretsCustodySignIns,
+    settingsSecretsCustodyThere,
     settingsSecretsDeleteHistory,
     settingsSecretsDeviceCode,
     settingsSecretsEndAllowance,
@@ -131209,6 +131473,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsSecretsNoHistory,
     settingsSecretsNoReveal,
     settingsSecretsNotRequested,
+    settingsSecretsOnlyThere,
     settingsSecretsPermissionsRecovery,
     settingsSecretsReading,
     settingsSecretsRecoveredAt,
@@ -132041,6 +132306,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     viewReturnPastePlaceholder,
     viewReturnPasteRefused,
     viewReturnPasteSend,
+    viewSecretsUpdateThere,
     viewWorkAppPlace,
     viewWorkBackgroundOff,
     viewWorkFolded,
@@ -134179,6 +134445,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "secretsMoveWaitingBody": [],
     "secretsMoveWaitingRetry": [],
     "secretsMoveWaitingTitle": [],
+    "secretsWindowAdded": ["computer", "secret"],
+    "secretsWindowCancelled": ["computer", "secret"],
+    "secretsWindowEnded": ["computer", "secret"],
+    "secretsWindowForgot": ["computer", "secret"],
+    "secretsWindowHistory": ["computer"],
+    "secretsWindowReplaced": ["computer", "secret"],
     "settingsAccountsCount": ["count"],
     "settingsAccountsWaiting": ["accounts", "count"],
     "settingsAddProjectAdd": [],
@@ -135314,6 +135586,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsSecretsCustodyLinux": [],
     "settingsSecretsCustodyMac": [],
     "settingsSecretsCustodySignIns": [],
+    "settingsSecretsCustodyThere": ["mac"],
     "settingsSecretsDeleteHistory": [],
     "settingsSecretsDeviceCode": ["code"],
     "settingsSecretsEndAllowance": [],
@@ -135336,6 +135609,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsSecretsNoHistory": [],
     "settingsSecretsNoReveal": [],
     "settingsSecretsNotRequested": [],
+    "settingsSecretsOnlyThere": ["mac"],
     "settingsSecretsPermissionsRecovery": [],
     "settingsSecretsReading": [],
     "settingsSecretsRecoveredAt": ["at"],
@@ -136168,6 +136442,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "viewReturnPastePlaceholder": [],
     "viewReturnPasteRefused": [],
     "viewReturnPasteSend": ["mac"],
+    "viewSecretsUpdateThere": ["mac"],
     "viewWorkAppPlace": ["home"],
     "viewWorkBackgroundOff": ["home"],
     "viewWorkFolded": [],
@@ -148782,6 +149057,12 @@ ${startersHtml()}`;
        * waits for an update there (docs/view.md, "A first mate on an older version").
        */
       devicesNeedUpdateThere: literal(true).optional(),
+      /**
+       * The first mate there does not answer Settings -> Secrets from a view
+       * (the `secrets-from-a-view` contract change), so Secrets says to update
+       * Infinitary there (docs/view.md, "Settings on a view").
+       */
+      secretsNeedUpdateThere: literal(true).optional(),
       /**
        * This Mac keeps a copy of the first mate's record and the first mate
        * is out of reach: Take over, with what it is based on (docs/devices.md,

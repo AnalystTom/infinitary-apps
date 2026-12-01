@@ -21,7 +21,10 @@ On a Mac, the line under the list reads "Kept on this computer. Your crew uses t
 On Linux and Windows, it says your crew uses them only with your approval, but any program you run can reach them while your system's secret store is unlocked.
 
 Secrets stay on the computer where your first mate lives.
-A computer that controls your first mate from elsewhere has no Secrets section of its own.
+On a computer that controls your first mate from elsewhere, **Settings**, then **Secrets** shows the same secrets.
+There you can add, replace and forget a secret, end access, review or cancel a waiting request, and export or delete **Use history**.
+**Copy value**, **Unlock or check again**, **Backup and restore**, **Start over**, removing a saved decision and approving devices stay on the computer where your first mate lives.
+Each change you make from another computer shows in **Activity**, naming that computer.
 
 ## Keep a secret
 

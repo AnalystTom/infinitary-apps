@@ -1104,6 +1104,9 @@ export async function createServices(
     supervisor,
     tasks,
     emit,
+    ...(sourceComputer ? { homeName: sourceComputer } : {}),
+    computerName: (device) => devices.list().find((one) => one.id === device)?.name,
+    note: (line) => broadcastEvent({ type: "firstmate_note", ...saidLine(line), tone: "info" }),
   });
   integrationSecrets = secrets;
   for (const broker of integrationBrokers.splice(0)) secrets.registerBroker(broker);

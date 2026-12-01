@@ -1,3 +1,4 @@
+import * as m from "@shared/i18n/messages.generated";
 import {
   SECRET_DEVICE_WORDS,
   SECRETS_CREW_OFF_WORDS,
@@ -7,6 +8,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Button, Switch } from "../design";
+import { isView } from "../devices/viewWords";
 import { SecretQuestion } from "./SecretQuestion";
 
 /**
@@ -77,6 +79,8 @@ function useOpenSecrets(): [SecretsView | null, (action: SecretAction) => void, 
 /** The line under a paired phone's or Mac's summary and its switch, or nothing while Secrets are not open. */
 export function PhoneApprovals({ paired, name }: { paired: string; name: string }) {
   const [view, act, busy] = useOpenSecrets();
+  // In a window on another computer the switch is that computer's own window's (docs/secrets.md).
+  const there = useShellStore((s) => (isView(s.thisMac) ? s.thisMac.name : null));
   const approval = view ? phoneApprovalOf(view, paired) : null;
   const question =
     approval?.state === "on" &&
@@ -126,8 +130,12 @@ export function PhoneApprovals({ paired, name }: { paired: string; name: string 
         checked={checked}
         label={SECRET_DEVICE_WORDS.approves}
         aria-label={`${name} ${SECRET_DEVICE_WORDS.approves.toLowerCase()}`}
-        off={!confirms}
-        {...(confirms ? {} : { note: SECRETS_CREW_OFF_WORDS.note })}
+        off={there !== null || !confirms}
+        {...(there !== null
+          ? { note: m.settingsSecretsOnlyThere({ mac: there }) }
+          : confirms
+            ? {}
+            : { note: SECRETS_CREW_OFF_WORDS.note })}
         onChange={() =>
           act(
             approval.state === "on"

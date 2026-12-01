@@ -1,5 +1,5 @@
 ---
-source: 121c4c47432e95b1
+source: bc8a1258a6a2f665
 title: Geheimnisse
 description: Bewahre die Passwörter und Schlüssel auf, die deine Crew braucht, erlaube jede Nutzung auf einer Karte und sieh, was sie genutzt hat.
 ---
@@ -22,7 +22,10 @@ Auf einem Mac steht in der Zeile unter der Liste: „Auf diesem Computer aufbewa
 Unter Linux und Windows steht dort, dass deine Crew sie nur mit deiner Freigabe nutzt, dass aber jedes Programm, das du ausführst, sie erreichen kann, solange der Geheimnisspeicher deines Systems entsperrt ist.
 
 Geheimnisse bleiben auf dem Computer, auf dem dein erster Offizier lebt.
-Ein Computer, der deinen ersten Offizier von woanders aus steuert, hat keinen eigenen Bereich Geheimnisse.
+Auf einem Computer, der deinen ersten Offizier von woanders aus steuert, zeigen **Einstellungen**, dann **Geheimnisse** dieselben Geheimnisse.
+Dort kannst du ein Geheimnis hinzufügen, ersetzen und vergessen, Zugriff beenden, eine wartende Anfrage prüfen oder abbrechen und den **Nutzungsverlauf** exportieren oder löschen.
+**Wert kopieren**, **Entsperren oder erneut prüfen**, **Sichern und Wiederherstellen**, **Neu beginnen**, das Entfernen einer gespeicherten Entscheidung und freigebende Geräte bleiben auf dem Computer, auf dem dein erster Offizier lebt.
+Jede Änderung, die du von einem anderen Computer aus machst, erscheint in **Aktivität** mit dem Namen dieses Computers.
 
 ## Ein Geheimnis aufbewahren {#keep-a-secret}
 

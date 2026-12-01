@@ -1,5 +1,5 @@
 ---
-source: 121c4c47432e95b1
+source: bc8a1258a6a2f665
 title: Secretos
 description: Guarda las contraseñas y claves que necesita tu tripulación, permite cada uso en una tarjeta y mira qué las usó.
 ---
@@ -22,7 +22,10 @@ En una Mac, la línea debajo de la lista dice «Se guardan en esta computadora. 
 En Linux y Windows, dice que tu tripulación solo los usa con tu aprobación, pero que cualquier programa que ejecutes puede alcanzarlos mientras el almacén de secretos de tu sistema esté desbloqueado.
 
 Los secretos se quedan en la computadora donde vive tu primer oficial.
-Una computadora que controla a tu primer oficial desde otro lugar no tiene una sección Secretos propia.
+En una computadora que controla a tu primer oficial desde otro lugar, **Configuración** y luego **Secretos** muestra los mismos secretos.
+Ahí puedes agregar, reemplazar y olvidar un secreto, terminar un acceso, revisar o cancelar una petición en espera, y exportar o eliminar el **Historial de uso**.
+**Copiar valor**, **Desbloquear o volver a revisar**, **Copia de seguridad y restauración**, **Empezar de nuevo**, quitar una decisión guardada y los dispositivos que aprueban se quedan en la computadora donde vive tu primer oficial.
+Cada cambio que haces desde otra computadora aparece en **Actividad**, con el nombre de esa computadora.
 
 ## Guardar un secreto {#keep-a-secret}
 

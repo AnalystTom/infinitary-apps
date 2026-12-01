@@ -5,6 +5,7 @@ import { JoinedHome } from "@core/devices/joinedHome";
 import type { UpdateChecker } from "@core/update/updateChecker";
 import { withAnythingElse } from "@shared/cards";
 import { customApiConnectInputSchema } from "@shared/customApi";
+import * as m from "@shared/i18n/messages.generated";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import type { PersonalSnapshot } from "@shared/personal/manifest";
 import { DEFAULT_SHELL_PREFERENCES, type ShellPreferences } from "@shared/preferences";
@@ -137,6 +138,56 @@ it("refuses command settings before forwarding to an old or unknown home, withou
       expect(invoke).toHaveBeenCalledExactlyOnceWith(channel, args(command));
     }
   }
+});
+
+// INF-7970's approved plan, part 1: Settings -> Secrets shows on a window of a first mate
+// without `secrets-from-a-view` with one line saying to update it there, and sends nothing.
+it("keeps Secrets' requests from a first mate there without the change, and sends them to one with it", async () => {
+  let changes: HomeLinkState["homeChanges"] = [];
+  const invoke = vi.fn(async () => ({ shown: true, crewOff: false }));
+  const state: HomeLinkState = {
+    contact: "in-reach",
+    access: "full",
+    homeVersion: PROTOCOL_VERSION,
+    homeChanges: [],
+    name: "MacBook Pro",
+    takesWork: null,
+    onHomeMac: null,
+    heardAt: null,
+    removed: false,
+  };
+  const view = viewOf(() => ({ ...state, homeChanges: changes }), invoke);
+  expect(view.thisMac()).toMatchObject({ secretsNeedUpdateThere: true });
+  await expect(view.dispatch("inf:secrets:shown", [])).resolves.toEqual({ shown: true });
+  for (const [channel, args] of [
+    ["inf:secrets:view", []],
+    [
+      "inf:secrets:entry",
+      [
+        {
+          label: "Sentry DSN",
+          value: "invented",
+          expectedVersion: 0,
+          expectedRevision: null,
+          environment: "",
+        },
+      ],
+    ],
+    ["inf:secrets:action", [{ kind: "delete-history" }]],
+    ["inf:secrets:history", []],
+  ] as const)
+    await expect(view.dispatch(channel, args as never)).rejects.toThrow(
+      m.viewSecretsUpdateThere({ mac: "MacBook Pro" }),
+    );
+  expect(invoke).not.toHaveBeenCalled();
+
+  changes = ["secrets-from-a-view"];
+  expect(view.thisMac()).not.toHaveProperty("secretsNeedUpdateThere");
+  await expect(view.dispatch("inf:secrets:shown", [])).resolves.toEqual({
+    shown: true,
+    crewOff: false,
+  });
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("inf:secrets:shown", []);
 });
 
 // INF-3750's option D: the home sends streamed reply pieces and tool starts and ends as `live` frames, and the

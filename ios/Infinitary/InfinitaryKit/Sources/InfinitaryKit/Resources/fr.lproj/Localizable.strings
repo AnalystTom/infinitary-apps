@@ -3148,6 +3148,12 @@
 "secretsMoveWaitingBody" = "Vos Secrets sont arrivés avec votre second, scellés pour que seul cet ordinateur puisse les ouvrir. Son trousseau était verrouillé ou occupé, ils ne sont donc pas encore ouverts. Déverrouillez-le sur cet ordinateur, puis appuyez sur Réessayer.";
 "secretsMoveWaitingRetry" = "Réessayer";
 "secretsMoveWaitingTitle" = "Vos Secrets attendent le trousseau de cet ordinateur";
+"secretsWindowAdded" = "%1$@ a ajouté %2$@ à Secrets.";
+"secretsWindowCancelled" = "%1$@ a annulé la demande en attente pour %2$@.";
+"secretsWindowEnded" = "%1$@ a mis fin à l’accès à %2$@.";
+"secretsWindowForgot" = "%1$@ a oublié %2$@ dans Secrets.";
+"secretsWindowHistory" = "%1$@ a supprimé l’historique d’utilisation de Secrets.";
+"secretsWindowReplaced" = "%1$@ a remplacé %2$@ dans Secrets.";
 "settingsAddProjectAdd" = "Ajouter";
 "settingsAddProjectAddFolder" = "Ajouter le dossier";
 "settingsAddProjectAdded" = "%1$@ ajouté.";
@@ -4253,6 +4259,7 @@
 "settingsSecretsCustodyLinux" = "Conservés sur cet ordinateur. Votre équipage ne les utilise qu’avec votre accord, mais tout programme que vous lancez peut y accéder tant que le trousseau de secrets de votre système est déverrouillé.";
 "settingsSecretsCustodyMac" = "Conservés sur cet ordinateur. Votre équipage les utilise sans jamais les voir, sauf si vous en copiez un.";
 "settingsSecretsCustodySignIns" = "Conservés sur cet ordinateur pour vos connexions dans Intégrations.";
+"settingsSecretsCustodyThere" = "Conservés sur %1$@, là où vit votre second. Votre équipage les utilise sans jamais les voir.";
 "settingsSecretsDeleteHistory" = "Supprimer l’historique";
 "settingsSecretsDeviceCode" = "Code %1$@";
 "settingsSecretsEndAllowance" = "Mettre fin à l’accès";
@@ -4275,6 +4282,7 @@
 "settingsSecretsNoHistory" = "Aucun historique enregistré.";
 "settingsSecretsNoReveal" = "La valeur reste masquée après l’enregistrement. Seule une utilisation approuvée la reçoit, sauf si vous la copiez vous-même.";
 "settingsSecretsNotRequested" = "Pas encore demandé";
+"settingsSecretsOnlyThere" = "Seulement dans les Réglages sur %1$@.";
 "settingsSecretsPermissionsRecovery" = "Autorisations à récupérer";
 "settingsSecretsReading" = "Lecture des Secrets…";
 "settingsSecretsRecoveredAt" = "Récupéré : %1$@";
@@ -5091,6 +5099,7 @@
 "viewReturnPastePlaceholder" = "collez l’adresse";
 "viewReturnPasteRefused" = "Cette adresse n’est pas celle de cette connexion. Collez l’adresse où votre navigateur s’est arrêté après cette connexion.";
 "viewReturnPasteSend" = "Envoyer à %1$@";
+"viewSecretsUpdateThere" = "Mettez Infinitary à jour sur %1$@ pour gérer Secrets d’ici.";
 "viewWorkAppPlace" = "Cet ordinateur ne peut pas faire de travail pour %1$@ : Infinitary s’ouvre depuis une image disque ou son dossier de téléchargement. Placez-le dans Applications, ouvrez-le depuis là, puis réessayez.";
 "viewWorkBackgroundOff" = "Cet ordinateur ne peut pas faire de travail pour %1$@ : Infinitary n’est pas autorisé à fonctionner en arrière-plan. Sur un Mac, activez-le dans Réglages Système › Général › Ouverture, puis réessayez.";
 "viewWorkFolded" = "Travail de cet ordinateur : voir pourquoi";

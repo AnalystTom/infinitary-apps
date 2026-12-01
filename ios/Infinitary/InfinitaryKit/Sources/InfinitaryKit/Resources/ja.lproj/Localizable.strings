@@ -3148,6 +3148,12 @@
 "secretsMoveWaitingBody" = "シークレットは、このコンピューターだけが開けるように封をして一等航海士と一緒に届きました。キーチェーンがロック中か使用中だったため、まだ開いていません。このコンピューターでロックを解除してから「もう一度試す」を押してください。";
 "secretsMoveWaitingRetry" = "もう一度試す";
 "secretsMoveWaitingTitle" = "シークレットはこのコンピューターのキーチェーンを待っています";
+"secretsWindowAdded" = "%1$@ がシークレットに %2$@ を追加しました。";
+"secretsWindowCancelled" = "%1$@ が %2$@ の保留中のリクエストを取り消しました。";
+"secretsWindowEnded" = "%1$@ が %2$@ へのアクセスを終了しました。";
+"secretsWindowForgot" = "%1$@ がシークレットの %2$@ を削除しました。";
+"secretsWindowHistory" = "%1$@ がシークレットの使用履歴を削除しました。";
+"secretsWindowReplaced" = "%1$@ がシークレットの %2$@ を置き換えました。";
 "settingsAddProjectAdd" = "追加";
 "settingsAddProjectAddFolder" = "フォルダを追加";
 "settingsAddProjectAdded" = "%1$@ を追加しました。";
@@ -4253,6 +4259,7 @@
 "settingsSecretsCustodyLinux" = "このコンピュータに保管されます。乗組員はあなたの承認がある場合だけ使いますが、システムのシークレットストアのロックが解除されている間は、あなたが実行するどのプログラムからも読み取れます。";
 "settingsSecretsCustodyMac" = "このコンピュータに保管されます。乗組員は使いますが、あなたがコピーしない限り値を見ることはありません。";
 "settingsSecretsCustodySignIns" = "連携のサインインのために、このコンピュータに保管されます。";
+"settingsSecretsCustodyThere" = "一等航海士がいる %1$@ に保管されます。乗組員は使いますが、値を見ることはありません。";
 "settingsSecretsDeleteHistory" = "履歴を削除";
 "settingsSecretsDeviceCode" = "コード %1$@";
 "settingsSecretsEndAllowance" = "アクセスを終了";
@@ -4275,6 +4282,7 @@
 "settingsSecretsNoHistory" = "記録された履歴はありません。";
 "settingsSecretsNoReveal" = "保存後、値は表示されません。受け取れるのは承認された使用だけです。あなたが自分でコピーする場合を除きます。";
 "settingsSecretsNotRequested" = "まだリクエストされていません";
+"settingsSecretsOnlyThere" = "%1$@ の設定でのみ行えます。";
 "settingsSecretsPermissionsRecovery" = "権限の復元が必要です";
 "settingsSecretsReading" = "シークレットを読み込み中…";
 "settingsSecretsRecoveredAt" = "復元日時：%1$@";
@@ -5091,6 +5099,7 @@
 "viewReturnPastePlaceholder" = "アドレスを貼り付け";
 "viewReturnPasteRefused" = "このアドレスは今回のサインインのものではありません。このサインインのあとブラウザが止まったページのアドレスを貼り付けてください。";
 "viewReturnPasteSend" = "%1$@ に送信";
+"viewSecretsUpdateThere" = "ここからシークレットを管理するには、%1$@ の Infinitary をアップデートしてください。";
 "viewWorkAppPlace" = "このコンピューターは %1$@ の作業を実行できません。Infinitary がディスクイメージまたはダウンロードフォルダーから開かれています。アプリケーションフォルダーに移動し、そこから開いてから再試行してください。";
 "viewWorkBackgroundOff" = "このコンピューターは %1$@ の作業を実行できません。Infinitary はバックグラウンドでの実行を許可されていません。Mac では システム設定 › 一般 › ログイン項目 でオンにしてから再試行してください。";
 "viewWorkFolded" = "このコンピューターの作業: 理由を見る";

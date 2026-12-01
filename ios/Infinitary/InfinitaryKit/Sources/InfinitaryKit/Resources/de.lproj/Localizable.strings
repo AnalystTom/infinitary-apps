@@ -3148,6 +3148,12 @@
 "secretsMoveWaitingBody" = "Deine Geheimnisse sind mit deinem ersten Offizier gekommen, so versiegelt, dass nur dieser Computer sie öffnen kann. Sein Schlüsselbund war gesperrt oder belegt, daher sind sie noch nicht geöffnet. Entsperre ihn auf diesem Computer und wähle dann „Erneut versuchen“.";
 "secretsMoveWaitingRetry" = "Erneut versuchen";
 "secretsMoveWaitingTitle" = "Deine Geheimnisse warten auf den Schlüsselbund dieses Computers";
+"secretsWindowAdded" = "%1$@ hat %2$@ zu Geheimnisse hinzugefügt.";
+"secretsWindowCancelled" = "%1$@ hat die wartende Anfrage für %2$@ abgebrochen.";
+"secretsWindowEnded" = "%1$@ hat den Zugriff auf %2$@ beendet.";
+"secretsWindowForgot" = "%1$@ hat %2$@ in Geheimnisse vergessen.";
+"secretsWindowHistory" = "%1$@ hat den Nutzungsverlauf von Geheimnisse gelöscht.";
+"secretsWindowReplaced" = "%1$@ hat %2$@ in Geheimnisse ersetzt.";
 "settingsAddProjectAdd" = "Hinzufügen";
 "settingsAddProjectAddFolder" = "Ordner hinzufügen";
 "settingsAddProjectAdded" = "%1$@ hinzugefügt.";
@@ -4253,6 +4259,7 @@
 "settingsSecretsCustodyLinux" = "Auf diesem Computer aufbewahrt. Deine Crew nutzt sie nur mit deiner Freigabe, aber jedes Programm, das du startest, kann sie erreichen, solange der Geheimnisspeicher deines Systems entsperrt ist.";
 "settingsSecretsCustodyMac" = "Auf diesem Computer aufbewahrt. Deine Crew nutzt sie, sieht sie aber nie, außer du kopierst eines.";
 "settingsSecretsCustodySignIns" = "Auf diesem Computer für deine Anmeldungen unter Integrationen aufbewahrt.";
+"settingsSecretsCustodyThere" = "Auf %1$@ aufbewahrt, wo dein erster Offizier lebt. Deine Crew nutzt sie, sieht sie aber nie.";
 "settingsSecretsDeleteHistory" = "Verlauf löschen";
 "settingsSecretsDeviceCode" = "Code %1$@";
 "settingsSecretsEndAllowance" = "Zugriff beenden";
@@ -4275,6 +4282,7 @@
 "settingsSecretsNoHistory" = "Kein Verlauf aufgezeichnet.";
 "settingsSecretsNoReveal" = "Der Wert bleibt nach dem Speichern verborgen. Nur eine freigegebene Nutzung erhält ihn, außer du kopierst ihn selbst.";
 "settingsSecretsNotRequested" = "Noch nicht angefragt";
+"settingsSecretsOnlyThere" = "Nur in den Einstellungen auf %1$@.";
 "settingsSecretsPermissionsRecovery" = "Berechtigungen brauchen eine Wiederherstellung";
 "settingsSecretsReading" = "Geheimnisse werden gelesen …";
 "settingsSecretsRecoveredAt" = "Wiederhergestellt: %1$@";
@@ -5091,6 +5099,7 @@
 "viewReturnPastePlaceholder" = "Adresse einfügen";
 "viewReturnPasteRefused" = "Diese Adresse gehört nicht zu dieser Anmeldung. Füge die Adresse ein, auf der dein Browser nach dieser Anmeldung gelandet ist.";
 "viewReturnPasteSend" = "An %1$@ senden";
+"viewSecretsUpdateThere" = "Aktualisiere Infinitary auf %1$@, um Geheimnisse von hier aus zu verwalten.";
 "viewWorkAppPlace" = "Dieser Computer kann keine Arbeit für %1$@ ausführen: Infinitary startet von einem Disk-Image oder aus seinem Download-Ordner. Bewege es in den Ordner „Programme“, öffne es dort und versuche es dann erneut.";
 "viewWorkBackgroundOff" = "Dieser Computer kann keine Arbeit für %1$@ ausführen: Infinitary darf nicht im Hintergrund laufen. Schalte es auf einem Mac in Systemeinstellungen › Allgemein › Anmeldeobjekte ein und versuche es dann erneut.";
 "viewWorkFolded" = "Arbeit dieses Computers: Grund ansehen";

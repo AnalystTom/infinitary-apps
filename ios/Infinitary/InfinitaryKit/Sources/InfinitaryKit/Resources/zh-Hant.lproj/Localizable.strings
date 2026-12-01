@@ -3148,6 +3148,12 @@
 "secretsMoveWaitingBody" = "你的機密隨大副一起到達，已密封，只有這台電腦能開啟。它的鑰匙圈當時已鎖定或正忙，所以還沒有開啟。請在這台電腦上解鎖，然後按「再試一次」。";
 "secretsMoveWaitingRetry" = "再試一次";
 "secretsMoveWaitingTitle" = "你的機密正在等待這台電腦的鑰匙圈";
+"secretsWindowAdded" = "%1$@ 在機密中新增了 %2$@。";
+"secretsWindowCancelled" = "%1$@ 取消了對 %2$@ 的待處理請求。";
+"secretsWindowEnded" = "%1$@ 結束了對 %2$@ 的存取。";
+"secretsWindowForgot" = "%1$@ 在機密中忘記了 %2$@。";
+"secretsWindowHistory" = "%1$@ 刪除了機密的使用歷史紀錄。";
+"secretsWindowReplaced" = "%1$@ 在機密中取代了 %2$@。";
 "settingsAddProjectAdd" = "加入";
 "settingsAddProjectAddFolder" = "加入資料夾";
 "settingsAddProjectAdded" = "已加入 %1$@。";
@@ -4253,6 +4259,7 @@
 "settingsSecretsCustodyLinux" = "保存在這台電腦上。船員只有在你核准後才會使用它們，但在系統的機密儲存區解鎖期間，你執行的任何程式都能讀取它們。";
 "settingsSecretsCustodyMac" = "保存在這台電腦上。船員會使用它們，但看不到它們，除非你複製其中一項。";
 "settingsSecretsCustodySignIns" = "為整合中的登入保存在這台電腦上。";
+"settingsSecretsCustodyThere" = "保存在你的大副所在的 %1$@ 上。船員會使用它們，但看不到它們。";
 "settingsSecretsDeleteHistory" = "刪除歷史紀錄";
 "settingsSecretsDeviceCode" = "代碼 %1$@";
 "settingsSecretsEndAllowance" = "結束存取";
@@ -4275,6 +4282,7 @@
 "settingsSecretsNoHistory" = "沒有歷史紀錄。";
 "settingsSecretsNoReveal" = "儲存後值會保持隱藏。只有獲准的使用才會收到它，除非你自己複製。";
 "settingsSecretsNotRequested" = "尚未請求";
+"settingsSecretsOnlyThere" = "只能在 %1$@ 上的設定中進行。";
 "settingsSecretsPermissionsRecovery" = "權限需要復原";
 "settingsSecretsReading" = "正在讀取機密…";
 "settingsSecretsRecoveredAt" = "復原時間：%1$@";
@@ -5091,6 +5099,7 @@
 "viewReturnPastePlaceholder" = "貼上網址";
 "viewReturnPasteRefused" = "這個網址不屬於這次登入。請貼上這次登入之後你的瀏覽器停留的網址。";
 "viewReturnPasteSend" = "傳送到 %1$@";
+"viewSecretsUpdateThere" = "請先更新 %1$@ 上的 Infinitary，才能從這裡管理機密。";
 "viewWorkAppPlace" = "這台電腦無法為 %1$@ 執行工作：Infinitary 是從磁碟映像檔或下載檔案夾開啟的。請把它移到「應用程式」，從那裡開啟，然後再試一次。";
 "viewWorkBackgroundOff" = "這台電腦無法為 %1$@ 執行工作：Infinitary 不允許在背景執行。在 Mac 上，請在「系統設定」›「一般」›「登入項目」中開啟它，然後再試一次。";
 "viewWorkFolded" = "這台電腦的工作：查看原因";

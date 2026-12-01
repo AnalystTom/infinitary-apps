@@ -3148,6 +3148,12 @@
 "secretsMoveWaitingBody" = "Seus Segredos chegaram com seu imediato, selados para que só este computador possa abri-los. O chaveiro dele estava bloqueado ou ocupado, então eles ainda não foram abertos. Desbloqueie-o neste computador e toque em Tentar de novo.";
 "secretsMoveWaitingRetry" = "Tentar de novo";
 "secretsMoveWaitingTitle" = "Seus Segredos esperam o chaveiro deste computador";
+"secretsWindowAdded" = "%1$@ adicionou %2$@ a Segredos.";
+"secretsWindowCancelled" = "%1$@ cancelou o pedido pendente de %2$@.";
+"secretsWindowEnded" = "%1$@ encerrou o acesso a %2$@.";
+"secretsWindowForgot" = "%1$@ esqueceu %2$@ em Segredos.";
+"secretsWindowHistory" = "%1$@ excluiu o histórico de uso de Segredos.";
+"secretsWindowReplaced" = "%1$@ substituiu %2$@ em Segredos.";
 "settingsAddProjectAdd" = "Adicionar";
 "settingsAddProjectAddFolder" = "Adicionar pasta";
 "settingsAddProjectAdded" = "%1$@ adicionado.";
@@ -4253,6 +4259,7 @@
 "settingsSecretsCustodyLinux" = "Guardados neste computador. Sua tripulação os usa só com sua aprovação, mas qualquer programa que você executa pode alcançá-los enquanto o cofre de segredos do seu sistema estiver desbloqueado.";
 "settingsSecretsCustodyMac" = "Guardados neste computador. Sua tripulação os usa, mas nunca os vê, a menos que você copie um.";
 "settingsSecretsCustodySignIns" = "Guardados neste computador para seus logins em Integrações.";
+"settingsSecretsCustodyThere" = "Guardados em %1$@, onde vive seu imediato. Sua tripulação os usa, mas nunca os vê.";
 "settingsSecretsDeleteHistory" = "Excluir histórico";
 "settingsSecretsDeviceCode" = "Código %1$@";
 "settingsSecretsEndAllowance" = "Encerrar acesso";
@@ -4275,6 +4282,7 @@
 "settingsSecretsNoHistory" = "Nenhum histórico registrado.";
 "settingsSecretsNoReveal" = "O valor fica oculto depois de salvo. Só um uso aprovado o recebe, a menos que você mesmo o copie.";
 "settingsSecretsNotRequested" = "Ainda não solicitado";
+"settingsSecretsOnlyThere" = "Somente nos Ajustes em %1$@.";
 "settingsSecretsPermissionsRecovery" = "As permissões precisam de recuperação";
 "settingsSecretsReading" = "Lendo Segredos…";
 "settingsSecretsRecoveredAt" = "Recuperado: %1$@";
@@ -5091,6 +5099,7 @@
 "viewReturnPastePlaceholder" = "cole o endereço";
 "viewReturnPasteRefused" = "Esse endereço não é deste login. Cole o endereço em que o navegador terminou depois deste login.";
 "viewReturnPasteSend" = "Enviar para %1$@";
+"viewSecretsUpdateThere" = "Atualize o Infinitary em %1$@ para gerenciar Segredos daqui.";
 "viewWorkAppPlace" = "Este computador não pode fazer trabalho para %1$@: o Infinitary abre de uma imagem de disco ou da pasta de downloads. Mova-o para Aplicativos, abra-o de lá e tente de novo.";
 "viewWorkBackgroundOff" = "Este computador não pode fazer trabalho para %1$@: o Infinitary não tem permissão para rodar em segundo plano. Em um Mac, ative em Ajustes do Sistema › Geral › Itens de Início e tente de novo.";
 "viewWorkFolded" = "Trabalho deste computador: ver por quê";

@@ -1,5 +1,5 @@
 ---
-source: 121c4c47432e95b1
+source: bc8a1258a6a2f665
 title: Secrets
 description: Gardez les mots de passe et les clés dont votre équipage a besoin, autorisez chaque utilisation sur une carte et voyez ce qui les a utilisés.
 ---
@@ -22,7 +22,10 @@ Sur un Mac, la ligne sous la liste indique « Conservés sur cet ordinateur. Vo
 Sous Linux et Windows, elle indique que votre équipage ne les utilise qu’avec votre approbation, mais que tout programme que vous exécutez peut y accéder tant que le stockage de secrets de votre système est déverrouillé.
 
 Les secrets restent sur l’ordinateur où vit votre second.
-Un ordinateur qui contrôle votre second depuis ailleurs n’a pas de section Secrets à lui.
+Sur un ordinateur qui contrôle votre second depuis ailleurs, **Réglages**, puis **Secrets** affiche les mêmes secrets.
+Vous pouvez y ajouter, remplacer et oublier un secret, mettre fin à un accès, examiner ou annuler une demande en attente, et exporter ou supprimer l’**Historique d’utilisation**.
+**Copier la valeur**, **Déverrouiller ou revérifier**, **Sauvegarde et restauration**, **Tout recommencer**, retirer une décision enregistrée et les appareils qui approuvent restent sur l’ordinateur où vit votre second.
+Chaque changement fait depuis un autre ordinateur apparaît dans **Activité**, avec le nom de cet ordinateur.
 
 ## Garder un secret {#keep-a-secret}
 

@@ -3148,6 +3148,12 @@
 "secretsMoveWaitingBody" = "Tus Secretos llegaron con tu primer oficial, sellados para que solo esta computadora pueda abrirlos. Su llavero estaba bloqueado u ocupado, así que aún no están abiertos. Desbloquéalo en esta computadora y luego pulsa Volver a intentar.";
 "secretsMoveWaitingRetry" = "Volver a intentar";
 "secretsMoveWaitingTitle" = "Tus Secretos esperan al llavero de esta computadora";
+"secretsWindowAdded" = "%1$@ añadió %2$@ a Secretos.";
+"secretsWindowCancelled" = "%1$@ canceló la solicitud pendiente de %2$@.";
+"secretsWindowEnded" = "%1$@ terminó el acceso a %2$@.";
+"secretsWindowForgot" = "%1$@ olvidó %2$@ en Secretos.";
+"secretsWindowHistory" = "%1$@ eliminó el historial de uso de Secretos.";
+"secretsWindowReplaced" = "%1$@ reemplazó %2$@ en Secretos.";
 "settingsAddProjectAdd" = "Agregar";
 "settingsAddProjectAddFolder" = "Agregar carpeta";
 "settingsAddProjectAdded" = "Se agregó %1$@.";
@@ -4253,6 +4259,7 @@
 "settingsSecretsCustodyLinux" = "Se guardan en esta computadora. Tu tripulación los usa solo con tu aprobación, pero cualquier programa que ejecutes puede alcanzarlos mientras el almacén de secretos de tu sistema esté desbloqueado.";
 "settingsSecretsCustodyMac" = "Se guardan en esta computadora. Tu tripulación los usa pero nunca los ve, salvo que copies uno.";
 "settingsSecretsCustodySignIns" = "Se guardan en esta computadora para tus inicios de sesión en Integraciones.";
+"settingsSecretsCustodyThere" = "Se guardan en %1$@, donde vive tu primer oficial. Tu tripulación los usa pero nunca los ve.";
 "settingsSecretsDeleteHistory" = "Eliminar historial";
 "settingsSecretsDeviceCode" = "Código %1$@";
 "settingsSecretsEndAllowance" = "Terminar acceso";
@@ -4275,6 +4282,7 @@
 "settingsSecretsNoHistory" = "No hay historial registrado.";
 "settingsSecretsNoReveal" = "El valor queda oculto después de guardarlo. Solo un uso aprobado lo recibe, salvo que lo copies tú.";
 "settingsSecretsNotRequested" = "Aún no solicitado";
+"settingsSecretsOnlyThere" = "Solo en Ajustes en %1$@.";
 "settingsSecretsPermissionsRecovery" = "Los permisos necesitan recuperación";
 "settingsSecretsReading" = "Leyendo Secretos…";
 "settingsSecretsRecoveredAt" = "Recuperado: %1$@";
@@ -5091,6 +5099,7 @@
 "viewReturnPastePlaceholder" = "pega la dirección";
 "viewReturnPasteRefused" = "Esa dirección no es la de este inicio de sesión. Pega la dirección en la que terminó tu navegador después de este inicio de sesión.";
 "viewReturnPasteSend" = "Enviar a %1$@";
+"viewSecretsUpdateThere" = "Actualiza Infinitary en %1$@ para gestionar Secretos desde aquí.";
 "viewWorkAppPlace" = "Esta computadora no puede hacer trabajo para %1$@: Infinitary se abre desde una imagen de disco o desde su carpeta de descargas. Muévelo a Aplicaciones, ábrelo desde allí y vuelve a intentarlo.";
 "viewWorkBackgroundOff" = "Esta computadora no puede hacer trabajo para %1$@: Infinitary no tiene permiso para funcionar en segundo plano. En una Mac, actívalo en Configuración del Sistema › General › Ítems de inicio y vuelve a intentarlo.";
 "viewWorkFolded" = "Trabajo de esta computadora: ver por qué";

@@ -3148,6 +3148,12 @@
 "secretsMoveWaitingBody" = "Your Secrets came with your first mate, sealed so only this computer can open them. Its keychain was locked or busy, so they are not open yet. Unlock it on this computer, then press Try again.";
 "secretsMoveWaitingRetry" = "Try again";
 "secretsMoveWaitingTitle" = "Your Secrets wait for this computer's keychain";
+"secretsWindowAdded" = "%1$@ added %2$@ to Secrets.";
+"secretsWindowCancelled" = "%1$@ cancelled the waiting request for %2$@.";
+"secretsWindowEnded" = "%1$@ ended access to %2$@.";
+"secretsWindowForgot" = "%1$@ forgot %2$@ in Secrets.";
+"secretsWindowHistory" = "%1$@ deleted the Secrets use history.";
+"secretsWindowReplaced" = "%1$@ replaced %2$@ in Secrets.";
 "settingsAddProjectAdd" = "Add";
 "settingsAddProjectAddFolder" = "Add folder";
 "settingsAddProjectAdded" = "Added %1$@.";
@@ -4253,6 +4259,7 @@
 "settingsSecretsCustodyLinux" = "Kept on this computer. Your crew uses them only with your approval, but any program you run can reach them while your system's secret store is unlocked.";
 "settingsSecretsCustodyMac" = "Kept on this computer. Your crew uses them but never sees them, unless you copy one.";
 "settingsSecretsCustodySignIns" = "Kept on this computer for your sign-ins in Integrations.";
+"settingsSecretsCustodyThere" = "Kept on %1$@, where your first mate lives. Your crew uses them but never sees them.";
 "settingsSecretsDeleteHistory" = "Delete history";
 "settingsSecretsDeviceCode" = "Code %1$@";
 "settingsSecretsEndAllowance" = "End access";
@@ -4275,6 +4282,7 @@
 "settingsSecretsNoHistory" = "No history recorded.";
 "settingsSecretsNoReveal" = "The value stays hidden after saving. Only an approved use receives it, unless you copy it yourself.";
 "settingsSecretsNotRequested" = "Not requested yet";
+"settingsSecretsOnlyThere" = "Only in Settings on %1$@.";
 "settingsSecretsPermissionsRecovery" = "Permissions need recovery";
 "settingsSecretsReading" = "Reading Secrets…";
 "settingsSecretsRecoveredAt" = "Recovered: %1$@";
@@ -5091,6 +5099,7 @@
 "viewReturnPastePlaceholder" = "paste the address";
 "viewReturnPasteRefused" = "That address is not this sign-in's. Paste the address your browser ended on after this sign-in.";
 "viewReturnPasteSend" = "Send to %1$@";
+"viewSecretsUpdateThere" = "Update Infinitary on %1$@ to manage Secrets from here.";
 "viewWorkAppPlace" = "This computer cannot run work for %1$@: Infinitary opens from a disk image or its download folder. Move it to Applications, open it from there, then try again.";
 "viewWorkBackgroundOff" = "This computer cannot run work for %1$@: Infinitary is not allowed to run in the background. On a Mac, turn it on in System Settings › General › Login Items, then try again.";
 "viewWorkFolded" = "This computer's work: see why";

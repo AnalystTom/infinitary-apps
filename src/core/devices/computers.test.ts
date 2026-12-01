@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import type { NetworkInterfaceInfo } from "node:os";
 import { join } from "node:path";
 import { APP_UPDATE_LIVE } from "@shared/appFollow";
+import type { CardAction } from "@shared/cards";
 import {
   computerPresenceOf,
   type DeviceKind,
@@ -35,6 +36,7 @@ import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { RepoRegistry } from "../workspace/repoRegistry";
 import { Computers, type ComputersOptions, type DeviceUpdateEvent } from "./computers";
+import { DeviceUpdateNudge } from "./deviceUpdateNudge";
 import { createKeyIdentity, type KeyIdentity } from "./identity";
 import { DevicePairing, type DevicePairingOptions } from "./pairing";
 import { RemoteLoginRefusedError } from "./remoteLogin";
@@ -1139,6 +1141,98 @@ describe("matching a computer to this Mac's source", () => {
     ]);
     expect(orders).not.toContain(WORK_SOURCE_ORDER);
     expect("otherVersion" in view && view.otherVersion).toBeFalsy();
+  });
+
+  // INF-7992's approved plan: a match the home starts by itself is never cut.
+  // Its save's limit lets it go, its card offers Update now, and the update that
+  // card's action asks for, for the computer it names, cuts with no wait and builds.
+  it("lets a match it started by itself go at its save's limit, and its card's Update now matches it with no wait", async () => {
+    const limits: (() => void)[] = [];
+    const asked: (boolean | undefined)[] = [];
+    let at: ReturnType<typeof homeAt> | undefined;
+    at = homeAt(
+      "192.168.65.2",
+      { contract: PROTOCOL_VERSION, build: { commit: HOME, source: true } },
+      {
+        schedule: (ms, run) => {
+          if (ms !== UPDATE_SAVE_LIMIT_MS) return at?.clock.schedule(ms, run) ?? (() => {});
+          limits.push(run);
+          return () => {};
+        },
+        pauseTasks: async (_deviceId, { signal, waiting, now }) => {
+          asked.push(now);
+          // Update now cuts from here: nothing there is waited for.
+          if (now) return "saved";
+          // Only the first save waits: a retry that lost Update now ends at once, so
+          // the test fails on its mode, not on a save left pending.
+          if (asked.length > 1) return "withdrawn";
+          waiting(["Fix the footer"]);
+          return new Promise((resolve) =>
+            signal.addEventListener("abort", () => resolve("withdrawn"), { once: true }),
+          );
+        },
+      },
+    );
+    const { connection, computers, deviceId } = at;
+    connection.tell({ deviceId, contact: "in-reach" });
+    const orders: unknown[] = [];
+    connection.link.ask = async (_deviceId, channel, args) => {
+      if (channel === WORK_PROGRESS_ORDER) return { received: 0, state: "building" };
+      orders.push({ channel, args });
+      // It restarts on the build, and its hello names this Mac's commit.
+      setImmediate(() => connection.tellVersion(deviceId, hello({ commit: HOME, source: true })));
+      return { restarts: true };
+    };
+    const raised: { id: string; actions: readonly CardAction[] }[] = [];
+    const matches: Promise<unknown>[] = [];
+    const nudge = new DeviceUpdateNudge({
+      devices: () => computers.list(),
+      homeApp: () => undefined,
+      sourceAllowed: (id) => computers.sourceAllowed(id),
+      failedHere: (id) => computers.failedHere(id),
+      update: (id) => {
+        const matching = computers.update(id);
+        matches.push(matching);
+        return matching;
+      },
+      cards: {
+        raise: (card) => void raised.push({ id: card.id, actions: card.actions ?? [] }),
+        withdraw: () => {},
+        has: (id) => raised.some((card) => card.id === id),
+        chosenAction: () => undefined,
+      },
+      broadcastEvent: () => undefined,
+    });
+    connection.tellVersion(deviceId, hello({ commit: OTHER, source: true }));
+    // The captain's earlier Match let it run this Mac's source: it is matched by itself.
+    computers.allowSource(deviceId);
+    expect(computers.sourceAllowed(deviceId)).toBe(true);
+    nudge.refresh(deviceId);
+
+    // The match by itself waits on the running work, and is let go at its limit with nothing cut.
+    await vi.waitFor(() => expect(limits).toHaveLength(1));
+    expect(matches).toHaveLength(1);
+    limits[0]?.();
+    await matches[0];
+    expect(asked).toEqual([undefined]);
+    expect(orders).toEqual([]);
+    const row = () => computers.list().find((device) => device.id === deviceId);
+    expect(row()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+    await vi.waitFor(() => expect(raised).toHaveLength(1));
+    const pressed = raised[0]?.actions.find((action) => action.default);
+    expect(pressed).toMatchObject({
+      label: "Update now",
+      effect: { kind: "open", target: "devices", updateNow: deviceId },
+    });
+
+    // The card's action opens Devices, whose Update now asks this update with no
+    // wait (tests/browser/devices-tab-update-now-from-card.test.tsx).
+    const effect = pressed?.effect as { updateNow: string };
+    const view = await computers.update(effect.updateNow, { now: true });
+    expect(asked).toEqual([undefined, true]);
+    expect(orders).toEqual([{ channel: WORK_SOURCE_ORDER, args: [{ commit: HOME }] }]);
+    expect("otherVersion" in view && view.otherVersion).toBeFalsy();
+    expect(row()?.updateLetGo).toBeUndefined();
   });
 
   it("refuses a computer too old to build source, sending it nothing", async () => {

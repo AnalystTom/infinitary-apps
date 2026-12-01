@@ -1,6 +1,8 @@
+import type { HomeUpdate } from "@shared/homeUpdate";
 import type { PushPayload } from "@shared/ipc";
 import type { SecretsView } from "@shared/secrets";
 import type { TaskBoard } from "@shared/tasks";
+import type { UpdateInstallOptions } from "@shared/update";
 import type { WriteAsk } from "@shared/writeAsk";
 
 /** A Secrets use card's inputs, as the core's card builder takes them. */
@@ -105,5 +107,8 @@ declare module "vitest/browser" {
     holdBootLine(milliseconds: number): Promise<void>;
     readerApprovalCardBody(asks: WriteAsk[], joined: string[]): Promise<string>;
     secretUseCardBody(card: SecretUseCard, offers?: "once" | "none"): Promise<string>;
+    homeUpdateInstall(
+      options?: UpdateInstallOptions,
+    ): Promise<{ update: HomeUpdate; windowAsked: Record<string, unknown>[] }>;
   }
 }

@@ -1,4 +1,6 @@
-import { WORK_RELEASE_ORDER, WORK_SAVE_ORDER } from "@shared/workUpdate";
+import type { DeviceView } from "@shared/devices";
+import { PROTOCOL_VERSION } from "@shared/ipc";
+import { UPDATE_SAVE_LIMIT_MS, WORK_RELEASE_ORDER, WORK_SAVE_ORDER } from "@shared/workUpdate";
 import { describe, expect, it, vi } from "vitest";
 import {
   api,
@@ -9,6 +11,7 @@ import {
   world,
 } from "../../../tests/helpers/placedWorld";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
+import { Computers } from "../devices/computers";
 import { ComputerWorkSaves } from "../devices/computerWorkSaves";
 import { pauseTasksFor, saveThereFor } from "../devices/saveThere";
 import { QUIT_SETTLE_MS } from "../orchestrator/crewRuntime";
@@ -40,6 +43,12 @@ placedWorldHooks({
     ahead = 0;
   },
 });
+
+/** A contract one minor past `contract`. */
+function aheadOf(contract: string): string {
+  const [major, minor] = contract.split(".").map(Number);
+  return `${major}.${(minor ?? 0) + 1}.0`;
+}
 
 /** The crewmate's tools there, with `note_progress` held there until the test lets it finish. */
 function holdingProgress(): {
@@ -398,6 +407,131 @@ describe("a computer that runs work saving its crew's work before its update", (
       }
     },
   );
+
+  // Review INF-8024: Update now on a computer added by its address keeps its
+  // offer through the password question its update asks, and the save that
+  // follows the answer cuts the running turn there from here, which carries
+  // on once after the update, as on every other route.
+  it("cuts a running turn there on Update now answered past a Remote Login password question, and carries it on once after", async () => {
+    const progress = holdingProgress();
+    let updating: Promise<unknown> | undefined;
+    try {
+      const at = await world(undefined, { tools: progress.tools, remoteLogin: "sam@mini.local" });
+      model([
+        { tools: [{ name: "note_progress", args: { text: "Checking the footer." } }] },
+        { text: "Picked the footer up again." },
+      ]);
+      const requests = api.requests.length;
+      await at.start("t-password");
+      await progress.reached;
+      const home = at.home();
+      const viewOf = () =>
+        at
+          .pairing()
+          .list()
+          .find((entry) => entry.id === at.deviceId);
+      const computer = viewOf()?.name;
+      // The computer's connection, which refuses a second save there: Update now
+      // cuts from here, so a second save asked there is the failure, said at once.
+      let saveOrders = 0;
+      const link: Parameters<typeof pauseTasksFor>[0] = {
+        ask: async (deviceId, order, args, options) => {
+          if (order === WORK_SAVE_ORDER && ++saveOrders > 1)
+            throw new Error("Update now asked the computer to save its work again.");
+          return home.devices.ask(deviceId, order, args, options);
+        },
+        inReach: (deviceId) => home.devices.inReach(deviceId),
+        onWorkDevice: (deviceId) => home.devices.onWorkDevice(deviceId),
+        version: (deviceId) => home.devices.version(deviceId),
+      };
+      const limits: (() => void)[] = [];
+      /** What the Remote Login installer stand-in did, once the pause before it returned. */
+      const installed: string[] = [];
+      const computers = new Computers({
+        pairing: at.pairing(),
+        work: home.devices,
+        tasks: home.tasks,
+        repos: home.repos,
+        stopTasks: async () => {},
+        bringHome: async () => {},
+        pauseTasks: pauseTasksFor(link, home.supervisor.updates),
+        resumeTasks: (deviceId) => home.supervisor.updates.resumeAfterUpdate(deviceId),
+        schedule: (ms, run) => {
+          if (ms !== UPDATE_SAVE_LIMIT_MS) {
+            const timer = setTimeout(run, ms);
+            return () => clearTimeout(timer);
+          }
+          limits.push(run);
+          return () => {};
+        },
+        // RemoteLogin's own install (remoteLoginUpdate.test.ts) asks the password
+        // first, pauses the crew once answered, and restarts the computer there.
+        updateOverRemoteLogin: async (deviceId, asked) => {
+          if (!asked?.password)
+            return { asks: "password", address: "sam@mini.local", for: "update", deviceId };
+          await asked.pause?.(() => {
+            throw new Error("That computer is out of reach.");
+          });
+          installed.push(deviceId);
+          progress.open();
+          await expect.poll(() => home.tasks.get("t-password")?.activity).toBe("idle");
+          await at.restartComputer();
+          await at.inReach("t-password");
+          return viewOf() as DeviceView;
+        },
+        emit: () => {},
+        onProblem: () => {},
+        now: Date.now,
+        bootedAt: () => 0,
+        // A contract one minor ahead of the computer's, which names no app of its
+        // own: its row reads behind this Mac, so it keeps the let-go and its Update now.
+        home: { contract: aheadOf(PROTOCOL_VERSION) },
+      });
+      const password = "correct horse";
+
+      // Its save waits on the running call until the limit lets the update go.
+      const letGo = computers.update(at.deviceId, { password });
+      await expect
+        .poll(() => home.inbox.allFor("t-password").map((row) => row.facts?.kind))
+        .toEqual(["turn-resumed"]);
+      expect(limits).toHaveLength(1);
+      limits[0]?.();
+      await letGo;
+      expect(computers.list().find((entry) => entry.id === at.deviceId)?.updateLetGo).toEqual({
+        tasks: [home.tasks.get("t-password")?.title],
+      });
+      // Let go, the save there is released: the turn goes on there as if never asked.
+      await expect.poll(() => home.inbox.allFor("t-password")).toEqual([]);
+      expect(installed).toEqual([]);
+
+      // Update now asks the password again before anything there stops: its offer stands.
+      expect(await computers.update(at.deviceId, { now: true })).toMatchObject({
+        asks: "password",
+      });
+      expect(home.inbox.allFor("t-password")).toEqual([]);
+      expect(progress.finished()).toBe(0);
+
+      // Answered, its save cuts the turn from here with no wait for its call, and the update goes on.
+      updating = computers.update(at.deviceId, { now: true, password });
+      await updating;
+      expect(installed).toEqual([at.deviceId]);
+      expect(
+        computers.list().find((entry) => entry.id === at.deviceId)?.updateLetGo,
+      ).toBeUndefined();
+      await expect
+        .poll(() => home.tasks.get("t-password")?.outcome)
+        .toBe("Picked the footer up again.");
+      // One turn before the cut and one carry-on turn, which starts with why it stopped.
+      expect(api.requests.length - requests).toBe(2);
+      expect(said(api.requests.at(-1))).toContain(
+        renderWake({ facts: { kind: "turn-resumed", stopped: "update", computer } }),
+      );
+      expect(home.inbox.allFor("t-password")).toEqual([]);
+    } finally {
+      progress.open();
+      await updating?.catch(() => {});
+    }
+  });
 
   // Review INF-8024: a release there that answers late never outlives the
   // save's limit. The Update now its limit offered waits on that release, is

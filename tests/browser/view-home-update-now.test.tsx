@@ -3,7 +3,7 @@ import type { HomeUpdate } from "@shared/homeUpdate";
 import { COMPUTER_LOCALE_ATTRIBUTE } from "@shared/i18n/languages";
 import * as m from "@shared/i18n/messages.generated";
 import { expect, test } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { fakeBridge } from "./bridge";
 import { shown, unansweredOf } from "./devicesTab";
 import { freshHome } from "./freshHome";
@@ -63,7 +63,13 @@ test("on a view, Update now asks the first mate's computer to install with no wa
   bridge.answer("inf:devices:this-mac", VIEW);
   let home = SAVING;
   bridge.answer("inf:home-update:status", () => home);
-  bridge.answer("inf:home-update:install", () => ({ ...LET_GO, step: "starting" }));
+  // The home answers the view's install with its own handler, wired as the core wires it.
+  const windowAsked: unknown[] = [];
+  bridge.answer("inf:home-update:install", async (...args) => {
+    const through = await commands.homeUpdateInstall(...args);
+    windowAsked.push(...through.windowAsked);
+    return through.update;
+  });
   await openSize();
   await openWindow(bridge);
   await userEvent.click(page.getByRole("button", { name: "Settings", exact: true }));
@@ -93,8 +99,11 @@ test("on a view, Update now asks the first mate's computer to install with no wa
   await userEvent.click(page.getByRole("button", { name: "Update now", exact: true }));
   await shown("[data-home-update-confirm]");
   expect(bridge.requests("inf:home-update:install")).toEqual([]);
+  expect(windowAsked).toEqual([]);
 
   await userEvent.click(page.getByRole("button", { name: "Update now", exact: true }));
   await expect.poll(() => bridge.requests("inf:home-update:install")).toEqual([[{ now: true }]]);
+  // Through the home's handler, the window beside its first mate is asked to install with no wait.
+  await expect.poll(() => windowAsked).toEqual([{ kind: "update", step: "install", now: true }]);
   expect(unansweredOf(bridge)).toEqual([]);
 });

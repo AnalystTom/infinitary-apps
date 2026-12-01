@@ -80,9 +80,24 @@ export class CrewFacts {
   constructor(private readonly core: CrewCore) {}
 
   /** The lane's due rows one turn or steer serves: as many, in order, as one model request's pictures allow. */
-  deliverableRows(taskId: string, now: number): InboxRow[] {
+  deliverableRows(taskId: string, now: number, through = Number.POSITIVE_INFINITY): InboxRow[] {
+    return oneRequestOfRows(this.dueRows(taskId, now).filter((row) => row.id <= through));
+  }
+
+  /**
+   * The newest due row a send lets through (`TaskRuntime.sentRest`): every row due now for the
+   * send itself (`true`), or a continuation's own bound while a row it let through is still due.
+   */
+  admitted(taskId: string, through: true | number | undefined): number | undefined {
+    if (through === undefined) return undefined;
+    const due = this.dueRows(taskId, this.core.now());
+    if (through === true) return due.at(-1)?.id;
+    return due.some((row) => row.id <= through) ? through : undefined;
+  }
+
+  private dueRows(taskId: string, now: number): InboxRow[] {
     const rows = this.core.options.inbox.pending(taskId, now, { maxAttempts: INBOX_ATTEMPT_MAX });
-    return oneRequestOfRows(this.served(taskId, rows));
+    return this.served(taskId, rows);
   }
 
   /**

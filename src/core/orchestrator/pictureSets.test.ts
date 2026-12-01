@@ -562,15 +562,62 @@ describe("picture-bearing lines released together after a crossing", () => {
     await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 1));
     expect(crewmate.promptCalls[before]).toContain("Match all of these");
     expect(crewmate.promptCalls[before]).not.toContain("And these four");
+    // A wake the host adds after the send is not the send's to let through.
+    h.inbox.enqueue(taskId, "The test run finished");
 
     crewmate.emit({ type: "turn_end", taskId });
     crewmate.finishPrompt();
     await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 2));
     expect(crewmate.promptCalls[before + 1]).toContain("And these four");
+    expect(crewmate.promptCalls[before + 1]).not.toContain("The test run finished");
     expect(crewmate.promptImageCalls[before + 1]?.map((image) => image.data)).toEqual(
       nine.slice(5).map((p) => p.data),
     );
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    await tick();
+    expect(crewmate.promptCalls.length).toBe(before + 2);
     expect(h.tasks.get(taskId)?.backlogSince).not.toBeNull();
+  });
+
+  it("stops serving a send's rest once the task moves to the backlog, keeping it for Start", async () => {
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const h = await cardOnAnotherComputer(
+      () => true,
+      false,
+      async (_machine, taskId, file) => {
+        await arrived;
+        return `/mini/temp/${taskId}/${file}`;
+      },
+    );
+    const { taskId, crewmate } = h;
+    const before = crewmate.promptCalls.length;
+    const first = h.supervisor.steer.steerFromCrewmateTab(taskId, "Match all of these", {
+      images: nine,
+    });
+    await vi.waitFor(() => expect(h.delivered.length).toBeGreaterThan(0));
+    h.supervisor.cardActions.replyToCard(h.decision.id, "And these four", nine.slice(5));
+    arrive();
+    expect(await first).toEqual({ ok: true });
+    await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 1));
+    expect(crewmate.promptCalls[before]).not.toContain("And these four");
+
+    // The captain's Back to backlog stops the turn the send started.
+    h.supervisor.hostOps.moveToBacklog(taskId, {
+      actor: "captain",
+      via: "task-card",
+      decision: null,
+    });
+    await tick();
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    await tick();
+    expect(crewmate.promptCalls.length).toBe(before + 1);
+    const lane = h.inbox.pending(taskId).map((row) => renderWake(row));
+    expect(lane.some((text) => text.includes("And these four"))).toBe(true);
   });
 });
 

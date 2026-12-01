@@ -1168,6 +1168,8 @@ export class CrewSessions {
     );
     if (behind && !this.core.tasks.get(taskId)) await behind.catch(() => undefined);
     const task = this.core.tasks.get(taskId);
+    // The stopped turn's end must not take what an earlier send left (`TaskRuntime.sentRest`).
+    if (task) task.sentRest = undefined;
     // A stop or a cancel reaches the crewmate: its spark flies first.
     this.core.steer.announceReach(taskId);
     if (!task) {

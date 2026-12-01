@@ -61,9 +61,9 @@ describe("a conversation held on a computer that runs work", () => {
   });
 
   // Finding 1: a shutdown or crash must not turn a known provider failure into a generic interruption.
-  it.each([true, false])(
-    "recovers the failed order before welcome (negotiated: %s)",
-    async (negotiated) => {
+  it.each(["capable welcome", "upgrade before delivery"])(
+    "recovers the failed order before welcome (%s)",
+    async (connection) => {
       const tasks = new PlacedTasks(scratchDir("infinitary-placed-interrupted-failure-"));
       const failure = {
         type: "turn_failed" as const,
@@ -90,9 +90,21 @@ describe("a conversation held on a computer that runs work", () => {
         },
       ]);
       let changes: readonly string[] | null = null;
+      const upgraded = connection === "upgrade before delivery";
+      let queued = false;
+      let reconnect!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        reconnect = resolve;
+      });
       const host = new SessionHost({
         tasks,
-        ask: (channel, args) => home.dispatch(channel, args),
+        ask: async (channel, args) => {
+          if (upgraded && channel === "inf:work:events" && !queued) {
+            queued = true;
+            await pending;
+          }
+          return home.dispatch(channel, args);
+        },
         factories: {},
         homeChanges: () => changes,
         bind: async () => ({ backend: "pi", runtime }),
@@ -112,17 +124,21 @@ describe("a conversation held on a computer that runs work", () => {
           },
         ]);
         expect(home.events).toHaveLength(3);
-        changes = negotiated ? ["joined-crew-prompt"] : [];
+        changes = upgraded ? [] : ["joined-crew-prompt"];
         host.reached();
+        if (upgraded) {
+          await expect.poll(() => queued).toBe(true);
+          expect(home.events).toHaveLength(3);
+          changes = ["joined-crew-prompt"];
+          host.reached();
+          reconnect();
+        }
         await expect.poll(() => home.events.length).toBe(4);
         const end = home.events.at(-1)?.event;
         expect(end).toMatchObject({ type: "turn_ended", turn: 2, outcome: "interrupted" });
-        if (negotiated) expect(end).toMatchObject({ orderId: "rows:25", failure });
-        else {
-          expect(end).not.toHaveProperty("orderId");
-          expect(end).not.toHaveProperty("failure");
-        }
+        expect(end).toMatchObject({ orderId: "rows:25", failure });
       } finally {
+        reconnect();
         await host.close();
       }
     },

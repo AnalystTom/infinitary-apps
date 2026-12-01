@@ -1679,20 +1679,8 @@ export class SessionHost {
     // On disk before it is sent: what the home has not kept survives a quit.
     this.writeEvents(held);
     held.sending = true;
-    const events = listsChange(this.options.homeChanges?.(), JOINED_CREW_PROMPT)
-      ? batch
-      : batch.map((record) => {
-          if (record.event.type !== "turn_ended") return record;
-          const {
-            orderId: _order,
-            failure: _failure,
-            promptUnread: _unread,
-            ...event
-          } = record.event;
-          return { ...record, event };
-        });
     this.options
-      .ask("inf:work:events", [{ task: held.task, events }])
+      .ask("inf:work:events", [{ task: held.task, events: batch }])
       .then(
         (raw) => {
           // Stopping first: the run that starts next from this folder may

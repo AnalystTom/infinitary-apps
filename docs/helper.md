@@ -803,7 +803,7 @@ Its parts sit beside it in `src/core/placed/`: what the crew reads of the comput
   A report replayed after the home restarts also restores a followed boundary in `PlacedSession`, even when the saved model-message checkpoint passed its prompt's start and the computer has already quit.
   The `joined-crew-prompt` contract change lets a numbered Claude prompt join a client continuation and includes the order, unread disposition and any typed failure in its numbered end, independently of the model-message checkpoint and ordinary steers.
   An interruption keeps the known order and typed failure on disk even before welcome.
-  The worker sends these added fields only to a home that advertises the change.
+  Older homes ignore the added fields, and a queued event keeps them when the home updates before accepting it.
   An abort can ask the worker whether that exact prompt was unread without waiting for the numbered end.
   A home without the change gets ordinary prompts; an updated home holds Claude prompts for a connected worker without the change until it updates.
   That report-only boundary ends with the prompt's numbered terminal event or a caught-up idle answer, so the supervisor and its session follow the same turn and return unread guidance through the normal inbox path.

@@ -1265,9 +1265,9 @@
 "devicesUpdateLaterNamed" = "Mettre à jour %1$@ plus tard";
 "devicesUpdateLetGo" = "%1$@ n’a pas été mis à jour, car vous avez choisi Mettre à jour plus tard. Son travail continue.";
 "devicesUpdateLetGoLimit" = "%1$@ n’a pas été mis à jour : %3$@ tournait encore après %2$@ minutes. Son travail continue, et Mettre à jour maintenant sur sa ligne dans Appareils le met à jour sans attendre.";
-"devicesUpdateLetGoLimitUnnamed" = "%1$@ n’a pas été mis à jour : son travail tournait encore après %2$@ minutes. Son travail continue, et Mettre à jour maintenant sur sa ligne dans Appareils le met à jour sans attendre.";
+"devicesUpdateLetGoLimitUnnamed" = "%1$@ n’a pas été mis à jour : l’enregistrement de son travail n’était pas terminé après %2$@ minutes. Son travail continue, et Mettre à jour maintenant sur sa ligne dans Appareils le met à jour sans attendre.";
 "devicesUpdateLetGoRow" = "La mise à jour a été abandonnée : %2$@ tournait encore après %1$@ minutes. Mettre à jour maintenant arrête ce travail et met à jour ; il reprend ensuite.";
-"devicesUpdateLetGoRowUnnamed" = "La mise à jour a été abandonnée : le travail y tournait encore après %1$@ minutes. Mettre à jour maintenant arrête ce travail et met à jour ; il reprend ensuite.";
+"devicesUpdateLetGoRowUnnamed" = "La mise à jour a été abandonnée : l’enregistrement du travail n’y était pas terminé après %1$@ minutes. Mettre à jour maintenant arrête tout travail en cours et met à jour ; il reprend ensuite.";
 "devicesUpdateNow" = "Mettre à jour maintenant";
 "devicesUpdateNowNamed" = "Mettre à jour %1$@ maintenant";
 "devicesUpdateResuming" = "%1$@ reprend le travail que la mise à jour a mis en pause.";

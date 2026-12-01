@@ -1265,9 +1265,9 @@
 "devicesUpdateLaterNamed" = "%1$@ später aktualisieren";
 "devicesUpdateLetGo" = "%1$@ wurde nicht aktualisiert, weil du „Später aktualisieren“ gewählt hast. Die Arbeit dort läuft weiter.";
 "devicesUpdateLetGoLimit" = "%1$@ wurde nicht aktualisiert: %3$@ lief nach %2$@ Minuten noch. Die Arbeit dort läuft weiter, und „Jetzt aktualisieren“ in seiner Zeile unter Geräte aktualisiert ohne zu warten.";
-"devicesUpdateLetGoLimitUnnamed" = "%1$@ wurde nicht aktualisiert: Die Arbeit dort lief nach %2$@ Minuten noch. Sie läuft weiter, und „Jetzt aktualisieren“ in seiner Zeile unter Geräte aktualisiert ohne zu warten.";
+"devicesUpdateLetGoLimitUnnamed" = "%1$@ wurde nicht aktualisiert: Das Sichern der Arbeit dort war nach %2$@ Minuten noch nicht fertig. Sie läuft weiter, und „Jetzt aktualisieren“ in seiner Zeile unter Geräte aktualisiert ohne zu warten.";
 "devicesUpdateLetGoRow" = "Das Update wurde zurückgestellt: %2$@ lief nach %1$@ Minuten noch. „Jetzt aktualisieren“ hält diese Arbeit an und aktualisiert; danach geht sie weiter.";
-"devicesUpdateLetGoRowUnnamed" = "Das Update wurde zurückgestellt: Die Arbeit dort lief nach %1$@ Minuten noch. „Jetzt aktualisieren“ hält diese Arbeit an und aktualisiert; danach geht sie weiter.";
+"devicesUpdateLetGoRowUnnamed" = "Das Update wurde zurückgestellt: Das Sichern der Arbeit dort war nach %1$@ Minuten noch nicht fertig. „Jetzt aktualisieren“ hält jede Arbeit dort an und aktualisiert; danach geht sie weiter.";
 "devicesUpdateNow" = "Jetzt aktualisieren";
 "devicesUpdateNowNamed" = "%1$@ jetzt aktualisieren";
 "devicesUpdateResuming" = "%1$@ setzt die Arbeit fort, die das Update pausiert hat.";

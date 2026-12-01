@@ -42747,29 +42747,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const minutes = input2.minutes;
     switch (currentLanguage()) {
       case "ar":
-        return `لم يُحدَّث ${device}: كان عمله لا يزال يعمل بعد ${minutes} دقيقة. يستمر عمله، ويحدّثه «التحديث الآن» في صفه ضمن الأجهزة دون انتظار.`;
+        return `لم يُحدَّث ${device}: لم ينتهِ حفظ عمله بعد ${minutes} دقيقة. يستمر عمله، ويحدّثه «التحديث الآن» في صفه ضمن الأجهزة دون انتظار.`;
       case "de":
-        return `${device} wurde nicht aktualisiert: Die Arbeit dort lief nach ${minutes} Minuten noch. Sie läuft weiter, und „Jetzt aktualisieren“ in seiner Zeile unter Geräte aktualisiert ohne zu warten.`;
+        return `${device} wurde nicht aktualisiert: Das Sichern der Arbeit dort war nach ${minutes} Minuten noch nicht fertig. Sie läuft weiter, und „Jetzt aktualisieren“ in seiner Zeile unter Geräte aktualisiert ohne zu warten.`;
       case "es":
-        return `${device} no se actualizó: su trabajo seguía ejecutándose después de ${minutes} minutos. Su trabajo continúa, y Actualizar ahora en su fila de Dispositivos lo actualiza sin esperar.`;
+        return `${device} no se actualizó: el guardado de su trabajo no había terminado después de ${minutes} minutos. Su trabajo continúa, y Actualizar ahora en su fila de Dispositivos lo actualiza sin esperar.`;
       case "fr":
-        return `${device} n’a pas été mis à jour : son travail tournait encore après ${minutes} minutes. Son travail continue, et Mettre à jour maintenant sur sa ligne dans Appareils le met à jour sans attendre.`;
+        return `${device} n’a pas été mis à jour : l’enregistrement de son travail n’était pas terminé après ${minutes} minutes. Son travail continue, et Mettre à jour maintenant sur sa ligne dans Appareils le met à jour sans attendre.`;
       case "ja":
-        return `${device} はアップデートされませんでした。${minutes} 分たっても作業が実行中でした。作業はそのまま続きます。デバイスの行にある「今すぐアップデート」で、待たずにアップデートできます。`;
+        return `${device} はアップデートされませんでした。${minutes} 分たっても作業の保存が終わっていませんでした。作業はそのまま続きます。デバイスの行にある「今すぐアップデート」で、待たずにアップデートできます。`;
       case "ko":
-        return `${device}은 업데이트되지 않았어요. ${minutes}분이 지나도 작업이 실행 중이었어요. 작업은 계속되고, 기기의 해당 행에 있는 지금 업데이트로 기다리지 않고 업데이트할 수 있어요.`;
+        return `${device}은 업데이트되지 않았어요. ${minutes}분이 지나도 작업 저장이 끝나지 않았어요. 작업은 계속되고, 기기의 해당 행에 있는 지금 업데이트로 기다리지 않고 업데이트할 수 있어요.`;
       case "pt-BR":
-        return `${device} não foi atualizado: o trabalho nele ainda rodava depois de ${minutes} minutos. Ele continua, e Atualizar agora na linha dele em Dispositivos atualiza sem esperar.`;
+        return `${device} não foi atualizado: o salvamento do trabalho nele não tinha terminado depois de ${minutes} minutos. Ele continua, e Atualizar agora na linha dele em Dispositivos atualiza sem esperar.`;
       case "zh-Hans":
-        return `${device} 没有更新：${minutes} 分钟后它的工作仍在运行。工作会继续，在“设备”中它那一行的“立即更新”可以不等待直接更新。`;
+        return `${device} 没有更新：${minutes} 分钟后它的工作仍未保存完。工作会继续，在“设备”中它那一行的“立即更新”可以不等待直接更新。`;
       case "zh-Hant":
-        return `${device} 沒有更新：${minutes} 分鐘後它的工作仍在執行。工作會繼續，在「裝置」中它那一列的「立即更新」可以不等待直接更新。`;
+        return `${device} 沒有更新：${minutes} 分鐘後它的工作仍未儲存完。工作會繼續，在「裝置」中它那一列的「立即更新」可以不等待直接更新。`;
       case "en-XA":
-        return `[${device} ŵáš ñöţ ûþðáţéð: îţš ŵöŕķ šţîļļ ŕáñ áƒţéŕ ${minutes} ɱîñûţéš. Îţš ŵöŕķ çáŕŕîéš öñ, áñð Ûþðáţé ñöŵ öñ îţš ŕöŵ îñ Ðéṽîçéš ûþðáţéš îţ ŵîţĥöûţ ŵáîţîñĝ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[${device} ŵáš ñöţ ûþðáţéð: šáṽîñĝ îţš ŵöŕķ ĥáð ñöţ ƒîñîšĥéð áƒţéŕ ${minutes} ɱîñûţéš. Îţš ŵöŕķ çáŕŕîéš öñ, áñð Ûþðáţé ñöŵ öñ îţš ŕöŵ îñ Ðéṽîçéš ûþðáţéš îţ ŵîţĥöûţ ŵáîţîñĝ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `${device}‮ was not updated: its work still ran after ‬${minutes}‮ minutes. Its work carries on, and Update now on its row in Devices updates it without waiting.‬`;
+        return `${device}‮ was not updated: saving its work had not finished after ‬${minutes}‮ minutes. Its work carries on, and Update now on its row in Devices updates it without waiting.‬`;
     }
-    return `${device} was not updated: its work still ran after ${minutes} minutes. Its work carries on, and Update now on its row in Devices updates it without waiting.`;
+    return `${device} was not updated: saving its work had not finished after ${minutes} minutes. Its work carries on, and Update now on its row in Devices updates it without waiting.`;
   }
   function devicesUpdateLetGoRow(input2) {
     const minutes = input2.minutes;
@@ -42804,29 +42804,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const minutes = input2.minutes;
     switch (currentLanguage()) {
       case "ar":
-        return `تُرك التحديث: كان العمل هناك لا يزال يعمل بعد ${minutes} دقيقة. يوقف «التحديث الآن» هذا العمل ويحدّث، ثم يستمر العمل بعده.`;
+        return `تُرك التحديث: لم ينتهِ حفظ العمل هناك بعد ${minutes} دقيقة. يوقف «التحديث الآن» أي عمل هناك ويحدّث، ثم يستمر العمل بعده.`;
       case "de":
-        return `Das Update wurde zurückgestellt: Die Arbeit dort lief nach ${minutes} Minuten noch. „Jetzt aktualisieren“ hält diese Arbeit an und aktualisiert; danach geht sie weiter.`;
+        return `Das Update wurde zurückgestellt: Das Sichern der Arbeit dort war nach ${minutes} Minuten noch nicht fertig. „Jetzt aktualisieren“ hält jede Arbeit dort an und aktualisiert; danach geht sie weiter.`;
       case "es":
-        return `La actualización se dejó pasar: el trabajo allí seguía ejecutándose después de ${minutes} minutos. Actualizar ahora detiene ese trabajo y actualiza; después continúa.`;
+        return `La actualización se dejó pasar: el guardado del trabajo allí no había terminado después de ${minutes} minutos. Actualizar ahora detiene cualquier trabajo allí y actualiza; después continúa.`;
       case "fr":
-        return `La mise à jour a été abandonnée : le travail y tournait encore après ${minutes} minutes. Mettre à jour maintenant arrête ce travail et met à jour ; il reprend ensuite.`;
+        return `La mise à jour a été abandonnée : l’enregistrement du travail n’y était pas terminé après ${minutes} minutes. Mettre à jour maintenant arrête tout travail en cours et met à jour ; il reprend ensuite.`;
       case "ja":
-        return `アップデートを見送りました。${minutes} 分たっても作業が実行中でした。「今すぐアップデート」はその作業を止めてアップデートし、作業はその後で続きます。`;
+        return `アップデートを見送りました。${minutes} 分たってもそこでの作業の保存が終わっていませんでした。「今すぐアップデート」はそこでの作業を止めてアップデートし、作業はその後で続きます。`;
       case "ko":
-        return `업데이트를 미뤘어요. ${minutes}분이 지나도 작업이 실행 중이었어요. 지금 업데이트는 그 작업을 멈추고 업데이트하며, 작업은 그 뒤에 이어져요.`;
+        return `업데이트를 미뤘어요. ${minutes}분이 지나도 그곳의 작업 저장이 끝나지 않았어요. 지금 업데이트는 그곳의 작업을 멈추고 업데이트하며, 작업은 그 뒤에 이어져요.`;
       case "pt-BR":
-        return `A atualização foi deixada de lado: o trabalho ali ainda rodava depois de ${minutes} minutos. Atualizar agora para esse trabalho e atualiza; ele continua depois.`;
+        return `A atualização foi deixada de lado: o salvamento do trabalho ali não tinha terminado depois de ${minutes} minutos. Atualizar agora para qualquer trabalho ali e atualiza; ele continua depois.`;
       case "zh-Hans":
-        return `已放弃这次更新：${minutes} 分钟后那里的工作仍在运行。“立即更新”会停下这些工作并更新，之后工作会继续。`;
+        return `已放弃这次更新：${minutes} 分钟后那里的工作仍未保存完。“立即更新”会停下那里的工作并更新，之后工作会继续。`;
       case "zh-Hant":
-        return `已放棄這次更新：${minutes} 分鐘後那裡的工作仍在執行。「立即更新」會停下這些工作並更新，之後工作會繼續。`;
+        return `已放棄這次更新：${minutes} 分鐘後那裡的工作仍未儲存完。「立即更新」會停下那裡的工作並更新，之後工作會繼續。`;
       case "en-XA":
-        return `[Ţĥé ûþðáţé ŵáš ļéţ ĝö: ŵöŕķ ţĥéŕé šţîļļ ŕáñ áƒţéŕ ${minutes} ɱîñûţéš. Ûþðáţé ñöŵ šţöþš ţĥáţ ŵöŕķ áñð ûþðáţéš; îţ çáŕŕîéš öñ áƒţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥé ûþðáţé ŵáš ļéţ ĝö: šáṽîñĝ ţĥé ŵöŕķ ţĥéŕé ĥáð ñöţ ƒîñîšĥéð áƒţéŕ ${minutes} ɱîñûţéš. Ûþðáţé ñöŵ šţöþš áñý ŵöŕķ ţĥéŕé áñð ûþðáţéš; îţ çáŕŕîéš öñ áƒţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮The update was let go: work there still ran after ‬${minutes}‮ minutes. Update now stops that work and updates; it carries on after.‬`;
+        return `‮The update was let go: saving the work there had not finished after ‬${minutes}‮ minutes. Update now stops any work there and updates; it carries on after.‬`;
     }
-    return `The update was let go: work there still ran after ${minutes} minutes. Update now stops that work and updates; it carries on after.`;
+    return `The update was let go: saving the work there had not finished after ${minutes} minutes. Update now stops any work there and updates; it carries on after.`;
   }
   function devicesUpdateNow() {
     switch (currentLanguage()) {

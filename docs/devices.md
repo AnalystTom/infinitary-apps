@@ -1318,14 +1318,16 @@ Every route of `Computers.update` - over Remote Login, over the connection and M
   A computer without the change has its running turns stopped from here, and the update waits for those turns to end there at most `QUIT_SETTLE_MS`.
 - **Its limit.**
   This Mac counts `UPDATE_SAVE_LIMIT_MS` (30 minutes, `src/shared/workUpdate.ts`) from the save's start on every route, whatever version the computer runs: a save still waiting then lets the update go as Update later does, nothing there is replaced, and the work carries on.
-  The feed says the computer was not updated, naming the tasks whose work still ran, and its row offers Update now until its next update's save starts, while the computer is still behind the version or commit that update was for (`updateLetGo`, kept only in memory, and dropped once the computer no longer needs that update); Update now pressed for any other update saves as Update does.
+  The feed says the computer was not updated, naming the tasks whose work still ran, or, with none named, that saving its work had not finished, and its row offers Update now until its next update's save starts, while the computer is still behind the version or commit that update was for (`updateLetGo`, kept only in memory, and dropped once the computer no longer needs that update); Update now pressed for any other update saves as Update does.
   An update this Mac starts by itself (below, "Updating by itself") is let go the same way and never cuts; the computer's card then says why and offers Update now (`DeviceUpdateNudge`).
   A restart's minute (`RESTART_SAVE_MS`) goes on at its limit instead.
 - **Update now.**
   Update now on the row (which `devices.update-now` in command search focuses) or on that card updates that one computer with no wait (`inf:devices:update` with `now: true`): this Mac stops the turns there from here, as for a computer without `work-update-saving`, and they carry on after as below.
   Its offer is taken at the save itself, after every question the update asks first - an address, a host to confirm, a password - so each reply carries Update now to that save (`ComputerWorkSaves.save`).
   An Update now pressed while this Mac still lets the last save go there waits for that release first, so the turn that save held is cut from here and keeps its row (`CrewUpdates.pauseForUpdate`).
-  That wait ends with nothing paused once the save's limit or Update later lets the update go first.
+  That wait ends with nothing paused once the save's limit passes first; the row shows no saving strip and no Update later until that release is answered.
+  A computer that reaches this Mac's commit before a source build's save, or as it ends, is sent no build and nothing there is cut.
+  A returning computer's let-go (`CrewUpdates.letGoReturned`) takes back only the rows written before it asked, so a turn an Update now cut while its answer was on the way keeps its row.
   A computer read on this Mac's release as the save starts, or once that release is answered, needs no update: nothing there is cut, and its row says it already runs this version.
 - **What saving does here.**
   Each task with a turn running there gets one `turn-resumed` row on its lane, which says its last turn stopped part way while Infinitary there was updated and asks it to check what already took effect before it repeats a step.

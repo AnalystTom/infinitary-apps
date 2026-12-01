@@ -1265,9 +1265,9 @@
 "devicesUpdateLaterNamed" = "稍后更新 %1$@";
 "devicesUpdateLetGo" = "你选择了稍后更新，因此 %1$@ 没有更新。它的工作会继续。";
 "devicesUpdateLetGoLimit" = "%1$@ 没有更新：%2$@ 分钟后 %3$@ 仍在运行。它的工作会继续，在“设备”中它那一行的“立即更新”可以不等待直接更新。";
-"devicesUpdateLetGoLimitUnnamed" = "%1$@ 没有更新：%2$@ 分钟后它的工作仍在运行。工作会继续，在“设备”中它那一行的“立即更新”可以不等待直接更新。";
+"devicesUpdateLetGoLimitUnnamed" = "%1$@ 没有更新：%2$@ 分钟后它的工作仍未保存完。工作会继续，在“设备”中它那一行的“立即更新”可以不等待直接更新。";
 "devicesUpdateLetGoRow" = "已放弃这次更新：%1$@ 分钟后 %2$@ 仍在运行。“立即更新”会停下这些工作并更新，之后工作会继续。";
-"devicesUpdateLetGoRowUnnamed" = "已放弃这次更新：%1$@ 分钟后那里的工作仍在运行。“立即更新”会停下这些工作并更新，之后工作会继续。";
+"devicesUpdateLetGoRowUnnamed" = "已放弃这次更新：%1$@ 分钟后那里的工作仍未保存完。“立即更新”会停下那里的工作并更新，之后工作会继续。";
 "devicesUpdateNow" = "立即更新";
 "devicesUpdateNowNamed" = "立即更新 %1$@";
 "devicesUpdateResuming" = "%1$@ 正在恢复更新暂停的工作。";

@@ -165,8 +165,9 @@ export class ComputerWorkSaves {
 
   /**
    * The update was let go before anything there stopped: the feed says so,
-   * once, and why - Update later, or work still running there when the
-   * save's limit passed, which Update now on its row cuts.
+   * once, and why - Update later, or the save's limit passing, naming the
+   * tasks whose work still ran there, or none when the save had named none
+   * yet, as while it waited on the last save's release there.
    */
   sayLetGo(device: DeviceView, why: Exclude<WorkSave, "saved">): void {
     const name = deviceLabel(device);

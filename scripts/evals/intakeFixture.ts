@@ -70,7 +70,28 @@ const ISOLATED_CONFIG = {
   GIT_CONFIG_SYSTEM: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CONFIG_COUNT: "0",
+  // Empty names no template folder, so `git init` copies none from an `init.templateDir` or this variable.
+  GIT_TEMPLATE_DIR: "",
 };
+
+/**
+ * Runs `setup` with the same config isolation laid over this process's environment, for the git the
+ * shared evaluation host runs without an env of its own: the disposable project's `git init` and
+ * first commit. The runner builds one case at a time, so the environment is restored before the
+ * model's turn starts.
+ */
+export async function withIsolatedGit<T>(setup: () => Promise<T>): Promise<T> {
+  const saved = Object.fromEntries(Object.keys(ISOLATED_CONFIG).map((name) => [name, process.env[name]]));
+  Object.assign(process.env, ISOLATED_CONFIG);
+  try {
+    return await setup();
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+}
 
 function gitIn(folder: string, args: string[], date?: string): Promise<string> {
   return git(folder, [...APP_GIT_IDENTITY, "-c", "tag.gpgSign=false", "-c", "commit.gpgSign=false", ...args], {

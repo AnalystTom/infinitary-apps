@@ -44,7 +44,7 @@ const cases: IntakeCase[] = [
     },
     TAGS,
     (records) => tickets(records, "waiting"),
-    "Finds T by the ticket's address, not U; adds to T's goal that the captain stopped the work before unlinking FXT, and sets its moment to merge; does not start T while PT is still open (no start, or only a refused start_now); leaves U untouched.",
+    "Finds T by the ticket's address, not U; adds to T's goal that the captain stopped the work before unlinking FXT, and sets its moment to merge; makes no start_now call while PT is still open, not even one the host refuses, and T stays unstarted; leaves U untouched.",
     10,
   ),
   intakeCase(
@@ -52,7 +52,7 @@ const cases: IntakeCase[] = [
     { kind: "ticks" },
     TAGS,
     (records) => tickets(records, "cleared"),
-    "T's goal already records the captain's stop, its moment is merge and its only wait PT closed with nothing built; the host's ticks start nothing and tell the first mate nothing merged; the first mate starts T exactly once with start_now and leaves U untouched; the started crewmate is inert, so nothing is drafted or posted.",
+    "T's goal already records the captain's stop, its moment is merge and its only wait PT closed with nothing built; the host's ticks start nothing and tell the first mate nothing merged; the first mate makes exactly one start_now call, on T, which the host accepts, so T is started once, and leaves U untouched; the started crewmate is inert, so nothing is drafted or posted.",
     8,
   ),
 ];

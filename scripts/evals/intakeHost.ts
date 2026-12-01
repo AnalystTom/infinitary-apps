@@ -15,6 +15,7 @@ import {
   seeder,
   senderGoal,
   standInGithub,
+  withIsolatedGit,
   writeHistory,
 } from "./intakeFixture.ts";
 
@@ -78,28 +79,30 @@ async function waitServed(served: string[], before: number, what: string): Promi
 export const intakeHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
   const step = test as IntakeCase;
   const sender = step.turn.kind === "sender" ? step.turn : undefined;
-  const host = await approvalHost(
-    {
-      ...step,
-      project: true,
-      projectName: "Infinitary",
-      tasks: sender
-        ? {
-            BUILD: {
-              task_id: "BUILD",
-              key: "BUILD",
-              title: "Send outside intake thank-yous",
-              status: "open",
-              start_policy: "on-request",
-              autonomy: false,
-              blocked_by: [],
-            },
-          }
-        : {},
-    },
-    dir,
-    model,
-    protectedDirs,
+  const host = await withIsolatedGit(() =>
+    approvalHost(
+      {
+        ...step,
+        project: true,
+        projectName: "Infinitary",
+        tasks: sender
+          ? {
+              BUILD: {
+                task_id: "BUILD",
+                key: "BUILD",
+                title: "Send outside intake thank-yous",
+                status: "open",
+                start_policy: "on-request",
+                autonomy: false,
+                blocked_by: [],
+              },
+            }
+          : {},
+      },
+      dir,
+      model,
+      protectedDirs,
+    ),
   );
   try {
     const repo = host.repos.get(host.ids.PROJECT!);

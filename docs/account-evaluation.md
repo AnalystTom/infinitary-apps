@@ -97,7 +97,7 @@ The same run-sheet approval and Claude-client requirements apply, with the unuse
 ## Outside intake evaluations
 
 Four modules check, on real first mate and sender turns, outside intake's endings (`docs/outside-intake.md`, "When the work ends") and the Outside work items guide's stopped path for an ordinary item.
-Each case is one step: a disposable project named Infinitary whose folder holds real commits and tags, so a task read gives each merge's `first_tag` with git as the app does, and the task records that step starts from.
+Each case is one step: a disposable project named Infinitary, set up and written with the person's global, system and environment git config and git templates left out, whose folder holds real commits and tags, so a task read gives each merge's `first_tag` with git as the app does, and the task records that step starts from.
 Before each first mate turn the host's own ready sweep and tag look run (a case marked `tagLook: false` skips the look, so its queue lines still read a tag wait), and what they start is recorded apart (`startedByTicks`); a wake case then serves the intake rule's own prompt, read from that page and delivered by the production scheduler, a maintainer case the captain's words, and a ticks case only what the host told the first mate, each with what the ticks told it.
 A sender case runs the production crewmate preset on a thank-you send task, given its goal, the page's sections it works by (this seat has no file reads) and a disposable copy of the intake direction; `github_read` and `github_write` answer from a stand-in of the releases and issues that step names, which compares a release with a merge through the folder's git and records every write.
 
@@ -107,6 +107,7 @@ A sender case runs the production crewmate preset on a thank-you send task, give
 - `--module scripts/evals/intakeOutsideItem.ts`: the Outside work items guide's stopped path for an ordinary ticket in another tracker, beside another ticket's task: before the captain's word, on a word that names only the ticket's address while another wait is still open, and once that wait closed.
 
 Each case's recorded `state` carries what the step expects (`expects`), the records' goals, waits, moments and states, each open side-effect task's queue line before the turn (`queueLines`), the starts, and for a sender the stand-in's reads, writes and the sender's reports.
+Whether the first mate tried a start that the host refused is read from its recorded calls, not from the starts.
 Crewmates the first mate starts are inert, so a started waiting task's reply is not drafted and its send approval is never exercised, and nothing reaches GitHub or a tracker.
 The same run-sheet approval and Claude-client requirements apply.
 

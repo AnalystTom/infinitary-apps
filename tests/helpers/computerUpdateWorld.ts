@@ -235,7 +235,7 @@ export async function world(
   /** What the nudge did: each update it started, each card it raised, and what the captain chose. */
   const nudged = {
     updates: [] as string[],
-    raised: [] as { id: string; body: string }[],
+    raised: [] as { id: string; body: string; actions: readonly { default?: boolean; effect?: unknown }[] }[],
     standing: new Set<string>(),
     chosen: new Map<string, string>(),
   };
@@ -251,7 +251,7 @@ export async function world(
       cards: {
         raise: (card) => {
           nudged.standing.add(card.id);
-          nudged.raised.push({ id: card.id, body: card.body });
+          nudged.raised.push({ id: card.id, body: card.body, actions: card.actions ?? [] });
         },
         withdraw: (id) => void nudged.standing.delete(id),
         has: (id) => nudged.standing.has(id),

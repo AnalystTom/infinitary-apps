@@ -1083,6 +1083,31 @@ describe("Settings -> Devices", () => {
     expect(render({ devices: [command] })).not.toContain("Remote Login");
   });
 
+  // The package install order's review: a card's Update it opens the row of
+  // a computer that does not take the order, which shows the line that
+  // updates its package by hand with Copy, from the answer or its list entry.
+  it("shows the line that updates a computer's package by hand on its row, with Copy, while it asks the address", () => {
+    const line =
+      "cd \"$(mktemp -d)\" && curl -fLO https://example.invalid/infinitary.rpm && sudo dnf install -y ./infinitary.rpm";
+    const linux: DeviceView = {
+      ...MINI,
+      inReach: true,
+      system: "linux",
+      systemPackage: true,
+      packageLine: line,
+      otherVersion: { app: "0.1.20", than: "older", takesWork: true, updateBy: "connection" },
+    };
+    const asking = { devices: [linux], packageUpdate: linux, workerAskingAddress: true };
+    for (const html of [render({ ...asking, workerLine: line }), render(asking)]) {
+      const row = html.slice(html.indexOf(`data-worker-update="${linux.id}"`));
+      const shown = row.slice(row.indexOf("data-device-package-line"));
+      // The words as the page escapes them, read from a lone span's markup.
+      for (const said of [line, m.devicesPackageLineByHand()])
+        expect(shown).toContain(renderToStaticMarkup(<span>{said}</span>).slice(6, -7));
+      expect(shown).toMatch(new RegExp(`<button[^>]*>${m.devicesPackageLineCopy()}</button>`));
+    }
+  });
+
   // INF-5635's plan, piece 3: one Match brings any computer to this computer's build, older or newer.
   it("offers one Match button on a computer with another version, older or newer", () => {
     for (const than of ["older", "newer"] as const) {

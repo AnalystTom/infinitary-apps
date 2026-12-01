@@ -421,6 +421,13 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     // The card's words are HTML, so the line's `&&` reads `&amp;&amp;` there.
     const shown = LINE.replaceAll("&", "&amp;");
     await expect.poll(() => at.nudged.raised.some((card) => card.body.includes(shown))).toBe(true);
+    // Update it opens that computer's row, which asks its address with the line and Copy (DevicesTab.test.tsx).
+    const card = at.nudged.raised.find((raised) => raised.body.includes(shown));
+    expect(card?.actions.find((action) => action.default)?.effect).toEqual({
+      kind: "open",
+      target: "devices",
+      update: at.deviceId,
+    });
   });
 
   it("is never updated by itself, which raises the card naming its password over the connection", async () => {

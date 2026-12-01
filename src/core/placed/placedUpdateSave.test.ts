@@ -7,6 +7,7 @@ import {
   said,
   world,
 } from "../../../tests/helpers/placedWorld";
+import { ComputerWorkSaves } from "../devices/computerWorkSaves";
 import { pauseTasksFor, saveThereFor } from "../devices/saveThere";
 import { renderWake } from "../orchestrator/wakes";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
@@ -302,5 +303,68 @@ describe("a computer that runs work saving its crew's work before its update", (
     );
     expect(home.events.some((event) => event.type === "turn_failed")).toBe(false);
     expect(home.inbox.allFor("t-now")).toEqual([]);
+  });
+
+  // Review INF-8024: a save let go at its limit is released there while Update
+  // now may already be pressed. The cut waits for that release, so the turn
+  // the computer's save held is cut from here and keeps its carry-on row.
+  it("cuts the turn on Update now pressed while its let-go save is still being released there", async () => {
+    const progress = holdingProgress();
+    const at = await world(undefined, { tools: progress.tools });
+    model([
+      { tools: [{ name: "note_progress", args: { text: "Checking the footer." } }] },
+      { text: "Picked the footer up again." },
+    ]);
+    const requests = api.requests.length;
+    await at.start("t-race");
+    await progress.reached;
+    const home = at.home();
+    const device = at
+      .pairing()
+      .list()
+      .find((entry) => entry.id === at.deviceId);
+    if (!device) throw new Error("The computer is not on the list.");
+    const limits: (() => void)[] = [];
+    const saves = new ComputerWorkSaves({
+      pauseTasks: pauseTasksFor(home.devices, home.supervisor.updates),
+      now: Date.now,
+      schedule: (_ms, run) => {
+        limits.push(run);
+        return () => {};
+      },
+      timer: () => () => {},
+      changed: () => {},
+      restarting: () => false,
+      updating: () => false,
+    });
+
+    const first = saves.save(device, undefined, { target: "1.2" });
+    await expect
+      .poll(() => home.inbox.allFor("t-race").map((row) => row.facts?.kind))
+      .toEqual(["turn-resumed"]);
+    limits[0]?.();
+    expect(await first).toEqual({ letGo: [home.tasks.get("t-race")?.title] });
+    // The update ends as `Computers.update` ends it, and Update now is pressed before that release answers.
+    home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+    expect(await saves.save(device, undefined, { now: true, target: "1.2" })).toBe("saved");
+    expect(home.inbox.allFor("t-race").map((row) => row.facts?.kind)).toEqual(["turn-resumed"]);
+
+    // An app tool's call takes no abort: the cut turn ends once that call returns, as a pause.
+    progress.open();
+    await expect.poll(() => home.tasks.get("t-race")?.activity).toBe("idle");
+    expect(api.requests.length - requests).toBe(1);
+    expect(home.tasks.get("t-race")?.outcome).toBeNull();
+    // The cut turn's lane row stands: the computer is updated, and it carries the turn on once.
+    expect(
+      home.inbox.allFor("t-race").filter((row) => row.facts?.kind === "turn-resumed"),
+    ).toHaveLength(1);
+    await at.restartComputer();
+    await at.inReach("t-race");
+    home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+    await expect.poll(() => home.tasks.get("t-race")?.outcome).toBe("Picked the footer up again.");
+    expect(api.requests.length - requests).toBe(2);
+    expect(said(api.requests.at(-1))).toContain(
+      renderWake({ facts: { kind: "turn-resumed", stopped: "update", computer: device.name } }),
+    );
   });
 });

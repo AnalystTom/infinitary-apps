@@ -137,6 +137,12 @@ export class CrewUpdates {
    */
   private readonly updating = new Map<string, RemoteUpdate>();
   /**
+   * Computers whose last update is over while this Mac still lets their own
+   * save go (`letGoThere`): the next update of one waits for that answer, so
+   * a turn that save held is cut, not taken for a pause already asked.
+   */
+  private readonly releasing = new Map<string, Promise<void>>();
+  /**
    * This computer's own update while it saves its crew's work and until
    * the copy is replaced or the update is let go (`saveForUpdate`): no
    * turn here starts, and each one running stops where nothing is lost.
@@ -309,7 +315,8 @@ export class CrewUpdates {
    * (Update later) and resolves `withdrawn`; `resumeAfterUpdate` then lets
    * the computer go. Any other computer's turns are cut, and the update
    * waits at most `QUIT_SETTLE_MS` for them to end there. A second ask
-   * joins the first.
+   * joins the first; one after an update whose save there is still being
+   * let go starts once it is.
    */
   pauseForUpdate(
     deviceId: string,
@@ -322,6 +329,8 @@ export class CrewUpdates {
     const known = this.updating.get(deviceId);
     if (known) return known.saving;
     if (this.host.disposed()) return Promise.resolve("saved");
+    const releasing = this.releasing.get(deviceId);
+    if (releasing) return releasing.then(() => this.pauseForUpdate(deviceId, options));
     const computer = this.options.machines?.nameOf(deviceId) ?? deviceId;
     const turns = new Map<string, { task: TaskRuntime; row: number }>();
     const update: RemoteUpdate = {
@@ -419,11 +428,15 @@ export class CrewUpdates {
       this.carryOn(deviceId);
       return;
     }
-    void this.letGoThere(update, update.there)
+    const released: Promise<void> = this.letGoThere(update, update.there)
       .catch((caught: unknown) => {
         console.warn("[crew] a computer's saved work could not be let go:", caught);
       })
-      .finally(() => this.carryOn(deviceId));
+      .finally(() => {
+        if (this.releasing.get(deviceId) === released) this.releasing.delete(deviceId);
+        this.carryOn(deviceId);
+      });
+    this.releasing.set(deviceId, released);
   }
 
   /**

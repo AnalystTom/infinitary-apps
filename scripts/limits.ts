@@ -82,6 +82,18 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       "a part past twice its recorded time fails naming itself; a part that grew records its new time in scripts/phone-part-times.json",
     ),
   },
+  "src/core/placed/diskDiagnosis.ts": {
+    DIAGNOSIS_LIMIT: physical("if a native reading stalls, tell the warning with the growth facts available so far"),
+  },
+  "src/core/placed/diskRates.ts": {
+    MAX_GAP: record("a gap longer than ordinary fresh resource observations restarts the rate window; low space still qualifies"),
+  },
+  "src/core/placed/diskWarning.ts": {
+    MAX_SAMPLE_GAP: record("a gap longer than ordinary fresh resource observations restarts the confirmed quiet stretch"),
+  },
+  "src/core/placed/diskWatch.ts": {
+    DISK_READ_BUDGET_MS: physical("leave disk availability unknown on a slow filesystem; other resource facts and placement do not wait for it"),
+  },
   "src/core/claude/claudeCostReports.ts": {
     CLAUDE_COST_REPORT_BODY_MAX: physical("a local export over 1 MiB is refused; terminal usage accounting remains available"),
     CLAUDE_FORWARD_BODY_MAX: physical(

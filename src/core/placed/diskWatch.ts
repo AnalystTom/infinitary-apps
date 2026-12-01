@@ -1,3 +1,4 @@
+import { clearTimeout, setTimeout } from "node:timers";
 import type { DiskResources } from "@shared/diskResources";
 import { DiskDiagnosis, type DiskProcesses } from "./diskDiagnosis";
 import type { DiskTaskFolders } from "./diskFolders";

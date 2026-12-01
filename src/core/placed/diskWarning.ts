@@ -29,7 +29,7 @@ export class DiskWarning {
     const ended = new Set(options.heard?.(CLEAR));
     for (const id of options.heard?.(WARNING) ?? []) {
       const match = /^disk-warning:(.+):(\d+)$/.exec(id);
-      if (!match || ended.has(clearName(id))) continue;
+      if (!match?.[1] || ended.has(clearName(id))) continue;
       const computerId = match[1] === "home" ? null : match[1];
       const since = Number(match[2]);
       if (

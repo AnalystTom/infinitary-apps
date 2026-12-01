@@ -17,7 +17,7 @@ export class DiskRates {
     }
     if (last?.at === point.at) this.points.pop();
     this.points.push(point);
-    while (this.points.length > 1 && this.points[1].at <= point.at - LONG_WINDOW) {
+    while ((this.points[1]?.at ?? Infinity) <= point.at - LONG_WINDOW) {
       this.points.shift();
     }
     const drop = (windowMs: number) => {
@@ -25,6 +25,7 @@ export class DiskRates {
       const next = this.points.findIndex((entry) => entry.at >= target);
       if (next < 0) return undefined;
       const after = this.points[next];
+      if (!after) return undefined;
       if (after.at === target) return after.freeBytes - point.freeBytes;
       const before = this.points[next - 1];
       if (!before) return undefined;

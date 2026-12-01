@@ -4231,8 +4231,8 @@ ${content.join("\n")}
     return segment.replace(/~/g, "~0").replace(/\//g, "~1");
   }
   function extractDefs(ctx, schema) {
-    const root = ctx.seen.get(schema);
-    if (!root)
+    const root2 = ctx.seen.get(schema);
+    if (!root2)
       throw new Error("Unprocessed schema. This is a bug in Zod.");
     if (ctx.external && ctx.sharedDefsExtractedFor === ctx.external)
       return;
@@ -4261,7 +4261,7 @@ ${content.join("\n")}
       }
       const uriPrefix = `#`;
       const defUriPrefix = `${uriPrefix}/${defsSegment}/`;
-      if (entry[1] === root && !entry[1].schema.id) {
+      if (entry[1] === root2 && !entry[1].schema.id) {
         return { ref: uriPrefix };
       }
       const defId = entry[1].schema.id ?? `__schema${ctx.counter++}`;
@@ -4432,8 +4432,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     assignProps(json, folded);
   }
   function finalize(ctx, schema) {
-    const root = ctx.seen.get(schema);
-    if (!root)
+    const root2 = ctx.seen.get(schema);
+    if (!root2)
       throw new Error("Unprocessed schema. This is a bug in Zod.");
     const flattenRef = (zodSchema) => {
       const seen = ctx.seen.get(zodSchema);
@@ -4543,7 +4543,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         throw new Error("Schema is missing an `id` property");
       result.$id = ctx.external.uri(id);
     }
-    assignProps(result, root.defId ? root.schema : root.def ?? root.schema);
+    assignProps(result, root2.defId ? root2.schema : root2.def ?? root2.schema);
     const rootMetaId = ctx.metadataRegistry.get(schema)?.id;
     if (rootMetaId !== void 0 && result.id === rootMetaId)
       delete result.id;
@@ -16298,6 +16298,44 @@ ${events}` : prompt;
   function deviceLabel(device) {
     return device.onThisMac && device.user ? `Running as ${userDisplayName(device.user)}` : device.name;
   }
+  const bytes$1 = number().int().nonnegative();
+  const growth = number().int().positive();
+  const taskId = string().min(1).max(128);
+  const program = string().min(1).max(256);
+  const root = _enum(["working-copy", "temp", "evidence", "task"]);
+  const diskGrowthSchema = discriminatedUnion("kind", [
+    object({
+      kind: literal("task-file"),
+      taskId,
+      root,
+      program,
+      sizeBytes: bytes$1,
+      path: string().min(1).max(4096).refine((path) => !/^[\\/]|^[A-Za-z]:|\0/.test(path) && !path.split(/[\\/]/).includes("..")),
+      growthBytesPerMinute: growth,
+      readsItToo: boolean()
+    }),
+    object({ kind: literal("other-program"), program, growthBytesPerMinute: growth }),
+    object({
+      kind: literal("task-folder"),
+      taskId,
+      root,
+      sizeBytes: bytes$1,
+      growthBytesPerMinute: growth
+    })
+  ]);
+  const volume = object({
+    id: number().int().positive(),
+    freeBytes: bytes$1,
+    totalBytes: bytes$1.positive(),
+    state: _enum(["unknown", "normal", "low", "filling"]),
+    diagnosing: boolean(),
+    growth: array(diskGrowthSchema).max(8)
+  }).refine((reading) => reading.freeBytes <= reading.totalBytes);
+  const diskResourcesSchema = object({
+    /** The platform could not read one or more of the known work locations. */
+    incomplete: boolean(),
+    volumes: array(volume)
+  });
   const loadDemandSchema = object({
     cpu: number().finite().positive(),
     memoryBytes: number().int().positive().max(Number.MAX_SAFE_INTEGER)
@@ -16563,7 +16601,8 @@ ${events}` : prompt;
     }),
     memory: resourceMemorySchema,
     /** Absent on older computers. Process identifiers never cross the connection. */
-    processes: processResourcesSchema.optional()
+    processes: processResourcesSchema.optional(),
+    disk: diskResourcesSchema.optional()
   });
   discriminatedUnion("status", [
     sampledResourceObservationSchema,
@@ -20003,8 +20042,8 @@ ${events}` : prompt;
     }
   };
   function inProjectsFolder(path, folder) {
-    const root = folder.replace(/\/+$/, "");
-    return path === root || path.startsWith(`${root}/`);
+    const root2 = folder.replace(/\/+$/, "");
+    return path === root2 || path.startsWith(`${root2}/`);
   }
   function projectRowWords(repo, folder, runsWhere) {
     if (repo.kind === "personal") return [PROJECT_ROW_WORDS.personal];

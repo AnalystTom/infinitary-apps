@@ -671,7 +671,9 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
   "disk-filling": (facts) =>
     [
       `[fm-op] Disk warning ${facts.warningId}. Nothing was stopped or deleted. Space returns only when nothing holds the file open. Work starts and places as usual.`,
+      // i18n-exempt: Operational instructions served only to the first mate.
       "For an open task's writer, use steer_crewmate at once. Name the task-relative file or measured folder, size, program and growth where known. Ask the crewmate to verify the writer, stop what writes it, and remove or empty the file unless the task needs it. Folder growth is a lead, not proof of a particular writer. Do not delete or stop anything yourself.",
+      // i18n-exempt: Operational instructions served only to the first mate.
       "Show at most one card for this warning ID, and only if the writer belongs to no task, the data is wanted, or no crewmate can act. For an unowned writer or a low disk with no identified writer, offer Computer cleanup's read-only disk look on this computer when the runbook is enabled; start it only on yes.",
       readerSavedAnswer(facts.warningId, JSON.stringify(facts)),
     ].join("\n"),

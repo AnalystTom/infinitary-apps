@@ -379,7 +379,10 @@ for (const route of ["panel", "search"] as const)
         }
         await page.keyboard.press("Enter");
       } else await runFromSearch(app, page, "updates.now");
-      // Update now's save cut the work instead of waiting for it, and the update installed.
+      // Update now downloads the release again, which the stand-in holds until it finishes;
+      // its save cut the work instead of waiting for it, and the update installed.
+      await expect.poll(() => fixture("downloads")).toBe(2);
+      await app.evaluate(() => globalThis.__macUpdateFixture.finish());
       await expect.poll(() => fixture("installations")).toBe(1);
       expect(await fixture("nows")).toEqual([undefined, true]);
     } finally {

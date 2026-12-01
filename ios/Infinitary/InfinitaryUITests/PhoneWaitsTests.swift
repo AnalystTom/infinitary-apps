@@ -156,6 +156,12 @@ import XCTest
         XCTAssertEqual(phoneTargetCrop(frame: landscape, screen: CGRect(x: 0, y: 0, width: 852, height: 393),
                                        scale: 3, orientation: .left, backing: backing),
                        CGRect(x: 443, y: 648, width: 234, height: 1260))
+        // INF-8009: phone run 46618802988 read this frame on its left side, and XCTest's own picture of it was 1260 × 234
+        // pixels. Its corners scale 236 apart in the screen's orientation, 235.99999999999994 apart turned first.
+        let lowered = CGRect(x: 216, y: 216.66666666666669, width: 420, height: 78.66666666666663)
+        XCTAssertEqual(phoneTargetCrop(frame: lowered, screen: CGRect(x: 0, y: 0, width: 852, height: 393),
+                                       scale: 3, orientation: .left, backing: backing),
+                       CGRect(x: 293, y: 648, width: 234, height: 1260))
         // INF-2251's live transform retained this fractional origin; an integer crop cannot stand in for it.
         let subpixel = CGRect(x: 147.75, y: 216.125, width: 78.66666666666663, height: 420)
         let screen = CGRect(x: 0, y: 0, width: 393, height: 852)

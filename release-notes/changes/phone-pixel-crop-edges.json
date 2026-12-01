@@ -3,7 +3,7 @@
   "exclusions": [
     {
       "id": "phone-pixel-crop-edges",
-      "reason": "Test-only: the phone check's screen crop sizes a target from its two scaled edges, as XCTest's own element picture does, so the pixel comparison holds for the first screen's moved paste-link button. Nothing in the shipped app changes."
+      "reason": "Test-only: the phone check's screen crop sizes a target as XCTest's own element picture does, turned into the display's orientation and then scaled, and the pixel test drags its target below the navigation bar's glass, so the comparison holds for the first screen's moved paste-link button. Nothing in the shipped app changes."
     }
   ]
 }

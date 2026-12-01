@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONVERSE_TEXT_MAX_CHARS, TURN_IMAGES_MAX } from "./cards";
+import { CONVERSE_TEXT_MAX_CHARS } from "./cards";
 import {
   CHANGE_PRESENTATIONS_SINCE,
   contractAccess,
@@ -89,9 +89,13 @@ describe("ipc contract", () => {
     expect(parseInvokeRequest("inf:converse", [at])).toEqual([at]);
     expect(() => parseInvokeRequest("inf:converse", [`${at}x`])).toThrow();
     expect(() => parseInvokeRequest("inf:converse", [{ text: `${at}x` }])).toThrow();
-    const full = Array.from({ length: TURN_IMAGES_MAX }, () => image);
-    expect(parseInvokeRequest("inf:converse", [{ images: full }])).toEqual([{ images: full }]);
-    expect(() => parseInvokeRequest("inf:converse", [{ images: [...full, image] }])).toThrow();
+    // A message takes a whole set, up to 25 MB of pictures together (docs/composer.md, "Paste and limits").
+    const nine = Array.from({ length: 9 }, () => image);
+    expect(parseInvokeRequest("inf:converse", [{ images: nine }])).toEqual([{ images: nine }]);
+    const large = { mimeType: "image/png" as const, data: "A".repeat(6 * 1024 * 1024) };
+    const fits = Array.from({ length: 5 }, () => large);
+    expect(parseInvokeRequest("inf:converse", [{ images: fits }])).toEqual([{ images: fits }]);
+    expect(() => parseInvokeRequest("inf:converse", [{ images: [...fits, large] }])).toThrow();
   });
 
   it("allows four file pastes in turns and replies but refuses a fifth or oversized UTF-8 text", () => {

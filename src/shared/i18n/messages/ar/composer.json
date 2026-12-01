@@ -13,6 +13,7 @@
     "many": "{count} سطرًا",
     "other": "{count} سطر"
   },
+  "composerPicturesBudget": "تحمل الرسالة حتى {max} ميغابايت من الصور معًا.",
   "composerReplacesLast": "تحل محل آخر رسالة لك",
   "composerTooLongShorten": "النص أطول من أن يُرسل. اختصره أولًا.",
   "composerWordsOnly": "يمكن إرسال الكلمات فقط حتى يتم تحديث Infinitary. أزل الصور والملفات لإرسال هذه الرسالة."

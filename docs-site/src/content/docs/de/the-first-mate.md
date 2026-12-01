@@ -1,5 +1,5 @@
 ---
-source: b68f88c9d65a0527
+source: a82465781c39e9b0
 title: Der erste Offizier
 description: Wer dein erster Offizier ist, was er tut und was nicht, wie du mit ihm sprichst und wie du das Modell wählst, mit dem er antwortet.
 ---
@@ -38,11 +38,6 @@ Ein paar Dinge helfen:
   Drück ↑ in einem leeren Nachrichtenfeld.
 - **Viel Text einfügen.**
   Ein langer eingefügter Text wird im Feld zu einem Datei-Chip und geht vollständig mit deiner Nachricht mit.
-  Nach dem Senden steht er unter deinen Worten als **Eingefügter Text** mit seiner Größe, nicht als ganzer Text.
-- **Die gesendeten Bilder sehen.**
-  Jedes Bild steht klein unter deinen Worten, in der Unterhaltung, im Verlauf einer Karte und im Tab **Crewmitglied** einer Aufgabe.
-  Klick darauf, oder geh mit Tab hin und drück Enter, um es größer zu sehen; die Pfeiltasten gehen durch die übrigen, und Esc schließt es.
-  Ein Bild, dessen gespeicherte Kopie nicht mehr da ist, sagt das.
 
 ### Eine Nachricht zurücknehmen {#take-back-a-message}
 
@@ -58,7 +53,8 @@ Halte die Nachricht gedrückt für **Deine letzte Nachricht zurücknehmen** oder
 ### Bilder und Dateien hinzufügen {#add-pictures-and-files}
 
 Zieh Dateien auf das Nachrichtenfeld oder drück auf **Dateien hinzufügen**.
-Bilder und Textdateien gehen mit deiner Nachricht mit, jeweils bis zu vier.
+Bilder gehen mit deiner Nachricht mit, zusammen bis zu 25 MB und je bis zu 5 MB, Textdateien bis zu vier.
+Der erste Offizier sieht die ersten vier Bilder; ein Crewmitglied, das er aus deiner Nachricht startet oder lenkt, bekommt alle.
 Bei anderen Dateiarten, etwa einem PDF, fügt das Feld den Speicherort der Datei auf deinem Computer als Text hinzu, damit ein Crewmitglied sie dort öffnen kann.
 
 ### Sprechen statt tippen {#talk-instead-of-typing}

@@ -1021,7 +1021,6 @@
                     }
                   },
                   "images": {
-                    "maxItems": 4,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -2577,7 +2576,6 @@
                 }
               },
               "images": {
-                "maxItems": 4,
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -29689,7 +29687,6 @@
                     }
                   },
                   "images": {
-                    "maxItems": 4,
                     "type": "array",
                     "items": {
                       "type": "object",

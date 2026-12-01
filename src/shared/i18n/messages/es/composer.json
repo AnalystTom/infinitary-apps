@@ -10,6 +10,7 @@
     "many": "{count} de líneas",
     "other": "{count} líneas"
   },
+  "composerPicturesBudget": "Un mensaje lleva hasta {max} MB de imágenes en total.",
   "composerReplacesLast": "Reemplaza tu último mensaje",
   "composerTooLongShorten": "Demasiado largo para enviar. Acórtalo primero.",
   "composerWordsOnly": "Solo se pueden enviar palabras hasta que se actualice Infinitary. Quita las imágenes y los archivos para enviar esto."

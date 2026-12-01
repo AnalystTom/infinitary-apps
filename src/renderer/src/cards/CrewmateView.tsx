@@ -1,6 +1,6 @@
 import { placeKey, sendNotesLabel } from "@shared/cardNotes";
 import { CARD_REPLY_MAX_CHARS, onStage as cardOnStage } from "@shared/cards";
-import { limitBand } from "@shared/composer";
+import { COMPOSER_NOTICE_WORDS, limitBand } from "@shared/composer";
 import {
   type CrewLive,
   type CrewTranscript,
@@ -9,6 +9,7 @@ import {
 } from "@shared/crewTranscript";
 import * as m from "@shared/i18n/messages.generated";
 import { isSafeCardHref } from "@shared/linkify";
+import { picturesFit } from "@shared/pictureSets";
 import { browserDriverOf } from "@shared/taskBrowser";
 import { taskFactsOf } from "@shared/taskFacts";
 import type { TaskDetail } from "@shared/tasks";
@@ -268,6 +269,11 @@ function Composer({
       const more = queued.length
         ? { notes: queued, images: await markedPictures(pageNotes, queued) }
         : undefined;
+      // A mark is weighed once drawn: past the budget the line and its notes stay, and it says why.
+      if (more && !picturesFit(more.images)) {
+        setRefusal(COMPOSER_NOTICE_WORDS["pictures-budget"]);
+        return;
+      }
       const result = await window.infinitary.task.steer(taskId, text, more);
       if (result.ok) {
         change("");

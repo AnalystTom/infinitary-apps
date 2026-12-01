@@ -1,5 +1,5 @@
 ---
-source: b68f88c9d65a0527
+source: a82465781c39e9b0
 title: O imediato
 description: Quem é o seu imediato, o que ele faz e o que não faz, como falar com ele e como escolher o modelo com que ele responde.
 ---
@@ -38,11 +38,6 @@ Algumas coisas ajudam:
   Pressione ↑ com a caixa de mensagem vazia.
 - **Colar bastante texto.**
   Um texto longo colado vira um anexo de arquivo na caixa e vai inteiro com a sua mensagem.
-  Depois de enviado, ele aparece sob as suas palavras como **Texto colado** com o tamanho, não com o texto inteiro.
-- **Ver as imagens que você enviou.**
-  Cada imagem aparece pequena sob as suas palavras, na conversa, no fio de um cartão e na aba **Tripulante** de uma tarefa.
-  Clique nela, ou pressione Tab para chegar até ela e Enter, para vê-la maior; as setas passam pelas outras, e Esc fecha.
-  Uma imagem cuja cópia salva não existe mais avisa isso.
 
 ### Retirar uma mensagem {#take-back-a-message}
 
@@ -58,7 +53,8 @@ Toque e segure a mensagem para **Reverter sua última mensagem** ou **Editar sua
 ### Adicionar imagens e arquivos {#add-pictures-and-files}
 
 Arraste arquivos para a caixa de mensagem ou pressione **Adicionar arquivos**.
-Imagens e arquivos de texto vão com a sua mensagem, até quatro de cada.
+Imagens vão com a sua mensagem até 25 MB no total, 5 MB cada, e arquivos de texto até quatro.
+O imediato vê as primeiras quatro imagens; um tripulante que ele inicia ou orienta a partir da sua mensagem recebe todas.
 Para outros tipos de arquivo, como um PDF, a caixa adiciona como texto o local do arquivo no seu computador, para que um tripulante possa abri-lo ali.
 
 ### Falar em vez de digitar {#talk-instead-of-typing}

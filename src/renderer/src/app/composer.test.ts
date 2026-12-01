@@ -8,7 +8,7 @@ import { mainInputHeld } from "./composer";
 import { projectFocus } from "./projectFocus";
 import { project, showBoard } from "./projectFocusTestKit";
 import { useShellStore } from "./store";
-import { card, picture, resetShell } from "./storeTestKit";
+import { card, picture, resetShell, viewOfOlderHome } from "./storeTestKit";
 
 vi.mock("../plugins/reads/appExecutor", () =>
   import("./projectFocusTestKit").then((kit) => kit.appExecutorStandIn()),
@@ -224,7 +224,29 @@ describe("never lose a draft", () => {
     expect(useShellStore.getState().composerNotice).toBeNull();
   });
 
-  it("refuses a fifth picture and keeps the four", () => {
+  // A whole set of pictures in one message (docs/composer.md, "Paste and limits"): a picture is 5 MB at
+  // most, and a message takes 25 MB of them together.
+  const weighing = (id: string, megabytes: number) => ({
+    ...picture(id),
+    data: "A".repeat((megabytes * 1024 * 1024 * 4) / 3),
+  });
+
+  it("takes nine pictures where the first mate lives, and refuses one past 25 MB together", () => {
+    const nine = Array.from({ length: 9 }, (_, i) => weighing(`p${i}`, 2.5));
+    useShellStore.getState().attachImages(nine);
+    expect(useShellStore.getState().attachments).toHaveLength(9);
+    expect(useShellStore.getState().composerNotice).toBeNull();
+
+    // 22.5 MB held: a 3 MB picture goes past 25 MB and is refused, a 2.25 MB one still fits.
+    useShellStore.getState().attachImages([weighing("big", 3), weighing("small", 2.25)]);
+
+    const state = useShellStore.getState();
+    expect(state.attachments.map((a) => a.id)).toEqual([...nine.map((a) => a.id), "small"]);
+    expect(state.composerNotice).toBe("pictures-budget");
+  });
+
+  it("refuses a fifth picture from a view whose home is older, and keeps the four", () => {
+    useShellStore.setState(viewOfOlderHome);
     useShellStore.getState().attachImages([picture("a"), picture("b"), picture("c")]);
     expect(useShellStore.getState().composerNotice).toBeNull();
 

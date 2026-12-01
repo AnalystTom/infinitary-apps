@@ -67,6 +67,14 @@ const colorThemeFileSchema = z.strictObject({
   theme: colorThemeSchema,
   base: themeSchema,
 });
+/**
+ * Says the look was written or read by a version with the 40% default wash,
+ * so its 0% is a later choice that stays. A look an older version saved has
+ * no such file, and its 0% moves to 40% once, as the first mate's own
+ * settings do (docs/translucent-window.md). Beside the look, not in it: an
+ * older version reads `appearance.json` strictly.
+ */
+const WASH_MOVED_FILE = "wash-default-forty.json";
 /** The person's own color themes, beside the look for the same reason (docs/themes.md, "Your own themes"). */
 const OWN_THEMES_FILE = "own-color-themes.json";
 const ownThemesFileSchema = z.strictObject({
@@ -337,6 +345,7 @@ export class JoinedHome {
     rmSync(join(this.dir, HOME_FILE), { force: true });
     rmSync(join(this.dir, HOME_ADDRESSES_FILE), { force: true });
     rmSync(join(this.dir, LOOK_FILE), { force: true });
+    rmSync(join(this.dir, WASH_MOVED_FILE), { force: true });
     rmSync(join(this.dir, COLOR_THEME_FILE), { force: true });
     rmSync(join(this.dir, HOME_NUMBER_FILE), { force: true });
     rmSync(join(this.dir, STEPPED_DOWN_FILE), { force: true });
@@ -392,11 +401,16 @@ export class JoinedHome {
     const path = join(this.dir, LOOK_FILE);
     if (!existsSync(path)) return null;
     try {
-      const {
-        appearance: saved,
-        layout,
-        keyboard,
-      } = lookSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+      const read = lookSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+      const { layout, keyboard } = read;
+      let saved = read.appearance;
+      if (!existsSync(join(this.dir, WASH_MOVED_FILE))) {
+        if (saved.washStrength === 0) {
+          saved = { ...saved, washStrength: 40 };
+          this.write(LOOK_FILE, { ...read, appearance: saved });
+        }
+        this.write(WASH_MOVED_FILE, { version: 1 });
+      }
       const colorTheme = this.colorTheme(saved.theme);
       const ownColorThemes = this.ownThemes();
       const appearance = {
@@ -413,6 +427,7 @@ export class JoinedHome {
   setLook(look: OwnLook): void {
     const { colorTheme, ownColorThemes, ...appearance } = look.appearance;
     this.write(LOOK_FILE, { version: 1, ...look, appearance });
+    this.write(WASH_MOVED_FILE, { version: 1 });
     if (colorTheme === undefined) rmSync(join(this.dir, COLOR_THEME_FILE), { force: true });
     else this.write(COLOR_THEME_FILE, { version: 1, theme: colorTheme, base: appearance.theme });
     // A look without them keeps the saved ones, as the home's own store does.

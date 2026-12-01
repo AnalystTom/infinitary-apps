@@ -190,8 +190,22 @@ describe("SettingsStore preferences", () => {
         });
       settings.setAppearance({ theme: "light", washStrength: 0 });
       expect(new SettingsStore(db).getAppearance().washStrength).toBe(0);
+      settings.setAppearance({ theme: "light", washStrength: 20 });
+      expect(new SettingsStore(db).getAppearance().washStrength).toBe(20);
     },
   );
+
+  it("keeps a 20% chosen after the earlier move to 0% when the move to 40% runs", () => {
+    const db = openInMemoryDatabase();
+    const write = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?)");
+    write.run("appearance", JSON.stringify({ theme: "dark", washStrength: 20 }));
+    write.run("wash-opacity-v2", "true");
+    write.run("wash-default-zero-v1", "true");
+    expect(new SettingsStore(db).getAppearance().washStrength).toBe(20);
+    expect(
+      db.prepare("SELECT value FROM settings WHERE key = ?").get("wash-default-forty-v1"),
+    ).toEqual({ value: "true" });
+  });
 
   it("records the move on a fresh install before a later 0% choice", () => {
     const db = openInMemoryDatabase();
@@ -202,6 +216,8 @@ describe("SettingsStore preferences", () => {
     ).toEqual({ value: "true" });
     settings.setAppearance({ theme: "dark", washStrength: 0 });
     expect(new SettingsStore(db).getAppearance().washStrength).toBe(0);
+    settings.setAppearance({ theme: "dark", washStrength: 20 });
+    expect(new SettingsStore(db).getAppearance().washStrength).toBe(20);
   });
 
   it("answers the 40% default when a saved appearance never recorded a wash", () => {

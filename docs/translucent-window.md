@@ -13,7 +13,8 @@ No island surfaces; hairlines at 1.5x, halo at 1.2x, no vignette, no text halo.
   The material samples behind the window; the window is not marked `transparent`.
   The native blur is system-drawn, not CSS blur.
   The captain compared a disposable shown material.
-  The wash defaults to 40%: at 0% a bright desktop showed through the Dark material as mid-grey, where quiet text and the message box's hint could not be read; 40% is the least tint that keeps the Dark theme's `--fg-2` near 4.5:1 there.
+  The wash defaults to 40%: at 0% a bright desktop showed through the Dark material as mid-grey, where quiet text and the message box's hint could not be read.
+  40% was chosen from a stand-in color for that grey, not a reading of the material itself; the message box's hint takes `--fg-3`, never the browser's own placeholder grey.
 - **The renderer draws the tint, once.**
   The preload reads the material from its argv (`src/shared/windowMaterial.ts`, passed as `additionalArguments`) and marks `<html data-window-material>` before the first paint; on a translucent window `design/styles.css` paints `--material-tint` (the void color) at the chosen wash opacity.
   The default is 40%; the slider spans 0–100% opacity: dark #05070d, light #eef1f7, or a color theme's own background (`docs/themes.md`).
@@ -30,7 +31,7 @@ No island surfaces; hairlines at 1.5x, halo at 1.2x, no vignette, no text halo.
 ## What moved with it
 
 - `--line-1` is 0.20 in dark and 0.18 in light, so hairlines read over the material.
-- `--fg-3` is `#7a86a0` in dark and `#6c7891` in light: dim text (times, keys, group labels) was at 3.6:1 on the opaque void and would fall under 3:1 on every desktop; lifted one step it clears 3:1 at the tint's floor and 5.5:1 on the void.
+- `--fg-3` is `#7a86a0` in dark and `#6c7891` in light: dim text (times, keys, group labels) was at 3.6:1 on the opaque void and would fall under 3:1 on every desktop; lifted one step it reads 5.5:1 on the void.
 - `--halo-boost` (1.2) is read by the character like `--wire-boost`, and lifts the ambient glow and the composited halo.
 - The captain's theme is also the window's: `src/main/app.ts` writes `nativeTheme.themeSource` from the shell preferences and follows every write, so a dark material never sits under light tokens or the reverse.
 

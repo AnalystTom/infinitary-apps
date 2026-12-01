@@ -578,6 +578,12 @@ A look written without a color theme removes the row, which means plain Dark or 
 A saved theme this build lacks stays saved, and the window draws its base.
 A window that controls another computer keeps its color theme the same way, in `color-theme.json` beside its `appearance.json` (`JoinedHome.setLook`, `docs/view.md`).
 
+## The 40% default window wash
+
+The wash's default is 40%, and saved 0% moves to 40% once: the first mate's `appearance` row under the `wash-default-forty-v1` settings flag (`SettingsStore.getAppearance`), and a controlling computer's own `appearance.json` under `wash-default-forty.json` beside it (`JoinedHome.look`).
+Either marker is written whether or not anything moved, and every later write of the look writes it too, so a 0% chosen afterwards stays.
+`appearance.json` keeps its shape and version, so an older build still reads it; it ignores the marker.
+
 ## A task's pin
 
 Migration 122 adds the `pinned_at` column to `tasks`, empty on every row, and a partial index over the pinned rows, so the board reads the few pinned tasks without walking the record (INF-3127).

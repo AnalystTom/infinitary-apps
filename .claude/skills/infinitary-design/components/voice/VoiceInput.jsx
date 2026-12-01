@@ -77,7 +77,7 @@ export function VoiceInput({mode="idle",keybindHint="type, or press/hold right â
   // Disabled (the first-launch gate): no typing, no submit; the stage's caption says what to do.
   return <div style={shell}>
     {showText&&<div style={{display:"flex",alignItems:"center",gap:10,flex:"1 0 auto",padding:"12px 0"}}>
-      <textarea ref={ref} rows={1} value={value} disabled={disabled} readOnly={recording} onChange={onChange}
+      <textarea ref={ref} data-voice-input-field="" rows={1} value={value} disabled={disabled} readOnly={recording} onChange={onChange}
         onFocus={()=>{setFocus(true);onFocusChange&&onFocusChange(true);}} onBlur={()=>{setFocus(false);onFocusChange&&onFocusChange(false);}}
         onKeyDown={keys} onSelect={(e)=>setFence(insideOpenFence(e.currentTarget.value,e.currentTarget.selectionStart))} placeholder={keybindHint}
         style={{flex:1,minWidth:0,resize:"none",background:"transparent",border:"none",outline:"none",fontFamily:"var(--font-ui)",fontSize:"var(--text-md)",lineHeight:"var(--leading-body)",color:"var(--fg-1)",padding:"0 8px",paddingRight:foot?50:8,opacity:recording?0.55:1}}/>

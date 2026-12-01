@@ -80,3 +80,44 @@ it("keeps a window's color theme beside its look, where an older version still r
   joined.setLook({ appearance: { ...DEFAULT_APPEARANCE, theme: "dark" }, layout: DEFAULT_LAYOUT });
   expect(joined.look()?.appearance).not.toHaveProperty("colorTheme");
 });
+
+// Intent: a bug report that the window was unreadable over a bright desktop;
+// every saved 0% wash moves to the 40% default once, a window controlling
+// another computer's included, and a 0% chosen afterwards stays.
+it.each([
+  { washStrength: 0, answered: 40 },
+  { washStrength: 20, answered: 20 },
+  { washStrength: 35, answered: 35 },
+])(
+  "moves a look an older version saved at 0 to the 40 default once (saved $washStrength answers $answered)",
+  ({ washStrength, answered }) => {
+    const dir = scratchDir("joined-wash-move-");
+    const older = {
+      version: 1,
+      appearance: { theme: "dark", size: 100, washStrength, showCrewModelNames: true },
+      layout: DEFAULT_LAYOUT,
+    };
+    writeFileSync(join(dir, "appearance.json"), JSON.stringify(older));
+
+    expect(new JoinedHome(dir).look()?.appearance.washStrength).toBe(answered);
+    const saved = JSON.parse(readFileSync(join(dir, "appearance.json"), "utf8"));
+    expect(saved.appearance.washStrength).toBe(answered);
+    expect(olderLook.safeParse(saved.appearance).success).toBe(true);
+
+    const joined = new JoinedHome(dir);
+    joined.setLook({
+      appearance: { ...DEFAULT_APPEARANCE, washStrength: 0 },
+      layout: DEFAULT_LAYOUT,
+    });
+    expect(new JoinedHome(dir).look()?.appearance.washStrength).toBe(0);
+  },
+);
+
+it("keeps a 0% wash on a look this version seeded", () => {
+  const dir = scratchDir("joined-wash-seeded-");
+  new JoinedHome(dir).setLook({
+    appearance: { ...DEFAULT_APPEARANCE, washStrength: 0 },
+    layout: DEFAULT_LAYOUT,
+  });
+  expect(new JoinedHome(dir).look()?.appearance.washStrength).toBe(0);
+});

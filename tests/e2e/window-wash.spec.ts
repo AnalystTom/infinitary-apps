@@ -9,7 +9,7 @@ import { MAC_ONLY_TAG } from "./tags";
 // window and Settings offers no wash there (docs/translucent-window.md).
 test.skip(!THIS_DESKTOP.material, "the window wash is the Mac's");
 
-test("saved 0% becomes the 40% default once, and a later 0% survives relaunch", {
+test("saved 0% becomes the 40% default once, and a later 0% or 20% survives relaunch", {
   tag: MAC_ONLY_TAG,
 }, async () => {
   const userDataDir = scratchDir("infinitary-wash-migration-");
@@ -42,8 +42,23 @@ test("saved 0% becomes the 40% default once, and a later 0% survives relaunch", 
     app = await launchApp({ userDataDir, homeDir, withMockProvider: true });
     await app.page.getByRole("button", { name: "Settings" }).click();
     await app.page.getByRole("tab", { name: "Appearance", exact: true }).click();
-    await expect(app.page.getByRole("slider", { name: "Window wash" })).toHaveValue("0");
+    const relaunched = app.page.getByRole("slider", { name: "Window wash" });
+    await expect(relaunched).toHaveValue("0");
     await app.page.screenshot({ path: test.info().outputPath("later-zero.png") });
+    await relaunched.fill("20");
+    await expect
+      .poll(
+        async () =>
+          (await app.page.evaluate(() => window.infinitary.settings.getPreferences())).appearance
+            .washStrength,
+      )
+      .toBe(20);
+    await app.close();
+    app = await launchApp({ userDataDir, homeDir, withMockProvider: true });
+    await app.page.getByRole("button", { name: "Settings" }).click();
+    await app.page.getByRole("tab", { name: "Appearance", exact: true }).click();
+    await expect(app.page.getByRole("slider", { name: "Window wash" })).toHaveValue("20");
+    await app.page.screenshot({ path: test.info().outputPath("later-twenty.png") });
   } finally {
     await app.close();
   }

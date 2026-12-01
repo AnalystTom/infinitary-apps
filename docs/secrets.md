@@ -253,7 +253,7 @@ For a home copy, it hands the opened value to the host's writer and zero-fills i
 A writer that throws ends the use `unknown`, since the clipboard may have changed, and one that writes nothing ends it `unavailable`.
 The row then says until when it stays (the view's `copied`), with Clear now; the controller clears it after `SECRET_COPY_SECONDS` (90), on Clear now and when the app quits, and only while the clipboard still holds this copy, so something the person copied since stays.
 A second copy replaces the first and starts the time again; a copy that fails to write leaves the first one's clear in place.
-The row's status says Copied by you and when, and the history lists the copy as Copied by you, with no program or reason.
+For a home copy, the row's status says Copied by you and when, and the history lists the copy as Copied by you, with no program or reason.
 
 The host's writer (`HostCapabilities.secrets.clipboard`, `src/core/secrets/clipboard.ts`) is composed in `src/main/host/electronHost.ts`, for a run on the person's own data folder only.
 On macOS (`darwinSecretClipboard.ts`) it writes through NSPasteboard for this Mac alone (`NSPasteboardContentsCurrentHostOnly`), so Universal Clipboard never carries it, with the nspasteboard.org Concealed and Transient markers that clipboard history tools skip; the clear compares the pasteboard's change count.
@@ -266,7 +266,8 @@ In a paired Mac window set up to approve, each copy needs that Mac's own Touch I
 The home makes a single-use challenge for the shown version and revision, verifies it against the current key enrolled for that pairing, and journals the copy before opening the value.
 Only the signed request's reply carries the value, over the paired connection to the requesting Mac's main process; there is no renderer or command reply with the value.
 That Mac uses its concealed, current-host-only writer, not the home clipboard, and owns the 90-second clear and Clear now.
-Use history on the home names the Mac that signed the copy.
+The row records when the copy was authorized. Use history says Copy authorized on and names the Mac that signed the copy.
+The journal's completion records the home preparing the reply, not confirmation that the value reached the Mac's clipboard.
 A paired window without Touch ID, enrollment, or a home that supports signed copy cannot copy there.
 
 ### Asking in place

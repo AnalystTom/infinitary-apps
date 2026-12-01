@@ -1,5 +1,5 @@
 ---
-source: 558423bf98afce0e
+source: d1606a057a235d76
 title: Secrets
 description: Gardez les mots de passe et les clés dont votre équipage a besoin, autorisez chaque utilisation sur une carte et voyez ce qui les a utilisés.
 ---
@@ -69,7 +69,7 @@ La ligne indique alors « Copiée. Elle quitte le presse-papiers à » suivi d
 Infinitary l’efface du presse-papiers à ce moment-là, ou quand vous choisissez **Effacer maintenant**, ou quand vous quittez Infinitary.
 Si vous avez copié autre chose entre-temps, il ne touche pas à votre presse-papiers.
 
-La ligne du secret indique ensuite **Copiée par vous** et quand ; l’[historique d’utilisation](#use-history-and-backups) nomme aussi le Mac si vous copiez depuis une fenêtre liée.
+Sur l’ordinateur du second, la ligne du secret et l’[historique d’utilisation](#use-history-and-backups) indiquent **Copiée par vous**. Sur un Mac lié, la ligne indique quand vous avez autorisé la copie et l’historique nomme le Mac qui l’a autorisée, sans confirmer que la valeur est arrivée dans son presse-papiers.
 Quand votre ordinateur ne peut pas confirmer que c’est vous, le bouton est désactivé et la ligne dit pourquoi.
 
 Votre second ne copie jamais de valeur.

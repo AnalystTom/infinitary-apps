@@ -1,6 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
 import { hostPlatform } from "../../src/core/platform";
-import * as m from "../../src/shared/i18n/messages.generated";
 import { SECRET_COPY_WORDS, SECRET_DEVICE_WORDS } from "../../src/shared/secrets";
 import { resizeWindow } from "./layout";
 import { regionShot } from "./pictures";
@@ -122,6 +121,7 @@ test("an enrolled Mac copies to its own clipboard and the first mate names it in
       expect(
         await mac.page.evaluate((value) => document.body.textContent?.includes(value), VALUE),
       ).toBe(false);
+      await expect(row.locator("summary")).toContainText("Copy authorized on");
       await regionShot(row, testInfo.outputPath("copy-row-after.png"));
 
       await resizeWindow(home.app, home.page, { width: 1180, height: 780 });
@@ -129,7 +129,9 @@ test("an enrolled Mac copies to its own clipboard and the first mate names it in
       await secretsArea(home.page, "history");
       const item = homeSection.locator("[data-secret-history-item]").filter({ hasText: LABEL });
       await expect(item).toHaveCount(1);
-      await expect(item).toContainText(m.settingsSecretsCopiedByYouOn({ computer: MAC }));
+      await expect(item).toContainText("Authorized ·");
+      await expect(item).toContainText(`Copy authorized on ${MAC}`);
+      await expect(item).not.toContainText("Completed");
       await regionShot(item, testInfo.outputPath("copy-history-after.png"));
 
       await pressKey(clear, "Enter");
@@ -141,6 +143,24 @@ test("an enrolled Mac copies to its own clipboard and the first mate names it in
           return { empty: clipboard.held === null, clears: clipboard.clears };
         }),
       ).toEqual({ empty: true, clears: 1 });
+
+      // The Authorized review choice records consent even when the receiving writer refuses.
+      await mac.app.evaluate(() => {
+        (globalThis as SecretsJourneyGlobal).secretsJourney.clipboard.refuseWrite = true;
+      });
+      await pressKey(copy, "Enter");
+      await expect(section.getByRole("status")).toHaveText(SECRET_COPY_WORDS.unavailable);
+      await expect(clear).toHaveCount(0);
+      expect(
+        await mac.app.evaluate(() => {
+          const { clipboard } = (globalThis as SecretsJourneyGlobal).secretsJourney;
+          return { empty: clipboard.held === null, writes: clipboard.writes };
+        }),
+      ).toEqual({ empty: true, writes: 2 });
+      await pressKey(homeSection.getByRole("button", { name: "Refresh", exact: true }), "Enter");
+      await expect(item).toHaveCount(2);
+      await expect(item.first()).toContainText(`Copy authorized on ${MAC}`);
+      await expect(item.first()).not.toContainText("Completed");
     } finally {
       await mac.close();
     }

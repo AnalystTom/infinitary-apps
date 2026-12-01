@@ -68,7 +68,7 @@ The row then says "Copied. It leaves the clipboard at" a time, 90 seconds after 
 Infinitary clears it then, or when you choose **Clear now**, or when you quit Infinitary.
 If you have copied something else since, it leaves your clipboard alone.
 
-The secret's row then says **Copied by you** and when, and [Use history](#use-history-and-backups) also names the Mac when you copy from a linked window.
+At the first mate’s computer, the secret's row and [Use history](#use-history-and-backups) say **Copied by you**. For a linked Mac, the row records when you authorized the copy, and Use history names the Mac that authorized it, not whether the value reached its clipboard.
 Where your computer cannot confirm it is you, the button is off and the row says why.
 
 Your first mate never copies a value.

@@ -1,5 +1,5 @@
 ---
-source: 558423bf98afce0e
+source: d1606a057a235d76
 title: Geheimnisse
 description: Bewahre die Passwörter und Schlüssel auf, die deine Crew braucht, erlaube jede Nutzung auf einer Karte und sieh, was sie genutzt hat.
 ---
@@ -69,7 +69,7 @@ Die Zeile sagt dann „Kopiert. Um … wird er aus der Zwischenablage entfernt.�
 Infinitary entfernt ihn dann, oder wenn du **Jetzt entfernen** wählst, oder wenn du Infinitary beendest.
 Hast du inzwischen etwas anderes kopiert, lässt es deine Zwischenablage unberührt.
 
-In der Zeile steht danach **Von dir kopiert** mit dem Zeitpunkt; der [Nutzungsverlauf](#use-history-and-backups) nennt auch den Mac, wenn du aus einem verknüpften Fenster kopierst.
+Auf dem Computer des Ersten Offiziers steht in der Zeile und im [Nutzungsverlauf](#use-history-and-backups) **Von dir kopiert**. Bei einem verknüpften Mac zeigt die Zeile den Zeitpunkt der Autorisierung. Der Verlauf nennt den Mac, der die Kopie autorisiert hat, ohne zu bestätigen, dass der Wert in seiner Zwischenablage angekommen ist.
 Wo dein Computer nicht bestätigen kann, dass du es bist, ist die Schaltfläche aus, und die Zeile sagt, warum.
 
 Dein erster Offizier kopiert nie einen Wert.

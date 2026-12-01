@@ -1,5 +1,5 @@
 ---
-source: 558423bf98afce0e
+source: d1606a057a235d76
 title: Segredos
 description: Guarde as senhas e chaves de que sua tripulação precisa, permita cada uso em um cartão e veja o que as usou.
 ---
@@ -69,7 +69,7 @@ A linha então diz “Copiado. Ele sai da área de transferência às” e um ho
 O Infinitary tira o valor de lá nesse horário, ou quando você escolhe **Limpar agora**, ou quando você encerra o Infinitary.
 Se você copiou outra coisa nesse meio-tempo, ele não mexe na sua área de transferência.
 
-A linha do segredo mostra **Copiado por você** e quando; o [Histórico de uso](#use-history-and-backups) também informa o Mac se você copiar de uma janela vinculada.
+No computador do imediato, a linha do segredo e o [Histórico de uso](#use-history-and-backups) mostram **Copiado por você**. Em um Mac vinculado, a linha mostra quando você autorizou a cópia, e o histórico identifica o Mac que a autorizou, sem confirmar se o valor chegou à área de transferência dele.
 Onde seu computador não consegue confirmar que é você, o botão fica desativado e a linha diz por quê.
 
 Seu imediato nunca copia um valor.

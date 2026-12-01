@@ -1,5 +1,5 @@
 ---
-source: 558423bf98afce0e
+source: d1606a057a235d76
 title: Secretos
 description: Guarda las contraseñas y claves que necesita tu tripulación, permite cada uso en una tarjeta y mira qué las usó.
 ---
@@ -69,7 +69,7 @@ La fila dice entonces «Copiado. Sale del portapapeles a las» y una hora, 90 se
 Infinitary lo borra entonces, o cuando eliges **Borrar ahora**, o cuando sales de Infinitary.
 Si desde entonces copiaste otra cosa, deja tu portapapeles como está.
 
-La fila del secreto muestra **Copiado por ti** y cuándo; el [Historial de uso](#use-history-and-backups) también indica el Mac si copias desde una ventana vinculada.
+En la computadora del primer oficial, la fila del secreto y el [Historial de uso](#use-history-and-backups) muestran **Copiado por ti**. En un Mac vinculado, la fila muestra cuándo autorizaste la copia y el historial indica qué Mac la autorizó, no si el valor llegó a su portapapeles.
 Si tu computadora no puede confirmar que eres tú, el botón está desactivado y la fila dice por qué.
 
 Tu primer oficial nunca copia un valor.

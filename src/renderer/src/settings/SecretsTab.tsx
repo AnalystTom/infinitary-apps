@@ -664,6 +664,14 @@ function SecretsPage() {
   );
 }
 
+function lastCopyStatus(at: number, item: SecretsView["history"][number] | undefined): string {
+  const when = formatDate(at, { month: "short", day: "numeric" });
+  if (!item?.copied || !item.computer) return SECRET_COPY_WORDS.copiedOn(when);
+  return item.approval === "remote"
+    ? m.settingsSecretsCopyAuthorizedDate({ when })
+    : m.settingsSecretsCopyRequestedDate({ when });
+}
+
 function SecretRow({
   entry,
   asking,
@@ -686,6 +694,9 @@ function SecretRow({
   const reads = view.reads.filter((read) => read.secrets.includes(entry.ref));
   const allowances = (view.allowances ?? []).filter((kept) => kept.secrets.includes(entry.ref));
   const rules = view.rules.filter((rule) => rule.secret === entry.ref);
+  const latestCopy = entry.lastCopied
+    ? view.history.findLast((item) => item.secrets.includes(entry.ref))
+    : undefined;
   const status = uses.some((use) => use.state === "executing")
     ? SECRETS_WORDS.inUse
     : uses.some((use) => use.state === "waiting")
@@ -693,9 +704,7 @@ function SecretRow({
       : entry.lastRequest === null
         ? SECRETS_WORDS.notUsed
         : entry.lastCopied
-          ? SECRET_COPY_WORDS.copiedOn(
-              formatDate(entry.lastRequest, { month: "short", day: "numeric" }),
-            )
+          ? lastCopyStatus(entry.lastRequest, latestCopy)
           : SECRETS_WORDS.used(dayOf(entry.lastRequest), entry.lastTask);
   return (
     <li className="fm-secrets-key" data-secret-row={entry.ref}>
@@ -1332,7 +1341,10 @@ function History({ asking, refresh }: { asking: Asking; refresh: () => Promise<v
             <div className="fm-secrets-actions">
               <strong>{item.secrets.map((ref) => secretName(view.entries, ref)).join(", ")}</strong>
               <span className="fm-secrets-muted">
-                {SECRET_STATE_WORDS[item.state]} · {dateOf(item.requestedAt)}
+                {item.copied && item.computer && item.state === "completed"
+                  ? m.settingsSecretsCopyAuthorized()
+                  : SECRET_STATE_WORDS[item.state]}{" "}
+                · {dateOf(item.requestedAt)}
               </span>
             </div>
             {!item.copied && <p>{item.reason}</p>}
@@ -1350,7 +1362,11 @@ function History({ asking, refresh }: { asking: Asking; refresh: () => Promise<v
             <p className="fm-secrets-muted">
               {item.copied ? (
                 item.computer ? (
-                  m.settingsSecretsCopiedByYouOn({ computer: item.computer })
+                  item.approval === "remote" ? (
+                    m.settingsSecretsCopyAuthorizedOn({ computer: item.computer })
+                  ) : (
+                    m.settingsSecretsCopyRequestedOn({ computer: item.computer })
+                  )
                 ) : (
                   SECRET_COPY_WORDS.byYou
                 )

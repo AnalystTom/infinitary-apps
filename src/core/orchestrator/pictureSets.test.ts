@@ -619,6 +619,118 @@ describe("picture-bearing lines released together after a crossing", () => {
     const lane = h.inbox.pending(taskId).map((row) => renderWake(row));
     expect(lane.some((text) => text.includes("And these four"))).toBe(true);
   });
+
+  it("gives a newer send behind a backlog task's bounded batch its turn, and no later wake", async () => {
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const h = await cardOnAnotherComputer(
+      () => true,
+      false,
+      async (_machine, taskId, file) => {
+        await arrived;
+        return `/mini/temp/${taskId}/${file}`;
+      },
+    );
+    const { taskId, crewmate } = h;
+    h.supervisor.hostOps.moveToBacklog(taskId, { actor: "firstmate", via: "tool", decision: null });
+    await tick();
+    const before = crewmate.promptCalls.length;
+    const first = h.supervisor.steer.steerFromCrewmateTab(taskId, "Match all of these", {
+      images: nine,
+    });
+    await vi.waitFor(() => expect(h.delivered.length).toBeGreaterThan(0));
+    h.supervisor.cardActions.replyToCard(h.decision.id, "And these four", nine.slice(5));
+    arrive();
+    expect(await first).toEqual({ ok: true });
+    await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 1));
+    await h.supervisor.steer.steerFromCrewmateTab(taskId, "Keep the header too");
+    h.inbox.enqueue(taskId, "The test run finished");
+
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 2));
+    expect(crewmate.promptCalls[before + 1]).toContain("And these four");
+    expect(crewmate.promptCalls[before + 1]).toContain("Keep the header too");
+    expect(crewmate.promptCalls[before + 1]).not.toContain("The test run finished");
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    await tick();
+    expect(crewmate.promptCalls.length).toBe(before + 2);
+  });
+
+  it("keeps a send for Start when the task is stopped while its pictures cross", async () => {
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const h = await cardOnAnotherComputer(
+      () => true,
+      false,
+      async (_machine, taskId, file) => {
+        await arrived;
+        return `/mini/temp/${taskId}/${file}`;
+      },
+    );
+    const { taskId, crewmate } = h;
+    h.supervisor.hostOps.moveToBacklog(taskId, { actor: "firstmate", via: "tool", decision: null });
+    await tick();
+    const before = crewmate.promptCalls.length;
+    const first = h.supervisor.steer.steerFromCrewmateTab(taskId, "Match all of these", {
+      images: nine,
+    });
+    await vi.waitFor(() => expect(h.delivered.length).toBeGreaterThan(0));
+    await h.supervisor.sessions.interruptCrewmate(taskId, "interrupt", {
+      actor: "captain",
+      via: "shell",
+      decision: null,
+    });
+    arrive();
+    expect(await first).toEqual({ ok: true });
+    await tick();
+    expect(crewmate.promptCalls.length).toBe(before);
+
+    await h.supervisor.starts.startQueuedNow(taskId);
+    await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 1));
+    expect(crewmate.promptCalls[before]).toContain("Match all of these");
+  });
+
+  it("reopens a backlog task's conversation for a send without letting a later wake through", async () => {
+    const crewmate = fakeCrewmate();
+    const h = setup(crewmate);
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Redesign the settings page",
+      intent: intentOf("redesign the settings page"),
+    });
+    await tick();
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    await tick();
+    h.supervisor.hostOps.moveToBacklog(taskId, { actor: "firstmate", via: "tool", decision: null });
+    await tick();
+    expect(await h.supervisor.sessions.releaseConversation(taskId)).toBe(true);
+    // The conversation reopens only once the host's wake below is on the lane.
+    let reopen = () => {};
+    const reopening = new Promise<void>((resolve) => {
+      reopen = resolve;
+    });
+    const open = h.sessions.open.getMockImplementation();
+    h.sessions.open.mockImplementationOnce(async (spec) => {
+      await reopening;
+      return (open as NonNullable<typeof open>)(spec);
+    });
+    const before = crewmate.promptCalls.length;
+
+    const sending = h.supervisor.steer.steerFromCrewmateTab(taskId, "Match the header");
+    await vi.waitFor(() => expect(h.sessions.open.mock.calls.length).toBeGreaterThan(1));
+    h.inbox.enqueue(taskId, "The test run finished");
+    reopen();
+    await sending;
+    await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 1));
+    expect(crewmate.promptCalls[before]).toContain("Match the header");
+    expect(crewmate.promptCalls[before]).not.toContain("The test run finished");
+  });
 });
 
 describe("the first mate hears how many more pictures came", () => {

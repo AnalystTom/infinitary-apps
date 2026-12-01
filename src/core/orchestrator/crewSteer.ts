@@ -301,7 +301,7 @@ export class CrewSteer {
     if (this.core.disposed()) return;
     const task = this.core.tasks.get(taskId);
     if (task?.session && !task.turn.closing && !task.turn.busy) {
-      this.core.turns.deliverPendingToTask(task, { sent: true });
+      this.core.turns.deliverPendingToTask(task);
       return;
     }
     const record = this.core.options.tasks.get(taskId);
@@ -315,7 +315,7 @@ export class CrewSteer {
     ) {
       void this.core.sessions
         .resumeTask(taskId)
-        .then((resumed) => this.core.turns.deliverPendingToTask(resumed, { sent: true }))
+        .then((resumed) => this.core.turns.deliverPendingToTask(resumed))
         .catch(() => {
           // The rows are durable; the next first mate message or Start delivers them.
         });
@@ -661,6 +661,8 @@ export class CrewSteer {
         return requested.inboxId;
       });
       if (guidance) this.captainRows.add(id);
+      // A host steer to a task in the backlog waits there; any other send takes its turn.
+      if (!(sentByHost && this.core.facts.inBacklog(taskId))) this.core.facts.admit(taskId, id);
       onRecorded?.(id, durable);
       return id;
     };
@@ -733,7 +735,7 @@ export class CrewSteer {
         return "recorded-held";
       }
       this.recordSteer(taskId, message, source, "mid-turn", pending);
-      this.core.turns.deliverPendingToTask(task, { sent: true });
+      this.core.turns.deliverPendingToTask(task);
       return "mid-turn";
     }
     const refused = this.steerRefusal(taskId, given.actor);
@@ -754,7 +756,7 @@ export class CrewSteer {
       .resumeTask(record.id)
       .then((runtime): SteerDelivery => {
         this.recordSteer(taskId, message, source, "mid-turn", resumeId);
-        this.core.turns.deliverPendingToTask(runtime, { sent: true });
+        this.core.turns.deliverPendingToTask(runtime);
         return "mid-turn";
       })
       .catch((): SteerDelivery => {

@@ -932,8 +932,8 @@ describe("CrewSupervisor", () => {
 
       // Review INF-8024: the let-go a computer's return asks for speaks only for
       // the rows written before it was asked; a turn Update now cut while that
-      // answer was on its way keeps its pause and its carry-on row.
-      it("keeps the row of a turn Update now cut while a returning computer's let-go was answered", async () => {
+      // answer was on its way keeps its pause, its carry-on row and its restart record.
+      it("keeps the row and restart record of a turn Update now cut while a returning computer's let-go was answered", async () => {
         const crewmate = fakeCrewmate();
         const h = setup(crewmate);
         const { taskId } = await h.supervisor.intake.commission({
@@ -965,6 +965,12 @@ describe("CrewSupervisor", () => {
         expect(h.supervisor.facts.crewStatus(taskId)[0]?.restart?.text).toContain(
           "is being updated",
         );
+        // The cut turn ends as its pause, and the carried-on request starts: the
+        // record of that newer update says it resumed.
+        crewmate.finishPrompt();
+        await tick();
+        crewmate.emit({ type: "request_started" });
+        expect(h.supervisor.facts.crewStatus(taskId)[0]?.restart?.text).toBe(RESTART_RESUMED_WORDS);
         await h.supervisor.disposeAll();
       });
 

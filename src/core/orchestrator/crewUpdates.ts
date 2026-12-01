@@ -215,7 +215,8 @@ export class CrewUpdates {
       const row = task?.turn.pause?.row;
       if (row !== undefined && rows.includes(row)) task?.turn.takePause();
       this.options.inbox.withdraw(rows);
-      this.host.restarts.forget(taskId);
+      // The restart record of a turn cut since belongs to that newer update, which carries it on.
+      if (row === undefined || !later.has(row)) this.host.restarts.forget(taskId);
     }
   }
 

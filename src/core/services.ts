@@ -1306,7 +1306,7 @@ export async function createServices(
     auth,
     flagship,
     quota,
-    pressAllowance: () => antigravity.press(),
+    antigravity,
     vault,
     setKeepGoingOnCredits: (...args) => setKeepGoingOnCredits(...args),
     redeemSavedReset: (accountId, options) => {

@@ -257,14 +257,22 @@ export class SecretsSettings {
     else this.questions.set(askingWindow(), question);
   }
 
-  /** A change made from a window on another computer, for its feed line; nothing from this computer's own. */
-  private changedHere(
-    change:
-      | { kind: "added" | "replaced" | "forgot" | "ended" | "cancelled"; secret: string }
-      | { kind: "history" },
-  ): void {
-    if (!fromAnotherWindow()) return;
-    this.options.changedElsewhere?.({ ...change, window: askingWindow() });
+  /**
+   * A change made from a window on another computer, for its feed line; nothing from this
+   * computer's own. `secret` names it, and runs only for a line: this computer's own window
+   * reads no names for one.
+   */
+  private async changedHere(
+    kind: "added" | "replaced" | "forgot" | "ended" | "cancelled" | "history",
+    secret?: () => string | Promise<string>,
+  ): Promise<void> {
+    if (!fromAnotherWindow() || !this.options.changedElsewhere) return;
+    const window = askingWindow();
+    this.options.changedElsewhere(
+      kind === "history" || !secret
+        ? { kind: "history", window }
+        : { kind, secret: await secret(), window },
+    );
   }
 
   async ready(initialize = false): Promise<Owner | undefined> {
@@ -639,10 +647,16 @@ export class SecretsSettings {
         if (written) {
           this.message = SECRETS_WORDS.saved;
           saved = { ref: written.ref, version: written.version };
-          this.changedHere({
-            kind: replacing ? "replaced" : "added",
-            secret: nameOf(identitiesOf(await owner.protected.metadata()), written.ref),
-          });
+          // Named among the list read before the write, with this write's own name and place.
+          await this.changedHere(replacing ? "replaced" : "added", () =>
+            nameOf(
+              identitiesOf([
+                ...metadata.filter((entry) => entry.ref !== written.ref),
+                { ref: written.ref, label: input.label, environment: input.environment },
+              ]),
+              written.ref,
+            ),
+          );
         } else {
           const current = (await owner.protected.metadata()).find((entry) => entry.ref === ref);
           this.message =
@@ -720,32 +734,32 @@ export class SecretsSettings {
       }
       case "cancel-use": {
         const receipt = owner.requests.status(action.request);
-        // Read before cancelling: a cancelled use no longer describes what it prepared.
-        const refs = receipt
-          ? this.receiptView(owner, receipt).secrets.map((secret) => secret.ref)
-          : [];
+        // Read before cancelling: a cancelled use no longer describes what it prepared. Only a
+        // feed line from another window reads it.
+        const refs =
+          receipt && fromAnotherWindow()
+            ? this.receiptView(owner, receipt).secrets.map((secret) => secret.ref)
+            : [];
         const cancelled = await owner.requests.cancel(action.request);
         if (receipt?.state === "waiting" && cancelled?.state === "cancelled")
-          this.changedHere({ kind: "cancelled", secret: await this.namesOf(owner, refs) });
+          await this.changedHere("cancelled", () => this.namesOf(owner, refs));
         break;
       }
       case "end-read": {
         const read = owner.protected.readPermissions().find((one) => one.id === action.id);
         owner.protected.endReadAccess(action.id);
-        if (read)
-          this.changedHere({ kind: "ended", secret: await this.namesOf(owner, read.secrets) });
+        if (read) await this.changedHere("ended", () => this.namesOf(owner, read.secrets));
         break;
       }
       case "end-allowance": {
         const kept = owner.protected.taskAllowances().find((one) => one.id === action.id);
         if (owner.protected.endTaskAllowance({ id: action.id }) && kept)
-          this.changedHere({
-            kind: "ended",
-            secret: await this.namesOf(
+          await this.changedHere("ended", () =>
+            this.namesOf(
               owner,
               kept.secrets.map((secret) => secret.ref),
             ),
-          });
+          );
         break;
       }
       case "forget": {
@@ -782,10 +796,9 @@ export class SecretsSettings {
                       ? SECRET_QUESTION_WORDS.forgottenOn(there)
                       : SECRET_QUESTION_WORDS.forgotten;
                   if (forgotten)
-                    this.changedHere({
-                      kind: "forgot",
-                      secret: nameOf(identitiesOf(entries), entry.ref),
-                    });
+                    await this.changedHere("forgot", () =>
+                      nameOf(identitiesOf(entries), entry.ref),
+                    );
                 },
               },
               keep: SECRET_QUESTION_WORDS.keepSecret,
@@ -846,7 +859,7 @@ export class SecretsSettings {
               label: SECRET_QUESTION_WORDS.deleteHistory,
               run: async () => {
                 const result = await owner.protected.clearHistory();
-                if (result === "cleared") this.changedHere({ kind: "history" });
+                if (result === "cleared") await this.changedHere("history");
                 this.message =
                   result === "cleared"
                     ? SECRET_QUESTION_WORDS.historyDeleted

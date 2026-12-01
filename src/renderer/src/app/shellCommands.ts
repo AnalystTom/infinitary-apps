@@ -34,6 +34,7 @@ import { commandRefusal, type WindowFacts } from "./commandRefusals";
 import { mainMessageRefusal } from "./composer";
 import { landLostFocus, typingWhereFocusRested } from "./focusLanding";
 import { available, modalOpen } from "./focusRecovery";
+import { pressesSoFar } from "./presses";
 import { type CommandVia, pressForCommand } from "./pressInput";
 import { projectFocus } from "./projectFocus";
 import { enterCard, moveToRegion, moveToRegionToward } from "./regions";
@@ -234,9 +235,14 @@ function toShownPart(
   const s = useShellStore.getState();
   const entryId = shownEntry(s)?.id;
   if (!entryId) return;
+  const returningToReply = beforeReply !== undefined && s.view !== "home";
+  const press = pressesSoFar();
   if (s.view !== "home") s.setView("home");
   const stillShown = (state = useShellStore.getState()) =>
-    state.view === "home" && shownEntry(state)?.id === entryId;
+    state.view === "home" &&
+    shownEntry(state)?.id === entryId &&
+    // The native main-message shortcut is intercepted before the page sees a keydown.
+    (!returningToReply || (pressesSoFar() === press && state.focusRequest === s.focusRequest));
   const part = () => {
     const state = useShellStore.getState();
     return stillShown(state) && (!beforeReply || cardReadyForCommands(state, entryId))
@@ -255,7 +261,7 @@ function toShownPart(
   };
   // Settings takes the app home first. Drawing the card is separate from
   // the frame budget for the field; cancel the handoff if the visit changes.
-  if (beforeReply && s.view !== "home") {
+  if (returningToReply) {
     const followArrival = (state: ShellState) => {
       if (!stillShown(state)) stop();
       else if (cardReadyForCommands(state, entryId)) {

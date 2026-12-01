@@ -64,12 +64,10 @@ export function CardOverlay() {
   }, []);
   useLayoutEffect(() => {
     if (!revealed) return;
+    // The root owns only its entrance; direction chooses which keyframes it uses.
     const entrance = root.current
       ?.getAnimations()
-      .find(
-        (animation) =>
-          animation instanceof CSSAnimation && animation.animationName === "card-overlay-in",
-      );
+      .find((animation) => animation instanceof CSSAnimation);
     const done = () => useShellStore.setState({ cardOverlayArriving: false });
     if (!entrance || Number(entrance.effect?.getComputedTiming().endTime) <= 0) {
       done();

@@ -269,8 +269,9 @@ Words a crewmate's report passes on from a reply under its card keep that line's
 
 A captain message's pictures, however they reached the input (pasted, dropped or chosen), are kept as the message's own copies when it is accepted (`docs/composer.md`, "Files"), and its ask row keeps their references in `images_json` (id, name, type, size, SHA-256 and the copy's path under `<userData>/attachments/`, never the bytes).
 A row an older build saved holds the types alone and has no copies to name.
-Whatever task the message attaches to, by a tool or by the fallback, holds its pictures: `TaskService.capture.pictures` reads them from every `ask` event on the task, in the order the messages attached, so a message about two tasks lands on both.
-A steer attaches its messages marked `refused` before its checks and clears the mark once it is accepted, so a message only a refused steer named stays about the task without its pictures ever reaching it, by the steer or by a later brief.
+Whatever task the message attaches to, by a tool or by the fallback, holds its pictures, with one exception below: `TaskService.capture.pictures` reads them from every `ask` event on the task that carries no `refused` mark, in the order the messages attached, so a message about two tasks lands on both.
+The exception is a steer's messages, which attach marked `refused` before the steer's checks. Being attached keeps them about the task; it does not make their pictures eligible for the brief.
+Only the steer's record on the task's lane clears the mark (`TaskCapture.acceptAsks`, in the step that writes the row), so a message whose steers were all refused never reaches the task. Another tool attaching the same message never clears it, since those tools attach before their own checks.
 The `tasks` query by key lists them by name and copy (`pictures`).
 
 The crewmate that takes the task is briefed with them (`CrewBrief.briefPictures` in `crewBrief.ts`): the task's own pictures, then those of the work its brief carries forward - its basis, the task it was discovered or escalated from, the attempt it replaces - each picture once by digest.
@@ -294,7 +295,7 @@ The first mate's own copy of a message rides the first four and one line saying 
 A `steer_crewmate` carries the pictures of every message its `ask_id` names, in order and each once by digest (`AskCapture.actionPictures`), so a set the captain sent over several messages reaches the crewmate whole.
 As many as one turn takes (`TURN_IMAGES_MAX`) ride with the first mate's guidance, kept on its row the same way; each one past them is delivered to the task's hand-over folder and named by its path under the guidance (`CrewBrief.steerPictures`), and a copy that is gone is counted there instead of riding.
 The split runs after every check of the steer, so a refused steer copies nothing (`CrewSteer.carryPictures`).
-A task that waits to start and whose start has not yet read the computer it runs on (its live entry, made just before that read) has no computer yet, so the steer copies nothing and says the rest are named in the brief, which reads every attached message's pictures and delivers them where it starts.
+A task that waits to start and whose start has not yet read the computer it runs on (its live entry, made just before that read) has no computer yet. The steer copies nothing and says the rest are named in the brief, which reads the pictures of every message attached without a `refused` mark and delivers them where it starts. The steer's own record clears its messages' marks; if a start made its live entry after the steer left the pictures to the brief, that brief may already have read them, so the record refuses the steer and nothing is sent.
 A work computer that cannot receive hand-over files refuses such a steer with an update request, and nothing is sent.
 A reply under a crewmate's card already goes straight to that crewmate with its copies (`docs/card-threads.md`), and a reply under a first mate card is a captain message like any other.
 

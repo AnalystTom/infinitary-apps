@@ -774,10 +774,6 @@ export class TaskCapture {
       if (!ask) throw new Error(`Unknown ask "${askId}".`);
       this.writer.mustGet(taskId);
       const already = this.writer.events.askEvent(taskId, askId);
-      // A message a refused steer attached joins the task's pictures once an
-      // action for it is taken there.
-      if (already && !refused && already.data?.refused === true)
-        this.writer.events.clearAskRefused(already.id);
       // A steer to a task the message is tied to - "carry on" after its
       // answer - passes guidance on and leaves the tie as it is.
       if (already?.data?.tie === true && via === "tool:steer_crewmate") return false;
@@ -812,6 +808,22 @@ export class TaskCapture {
       return true;
     });
     return run();
+  }
+
+  /**
+   * A steer naming these messages was recorded on the task: a refused mark
+   * an earlier steer's attachment left clears, so their pictures join the
+   * task's (`pictures`). Only an accepted steer clears it; another tool's
+   * attachment, made before its own checks, never does.
+   */
+  acceptAsks(taskId: string, askIds: readonly string[]): void {
+    const run = this.writer.write(() => {
+      for (const askId of askIds) {
+        const event = this.writer.events.askEvent(taskId, askId);
+        if (event?.data?.refused === true) this.writer.events.clearAskRefused(event.id);
+      }
+    });
+    run();
   }
 
   /**

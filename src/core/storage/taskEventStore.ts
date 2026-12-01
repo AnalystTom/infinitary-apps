@@ -371,7 +371,7 @@ export class TaskEventStore {
       .run(eventId);
   }
 
-  /** A message a refused steer attached is acted on there: the refused mark leaves its `ask` event. */
+  /** A steer naming a message is recorded on the task: the refused mark leaves its `ask` event. */
   clearAskRefused(eventId: number): void {
     this.db
       .prepare(

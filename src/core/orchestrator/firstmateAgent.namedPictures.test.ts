@@ -313,4 +313,48 @@ describe("work that names several messages carries all their pictures", () => {
     expect(brief?.images?.map((image) => image.data)).toEqual([picture.data]);
     await finish(f);
   });
+
+  it("a message a refused steer named stays off the brief when another action for it is refused too", async () => {
+    const f = setup({ silent: true });
+    const held = deferred<void>();
+    const startTask = f.supervisor.starts.startTask.bind(f.supervisor.starts);
+    vi.spyOn(f.supervisor.starts, "startTask").mockImplementation(async (spec) => {
+      await held.promise;
+      return startTask(spec);
+    });
+    await f.agent.converse("fix the settings dialog");
+    const text = await run(f, "spawn_crewmate", {
+      title: "Fix the settings dialog",
+      goal: "The settings dialog opens and closes cleanly.",
+      user_words: "fix the settings dialog",
+    });
+    const taskId = text.match(/task (\w{8})/)?.[1] ?? "";
+    await f.agent.converse({ text: "and this one too", images: [solidPng(250, 250, 10)] });
+    const [also] = f.tasks.capture.listAsks().slice(-1);
+    await expect(
+      run(f, "steer_crewmate", {
+        task_id: taskId,
+        message: "and this one too",
+        response_mode: "guidance-only",
+        ask_id: [also?.id],
+        files_from: "t-none",
+      }),
+    ).rejects.toThrow("There is no task t-none");
+    // A merge of a task that delivers no pull request is refused after it ties the message there.
+    expect(
+      await run(f, "settle_task", {
+        task_id: taskId,
+        mode: "merge-pr",
+        why: "done",
+        closing_sentence: "The settings dialog work merged.",
+      }),
+    ).toContain("Cannot merge");
+    expect(f.tasks.capture.pictures(taskId)).toEqual([]);
+
+    held.resolve();
+    await started(f, taskId);
+    const [brief] = handed(f, taskId);
+    expect(brief?.images ?? []).toEqual([]);
+    await finish(f);
+  });
 });

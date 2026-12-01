@@ -1,4 +1,4 @@
-import { WORK_RELEASE_ORDER } from "@shared/workUpdate";
+import { WORK_RELEASE_ORDER, WORK_SAVE_ORDER } from "@shared/workUpdate";
 import { describe, expect, it, vi } from "vitest";
 import {
   api,
@@ -8,11 +8,14 @@ import {
   said,
   world,
 } from "../../../tests/helpers/placedWorld";
+import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import { ComputerWorkSaves } from "../devices/computerWorkSaves";
 import { pauseTasksFor, saveThereFor } from "../devices/saveThere";
+import { QUIT_SETTLE_MS } from "../orchestrator/crewRuntime";
 import { renderWake } from "../orchestrator/wakes";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 import type { CrewmateTool } from "../session/tools";
+import { RESTART_RESUMED_WORDS } from "../tasks/recordActivity";
 
 /**
  * A computer that runs work saves its own crew's work before its home
@@ -487,5 +490,146 @@ describe("a computer that runs work saving its crew's work before its update", (
     await expect.poll(() => home.tasks.get("t-caught")?.outcome).toBe("Fixed the footer.");
     expect(api.requests.length - requests).toBe(2);
     expect(said(api.requests.at(-1))).not.toContain("turn-resumed");
+  });
+  // Review INF-8024: the let-go a returning computer asks for speaks only for
+  // what there was when it was asked. A turn Update now cut while that answer
+  // was on its way keeps its row and the newer update's restart record, and
+  // the inbox carries it on once after - whether the cut turn ends before or
+  // after the answer arrives.
+  it.each([
+    ["before", true],
+    ["after", false],
+  ])(
+    "carries on once, and reads resumed, a turn Update now cut while a returning computer's let-go was answered, the cut turn ending %s the answer",
+    async (_when, endsFirst) => {
+      const progress = holdingProgress();
+      const answers = gate();
+      try {
+        const at = await world(undefined, { tools: progress.tools });
+        model([
+          { tools: [{ name: "note_progress", args: { text: "Checking the footer." } }] },
+          { text: "Picked the footer up again." },
+        ]);
+        const requests = api.requests.length;
+        await at.start("t-back");
+        await progress.reached;
+        const home = at.home();
+        const computer = at
+          .pairing()
+          .list()
+          .find((device) => device.id === at.deviceId)?.name;
+        const there = saveThereFor(home.devices, at.deviceId);
+        if (!there) throw new Error("The computer does not save its own work.");
+        // Its answer names the task withdrawn, as for a save an earlier update let go there.
+        const returned = home.supervisor.updates.letGoReturned(at.deviceId, {
+          ...there,
+          release: async () => {
+            await answers.held;
+            await there.release();
+            return { stopped: [], withdrawn: ["t-back"] };
+          },
+        });
+        const pause = pauseTasksFor(home.devices, home.supervisor.updates);
+        expect(
+          await pause(at.deviceId, {
+            signal: new AbortController().signal,
+            waiting: () => {},
+            now: true,
+          }),
+        ).toBe("saved");
+        const cutRow = [{ kind: "turn-resumed", stopped: "update", computer }];
+        const resumedRows = () =>
+          home.inbox
+            .allFor("t-back")
+            .filter((row) => row.facts?.kind === "turn-resumed")
+            .map((row) => row.facts);
+        expect(resumedRows()).toEqual(cutRow);
+        const restart = () => home.supervisor.facts.crewStatus("t-back")[0]?.restart?.text;
+        expect(restart()).toContain("is being updated");
+        const turnEnds = async () => {
+          // An app tool's call takes no abort: the cut turn ends once that call returns.
+          progress.open();
+          await expect.poll(() => home.tasks.get("t-back")?.activity).toBe("idle");
+        };
+        if (endsFirst) await turnEnds();
+        answers.open();
+        await returned;
+        expect(resumedRows()).toEqual(cutRow);
+        if (!endsFirst) await turnEnds();
+        expect(api.requests.length - requests).toBe(1);
+
+        await at.restartComputer();
+        await at.inReach("t-back");
+        home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+        await expect
+          .poll(() => home.tasks.get("t-back")?.outcome)
+          .toBe("Picked the footer up again.");
+        // One carry-on turn, from the inbox row, which starts with why it stopped.
+        expect(api.requests.length - requests).toBe(2);
+        expect(said(api.requests.at(-1))).toContain(
+          renderWake({ facts: { kind: "turn-resumed", stopped: "update", computer } }),
+        );
+        expect(home.inbox.allFor("t-back")).toEqual([]);
+        expect(restart()).toBe(RESTART_RESUMED_WORDS);
+      } finally {
+        answers.open();
+        progress.open();
+      }
+    },
+  );
+
+  // A computer from before `work-update-saving` saves nothing itself: its home
+  // cuts its turn at once, as before the save's limit, and goes on with the
+  // update within the quit's settle time while that turn's call still runs.
+  it("cuts a computer's turn that saves nothing itself at once, and goes on within the quit's settle time while its call runs", async () => {
+    const progress = holdingProgress();
+    try {
+      const at = await world(undefined, {
+        tools: progress.tools,
+        changes: CONTRACT_CHANGES.names.filter((name) => name !== "work-update-saving"),
+      });
+      model([
+        { tools: [{ name: "note_progress", args: { text: "Checking the footer." } }] },
+        { text: "Picked the footer up again." },
+      ]);
+      const requests = api.requests.length;
+      await at.start("t-older");
+      await progress.reached;
+      const home = at.home();
+      const computer = at
+        .pairing()
+        .list()
+        .find((device) => device.id === at.deviceId)?.name;
+      expect(saveThereFor(home.devices, at.deviceId)).toBeUndefined();
+
+      const pause = pauseTasksFor(home.devices, home.supervisor.updates);
+      const started = performance.now();
+      expect(
+        await pause(at.deviceId, { signal: new AbortController().signal, waiting: () => {} }),
+      ).toBe("saved");
+      const settled = performance.now() - started;
+      expect(settled).toBeLessThan(QUIT_SETTLE_MS + 500);
+      // Its call still holds there, and nothing asked it to save.
+      expect(progress.finished()).toBe(0);
+      expect(at.ordered).not.toContain(WORK_SAVE_ORDER);
+      expect(home.inbox.allFor("t-older").map((row) => row.facts)).toEqual([
+        { kind: "turn-resumed", stopped: "update", computer },
+      ]);
+
+      progress.open();
+      await expect.poll(() => home.tasks.get("t-older")?.activity).toBe("idle");
+      await at.restartComputer();
+      await at.inReach("t-older");
+      home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+      await expect
+        .poll(() => home.tasks.get("t-older")?.outcome)
+        .toBe("Picked the footer up again.");
+      expect(api.requests.length - requests).toBe(2);
+      expect(said(api.requests.at(-1))).toContain(
+        renderWake({ facts: { kind: "turn-resumed", stopped: "update", computer } }),
+      );
+    } finally {
+      progress.open();
+    }
   });
 });

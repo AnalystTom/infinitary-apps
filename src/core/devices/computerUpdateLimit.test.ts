@@ -127,6 +127,47 @@ describe("a computer whose update its save let go", () => {
   });
 });
 
+describe("a computer whose Update now waits on the last save's release there", () => {
+  // Review INF-8024: Update now waits for the save its limit let go to be
+  // released there first. When that wait passes its own limit, nothing ran
+  // that the feed could name: it says saving had not finished, never that work still ran.
+  it("says saving its work had not finished when Update now's limit passes before that release, naming no task", async () => {
+    const { limits, schedule } = heldLimit();
+    const asked: (boolean | undefined)[] = [];
+    const at = await world({
+      kept: true,
+      schedule,
+      pauseTasks: (_deviceId, { signal, waiting, now }) => {
+        asked.push(now);
+        // The first save waits on a running task; Update now waits on the release and names none.
+        if (!now) waiting(["Fix the footer"]);
+        return new Promise((resolve) => {
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    at.start({ appVersion: "0.1.20" });
+    await expect.poll(() => at.view()?.otherVersion?.updateBy).toBe("connection");
+    const letGo = at.computers.update(at.deviceId);
+    await expect.poll(() => at.view()?.updateWork?.tasks).toEqual(["Fix the footer"]);
+    limits[0]?.();
+    await letGo;
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+
+    const now = at.computers.update(at.deviceId, { now: true });
+    await expect.poll(() => limits.length).toBe(2);
+    limits[1]?.();
+    const answered = await now;
+    if ("asks" in answered) throw new Error("Update asked a question.");
+    expect(asked).toEqual([undefined, true]);
+    expect(at.kept()).toBe("the copy it kept");
+    const builder = { name: "Mac mini", user: "builder", onThisMac: true };
+    expect(at.said.map((event) => event.text).at(-1)).toBe(
+      m.devicesUpdateLetGoLimitUnnamed({ device: deviceLabel(builder), minutes: "30" }),
+    );
+  });
+});
+
 describe("a computer added by its address, whose update over Remote Login asks a password", () => {
   // Review INF-8024: Update now is taken at the save, past the questions its
   // update asks first, so the password it asked for is answered with Update now still on.
@@ -180,7 +221,7 @@ describe("a computer paired over Remote Login whose update its save let go", () 
       kept: true,
       remoteLogin: "sam@mini.local",
       schedule,
-      updateByAddress: async (deviceId, options) => {
+      updateByAddress: async (_deviceId, options) => {
         await catchUp?.();
         await options?.pause?.(() => {
           throw new Error("That computer is out of reach.");

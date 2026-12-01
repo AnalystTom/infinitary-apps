@@ -224,6 +224,7 @@ export const secretsViewSchema = z.strictObject({
     "tampered",
   ]),
   home: z.string().nullable(),
+  /** The card a Review request brought forward, in that action's own reply only; null in every read. */
   offeredCard: z.string().nullable(),
   /** The question waiting on its row in Settings; absent from an older home. */
   question: secretQuestionSchema.nullable().optional(),

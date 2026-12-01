@@ -223,6 +223,21 @@ describe("Secrets from a window on another computer", () => {
     ]);
   });
 
+  // INF-8018's review: Review request brings the card forward in the window that pressed it, and
+  // no read or action of another window follows it there.
+  it("names the card Review request brought forward only in that window's own reply", async () => {
+    const f = fixture();
+    await f.settings.put(INPUT);
+    const receipt = await f.request("reviewed-use");
+    const reviewed = await fromAir(() =>
+      f.settings.action({ kind: "review-use", request: receipt.request }),
+    );
+    expect(reviewed.offeredCard).toBe(`card-secrets-use-${receipt.request}`);
+    expect((await f.settings.view()).offeredCard).toBeNull();
+    const refused = await asAView(() => f.settings.action({ kind: "unlock" }), { view: "studio" });
+    expect(refused.offeredCard).toBeNull();
+  });
+
   it("never sets storage up from another window", async () => {
     const f = fixture();
     const view = await fromAir(() => f.settings.put(INPUT));

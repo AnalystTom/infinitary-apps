@@ -175,7 +175,6 @@ export class SecretsSettings {
   /** The value Copy value last put on the clipboard, while its clearing is still to come. */
   private copied: { ref: string; clears: number; timer: ReturnType<typeof setTimeout> } | null =
     null;
-  private offeredCard: string | null = null;
   /** Each window's one question waiting on its row in Settings, with the passes that answer it. */
   private readonly questions = new Map<string, Question & { group: string }>();
   private choosingRecovery = false;
@@ -311,7 +310,6 @@ export class SecretsSettings {
             ? SECRET_APPROVAL_CARD_WORDS.changed
             : "This Secrets request is no longer waiting.",
         );
-        if (this.offeredCard === card) this.offeredCard = null;
       }
       this.appServices.ending.get(receipt.request)?.(receipt);
       for (const task of this.requesters.ended(receipt.request)) {
@@ -368,7 +366,8 @@ export class SecretsSettings {
     const empty: SecretsView = {
       availability: this.options.open ? "unavailable" : "not-enabled",
       home: null,
-      offeredCard: this.offeredCard,
+      // Only the reply to the Review request that brought a card forward names it (`action`).
+      offeredCard: null,
       question: this.questionView(),
       entries: [],
       uses: [],
@@ -674,7 +673,8 @@ export class SecretsSettings {
       return this.view();
     }
     this.message = null;
-    this.offeredCard = null;
+    /** The card this action brought forward, for its own reply only: another window never follows it. */
+    let offered: string | null = null;
     // Starting another Secrets action drops a question still open, and changes nothing.
     this.dropQuestion();
     const owner = await this.ready();
@@ -711,9 +711,10 @@ export class SecretsSettings {
           card?.actions.length &&
           card.actions.every(({ id: pass }) => this.offers.get(pass)?.group === group)
         ) {
-          this.offeredCard = id;
+          offered = id;
         } else if (!this.deciding.has(group)) {
           await this.offerUse(owner, action.request);
+          if (owner.requests.pending(action.request)) offered = this.useCards.card(action.request);
         }
         break;
       }
@@ -868,7 +869,8 @@ export class SecretsSettings {
       }
     }
     this.options.changed();
-    return this.view();
+    const view = await this.view();
+    return offered ? { ...view, offeredCard: offered } : view;
   }
 
   private async recoveryAction(
@@ -1012,7 +1014,6 @@ export class SecretsSettings {
       [...this.offers.values()].filter((offer) => offer.place === "card").map((o) => o.group),
     );
     this.offers.clear();
-    this.offeredCard = null;
     this.questions.clear();
     this.owner = undefined;
     for (const group of groups) {
@@ -1419,12 +1420,12 @@ export class SecretsSettings {
         place: "card",
         ...(action.kind ? { kind: action.kind } : {}),
       });
-    this.offeredCard = card ?? `card-secrets-${group}`;
+    const id = card ?? `card-secrets-${group}`;
     // A use a task asked for is its crewmate's to talk over: a reply under
     // the card reaches it, and the head names its task.
     const asker = taskId ? this.options.taskTitle?.(taskId) : undefined;
     this.options.raise({
-      id: this.offeredCard,
+      id,
       title,
       body,
       meta: asker ?? FIRSTMATE_CARD_META,
@@ -1504,7 +1505,6 @@ export class SecretsSettings {
       if (sibling.group === offer.group) this.offers.delete(key);
     if (this.question?.group === offer.group) this.question = null;
     this.message = null;
-    this.offeredCard = null;
     const running = offer.run().catch(() => {
       this.message = SECRETS_WORDS.unavailable;
     });

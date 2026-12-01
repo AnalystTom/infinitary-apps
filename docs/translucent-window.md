@@ -63,7 +63,7 @@ Reduce transparency answers with today's opaque Settings, as do hidden windows a
 
 ## Evidence and tests
 
-`src/main/windowMaterial.test.ts` pins the option choice and `src/shared/windowMaterial.test.ts` the argv handshake; the guardrail specs (`phase0-guardrails`, `phase1-shell`) keep pinning the opaque void, which is what a hidden window paints.
+`src/main/windowMaterial.test.ts` pins the option choice and `src/shared/windowMaterial.test.ts` the argv handshake; `phase0-guardrails` checks that a window not marked translucent paints the opaque `--bg-0` under the 40% default wash, which every hidden window and every other platform does.
 `appearance.spec.ts` covers the Settings control and its persistence, and `window-wash.spec.ts` the move of saved 0% to the 40% default through a relaunch; `settingsStore.test.ts` covers the conversion itself.
 The translucent material itself runs only in a shown window, which the windowless e2e never opens: verify it by hand in a scratch run of the built app, capturing both themes when Screen Recording access is available.
 The reduce-transparency fallback has no automated test either: Playwright cannot emulate that media feature, so check it by hand in System Settings.

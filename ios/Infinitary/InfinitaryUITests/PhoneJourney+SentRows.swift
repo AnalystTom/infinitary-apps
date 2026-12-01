@@ -56,8 +56,8 @@ extension PhoneJourney {
         XCTAssertTrue(sentTile(alone).waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertFalse(sentTile(alone).isEnabled, "The picture alone's read is held back")
         // A round the phone holds from its last turn knows no pictures and stands in with the strip's cue until the
-        // page's round, which holds them, replaces it. The settled view is read whole at once: the picture's round
-        // shows its row and no bubble, and no bubble anywhere names it a picture.
+        // page's round, which holds them, replaces it. So the test polls until one poll finds all three: the picture's
+        // round shows its row, that round has no bubble, and no bubble anywhere names it a picture.
         let aloneRound = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'conversation-round-'"))
             .containing(NSPredicate(format: "identifier BEGINSWITH 'sent-picture-' AND label == %@", alone)).firstMatch
         let named = app.staticTexts.matching(NSPredicate(format: "identifier == 'conversation-you' AND label == 'A picture'"))

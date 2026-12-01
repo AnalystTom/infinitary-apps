@@ -1,5 +1,9 @@
 import { createServer } from "node:http";
 import { expect, type Locator, test } from "@playwright/test";
+import {
+  composerContinueWriting,
+  settingsKeyboardTypingMark,
+} from "../../src/shared/i18n/messages.generated";
 import { bindingWarning } from "../../src/shared/keymap";
 import { FRAME_BRIDGE_VERSION } from "../../src/shared/plugins/bridge";
 import { TAKE_CONTROL_LABEL } from "../../src/shared/taskBrowser";
@@ -432,7 +436,7 @@ test("the first letter shortcut shows the Continue writing hint until writing re
   const { userDataDir, homeDir } = launched;
   const selector = "[data-typing-mark]:visible";
   const setting = (page: typeof launched.page) =>
-    page.getByRole("switch", { name: "Show key hint when input is out of focus" });
+    page.getByRole("switch", { name: settingsKeyboardTypingMark(), exact: true });
   try {
     const { app, page } = launched;
     const prompt = promptInput(page);
@@ -459,9 +463,11 @@ test("the first letter shortcut shows the Continue writing hint until writing re
     await pressWindowKey(app, "i");
     await expect(prompt).toBeFocused();
     await pressWindowKey(app, "Escape");
-    await expect(mark).toHaveText(/^Continue writing\s*i$/i);
+    const hint = composerContinueWriting().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const hintWithKey = new RegExp(`^${hint}\\s*[Ii]$`);
+    await expect(mark).toHaveText(hintWithKey);
     await expect(mark.locator("kbd")).toHaveText(/^i$/i);
-    await expect(prompt).toHaveAccessibleDescription(/Continue writing\s*i/i);
+    await expect(prompt).toHaveAccessibleDescription(hintWithKey);
     await pressWindowKey(app, "k", ["meta"]);
     await expect(commandSearch(page).field).toBeFocused();
     await expect(mark).toHaveCount(0);

@@ -226,6 +226,7 @@ export class RunCards {
   /** While the run card's answer reaches its rows, the cards stay as they were. */
   private held: Set<string> | undefined;
   private last = new Set<string>();
+  private reconciling = false;
   /** Each listed card's run card, as the last reconcile published it. */
   private shownIn = new Map<string, string>();
   /** When a run fired (`schedule_runs.fired_at`), bound once the Scheduler's store exists. */
@@ -342,6 +343,18 @@ export class RunCards {
    */
   reconcile(): Set<string> {
     if (this.held) return this.held;
+    // A put or take-down inside a reconcile asks the stack again; it reads
+    // the cards the last reconcile published instead of starting another.
+    if (this.reconciling) return this.last;
+    this.reconciling = true;
+    try {
+      return this.bringInStep();
+    } finally {
+      this.reconciling = false;
+    }
+  }
+
+  private bringInStep(): Set<string> {
     const held = new Set<string>();
     const shownIn = new Map<string, string>();
     const rows = this.rows();

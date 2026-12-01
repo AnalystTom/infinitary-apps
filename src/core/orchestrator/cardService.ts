@@ -116,9 +116,6 @@ export class CardService {
   readonly ended: EndedCards;
   /** Each automation rule's one card, listing the crew's asks its runs led to (docs/automation.md, "A run's card"). */
   readonly runs: RunCards;
-  /** The cards the run cards listed at their last reconcile, read while one is under way. */
-  private runHeld = new Set<string>();
-  private reconcilingRuns = false;
   /** What the stage holds back on each open card (`CardStage`). */
   private readonly stage = new CardStage();
   /** A held merge card's recheck is queued for after the current record change. */
@@ -1715,14 +1712,7 @@ export class CardService {
    * step with the stack first, so a card is hidden only while one shows it.
    */
   runCardRows(): ReadonlySet<string> {
-    if (this.reconcilingRuns) return this.runHeld;
-    this.reconcilingRuns = true;
-    try {
-      this.runHeld = this.runs.reconcile();
-    } finally {
-      this.reconcilingRuns = false;
-    }
-    return this.runHeld;
+    return this.runs.reconcile();
   }
 
   /** The card the views draw in this one's place, as the stack last drew it: a read, redrawing nothing. */

@@ -583,6 +583,8 @@ public enum PhoneMessages {
     public static func `cardNoteAnnotate`() -> String { PhoneWords.format("cardNoteAnnotate", []) }
     public static func `cardNoteCancel`() -> String { PhoneWords.format("cardNoteCancel", []) }
     public static func `cardNoteCommentLabel`() -> String { PhoneWords.format("cardNoteCommentLabel", []) }
+    public static func `cardNoteCopied`() -> String { PhoneWords.format("cardNoteCopied", []) }
+    public static func `cardNoteCopy`() -> String { PhoneWords.format("cardNoteCopy", []) }
     public static func `cardNoteDiscardHint`() -> String { PhoneWords.format("cardNoteDiscardHint", []) }
     public static func `cardNoteEdit`() -> String { PhoneWords.format("cardNoteEdit", []) }
     public static func `cardNoteEditUnavailable`() -> String { PhoneWords.format("cardNoteEditUnavailable", []) }
@@ -1795,6 +1797,7 @@ public enum PhoneMessages {
     public static func `menuBrowserPaste`() -> String { PhoneWords.format("menuBrowserPaste", []) }
     public static func `menuBrowserSelectAll`() -> String { PhoneWords.format("menuBrowserSelectAll", []) }
     public static func `menuCheckUpdates`() -> String { PhoneWords.format("menuCheckUpdates", []) }
+    public static func `menuEditCut`() -> String { PhoneWords.format("menuEditCut", []) }
     public static func `menuHelp`() -> String { PhoneWords.format("menuHelp", []) }
     public static func `menuKeyboardSettings`() -> String { PhoneWords.format("menuKeyboardSettings", []) }
     public static func `menuResetAllKeys`() -> String { PhoneWords.format("menuResetAllKeys", []) }
@@ -5837,6 +5840,8 @@ extension PhoneWords {
         "cardNoteAnnotate": [],
         "cardNoteCancel": [],
         "cardNoteCommentLabel": [],
+        "cardNoteCopied": [],
+        "cardNoteCopy": [],
         "cardNoteDiscardHint": [],
         "cardNoteEdit": [],
         "cardNoteEditUnavailable": [],
@@ -7049,6 +7054,7 @@ extension PhoneWords {
         "menuBrowserPaste": [],
         "menuBrowserSelectAll": [],
         "menuCheckUpdates": [],
+        "menuEditCut": [],
         "menuHelp": [],
         "menuKeyboardSettings": [],
         "menuResetAllKeys": [],

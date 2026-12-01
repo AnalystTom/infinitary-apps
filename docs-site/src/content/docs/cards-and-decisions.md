@@ -75,6 +75,8 @@ To say which part of a card your words are about, point at it.
 3. Type a comment, or leave it empty, and press **Queue**.
 
 You can also select words in the card and press **Annotate** under them.
+**Copy** sits beside it and copies the selected words whole, as ⌘C does (Ctrl+C on Linux and Windows).
+A right-click on selected words anywhere in Infinitary opens a menu with **Copy**; in a text field it also has **Cut**, **Paste** and **Select All**.
 
 Each note waits in the thread, marked **Not sent**, with **Edit** and **Remove**.
 **Point at** turns off after each note, so press it again for the next part.

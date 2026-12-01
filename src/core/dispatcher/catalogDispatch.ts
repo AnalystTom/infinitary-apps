@@ -47,6 +47,7 @@ import { unstepped } from "../freeze/passSteps";
 import { appPanelGatesOf } from "../personal/appPanelsServed";
 import { actionValue } from "../pi/appTools";
 import { listSurfaces, type SurfaceView } from "../pi/personalizeTool";
+import { fromAnotherWindow } from "../secrets/fromAWindow";
 import type { ViewWindows } from "../viewWindows";
 import { CHANGES_THERE } from "./accountHandlers";
 import { accountTrail } from "./accountTrail";
@@ -332,6 +333,8 @@ export function createCatalogDispatch({
     for (const name of names) {
       // An act's trail is what it did, read from its request and answer.
       const trailOf = ACTIONS[name].trailOf;
+      // Secrets writes the one line for a change from another computer's window, naming that computer.
+      if (name === "secret-end-read" && fromAnotherWindow()) continue;
       if (trailOf) {
         const said = trailOf(args, result, before.get(name));
         if (said) trail(name, said, actor);

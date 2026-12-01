@@ -133,6 +133,8 @@ extension PhoneJourney {
         let goneLabel = "\(south). Its saved copy is gone"
         XCTAssertTrue(app.staticTexts[goneLabel].waitForPresence(timeout: 10), "The viewer says the copy is gone\n\(app.debugDescription)")
         XCTAssertTrue(sentPosition("2 of 2").exists, "The gone picture keeps its page while the viewer is open")
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in self.sentDrawn(south) }, object: nil, timeout: 10), .completed,
+                       "The gone picture stays drawn from its small copy beside the words saying it is gone\n\(app.debugDescription)")
         picture("6-viewer-says-the-copy-is-gone")
         sentViewerDone()
         let goneTile = app.descendants(matching: .any).matching(identifier: "sent-picture-gone").firstMatch

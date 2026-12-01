@@ -38,8 +38,8 @@ export const picture = (id: string) => ({
 });
 
 /**
- * This window as a view whose home has not listed `message-picture-sets`, so a message from
- * it keeps the count of four pictures (docs/composer.md, "Paste and limits").
+ * This window as a view whose home's welcome did not list `message-picture-sets`, so a
+ * message from it keeps the count of four pictures (docs/composer.md, "Paste and limits").
  */
 export const viewOfOlderHome = {
   thisMac: {
@@ -53,7 +53,6 @@ export const viewOfOlderHome = {
     heardAt: 2_000,
     caughtUp: 0,
   },
-  homePictureSets: false,
 };
 
 /** Puts the whole store back as it was created: every slice's state and actions. */

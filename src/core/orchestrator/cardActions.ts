@@ -251,6 +251,7 @@ export class CardActions {
           (images ?? []).map((image) => ({ name: image.name || image.mimeType.slice(6) })),
         )}]`
       : replyWithSettings(text, answers);
+    if (!toFirstmate) this.refusePictureSet(card, images?.length ?? 0);
     // An accepted reply owns copies of its pictures before the thread, the
     // lane or the first mate's message records it: one copy per send, which
     // the thread line and whatever delivers it both name.
@@ -780,6 +781,7 @@ export class CardActions {
     let checkYes = false;
     // What else the field sent goes on the choice's record, its pictures
     // copied once for every reader (`choice-attachments.md`).
+    this.refusePictureSet(card, chrome?.carried?.images?.length ?? 0);
     const kept = chrome?.carried ? keepCarried(chrome.carried) : undefined;
     if (kept) evidence.carried = kept.record;
     let closedAnswer: ReturnType<CardService["resolve"]>;
@@ -1240,6 +1242,22 @@ export class CardActions {
           taskId,
         });
       });
+  }
+
+  /**
+   * Refuses a send under `card` whose pictures its crewmate's computer cannot take past
+   * those that ride, before the send is recorded or its offer resolved, so the field
+   * and the offer stay as they were (`docs/task-capture.md`, "Pictures stay with the task").
+   * A reviewer's finding card's choice goes to its builder, which must take them too.
+   */
+  refusePictureSet(card: Card, count: number): void {
+    const task = card.taskId ? this.core.options.tasks.get(card.taskId) : undefined;
+    if (!task || TaskService.isClosed(task)) return;
+    const builder = card.author === "crewmate" && card.reviewTaskId ? task.parentId : undefined;
+    for (const taskId of builder ? [task.id, builder] : [task.id]) {
+      const refused = this.core.steer.pictureSetRefusal(taskId, count);
+      if (refused) throw new Error(refused);
+    }
   }
 
   /**

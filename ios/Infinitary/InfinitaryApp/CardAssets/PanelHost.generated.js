@@ -145920,6 +145920,12 @@ ${FRAME_KEYBOARD_SCRIPT}
        * change), so Settings → General offers that row (docs/reset.md).
        */
       homeResets: literal(true).optional(),
+      /**
+       * The first mate takes a whole set of pictures in one message (the
+       * `message-picture-sets` contract change), so a message from this Mac may
+       * carry more than four (docs/composer.md, "Paste and limits").
+       */
+      pictureSets: literal(true).optional(),
       heardAt: number().int().nonnegative().nullable(),
       caughtUp: number().int().nonnegative(),
       /**
@@ -151005,7 +151011,8 @@ ${FRAME_KEYBOARD_SCRIPT}
        * a re-read's first reads were answered, `ms` after it sent its hello by
        * its own clock. Sent once per connection.
        */
-      object({ t: literal("shown"), ms: number().int().nonnegative() })
+      object({ t: literal("shown"), ms: number().int().nonnegative() }),
+      object({ t: literal("stage"), key: string().min(1).max(64), text: string() })
     ]),
     ...resultFrameSchemas
   ]);

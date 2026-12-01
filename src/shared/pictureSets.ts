@@ -12,27 +12,12 @@ import { TURN_IMAGES_MAX, turnImageSchema } from "./cards.ts";
  */
 
 /**
- * What one message takes in pictures together, before base64. It rests on the
- * connection's frame (`CONNECTION_MAX_FRAME_BYTES`, 64 MB): 25 MB of pictures
- * are about 33 MB as base64, which leaves room for the message's words and
- * four pasted files of `PASTE_FILE_MAX_BYTES` beside them.
+ * What one message takes in pictures together, before base64: about 33 MB as
+ * base64, within one connection frame (`CONNECTION_MAX_FRAME_BYTES`, 64 MB).
+ * With four pasted files beside them a message can run past a frame, and a
+ * view then sends it as several (`src/core/connection/stagedText.ts`).
  */
 export const MESSAGE_PICTURES_MAX_BYTES = 25 * 1024 * 1024;
-
-/** The name a home lists once a message may take a whole set (`message-picture-sets.md`). */
-export const PICTURE_SETS = "message-picture-sets";
-
-/**
- * Whether a window may hand this home more than `TURN_IMAGES_MAX` pictures in
- * one message: always where the first mate lives; from a view, only when its
- * home lists the change, since an older home refuses the larger set outright.
- */
-export function homeTakesPictureSets(
-  view: boolean,
-  homeChanges: readonly string[] | null | undefined,
-): boolean {
-  return !view || (homeChanges?.includes(PICTURE_SETS) ?? false);
-}
 
 /** A picture's size before base64, read from its base64 text. */
 export function base64Bytes(data: string): number {

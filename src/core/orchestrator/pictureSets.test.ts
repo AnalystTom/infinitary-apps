@@ -8,7 +8,8 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { type Card, withAnythingElse } from "@shared/cards";
+import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
@@ -16,6 +17,7 @@ import {
   intentOf,
   setup,
   tick,
+  workComputer,
 } from "../../../tests/helpers/crewHarness";
 import {
   setup as setupFirstmate,
@@ -23,6 +25,9 @@ import {
 } from "../../../tests/helpers/firstmateHarness";
 import { talkChannels } from "../../shared/channels/talk";
 import { keepImages } from "../attachments";
+import { EMIT_CARD_TOOL } from "../pi/cardTool";
+import { bindTool } from "../session/tools";
+import type { CrewmateSpec } from "./crewSession";
 import { splitSteerPictures } from "./pictureHandover";
 
 fakeCrewTimersEachTest();
@@ -82,6 +87,26 @@ describe("a crewmate gets every picture of a nine-picture line", () => {
   });
 });
 
+describe("a nine-picture line to a crewmate in the middle of its turn", () => {
+  it("names the other five in the steer it takes at once", async () => {
+    const crewmate = fakeCrewmate();
+    const h = setup(crewmate);
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Redesign the settings page",
+      intent: intentOf("redesign the settings page"),
+    });
+    await tick();
+    // Its first turn is still running, and its backend takes guidance mid-turn.
+    await h.supervisor.steer.steerFromCrewmateTab(taskId, "Match all of these", { images: nine });
+    await tick();
+    const [text, images] = crewmate.steer.mock.calls.at(-1) ?? [];
+    expect(text).toContain("Match all of these");
+    expect(images?.map((image) => image.data)).toEqual(nine.slice(0, 4).map((p) => p.data));
+    expect(text).toContain("This message carries 5 more pictures than ride with it.");
+    for (const picture of nine.slice(4)) expect(text).toContain(`- ${picture.name}: `);
+  });
+});
+
 describe("a nine-picture line queued behind a working crewmate", () => {
   it("still names the other five once the crewmate's turn ends and the line lands", async () => {
     const crewmate = fakeQueuedSteerCrewmate();
@@ -103,6 +128,98 @@ describe("a nine-picture line queued behind a working crewmate", () => {
     expect(prompt).toContain("Match all of these");
     expect(prompt).toContain("This message carries 5 more pictures than ride with it.");
     for (const picture of nine.slice(4)) expect(prompt).toContain(`- ${picture.name}: `);
+  });
+});
+
+const MINI = "mini-device";
+
+/** A crewmate's card on a task placed on another computer, which takes hand-over files once `takes()`. */
+async function cardOnAnotherComputer(takes: () => boolean) {
+  const delivered: string[] = [];
+  const sourceFile = vi.fn(async (_machine: string, taskId: string, file: string) => {
+    delivered.push(file);
+    return `/mini/temp/${taskId}/${file}`;
+  });
+  const crewmate = fakeCrewmate();
+  const h = setup(crewmate, {
+    machines: workComputer(MINI, "Studio Mac mini", { sourceFile, takesHandover: takes }),
+  });
+  const { taskId } = await h.supervisor.intake.commission({
+    title: "Redesign the settings page",
+    intent: intentOf("redesign the settings page"),
+  });
+  await tick();
+  const emitCard = bindTool(EMIT_CARD_TOOL, h.specs.at(-1) as CrewmateSpec);
+  await emitCard.run({
+    title: "Which layout should the settings page use",
+    body: "<p>Keep the current layout, or move to two columns.</p>",
+    actions: [
+      { id: "two", label: "Two columns", default: true },
+      { id: "keep", label: "Keep it" },
+    ],
+  });
+  await emitCard.run({ title: "The settings page is drawn", body: "<p>Both columns fit.</p>" });
+  crewmate.emit({ type: "turn_end", taskId });
+  crewmate.finishPrompt();
+  await tick();
+  h.tasks.placement.setDevice(taskId, MINI);
+  const open = h.cardStore.listOpen().filter((entry) => entry.taskId === taskId);
+  const decision = open.find((entry) => entry.actions.length > 0) as Card;
+  const note = open.find((entry) => entry.actions.length === 0) as Card;
+  return { ...h, crewmate, taskId, decision, note, delivered };
+}
+
+const fieldOfNine = (words: string) => ({ answers: withAnythingElse([], words), images: nine });
+const refusal =
+  "Update Infinitary on the work computer before it can receive this message’s attachments.";
+
+describe("a card send on a computer that cannot take the extra pictures", () => {
+  it("is refused before the reply, the choice or the note's press is recorded", async () => {
+    const h = await cardOnAnotherComputer(() => false);
+    const thread = h.supervisor.cards.thread(h.decision.id).messages.length;
+    expect(() =>
+      h.supervisor.cardActions.replyToCard(h.decision.id, "Match all of these", nine),
+    ).toThrow(refusal);
+    expect(h.supervisor.cards.thread(h.decision.id).messages).toHaveLength(thread);
+    expect(() =>
+      h.supervisor.cardActions.act(h.decision.id, "two", "chrome", fieldOfNine("Match these")),
+    ).toThrow(refusal);
+    expect(() =>
+      h.supervisor.pressNote(h.note.id, undefined, fieldOfNine("Match these too")),
+    ).toThrow(refusal);
+    // Both cards stay up with nothing taken, and nothing reached the computer.
+    const open = h.cardStore.listOpen().map((card) => card.id);
+    expect(open).toEqual(expect.arrayContaining([h.decision.id, h.note.id]));
+    expect(h.cardStore.observations(h.decision.id)).not.toContainEqual(
+      expect.objectContaining({ kind: "action" }),
+    );
+    expect(h.delivered).toEqual([]);
+    // Four pictures fit one request, so the same computer takes them.
+    expect(() =>
+      h.supervisor.cardActions.replyToCard(h.decision.id, "Just these", nine.slice(0, 4)),
+    ).not.toThrow();
+  });
+
+  it("delivers a card reply's other five once the computer takes files", async () => {
+    const h = await cardOnAnotherComputer(() => true);
+    const before = h.crewmate.promptCalls.length;
+    h.supervisor.cardActions.replyToCard(h.decision.id, "Match all of these", nine);
+    // Each copy is checked against its digest and sent to the computer before the reply goes.
+    await vi.waitFor(() =>
+      expect(h.crewmate.steer.mock.calls.length + h.crewmate.promptCalls.length).toBeGreaterThan(
+        before,
+      ),
+    );
+    // The reply reaches the crewmate as its next turn, or as guidance if one is running.
+    const steered = h.crewmate.steer.mock.calls.at(-1);
+    const prompt = steered?.[0] ?? h.crewmate.promptCalls.slice(before).join("\n");
+    const riding = steered?.[1] ?? h.crewmate.promptImageCalls.at(-1);
+    expect(prompt).toContain("Match all of these");
+    expect(riding).toHaveLength(4);
+    expect(prompt).toContain("This message carries 5 more pictures than ride with it.");
+    expect(h.delivered).toHaveLength(5);
+    for (const picture of nine.slice(4))
+      expect(prompt).toMatch(new RegExp(`- ${picture.name.replace(".", "\\.")}: /mini/temp/`));
   });
 });
 

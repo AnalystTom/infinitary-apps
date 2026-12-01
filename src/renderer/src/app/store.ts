@@ -4,7 +4,6 @@ import type { ThisMac } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
 import type { CrewWord, FirstRunView } from "@shared/firstRun";
 import type { LastRound, LastTurn } from "@shared/lastTurn";
-import { homeTakesPictureSets } from "@shared/pictureSets";
 import type { ReleaseNotesView } from "@shared/releaseTracking";
 import type { TaskBoard } from "@shared/tasks";
 import { create, type StoreApi } from "zustand";
@@ -190,11 +189,6 @@ type ShellCore = {
    */
   secretsCrewOff: boolean;
   /**
-   * Whether the home of a Mac that controls another lists `message-picture-sets`, read from its
-   * healthcheck each time the link to it is read again: false until then (`takesPictureSets`).
-   */
-  homePictureSets: boolean;
-  /**
    * Reads the stage again from the Mac this one controls, after a gap it
    * could not replay (that Mac restarted, or this one was away too long),
    * settling once the cards, their threads, the board, the release notes,
@@ -345,17 +339,9 @@ export const useShellStore = create<ShellState>()((set, get) => ({
   devicesShown: false,
   secretsShown: false,
   secretsCrewOff: false,
-  homePictureSets: false,
   applyThisMac: (thisMac) => {
     const before = get().thisMac;
     set({ thisMac });
-    // The home a view sends to may be another build: its list says whether it takes whole sets.
-    // A home that does not answer leaves the view at four pictures, which every home takes.
-    if (isView(thisMac) && (!isView(before) || thisMac.caughtUp !== before.caughtUp))
-      void Promise.resolve()
-        .then(() => window.infinitary.app.healthcheck())
-        .then((home) => set({ homePictureSets: homeTakesPictureSets(true, home.changes) }))
-        .catch(() => set({ homePictureSets: false }));
     // The window's own first reads cover what the first answer counts.
     if (get().rereadThrough < 0 && isView(thisMac)) set({ rereadThrough: thisMac.caughtUp });
     if (isView(before) && changesOff(before) && !changesOff(thisMac)) {

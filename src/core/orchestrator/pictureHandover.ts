@@ -1,6 +1,8 @@
 import type { AttachmentRef } from "@shared/attachments";
 import { ridingAndMore } from "@shared/pictureSets";
 import { attachmentPath } from "../attachments";
+import type { CrewMachines } from "../placed/crewMachines";
+import { LOCAL_MACHINE_ID } from "../session/session";
 import { sha256OfFile } from "../tasks/handoverFiles";
 import type { HandedPicture } from "./handedPictures";
 
@@ -19,10 +21,31 @@ export type PictureHandoverHost = {
   deliver(path: string, name: string, sha256: string): Promise<string>;
 };
 
+/**
+ * The hand-over folder of a task on `machine`: this computer's always takes files; another
+ * takes them only when its build receives files sent from here.
+ */
+export function handoverHost(
+  machine: string,
+  machines: CrewMachines | undefined,
+  deliver: PictureHandoverHost["deliver"],
+): PictureHandoverHost {
+  return {
+    receives:
+      machine === LOCAL_MACHINE_ID ||
+      Boolean(machines?.sourceFile && machines.takesHandover?.(machine)),
+    deliver,
+  };
+}
+
 /** The words a task whose computer cannot take its pictures refuses them with, before anything is sent. */
 // i18n-exempt: thrown as an Error, as the brief's refusal always was
 export const HANDOVER_UPDATE_REFUSAL =
   "Update Infinitary on the work computer before it can receive this message’s attachments.";
+
+/** The same refusal for a message refused whole, before any of it is recorded or sent. */
+// i18n-exempt: thrown as an Error, as the brief's refusal always was
+export const HANDOVER_UPDATE_REFUSED = `${HANDOVER_UPDATE_REFUSAL} Nothing was sent.`;
 
 /**
  * Delivers one kept picture into the task's folder, answering its path there.
@@ -33,13 +56,16 @@ export async function handOverPicture(
   host: PictureHandoverHost,
   ref: AttachmentRef,
 ): Promise<HandedPicture> {
-  const path = attachmentPath(ref);
-  const digest = await sha256OfFile(path).catch(() => undefined);
-  if (digest !== ref.sha256)
+  if (!(await copyIntact(ref)))
     throw new Error(
       `The picture "${ref.name}" is not available (the saved copy changed or is missing).`,
     );
-  return { name: ref.name, path: await host.deliver(path, ref.name, ref.sha256) };
+  return { name: ref.name, path: await host.deliver(attachmentPath(ref), ref.name, ref.sha256) };
+}
+
+/** Whether a kept picture's copy is still there with the bytes its message kept. */
+export async function copyIntact(ref: AttachmentRef): Promise<boolean> {
+  return (await sha256OfFile(attachmentPath(ref)).catch(() => undefined)) === ref.sha256;
 }
 
 /**
@@ -53,7 +79,7 @@ export async function splitSteerPictures(
 ): Promise<{ riding: AttachmentRef[]; handed: HandedPicture[] }> {
   const { riding, more } = ridingAndMore(refs);
   if (more.length === 0) return { riding, handed: [] };
-  if (!host.receives) throw new Error(`${HANDOVER_UPDATE_REFUSAL} Nothing was sent.`);
+  if (!host.receives) throw new Error(HANDOVER_UPDATE_REFUSED);
   const handed: HandedPicture[] = [];
   for (const ref of more) handed.push(await handOverPicture(host, ref));
   return { riding, handed };

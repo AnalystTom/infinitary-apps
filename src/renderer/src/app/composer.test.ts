@@ -245,6 +245,29 @@ describe("never lose a draft", () => {
     expect(state.composerNotice).toBe("pictures-budget");
   });
 
+  it("takes a whole set from a view whose home's welcome lists it", () => {
+    useShellStore.setState({ thisMac: { ...viewOfOlderHome.thisMac, pictureSets: true } });
+    useShellStore.getState().attachImages(Array.from({ length: 9 }, (_, i) => picture(`p${i}`)));
+    expect(useShellStore.getState().attachments).toHaveLength(9);
+    expect(useShellStore.getState().composerNotice).toBeNull();
+  });
+
+  it("keeps a message whose home stopped taking a whole set, with its pictures and words", () => {
+    const send = vi.fn(async () => ({ ok: true as const }));
+    vi.stubGlobal("window", { infinitary: { conversation: { send } } });
+    useShellStore.setState({ thisMac: { ...viewOfOlderHome.thisMac, pictureSets: true } });
+    useShellStore.getState().attachImages(Array.from({ length: 5 }, (_, i) => picture(`p${i}`)));
+    // The link came back to an older home before the send.
+    useShellStore.setState(viewOfOlderHome);
+    useShellStore.setState({ inputText: "all five" });
+    useShellStore.getState().submit();
+    expect(send).not.toHaveBeenCalled();
+    expect(useShellStore.getState().attachments).toHaveLength(5);
+    expect(useShellStore.getState().inputText).toBe("all five");
+    expect(useShellStore.getState().composerNotice).toBe("pictures-max");
+    vi.unstubAllGlobals();
+  });
+
   it("refuses a fifth picture from a view whose home is older, and keeps the four", () => {
     useShellStore.setState(viewOfOlderHome);
     useShellStore.getState().attachImages([picture("a"), picture("b"), picture("c")]);

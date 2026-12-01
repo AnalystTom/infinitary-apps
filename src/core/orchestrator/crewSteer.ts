@@ -11,7 +11,7 @@ import { NotOpenThere } from "../placed/crewMachines";
 import type { SecretAskEnded } from "../secrets/asks";
 import type { SecretBringEnded } from "../secrets/bring";
 import type { EndedUseReceipt } from "../secrets/requests";
-import { LOCAL_MACHINE_ID, type ModelSession } from "../session/session";
+import type { ModelSession } from "../session/session";
 import { withoutOutsideWords } from "../storage/outsideDataScrub";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
@@ -20,7 +20,12 @@ import type { SteerDelivery, SteerSource, TaskRuntime, UnreadSteer } from "./cre
 import { retiredResumeText } from "./crewSessions";
 import { laneOrder } from "./crewTurns";
 import { isCaptainGuidance } from "./mergeAuthorization";
-import { type PictureHandoverHost, splitSteerPictures } from "./pictureHandover";
+import {
+  HANDOVER_UPDATE_REFUSED,
+  handoverHost,
+  type PictureHandoverHost,
+  splitSteerPictures,
+} from "./pictureHandover";
 import { describeStatus } from "./settleService";
 import { toldInCrewmateTabLine } from "./threadWords";
 import {
@@ -613,7 +618,9 @@ export class CrewSteer {
         this.core.options.inbox.markDelivered([id]);
         this.announceReach(taskId);
         // Handled when the turn it landed in ends: ack rides turnComplete.
-        const steered = this.steerIntoTurn(task, task.session, message, [id], liveImages)
+        // Pictures past those that ride reach the turn by the paths its row names too.
+        const live = split?.handed.length ? renderWake(durable) : message;
+        const steered = this.steerIntoTurn(task, task.session, live, [id], liveImages)
           .then((): SteerDelivery => {
             this.recordSteer(taskId, message, source, "mid-turn", id);
             return "mid-turn";
@@ -671,17 +678,24 @@ export class CrewSteer {
     return "recorded-sending";
   }
 
+  /**
+   * The refusal a message of `count` pictures meets when the task's computer cannot take
+   * those past the ones that ride, for a send to check before it records anything.
+   */
+  pictureSetRefusal(taskId: string, count: number): string | undefined {
+    return count > TURN_IMAGES_MAX && !this.pictureHost(taskId).receives
+      ? HANDOVER_UPDATE_REFUSED
+      : undefined;
+  }
+
   /** Where a steer's pictures past those that ride are delivered: the task's hand-over folder. */
   private pictureHost(taskId: string): PictureHandoverHost {
-    const machine = this.core.facts.machineOf(taskId);
-    const machines = this.core.options.machines;
-    return {
-      receives:
-        machine === LOCAL_MACHINE_ID ||
-        Boolean(machines?.sourceFile && machines.takesHandover?.(machine)),
-      deliver: async (path, name, sha256) =>
+    return handoverHost(
+      this.core.facts.machineOf(taskId),
+      this.core.options.machines,
+      async (path, name, sha256) =>
         (await this.core.sessions.deliverHandover(taskId, path, name, sha256)).path,
-    };
+    );
   }
 
   /**

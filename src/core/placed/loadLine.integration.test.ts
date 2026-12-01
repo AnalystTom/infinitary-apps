@@ -107,7 +107,12 @@ function run(
 describe("the declared heavy-run line through its native command", () => {
   it("starts a lone group on a busy CPU, queues another, and keeps running through pressure", async () => {
     const dir = scratchDir("infinitary-load-command-");
-    const line = new LoadLine({ stateFile: join(dir, "load.json"), now: stillClock });
+    // A still wall clock: these answers are compared whole, and a run's age is not their subject.
+    const line = new LoadLine({
+      stateFile: join(dir, "load.json"),
+      now: stillClock,
+      wallClock: stillClock,
+    });
     lines.push(line);
     // INF-1685 direction A: replay the recorded fully busy CPU state from placementCpu.ts.
     line.observe({ ...reading, cpu: { ...reading.cpu, idleFraction: 0 } }, null);
@@ -250,9 +255,11 @@ describe("the declared heavy-run line through its native command", () => {
       let slow = false;
       let interruptProcess = false;
       let interrupted = false;
+      // A still wall clock: these answers are compared whole, and a run's age is not their subject.
       const line = new LoadLine({
         stateFile: join(dir, "load.json"),
         now: stillClock,
+        wallClock: stillClock,
         processes: async () => {
           if (slow) {
             slow = false;

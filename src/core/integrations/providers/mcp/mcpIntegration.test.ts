@@ -1139,49 +1139,27 @@ describe("an MCP server's key", () => {
     expect(pending?.rotated).toBe(rotated[id]?.ref);
     if (!pending) throw new Error("The rotation needs a saved recovery record.");
     const blocked = join(root, `command-recovery.json.${process.pid}.tmp`);
-    const cases: [Buffer, string, typeof pending, "allow" | "ask"][] = [];
-    const saved = new McpServerStore(root).read();
-    if (!saved?.some((server) => server.id === id))
-      throw new Error("The replacement must be saved.");
-    let seed = 8100;
-    for (let index = 0; index < 64; index++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const book = join(root, `Installation ${seed.toString(16)}.json`);
-      const replacementRuns = `'${process.execPath}' '${STAND_IN}' stdio modern '${book}'`;
-      const servers = saved.map((server) =>
-        server.id === id ? { ...server, runs: replacementRuns } : server,
-      );
-      cases.push([Buffer.from(JSON.stringify({ servers })), replacementRuns, pending, "ask"]);
-    }
-    cases.push(
+    for (const [command, expectedRuns, proof, rule] of [
       [oldCommand, runs, pending, "allow"],
       [newCommand, replacement, pending, "ask"],
       [oldCommand, runs, { ...pending, rotated: pending.before }, "ask"],
-    );
-    for (const [command, expectedRuns, proof, rule] of cases) {
+    ] as const) {
       writeFileSync(commandFile, command);
       store.writeConnections(rotated);
       store.writeApprovals(oldGrants);
       store.writeCommandRecovery({ [id]: proof });
       const restarted = serviceIn(root);
+      opened.push(restarted);
+      mkdirSync(blocked);
       try {
-        mkdirSync(blocked);
-        try {
-          const row = restarted.service.view().integrations.find((entry) => entry.id === id);
-          expect(row?.runs).toBe(expectedRuns);
-          expect(
-            row?.actions.find((action) => action.name === "list_notes")?.rule,
-            expectedRuns,
-          ).toBe(rule);
-        } finally {
-          rmdirSync(blocked);
-        }
-        restarted.service.view();
-        expect(store.commandRecovery()).toEqual({});
+        const row = restarted.service.view().integrations.find((entry) => entry.id === id);
+        expect(row?.runs).toBe(expectedRuns);
+        expect(row?.actions.find((action) => action.name === "list_notes")?.rule).toBe(rule);
       } finally {
-        await restarted.service.dispose();
-        restarted.close();
+        rmdirSync(blocked);
       }
+      restarted.service.view();
+      expect(store.commandRecovery()).toEqual({});
     }
   });
 

@@ -124,6 +124,9 @@ export async function announceOnX(
   const answer = await sendX(grant.access_token, draft, deps);
   if (answer.kind === "ambiguous") return ambiguous(`X: ${answer.why}`);
   if (answer.kind === "refused") {
+    // A failed replay does not resolve whether the first attempt published.
+    if (mode === "replay")
+      return { exit: 1, result: "refused", version, message: `X: ${answer.why}. The original claim stays. ${replay}` };
     const released = await journal.call("DELETE", `/git/refs/${claim.slice(5)}`).catch(() => null);
     const cleared = released?.status === 204;
     return { exit: 1, result: "refused", version, message: `X: ${answer.why}. No post was created by this run. ${cleared ? "The claim was released." : `The claim release was not confirmed. ${replay}`}` };

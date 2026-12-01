@@ -720,15 +720,18 @@ The card uses the project fonts in a 1600 × 900 PNG, followed by the available 
 
 To connect, configure the X app for confidential OAuth 2.0 user context, with callback `http://127.0.0.1:8765/callback` and scopes `tweet.read tweet.write users.read media.write offline.access`.
 Keep the client ID and secret and the GitHub token in the `release-announcement` environment as `INFINITARY_X_CLIENT_ID`, `INFINITARY_X_CLIENT_SECRET` and `INFINITARY_X_GRANT_WRITER`.
-Limit the writer token to this repository and the Environments write permission.
+Limit the fine-grained writer token to this repository and Environments read and write; grant no other optional permissions.
+GitHub does not scope this permission to one secret or one environment: it can also delete environment secrets and create, edit or delete environment variables in this repository.
+The helper and workflow use it only to replace the X refresh token in `release-announcement`.
 Provide those same values in the helper's environment and run `node scripts/x-connect.ts` from a trusted checkout, not while an X announcement job is running.
 Open the consent URL on that computer and approve as @getinfinitary.
 The helper uses PKCE, checks the X account, and saves `INFINITARY_X_REFRESH_TOKEN` through `gh secret set` from standard input without printing the token or posting to X.
 
 After What's new is live, the X job refreshes the single-use OAuth grant and saves the replacement token before claiming, uploading media, attaching alt text or posting.
 `signed_out` or `grant_not_saved` stops the job without a post: use the connect helper again before retrying.
-An upload or metadata failure or a definite post refusal releases the X claim and stops red as `refused`.
-A post rate limit waits and retries once if the wait fits within 15 minutes, otherwise it releases the claim without retrying.
+An upload or metadata failure or a definite post refusal stops red as `refused`.
+A normal run releases its claim on refusal; a replay keeps the original claim because the first attempt is still unresolved.
+A post rate limit waits and retries once if the wait fits within 15 minutes; otherwise it stops as `refused` without retrying.
 A timeout, server error or missing post id keeps the claim and stops red as `ambiguous`.
 A confirmed post writes the id and the SHA-256 of the text and ordered media payload to an annotated tag and points the posted marker at it.
 If the post was confirmed but the marker was not, inspect the marker and the actual X post; repair the marker by hand rather than posting again.

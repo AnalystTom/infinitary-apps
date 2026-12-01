@@ -297,8 +297,8 @@ function xNetwork(settings: XNetworkOptions = {}) {
     if (url === `${X_API}/2/tweets`) {
       traffic.push("post");
       postBodies.push(JSON.parse(String(init?.body)));
-      return settings.postStatus === 503
-        ? Response.json({ title: "Service unavailable" }, { status: 503 })
+      return settings.postStatus && settings.postStatus >= 400
+        ? Response.json({ title: "Request failed" }, { status: settings.postStatus })
         : Response.json({ data: { id: "1442250000000000000" } }, { status: 201 });
     }
     if (url.endsWith("/git/tags") && init?.method === "POST")
@@ -442,6 +442,22 @@ describe("the X announcement", () => {
     expect(postBodies).toHaveLength(1);
     settings.postStatus = 201;
     expect((await announce(opts("replay"), deps)).result).toBe("posted");
+    expect(postBodies).toHaveLength(2);
+  });
+
+  // Review decision: a failed replay says nothing about the original attempt.
+  it("keeps normal posting blocked when a replay is refused", async () => {
+    const settings = { postStatus: 503 };
+    const { deps, refs, opts, postBodies } = xNetwork(settings);
+    expect((await announce(opts(), deps)).result).toBe("ambiguous");
+    settings.postStatus = 403;
+    expect(await announce(opts("replay"), deps)).toMatchObject({
+      result: "refused",
+      message: expect.stringContaining("Check @getinfinitary first"),
+    });
+    expect([...refs.keys()]).toEqual(["refs/announcements/x/v0.8.7"]);
+    settings.postStatus = 201;
+    expect((await announce(opts(), deps)).result).toBe("ambiguous");
     expect(postBodies).toHaveLength(2);
   });
 

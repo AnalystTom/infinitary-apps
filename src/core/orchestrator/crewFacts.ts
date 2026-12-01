@@ -71,9 +71,9 @@ export class CrewFacts {
   /** The lane rows whose pictures were already said to be unavailable. */
   private blockedPictureRows = new Set<number>();
   /**
-   * When each task's waiting run joined its line, on this computer's clock: the
-   * first reading of its age fixes it, so the context row changes when the run
-   * does, never with the jitter of each reading (INF-1712).
+   * When each task's waiting run joined its line, on this computer's clock: kept
+   * while each new estimate lands within LINE_ANCHOR_SLACK_MS of it, so the context
+   * row does not move with the jitter of each reading (INF-1712).
    */
   private readonly lineSince = new Map<string, { hold: string; since: number }>();
 
@@ -599,8 +599,8 @@ export class CrewFacts {
     const words = `waiting ${formatDurationShort(run.ageMs)} in ${computer}'s heavy-run line, ${run.ahead} ahead`;
     const estimate = now - run.ageMs;
     // The age is the owning computer's; this computer's clock only places it in time.
-    // A reading lags by up to its freshness window, so the anchor holds still within
-    // LINE_ANCHOR_SLACK_MS and moves only when a clock on either side was corrected.
+    // A reading lags by up to its freshness window, so the anchor holds still while a
+    // new estimate lands within LINE_ANCHOR_SLACK_MS of it; a farther one replaces it.
     const kept = this.lineSince.get(record.id);
     const since =
       kept?.hold === run.id && Math.abs(kept.since - estimate) <= LINE_ANCHOR_SLACK_MS

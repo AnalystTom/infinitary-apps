@@ -367,4 +367,73 @@ describe("a computer that runs work saving its crew's work before its update", (
       renderWake({ facts: { kind: "turn-resumed", stopped: "update", computer: device.name } }),
     );
   });
+
+  // Review INF-8024: a release there that answers late never outlives the
+  // save's limit - Update now waiting on it is let go with nothing paused,
+  // cut or held, and the turn goes on there as if never asked.
+  it("lets Update now go at its limit while the last save's release there has not answered, pausing nothing", async () => {
+    const progress = holdingProgress();
+    const at = await world(undefined, { tools: progress.tools });
+    model([
+      { tools: [{ name: "note_progress", args: { text: "Checking the footer." } }] },
+      { text: "Fixed the footer." },
+    ]);
+    const requests = api.requests.length;
+    await at.start("t-late");
+    await progress.reached;
+    const home = at.home();
+    const device = at
+      .pairing()
+      .list()
+      .find((entry) => entry.id === at.deviceId);
+    if (!device) throw new Error("The computer is not on the list.");
+    const there = saveThereFor(home.devices, at.deviceId);
+    if (!there) throw new Error("The computer does not save its own work.");
+    const answers = gate();
+    const later = new AbortController();
+    const saving = home.supervisor.updates.pauseForUpdate(at.deviceId, {
+      signal: later.signal,
+      there: {
+        ...there,
+        release: async () => {
+          await answers.held;
+          return there.release();
+        },
+      },
+    });
+    await expect
+      .poll(() => home.inbox.allFor("t-late").map((row) => row.facts?.kind))
+      .toEqual(["turn-resumed"]);
+    later.abort();
+    expect(await saving).toBe("withdrawn");
+    home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+
+    const limits: (() => void)[] = [];
+    const saves = new ComputerWorkSaves({
+      pauseTasks: pauseTasksFor(home.devices, home.supervisor.updates),
+      now: Date.now,
+      schedule: (_ms, run) => {
+        limits.push(run);
+        return () => {};
+      },
+      timer: () => () => {},
+      changed: () => {},
+      restarting: () => false,
+      updating: () => false,
+    });
+    const now = saves.save(device, undefined, { now: true, target: "1.2" });
+    await expect.poll(() => limits.length).toBe(1);
+    limits[0]?.();
+    expect(await now).toEqual({ letGo: [] });
+
+    // The release answers late: the save it let go takes its row, and nothing new holds the turn.
+    answers.open();
+    await expect.poll(() => home.inbox.allFor("t-late")).toEqual([]);
+    expect(home.supervisor.updates.isUpdating(at.deviceId)).toBe(false);
+    progress.open();
+    await expect.poll(() => home.tasks.get("t-late")?.outcome).toBe("Fixed the footer.");
+    // The same turn went on: no second turn, and nothing said it stopped.
+    expect(api.requests.length - requests).toBe(2);
+    expect(said(api.requests.at(-1))).not.toContain("turn-resumed");
+  });
 });

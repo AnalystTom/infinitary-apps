@@ -316,7 +316,8 @@ export class CrewUpdates {
    * the computer go. Any other computer's turns are cut, and the update
    * waits at most `QUIT_SETTLE_MS` for them to end there. A second ask
    * joins the first; one after an update whose save there is still being
-   * let go starts once it is.
+   * let go starts once it is, and resolves `withdrawn` with nothing paused
+   * when `signal` aborts first.
    */
   pauseForUpdate(
     deviceId: string,
@@ -330,7 +331,17 @@ export class CrewUpdates {
     if (known) return known.saving;
     if (this.host.disposed()) return Promise.resolve("saved");
     const releasing = this.releasing.get(deviceId);
-    if (releasing) return releasing.then(() => this.pauseForUpdate(deviceId, options));
+    if (releasing) {
+      // The save's limit or Update later ends this wait too: then nothing is paused or cut.
+      const { signal } = options;
+      const ended = new Promise<void>((resolve) => {
+        if (signal?.aborted) resolve();
+        else signal?.addEventListener("abort", () => resolve(), { once: true });
+      });
+      return Promise.race([releasing, ended]).then(() =>
+        signal?.aborted ? "withdrawn" : this.pauseForUpdate(deviceId, options),
+      );
+    }
     const computer = this.options.machines?.nameOf(deviceId) ?? deviceId;
     const turns = new Map<string, { task: TaskRuntime; row: number }>();
     const update: RemoteUpdate = {

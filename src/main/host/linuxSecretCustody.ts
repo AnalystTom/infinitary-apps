@@ -81,8 +81,12 @@ export type LibsecretService = {
    * starts nothing.
    */
   presence(): Promise<"running" | "startable" | "absent">;
-  /** Makes the default keyring; the store runs its own password prompt. Only unlock asks it. */
-  createDefault(): Promise<void>;
+  /**
+   * Makes the default keyring; the store runs its own password prompt. Only
+   * unlock asks it. An abort cancels the call, and libsecret dismisses the
+   * prompt.
+   */
+  createDefault(abort: AbortSignal): Promise<void>;
   create(
     collection: string,
     store: string,
@@ -187,6 +191,7 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
   });
   // Serialize operations over the service session without blocking the event loop.
   let tail: Promise<unknown> = Promise.resolve();
+  let prompting: Promise<void> | undefined;
   const run = <T>(operation: () => Promise<T>): Promise<T> => {
     const next = tail.then(operation);
     tail = next.catch(() => {});
@@ -274,11 +279,14 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
       const lacking = await run(async () => {
         try {
           if ((await service.presence()) === "absent") return "no-store";
-          // Only a store holding none of this store's items needs a keyring made.
+          // The same rule as the reading after the prompt: a slot with no item
+          // needs the default keyring.
+          let needsCollection = false;
           for (const slot of SLOTS) {
             const found = await service.search(store, slot);
-            if (found.locked.length || found.unlocked.length) return undefined;
+            if (!found.locked.length && !found.unlocked.length) needsCollection = true;
           }
+          if (!needsCollection) return undefined;
           return (await service.collection()) ? undefined : "no-keyring";
         } catch {
           return "no-store";
@@ -287,10 +295,15 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
       if (lacking === "no-store") return false;
       // The person's own gesture: the store's prompt asks them for the new
       // keyring's password, and a dismissed prompt leaves no keyring. It runs
-      // outside the queue, and Unlock stops waiting at the limit, because
-      // KWallet never answers a cancelled new-wallet prompt: a wait in the
-      // queue would hold every later read until the app restarts.
-      if (lacking === "no-keyring") await promptWithin(service.createDefault());
+      // outside the queue, so a prompt the store never answers (KWallet's
+      // cancelled new-wallet wizard) holds no later read, and Unlocks pressed
+      // meanwhile share it rather than opening a second prompt.
+      if (lacking === "no-keyring") {
+        prompting ??= promptWithin(service).finally(() => {
+          prompting = undefined;
+        });
+        await prompting;
+      }
       return run(async () => {
         try {
           const paths = new Set<string>();
@@ -319,18 +332,23 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
 }
 
 /**
- * How long Unlock waits on the store's new-keyring prompt before it reads the
- * store again: a person answers in well under this, and KWallet never answers
- * a cancelled one. The native call it stops waiting for is left to the store.
+ * How long the store's new-keyring prompt may stay open before Unlock cancels
+ * it and reads the store again: a person answers in well under this, and
+ * KWallet never answers a cancelled one. Cancelling ends the native call, so
+ * it holds no worker thread past the limit.
  */
 export const KEYRING_PROMPT_LIMIT_MS = 3 * 60_000;
 
-function promptWithin(prompt: Promise<void>): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, KEYRING_PROMPT_LIMIT_MS);
-  });
-  return Promise.race([prompt.catch(() => {}), limit]).finally(() => clearTimeout(timer));
+async function promptWithin(service: LibsecretService): Promise<void> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), KEYRING_PROMPT_LIMIT_MS);
+  try {
+    await service.createDefault(abort.signal);
+  } catch {
+    // A dismissed or cancelled prompt leaves no keyring; the reading after says so.
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Koffi dispatches this call on a native worker; no synchronous store call is made here. */
@@ -436,6 +454,8 @@ function bindLibsecret(): LibsecretService {
   const strvFree = glib.func("g_strfreev", "void", ["void *"]);
   const hashUnref = glib.func("g_hash_table_unref", "void", ["void *"]);
   const unref = objects.func("g_object_unref", "void", ["void *"]);
+  const cancellableNew = gio.func("g_cancellable_new", "void *", []);
+  const cancellableCancel = gio.func("g_cancellable_cancel", "void", ["void *"]);
   const connection = gio.func("g_dbus_proxy_get_connection", "void *", ["void *"]);
   const name = gio.func("g_dbus_proxy_get_name", "const char *", ["void *"]);
   const call = gio.func("g_dbus_connection_call_sync", "void *", [
@@ -736,20 +756,29 @@ function bindLibsecret(): LibsecretService {
       });
       return startable ? "startable" : "absent";
     },
-    createDefault: () =>
+    createDefault: (abort) =>
       withService(async (service) => {
         const error: [unknown] = [null];
-        const made = await secretNativeCall(
-          createCollection,
-          service,
-          DEFAULT_KEYRING_LABEL,
-          "default",
-          0,
-          null,
-          error,
-        );
-        if (!isNull(made)) unref(made);
-        checked(error[0]);
+        const cancellable = cancellableNew();
+        // GCancellable is thread-safe: cancelling here ends the worker's call.
+        const cancel = () => cancellableCancel(cancellable);
+        abort.addEventListener("abort", cancel, { once: true });
+        try {
+          const made = await secretNativeCall(
+            createCollection,
+            service,
+            DEFAULT_KEYRING_LABEL,
+            "default",
+            0,
+            cancellable,
+            error,
+          );
+          if (!isNull(made)) unref(made);
+          checked(error[0]);
+        } finally {
+          abort.removeEventListener("abort", cancel);
+          unref(cancellable);
+        }
       }),
     search: (store, slot) =>
       withService((service) =>

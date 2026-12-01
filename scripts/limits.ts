@@ -547,7 +547,7 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     MAX_OUTPUT: physical("the read counts as incomplete or untrusted; the next refresh retries"),
   },
   "src/main/host/linuxSecretCustody.ts": {
-    KEYRING_PROMPT_LIMIT_MS: physical("Unlock reads the store again and the card offers Set up keyring again; the store's own prompt may still finish and make the keyring"),
+    KEYRING_PROMPT_LIMIT_MS: physical("Unlock cancels the store's prompt, which ends its native call, and the card offers Set up keyring again"),
   },
   "src/main/host/panelCapture.ts": {
     CAPTURE_STABLE_MAX_POLLS: physical("photographs the last measured box anyway"),

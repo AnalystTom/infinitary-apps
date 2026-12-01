@@ -24,6 +24,7 @@ export const diskGrowthSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("other-program"), program, growthBytesPerMinute: growth }),
   z.object({
     kind: z.literal("task-folder"),
+    basis: z.enum(["allocated", "logical"]),
     taskId,
     root,
     sizeBytes: bytes,
@@ -33,12 +34,20 @@ export const diskGrowthSchema = z.discriminatedUnion("kind", [
 export type DiskGrowth = z.infer<typeof diskGrowthSchema>;
 export type DiskRoot = z.infer<typeof root>;
 
+const location = z.discriminatedUnion("kind", [
+  z.object({ kind: z.enum(["app-data", "helper-data", "work-area", "task-area"]) }),
+  z.object({ kind: z.literal("task-root"), taskId, root }),
+]);
+export type DiskLocation = z.infer<typeof location>;
+
 const volume = z
   .object({
     id: z.number().int().positive(),
+    location: location.optional(),
     freeBytes: bytes,
     totalBytes: bytes.positive(),
     state: z.enum(["unknown", "normal", "low", "filling"]),
+    qualifying: z.object({ state: z.enum(["low", "filling"]), freeBytes: bytes }).optional(),
     diagnosing: z.boolean(),
     growth: z.array(diskGrowthSchema).max(8),
   })

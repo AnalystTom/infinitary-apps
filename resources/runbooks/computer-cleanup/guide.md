@@ -9,7 +9,8 @@ When a warning-ended notice arrives, show no card, and take down an offer for th
 On yes, start one no-project task on that computer, even when it has no room for ordinary new tasks, with the computer-cleanup skill and the captain’s permission.
 The look offers leftovers by finished task, and unowned programs without recommendations and with stopping costs; it stops only the captain’s explicit picks.
 Recorded close outcomes are leads, not proof of current liveness, ownership or memory use.
-For a disk warning that offers a disk look, a yes starts one no-project task on the reporting computer with the disk-cleanup skill and the reported free space as context.
+For a disk warning that offers a disk look, a yes starts one no-project task on the reporting computer with the disk-cleanup skill, the warning ID, the exact card choice, the reported free space and the typed location for the affected volume.
+If its location is absent or no longer resolves on that computer, report the gap and do not substitute the app-data disk.
 Reuse an open disk look on that computer rather than starting another.
 The look offers what can go and deletes only the captain's picks on its own card.
 When the captain presses Look for space to free on the sheet that moves the first mate, the notice names the computer short of disk space and its free, needed and short figures; that press is already their yes to one read-only look there on their plan’s allowance, so ask nothing first.

@@ -57,18 +57,24 @@ export class DiskWarning {
       if (open && (!last || last.epoch !== sample.epoch || at - last.at > MAX_SAMPLE_GAP))
         open.quietSince = undefined;
       this.last.set(computerId, { epoch: sample.epoch, sequence: sample.sequence, at });
-      const pressure = sample.disk.volumes.filter(
-        ({ state }) => state === "low" || state === "filling",
-      );
+      const pressure = sample.disk.volumes
+        .map((volume) => (volume.qualifying ? { ...volume, ...volume.qualifying } : volume))
+        .filter(({ state }) => state === "low" || state === "filling");
       if (!open) {
-        if (pressure.length && pressure.every(({ diagnosing }) => !diagnosing))
-          this.begin(computerId, label, pressure);
+        if (pressure.some(({ diagnosing }) => !diagnosing))
+          this.begin(
+            computerId,
+            label,
+            pressure.filter(({ diagnosing }) => !diagnosing),
+          );
         continue;
       }
       if (
         sample.disk.incomplete ||
         !sample.disk.volumes.length ||
-        sample.disk.volumes.some(({ state }) => state !== "normal")
+        sample.disk.volumes.some(
+          ({ state, qualifying }) => state !== "normal" || qualifying !== undefined,
+        )
       ) {
         open.quietSince = undefined;
         continue;
@@ -101,12 +107,13 @@ export class DiskWarning {
         computerId,
         label,
         warningId: id,
-        volumes: volumes.map(({ id, freeBytes, totalBytes, state, growth }) => ({
+        volumes: volumes.map(({ id, freeBytes, totalBytes, state, growth, location }) => ({
           id,
           freeBytes,
           totalBytes,
           state,
           growth,
+          ...(location ? { location } : {}),
         })),
       },
     });

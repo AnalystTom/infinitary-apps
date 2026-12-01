@@ -108,7 +108,7 @@ export class DiskDiagnosis {
       } else {
         const old = this.folders.get(device);
         const result = this.results.get(device);
-        if (!result?.ready) this.results.set(device, { ready: false, growth });
+        this.results.set(device, { ready: result?.ready === true, growth });
         if (!old || at - old.at >= FOLDER_INTERVAL) due.add(device);
       }
     }

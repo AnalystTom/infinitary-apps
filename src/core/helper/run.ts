@@ -406,7 +406,12 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     memory: options.resourceMemory,
     processes: readProcesses,
     disk: {
-      roots: [dirname(dataDir), dataDir, placedTasks.tasksDir, worktreesDirOf(dataDir)],
+      roots: [
+        { path: dirname(dataDir), location: { kind: "app-data" } },
+        { path: dataDir, location: { kind: "helper-data" } },
+        { path: placedTasks.tasksDir, location: { kind: "task-area" } },
+        { path: worktreesDirOf(dataDir), location: { kind: "work-area" } },
+      ],
       tasks: () =>
         placedTasks
           .list()

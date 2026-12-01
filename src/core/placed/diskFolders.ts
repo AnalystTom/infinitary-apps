@@ -1,6 +1,7 @@
 import { lstat, opendir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { DiskRoot } from "@shared/diskResources";
+import { hostPlatform } from "../platform";
 
 export type DiskTaskFolders = {
   taskId: string;
@@ -16,7 +17,7 @@ export type DiskFolder = {
   device: bigint;
   inode: bigint;
 };
-export type FolderSize = DiskFolder & { sizeBytes: number };
+export type FolderSize = DiskFolder & { sizeBytes: number; basis: "allocated" | "logical" };
 
 /** Most-specific roots win, so a file in temp is identified relative to temp and not the task record. */
 export async function diskFolders(tasks: readonly DiskTaskFolders[]): Promise<DiskFolder[]> {
@@ -48,7 +49,9 @@ export async function diskFolders(tasks: readonly DiskTaskFolders[]): Promise<Di
 async function measure(folder: DiskFolder, until: number): Promise<FolderSize | undefined> {
   const stack = [folder.path];
   const hardLinks = new Set<bigint>();
-  let sizeBytes = 0;
+  let logical = 0n;
+  let allocated = 0n;
+  let allocationKnown = hostPlatform() !== "win32";
   try {
     while (stack.length > 0 && performance.now() < until) {
       const dir = await opendir(stack.pop() as string);
@@ -64,11 +67,15 @@ async function measure(folder: DiskFolder, until: number): Promise<FolderSize | 
             if (hardLinks.has(meta.ino)) continue;
             hardLinks.add(meta.ino);
           }
-          sizeBytes += Number(meta.size);
+          logical += meta.size;
+          if (meta.blocks === undefined || meta.blocks < 0n) allocationKnown = false;
+          else allocated += meta.blocks * 512n;
         }
       }
     }
-    if (stack.length === 0 && Number.isSafeInteger(sizeBytes)) return { ...folder, sizeBytes };
+    const sizeBytes = Number(allocationKnown ? allocated : logical);
+    if (stack.length === 0 && Number.isSafeInteger(sizeBytes))
+      return { ...folder, sizeBytes, basis: allocationKnown ? "allocated" : "logical" };
   } catch {
     // A folder that disappeared or could not be read is not an empty folder.
   }

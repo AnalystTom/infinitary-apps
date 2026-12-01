@@ -540,8 +540,9 @@ A grant unreadable for another reason is still no grant.
 
 ## Resource observations
 
-The home can ask a work-enabled computer for current CPU and memory facts through the read-only `inf:computer:resources` order (`src/shared/resources.ts`), from protocol 6.3 on.
+The home can ask a work-enabled computer for current resource facts through the read-only `inf:computer:resources` order (`src/shared/resources.ts`), from protocol 6.3 on.
 `ComputerResources` (`src/core/placed/computerResources.ts`) reads the home through the same sampler and freshness policy, with `null` as its computer id.
+A sampled reading can carry optional disk facts for each work volume; absent facts are unknown, not clear (see [A disk filling](heavy-runs.md#a-disk-filling)).
 These observations do not choose a computer, change Runs on, start a conversation or reserve capacity.
 They are kept in memory and never load accounts or sign-ins just to answer a reading.
 The shared feed samples every two seconds while a task is active or a local declared run remains, even with no screen subscriber; screen demand retains its existing lease.

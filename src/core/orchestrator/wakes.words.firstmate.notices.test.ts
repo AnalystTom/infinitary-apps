@@ -27,7 +27,19 @@ const diskWarning = {
       freeBytes: 10 * 1024 ** 3,
       totalBytes: 256 * 1024 ** 3,
       state: "low" as const,
-      growth: [],
+      location: { kind: "task-root" as const, taskId: TASK.id, root: "temp" as const },
+      growth: [
+        {
+          kind: "task-file" as const,
+          taskId: TASK.id,
+          root: "temp" as const,
+          program: "ffmpeg",
+          sizeBytes: 1_073_741_824,
+          path: "preview.mp4",
+          growthBytesPerMinute: 268_435_456,
+          readsItToo: false,
+        },
+      ],
     },
   ],
 };
@@ -43,7 +55,7 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
         "Show at most one card for this warning ID, and only if the writer belongs to no task, the data is wanted, or no crewmate can act. For an unowned writer or a low disk with no identified writer, offer Computer cleanup's read-only disk look on this computer when the runbook is enabled; start it only on yes.",
         readerSavedAnswer(
           diskWarning.warningId,
-          '{"kind":"disk-filling","computerId":null,"label":"This computer","warningId":"disk-warning:home:1796077244000","volumes":[{"id":1,"freeBytes":10737418240,"totalBytes":274877906944,"state":"low","growth":[]}]}',
+          '{"kind":"disk-filling","computerId":null,"label":"This computer","warningId":"disk-warning:home:1796077244000","volumes":[{"id":1,"freeBytes":10737418240,"totalBytes":274877906944,"state":"low","location":{"kind":"task-root","taskId":"479823ee","root":"temp"},"growth":[{"kind":"task-file","taskId":"479823ee","root":"temp","program":"ffmpeg","sizeBytes":1073741824,"path":"preview.mp4","growthBytesPerMinute":268435456,"readsItToo":false}]}]}',
         ),
       ].join("\n"),
     },

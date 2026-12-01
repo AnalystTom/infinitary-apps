@@ -105,17 +105,18 @@ export function folderGrowth(
 ): GrowthOnVolume[] {
   const key = (folder: FolderSize) =>
     `${folder.taskId}:${folder.root}:${folder.device}:${folder.inode}`;
-  const before = new Map(previous.entries.map((folder) => [key(folder), folder.sizeBytes]));
+  const before = new Map(previous.entries.map((folder) => [key(folder), folder]));
   return current.entries.flatMap((folder) => {
     const old = before.get(key(folder));
-    if (old === undefined) return [];
-    const growthBytesPerMinute = rate(old, folder.sizeBytes, current.at - previous.at);
+    if (!old || old.basis !== folder.basis) return [];
+    const growthBytesPerMinute = rate(old.sizeBytes, folder.sizeBytes, current.at - previous.at);
     return growthBytesPerMinute
       ? [
           {
             device: folder.device,
             growth: {
               kind: "task-folder",
+              basis: folder.basis,
               taskId: folder.taskId,
               root: folder.root,
               sizeBytes: folder.sizeBytes,

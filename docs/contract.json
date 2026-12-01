@@ -8306,6 +8306,55 @@
                                         "exclusiveMinimum": 0,
                                         "maximum": 9007199254740991
                                       },
+                                      "location": {
+                                        "oneOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "app-data",
+                                                  "helper-data",
+                                                  "work-area",
+                                                  "task-area"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "kind"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "task-root"
+                                              },
+                                              "taskId": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 128
+                                              },
+                                              "root": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "working-copy",
+                                                  "temp",
+                                                  "evidence",
+                                                  "task"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "taskId",
+                                              "root"
+                                            ]
+                                          }
+                                        ]
+                                      },
                                       "freeBytes": {
                                         "type": "integer",
                                         "minimum": 0,
@@ -8323,6 +8372,27 @@
                                           "normal",
                                           "low",
                                           "filling"
+                                        ]
+                                      },
+                                      "qualifying": {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "enum": [
+                                              "low",
+                                              "filling"
+                                            ]
+                                          },
+                                          "freeBytes": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "state",
+                                          "freeBytes"
                                         ]
                                       },
                                       "diagnosing": {
@@ -8420,6 +8490,13 @@
                                                   "type": "string",
                                                   "const": "task-folder"
                                                 },
+                                                "basis": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "allocated",
+                                                    "logical"
+                                                  ]
+                                                },
                                                 "taskId": {
                                                   "type": "string",
                                                   "minLength": 1,
@@ -8447,6 +8524,7 @@
                                               },
                                               "required": [
                                                 "kind",
+                                                "basis",
                                                 "taskId",
                                                 "root",
                                                 "sizeBytes",
@@ -60185,6 +60263,55 @@
                                             "exclusiveMinimum": 0,
                                             "maximum": 9007199254740991
                                           },
+                                          "location": {
+                                            "oneOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "kind": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "app-data",
+                                                      "helper-data",
+                                                      "work-area",
+                                                      "task-area"
+                                                    ]
+                                                  }
+                                                },
+                                                "required": [
+                                                  "kind"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "kind": {
+                                                    "type": "string",
+                                                    "const": "task-root"
+                                                  },
+                                                  "taskId": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 128
+                                                  },
+                                                  "root": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "working-copy",
+                                                      "temp",
+                                                      "evidence",
+                                                      "task"
+                                                    ]
+                                                  }
+                                                },
+                                                "required": [
+                                                  "kind",
+                                                  "taskId",
+                                                  "root"
+                                                ]
+                                              }
+                                            ]
+                                          },
                                           "freeBytes": {
                                             "type": "integer",
                                             "minimum": 0,
@@ -60202,6 +60329,27 @@
                                               "normal",
                                               "low",
                                               "filling"
+                                            ]
+                                          },
+                                          "qualifying": {
+                                            "type": "object",
+                                            "properties": {
+                                              "state": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "low",
+                                                  "filling"
+                                                ]
+                                              },
+                                              "freeBytes": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              }
+                                            },
+                                            "required": [
+                                              "state",
+                                              "freeBytes"
                                             ]
                                           },
                                           "diagnosing": {
@@ -60299,6 +60447,13 @@
                                                       "type": "string",
                                                       "const": "task-folder"
                                                     },
+                                                    "basis": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "allocated",
+                                                        "logical"
+                                                      ]
+                                                    },
                                                     "taskId": {
                                                       "type": "string",
                                                       "minLength": 1,
@@ -60326,6 +60481,7 @@
                                                   },
                                                   "required": [
                                                     "kind",
+                                                    "basis",
                                                     "taskId",
                                                     "root",
                                                     "sizeBytes",
@@ -124001,6 +124157,55 @@
                                         "exclusiveMinimum": 0,
                                         "maximum": 9007199254740991
                                       },
+                                      "location": {
+                                        "oneOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "app-data",
+                                                  "helper-data",
+                                                  "work-area",
+                                                  "task-area"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "kind"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "const": "task-root"
+                                              },
+                                              "taskId": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 128
+                                              },
+                                              "root": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "working-copy",
+                                                  "temp",
+                                                  "evidence",
+                                                  "task"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "taskId",
+                                              "root"
+                                            ]
+                                          }
+                                        ]
+                                      },
                                       "freeBytes": {
                                         "type": "integer",
                                         "minimum": 0,
@@ -124018,6 +124223,27 @@
                                           "normal",
                                           "low",
                                           "filling"
+                                        ]
+                                      },
+                                      "qualifying": {
+                                        "type": "object",
+                                        "properties": {
+                                          "state": {
+                                            "type": "string",
+                                            "enum": [
+                                              "low",
+                                              "filling"
+                                            ]
+                                          },
+                                          "freeBytes": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "state",
+                                          "freeBytes"
                                         ]
                                       },
                                       "diagnosing": {
@@ -124115,6 +124341,13 @@
                                                   "type": "string",
                                                   "const": "task-folder"
                                                 },
+                                                "basis": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "allocated",
+                                                    "logical"
+                                                  ]
+                                                },
                                                 "taskId": {
                                                   "type": "string",
                                                   "minLength": 1,
@@ -124142,6 +124375,7 @@
                                               },
                                               "required": [
                                                 "kind",
+                                                "basis",
                                                 "taskId",
                                                 "root",
                                                 "sizeBytes",
@@ -139649,6 +139883,55 @@
                             "exclusiveMinimum": 0,
                             "maximum": 9007199254740991
                           },
+                          "location": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "app-data",
+                                      "helper-data",
+                                      "work-area",
+                                      "task-area"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "task-root"
+                                  },
+                                  "taskId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 128
+                                  },
+                                  "root": {
+                                    "type": "string",
+                                    "enum": [
+                                      "working-copy",
+                                      "temp",
+                                      "evidence",
+                                      "task"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "taskId",
+                                  "root"
+                                ]
+                              }
+                            ]
+                          },
                           "freeBytes": {
                             "type": "integer",
                             "minimum": 0,
@@ -139666,6 +139949,27 @@
                               "normal",
                               "low",
                               "filling"
+                            ]
+                          },
+                          "qualifying": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "low",
+                                  "filling"
+                                ]
+                              },
+                              "freeBytes": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "freeBytes"
                             ]
                           },
                           "diagnosing": {
@@ -139763,6 +140067,13 @@
                                       "type": "string",
                                       "const": "task-folder"
                                     },
+                                    "basis": {
+                                      "type": "string",
+                                      "enum": [
+                                        "allocated",
+                                        "logical"
+                                      ]
+                                    },
                                     "taskId": {
                                       "type": "string",
                                       "minLength": 1,
@@ -139790,6 +140101,7 @@
                                   },
                                   "required": [
                                     "kind",
+                                    "basis",
                                     "taskId",
                                     "root",
                                     "sizeBytes",

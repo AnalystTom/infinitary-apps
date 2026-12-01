@@ -197,7 +197,11 @@ export async function startHomeDevices(options: {
       memory: host.resourceMemory,
       processes: readProcesses,
       disk: {
-        roots: [paths.userData, paths.crewmatesDir, paths.worktreesDir],
+        roots: [
+          { path: paths.userData, location: { kind: "app-data" } },
+          { path: paths.crewmatesDir, location: { kind: "task-area" } },
+          { path: paths.worktreesDir, location: { kind: "work-area" } },
+        ],
         tasks: () =>
           tasks
             .listActive()

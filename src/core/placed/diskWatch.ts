@@ -1,14 +1,13 @@
-import { clearTimeout, setTimeout } from "node:timers";
 import type { DiskResources } from "@shared/diskResources";
 import { DiskDiagnosis, type DiskProcesses } from "./diskDiagnosis";
 import type { DiskTaskFolders } from "./diskFolders";
 import { DiskRates } from "./diskRates";
-import { readDiskVolumes, type VolumeRead } from "./diskVolumes";
+import { type DiskPath, DiskVolumeReader, type VolumeRead } from "./diskVolumes";
 
-const DISK_READ_BUDGET_MS = 150;
+const QUALIFYING_NOTICE_WINDOW_MS = 15_000;
 
 export type DiskWatchOptions = {
-  roots: readonly string[];
+  roots: readonly DiskPath[];
   tasks: () => readonly DiskTaskFolders[];
 };
 
@@ -17,36 +16,35 @@ export class DiskWatch {
   private nextId = 0;
   private readonly volumes = new Map<bigint, { id: number; rates: DiskRates }>();
   private readonly diagnosis = new DiskDiagnosis();
-  private pending: Promise<VolumeRead> | undefined;
+  private readonly reader = new DiskVolumeReader();
+  private readonly qualifying = new Map<
+    bigint,
+    {
+      state: "low" | "filling";
+      freeBytes: number;
+      rate: number;
+      shownAt?: number;
+    }
+  >();
 
   constructor(private readonly options: DiskWatchOptions) {}
 
-  async space(tasks: readonly DiskTaskFolders[]): Promise<VolumeRead | undefined> {
-    // A stalled mount cannot multiply pending reads or delay this resource pull indefinitely.
-    if (this.pending) return undefined;
-    this.pending = readDiskVolumes([
+  space(tasks: readonly DiskTaskFolders[]): Promise<VolumeRead> {
+    return this.reader.read([
       ...this.options.roots,
-      ...tasks.flatMap((task) => [
-        task.root,
-        task.temp,
-        task.evidence,
-        ...(task.work ? [task.work] : []),
-      ]),
-    ]).finally(() => {
-      this.pending = undefined;
-    });
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([
-        this.pending,
-        new Promise<undefined>((resolve) => {
-          timeout = setTimeout(resolve, DISK_READ_BUDGET_MS);
-          timeout.unref();
-        }),
-      ]);
-    } finally {
-      if (timeout) clearTimeout(timeout);
-    }
+      ...tasks.flatMap(({ taskId, root, temp, evidence, work }) => {
+        const path = (
+          path: string,
+          root: "task" | "temp" | "evidence" | "working-copy",
+        ): DiskPath => ({ path, location: { kind: "task-root", taskId, root } });
+        return [
+          path(root, "task"),
+          path(temp, "temp"),
+          path(evidence, "evidence"),
+          ...(work ? [path(work, "working-copy")] : []),
+        ];
+      }),
+    ]);
   }
 
   observe(
@@ -57,8 +55,12 @@ export class DiskWatch {
   ): DiskResources {
     const falling = new Map<bigint, number>();
     const present = new Set(space.volumes.map(({ device }) => device));
-    for (const device of this.volumes.keys()) if (!present.has(device)) this.volumes.delete(device);
-    const reading = space.volumes.map(({ device, freeBytes, totalBytes }) => {
+    for (const device of this.volumes.keys())
+      if (!present.has(device) && !space.incomplete) {
+        this.volumes.delete(device);
+        this.qualifying.delete(device);
+      }
+    const reading = space.volumes.map(({ device, freeBytes, totalBytes, location }) => {
       let volume = this.volumes.get(device);
       if (!volume) {
         volume = { id: ++this.nextId, rates: new DiskRates() };
@@ -68,15 +70,44 @@ export class DiskWatch {
         at,
         freeBytes,
       });
-      if (fallBytesPerMinute > 0) falling.set(device, fallBytesPerMinute);
-      return { device, id: volume.id, state, freeBytes, totalBytes, needsBaseline };
+      let episode = this.qualifying.get(device);
+      if (episode?.shownAt !== undefined && at - episode.shownAt >= QUALIFYING_NOTICE_WINDOW_MS) {
+        this.qualifying.delete(device);
+        episode = undefined;
+      }
+      if (!episode && fallBytesPerMinute > 0 && (state === "filling" || state === "low")) {
+        episode = { state, freeBytes, rate: fallBytesPerMinute };
+        this.qualifying.set(device, episode);
+      }
+      if (episode) falling.set(device, fallBytesPerMinute || episode.rate);
+      return {
+        device,
+        id: volume.id,
+        state,
+        freeBytes,
+        totalBytes,
+        location,
+        needsBaseline,
+        episode,
+      };
     });
+    for (const [device, episode] of this.qualifying) {
+      if (!present.has(device) && episode.shownAt === undefined) falling.set(device, episode.rate);
+    }
     this.diagnosis.sample(at, falling, tasks, processes);
     return {
       incomplete: space.incomplete,
-      volumes: reading.map(({ device, needsBaseline, ...volume }) => {
+      volumes: reading.map(({ device, needsBaseline, episode, ...volume }) => {
         const { ready, growth } = this.diagnosis.read(device, at);
-        return { ...volume, diagnosing: needsBaseline || !ready, growth };
+        if (episode && ready) episode.shownAt ??= at;
+        return {
+          ...volume,
+          ...(episode && volume.state !== "filling" && volume.state !== "low"
+            ? { qualifying: { state: episode.state, freeBytes: episode.freeBytes } }
+            : {}),
+          diagnosing: needsBaseline || !ready,
+          growth,
+        };
       }),
     };
   }

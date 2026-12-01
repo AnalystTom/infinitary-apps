@@ -8,7 +8,7 @@ import { hostEnv } from "../hostEnv";
 import { diskFolders, readDiskFolderSizes } from "./diskFolders";
 import { folderGrowth, openFileGrowth, ownedDiskFiles } from "./diskGrowth";
 import { readDiskOpenFiles } from "./diskOpenFiles";
-import { readDiskVolumes } from "./diskVolumes";
+import { DiskVolumeReader } from "./diskVolumes";
 import { ProcessAttribution, readProcesses } from "./processResources";
 import { folderOwners, readWorkingFolders } from "./workingFolders";
 
@@ -17,20 +17,29 @@ it("reports work locations on the same real filesystem once, in bytes", async ()
   const root = scratchDir("infinitary-disk-volumes-");
   const work = join(root, "work");
   await mkdir(work);
-  const actual = await readDiskVolumes([root, work, root]);
-  const native = await statfs(root, { bigint: true });
+  const before = await statfs(root, { bigint: true });
+  const actual = await new DiskVolumeReader().read([
+    { path: root, location: { kind: "app-data" } },
+    { path: work, location: { kind: "work-area" } },
+    { path: root, location: { kind: "app-data" } },
+  ]);
+  const after = await statfs(root, { bigint: true });
   expect(actual).toEqual({
     incomplete: false,
     volumes: [
       {
         device: (await stat(work, { bigint: true })).dev,
-        totalBytes: Number(native.blocks * native.bsize),
+        location: { kind: "app-data" },
+        totalBytes: Number(after.blocks * after.bsize),
         freeBytes: expect.any(Number),
       },
     ],
   });
-  expect(actual.volumes[0]?.freeBytes).toBeGreaterThanOrEqual(0);
-  expect(actual.volumes[0]?.freeBytes).toBeLessThanOrEqual(Number(native.blocks * native.bsize));
+  const free = [before, after].map(({ bavail, bsize }) => Number(bavail * bsize));
+  // Other work can allocate blocks between the two native observations.
+  const tolerance = 16 * 1024 * 1024;
+  expect(actual.volumes[0]?.freeBytes).toBeGreaterThanOrEqual(Math.min(...free) - tolerance);
+  expect(actual.volumes[0]?.freeBytes).toBeLessThanOrEqual(Math.max(...free) + tolerance);
 });
 
 it.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
@@ -145,6 +154,9 @@ it("names a task folder that grew after a writer closed its output", async () =>
   const before = await readDiskFolderSizes(folders, disk);
   const html = "<!doctype html><title>Release notes</title><h1>Release notes</h1>";
   await writeFile(join(temp, "release-notes.html"), html);
+  const file = await stat(join(temp, "release-notes.html"), { bigint: true });
+  const basis = process.platform === "win32" ? "logical" : "allocated";
+  const bytes = basis === "logical" ? Buffer.byteLength(html) : Number(file.blocks * 512n);
   const after = await readDiskFolderSizes(folders, disk);
   expect(folderGrowth({ at: 0, entries: before }, { at: 60_000, entries: after })).toEqual([
     {
@@ -153,8 +165,9 @@ it("names a task folder that grew after a writer closed its output", async () =>
         kind: "task-folder",
         taskId,
         root: "temp",
-        sizeBytes: Buffer.byteLength(html),
-        growthBytesPerMinute: Buffer.byteLength(html),
+        basis,
+        sizeBytes: bytes,
+        growthBytesPerMinute: bytes,
       },
     },
   ]);

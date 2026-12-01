@@ -18,6 +18,7 @@ import { CardFindField } from "../../cards/CardFindField";
 import { CardPictureViewer } from "../../cards/CardPictureViewer";
 import { closeCardFind, openCardFind, useCardFind, useCardFindStage } from "../../cards/cardFind";
 import { CARD_DRAG_MIN, CARD_SIZES, cardPlacement, shownCardSize } from "../../cards/cardGeometry";
+import { readingScrollTop } from "../../cards/cardKeys";
 import {
   holdReadingAnchor,
   isMaximized,
@@ -986,11 +987,29 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     view?.crewColumn === true ||
     (view?.replyable === true &&
       (view.collapsed || view.home === "beside" || view.chatFirst === true));
+  const scrollBody = (id: string, dir: 1 | -1) => {
+    const entry = shellRef.current?.querySelector<HTMLElement>(
+      `:scope > [data-stage-entry="shown"][data-stage-entry-id="${CSS.escape(id)}"]`,
+    );
+    if (!entry || entry.inert) return false;
+    const body = entry.querySelector<HTMLElement>("[data-card-body]");
+    if (!body) return false;
+    const top = readingScrollTop(dir === 1 ? "PageDown" : "PageUp", false, {
+      top: body.scrollTop,
+      height: body.clientHeight,
+      scrollHeight: body.scrollHeight,
+    });
+    if (top !== null) body.scrollTo({ top });
+    return true;
+  };
   lentStage.current =
     card && cardId
       ? {
           shownId: cardId,
           page,
+          ...(!card.panelCard && !card.browserTaskId && !card.crewmateTaskId
+            ? { scroll: (dir: 1 | -1) => scrollBody(cardId, dir) }
+            : {}),
           showNew,
           close: putAside,
           maximized,

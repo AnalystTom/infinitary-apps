@@ -271,7 +271,9 @@ The controller still makes a one-time pass for each answer, as it does for a car
 The page answers with the `answer` action on `inf:secrets:action`, naming the pass; the controller spends it once and runs that answer, checking the secret's exact version and revision, or the authority revision, as the card did.
 A pass the controller did not make, one already spent, one from before a restore, Start over or restart, and a card's offer sent as an answer do nothing; a question's pass sent as card chrome does nothing either.
 One question is open at a time in each window: starting another Secrets action there drops it and its passes, and so does closing its row or area or leaving Settings, which answers Keep.
-Remove and Stop approvals still ask the system to confirm after the answer and save nothing when it is cancelled or fails; Forget and Delete history never asked it.
+Remove and Stop approvals ask the system to confirm after the answer and save nothing when it is cancelled or fails; Forget and Delete history never ask it.
+When the first mate cannot confirm locally, its row starts a handoff to a reachable approving Mac that negotiated signed removals.
+That Mac shows the confirmation on its Secrets page, outside the originating row; if it already has a question, the handoff does not start and leaves that question intact.
 Keep returns focus to the button that asked; after Forget, focus moves to the next secret, or Add secret when none is left.
 Each window that controls the first mate asks its own: the view it reads carries only the question that window asked, and only that window can spend its passes (`askingWindow`, `src/core/secrets/fromAWindow.ts`).
 A paired phone never sees these questions: it has no Secrets page.

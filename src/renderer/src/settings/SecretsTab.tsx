@@ -503,6 +503,11 @@ function SecretsPage() {
                 )}
               </p>
             )}
+            {confirmsElsewhere && there === null && view?.removalMac && (
+              <p className="fm-secrets-muted">
+                {m.settingsSecretsRemovalStartsHere({ mac: view.removalMac })}
+              </p>
+            )}
             <div className="fm-secrets-toolbar">
               {all.length > 0 && (
                 <label htmlFor={searchId} className="fm-secrets-grow">

@@ -30,6 +30,10 @@ for (const fromHome of [false, true])
   test(`the approving Mac confirms both signed removals requested ${fromHome ? "at home" : "from its window"}`, {
     tag: MAC_ONLY_TAG,
   }, async () => {
+    test.skip(
+      hostPlatform() !== "darwin",
+      "the home routes this approval to a window that reports macOS",
+    );
     test.setTimeout(120_000);
     const pro = await launchSecrets({ env: { INFINITARY_DEVICE_NAME: "MacBook Pro" } });
     let air: LaunchedApp | undefined;
@@ -189,7 +193,12 @@ for (const fromHome of [false, true])
         await secretsArea(pro.page, "decisions");
       }
       const homeSection = settingsSection(pro.page, "secrets");
-      const request = async (button: ReturnType<typeof row>, name: string, confirm: string) => {
+      const request = async (
+        button: ReturnType<typeof row>,
+        name: string,
+        confirm: string,
+        expectedStatus = m.settingsSecretsRemovalOnMac({ mac: AIR }),
+      ) => {
         const trigger = button.getByRole("button", { name, exact: true });
         await focusOn(trigger);
         await pressKey(trigger, "Enter");
@@ -200,9 +209,7 @@ for (const fromHome of [false, true])
               .getByRole("button", { name: confirm, exact: true }),
             "Enter",
           );
-          await expect(homeSection.getByRole("status")).toHaveText(
-            m.settingsSecretsRemovalOnMac({ mac: AIR }),
-          );
+          await expect(homeSection.getByRole("status")).toHaveText(expectedStatus);
         }
       };
       const startRule = () =>
@@ -211,6 +218,33 @@ for (const fromHome of [false, true])
           SECRETS_WORDS.remove,
           SAVED_DECISION_WORDS.removeConfirm,
         );
+      if (fromHome) {
+        const sibling = section
+          .locator("[data-saved-secret-decision]")
+          .filter({ hasText: UNTOUCHED });
+        const siblingRemove = sibling.getByRole("button", {
+          name: SECRETS_WORDS.remove,
+          exact: true,
+        });
+        await pressKey(siblingRemove, "Enter");
+        const keepSibling = sibling.getByRole("button", {
+          name: SAVED_DECISION_WORDS.keep,
+          exact: true,
+        });
+        await expect(keepSibling).toBeFocused();
+        await request(
+          row(pro.page),
+          SECRETS_WORDS.remove,
+          SAVED_DECISION_WORDS.removeConfirm,
+          m.settingsSecretsRemovalMacBusy({ mac: AIR }),
+        );
+        await expect(keepSibling).toBeVisible();
+        await expect(
+          row(page).getByRole("button", { name: SAVED_DECISION_WORDS.removeConfirm, exact: true }),
+        ).toHaveCount(0);
+        expect(await remoteConfirmations()).toBe(0);
+        await pressKey(keepSibling, "Enter");
+      }
       await startRule();
       await expect(
         section.getByRole("button", { name: SAVED_DECISION_WORDS.keep, exact: true }),

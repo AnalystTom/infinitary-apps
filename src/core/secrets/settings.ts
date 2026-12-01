@@ -396,6 +396,11 @@ export class SecretsSettings {
     const availability = await owner.protected.status();
     // What the store lacks before Secrets can keep anything (`ProtectedSecrets.setup`).
     const setup = await owner.protected.setup(availability);
+    const allows = await secretAllowsWhere(owner.protected);
+    const removalMac =
+      allows === "elsewhere" && (!fromAnotherWindow() || askingViewLists(SIGNED_SECRET_REMOVALS))
+        ? this.removalMac(authority?.devices)?.label
+        : undefined;
     const snapshot: SecretsView = {
       ...empty,
       availability,
@@ -453,13 +458,9 @@ export class SecretsSettings {
         }),
       ),
       phones: this.phoneSetups(),
-      ...(await this.copyView(owner)),
-      allows: await secretAllowsWhere(owner.protected),
-      ...((!fromAnotherWindow() || askingViewLists(SIGNED_SECRET_REMOVALS)) &&
-      !(await owner.protected.canConfirm()) &&
-      this.removalMac(authority?.devices)?.label
-        ? { removalMac: this.removalMac(authority?.devices)?.label }
-        : {}),
+      ...this.copyView(allows === "here"),
+      allows,
+      ...(removalMac ? { removalMac } : {}),
       ...(this.options.install ? { install: this.options.install } : {}),
       ...(setup ? { setup } : {}),
     };
@@ -468,11 +469,9 @@ export class SecretsSettings {
     return this.owner === owner && this.viewEpoch === epoch ? snapshot : this.view();
   }
 
-  /** Whether rows offer Copy value, and the copy still on the clipboard. */
-  private async copyView(owner: Owner): Promise<Pick<SecretsView, "copy" | "copied">> {
+  private copyView(confirms: boolean): Pick<SecretsView, "copy" | "copied"> {
     const clipboard = this.options.clipboard;
     if (!clipboard) return {};
-    const confirms = await owner.protected.canConfirm();
     return {
       copy: confirms ? "ready" : "no-confirmation",
       // What this computer's clipboard holds is this computer's own window's to see.
@@ -524,7 +523,6 @@ export class SecretsSettings {
     this.copied = null;
   }
 
-  /** Clears the copied value while the clipboard still holds it; its time, or Clear now. */
   private async clearCopy(): Promise<void> {
     this.forgetCopy();
     await this.options.clipboard?.clear().catch(() => undefined);
@@ -544,7 +542,6 @@ export class SecretsSettings {
     return structuredClone(question);
   }
 
-  /** Whether a card or question of this group still waits for the captain's choice. */
   private offering(group: string): boolean {
     return [...this.offers.values()].some((offer) => offer.group === group);
   }
@@ -1379,7 +1376,6 @@ export class SecretsSettings {
     if (ended) this.options.changed();
   }
 
-  /** Decisions are added only on the use's approval card, never in Settings. */
   private async offerDecisions(
     owner: Owner,
     current: readonly Rule[],
@@ -1464,8 +1460,14 @@ export class SecretsSettings {
     spec: RemovalQuestion,
   ): void {
     const { about, title, lines, confirm, keep, saved, unchanged } = spec;
+    const reachable = this.options.approvingMac?.(target.paired);
+    if (reachable && this.questions.has(target.paired)) {
+      this.message = m.settingsSecretsRemovalMacBusy({ mac: target.label });
+      return;
+    }
     const next = withoutRemoval(authority, about);
     const signed =
+      reachable &&
       owner.protected.authority()?.revision === authority.revision &&
       this.signedRemoval(owner, next.rules, next.devices, target.paired);
     if (!signed) {
@@ -1548,7 +1550,6 @@ export class SecretsSettings {
     });
   }
 
-  /** Only the window holding these one-time passes can answer the question. */
   private askInPlace(
     group: string,
     about: Question["about"],
@@ -1563,7 +1564,7 @@ export class SecretsSettings {
     },
     window = askingWindow(),
   ): void {
-    this.dropQuestion(window);
+    if (!answers.handedOff) this.dropQuestion(window);
     const scoped = window ? `${group}@${window}` : group;
     for (const [id, offer] of this.offers) if (offer.group === scoped) this.offers.delete(id);
     const confirm = randomUUID();

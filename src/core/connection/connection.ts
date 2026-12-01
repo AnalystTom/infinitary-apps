@@ -885,8 +885,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         );
       client.welcomed = true;
       if (client.catchUp && !client.catchUp.waiting) settleCatchUp(client);
-      // A client of the local door is no device: pairing hears nothing of it.
-      if (client.local) return;
+      if (client.local) return; // The local door is not a paired device.
       if (hello.system || hello.chip || hello.automaticStartup)
         devices.noteSystem?.(client.device.id, {
           ...(hello.system ? { system: hello.system } : {}),
@@ -1725,6 +1724,10 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       workListeners.add(listener);
       return () => workListeners.delete(listener);
     },
+    viewSupports: (device, change) =>
+      windowAsked
+        .sendTo(run?.clients, [device, "", null, change])
+        .some(({ access, local, phone }) => access === "full" && !local && !phone),
     onViewDevice: (listener) => {
       viewListeners.add(listener);
       return () => viewListeners.delete(listener);

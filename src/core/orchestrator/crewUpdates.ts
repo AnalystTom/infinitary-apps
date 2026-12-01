@@ -181,13 +181,23 @@ export class CrewUpdates {
    */
   async letGoReturned(deviceId: string, there: SaveThere | undefined): Promise<void> {
     if (this.isUpdating(deviceId)) return;
-    const answer = await there?.release();
+    // The answer speaks only for rows written before it was asked: a turn an
+    // Update now cut while it was on its way keeps its own row and carries on.
+    const later = new Set<number>();
+    const stop = this.options.inbox.onEnqueue((row) => later.add(row.id));
+    let answer: Awaited<ReturnType<SaveThere["release"]>> | undefined;
+    try {
+      answer = await there?.release();
+    } finally {
+      stop();
+    }
     if (!answer) return;
     const rowsOf = (taskId: string) =>
       this.options.inbox
         .allFor(taskId)
         .filter(
-          ({ facts }) =>
+          ({ id, facts }) =>
+            !later.has(id) &&
             facts?.kind === "turn-resumed" &&
             facts.stopped === "update" &&
             facts.computer !== undefined,

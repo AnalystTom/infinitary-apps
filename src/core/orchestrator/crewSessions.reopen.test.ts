@@ -930,6 +930,44 @@ describe("CrewSupervisor", () => {
         },
       );
 
+      // Review INF-8024: the let-go a computer's return asks for speaks only for
+      // the rows written before it was asked; a turn Update now cut while that
+      // answer was on its way keeps its pause and its carry-on row.
+      it("keeps the row of a turn Update now cut while a returning computer's let-go was answered", async () => {
+        const crewmate = fakeCrewmate();
+        const h = setup(crewmate);
+        const { taskId } = await h.supervisor.intake.commission({
+          title: "Release notes",
+          intent: intentOf("write the notes"),
+        });
+        await tick();
+        h.tasks.placement.setDevice(taskId, "mac-mini");
+        let answer = () => {};
+        const answered = new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        const returned = h.supervisor.updates.letGoReturned("mac-mini", {
+          save: async () => ({ stopped: [] }),
+          release: async () => {
+            await answered;
+            return { stopped: [], withdrawn: [taskId] };
+          },
+        });
+        await h.supervisor.updates.pauseForUpdate("mac-mini");
+        expect(updateRows(h, taskId)).toEqual([
+          { kind: "turn-resumed", stopped: "update", computer: "mac-mini" },
+        ]);
+        answer();
+        await returned;
+        expect(updateRows(h, taskId)).toEqual([
+          { kind: "turn-resumed", stopped: "update", computer: "mac-mini" },
+        ]);
+        expect(h.supervisor.facts.crewStatus(taskId)[0]?.restart?.text).toContain(
+          "is being updated",
+        );
+        await h.supervisor.disposeAll();
+      });
+
       it("sends a turn's words again when the update holds it before its model takes it", async () => {
         const crewmate = safelyStoppingCrewmate();
         const h = setup(crewmate);

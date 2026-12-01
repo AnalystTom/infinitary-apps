@@ -61,7 +61,7 @@ struct CardMediaView: View {
                                      // when pages join before it.
                                      close: { dismiss() }).id(pictures[at]["key"].text ?? String(at))
                     Text(pictures[at]["alt"].text ?? "").font(PhoneFont.caption)
-                    if pictures.count > 1 || selected != nil {
+                    if pictures.count > 1 {
                         HStack {
                             Button(PhoneMessages.phoneMediaPreviousPicture()) { page(to: at - 1) }.disabled(at == 0)
                             Text(PhoneMessages.phoneMediaPicturePosition(count: pictures.count, position: String(at + 1)))
@@ -69,11 +69,6 @@ struct CardMediaView: View {
                             if let place = pictures[at]["where"].text { Text(place).font(PhoneFont.caption) }
                             Button(PhoneMessages.phoneMediaNextPicture()) { page(to: at + 1) }.disabled(at == pictures.count - 1)
                         }.padding()
-                        // A list that grows keeps this row's room while it holds one picture: the row arriving with a
-                        // second page would shrink the picture's view, and a resized view starts fitted again
-                        // (FittingWebView), losing the zoom of the picture shown.
-                        .opacity(pictures.count < 2 ? 0 : 1).accessibilityHidden(pictures.count < 2)
-                        .allowsHitTesting(pictures.count > 1)
                     }
                 }
             }.background(PhoneTheme.background)
@@ -292,14 +287,15 @@ private struct PassiveCardMedia: UIViewRepresentable {
     }
 }
 
-/// Turning the device refits the picture: a new size starts fitted again.
+/// Turning the device refits the picture: a new width starts fitted again. A new height alone keeps the zoom, as when
+/// the sent pictures' viewer gains its paging row because an earlier picture joined while one is zoomed in.
 private final class FittingWebView: WKWebView {
-    private var laidOut: CGSize = .zero
+    private var laidOut: CGFloat = 0
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard bounds.size != laidOut else { return }
-        let first = laidOut == .zero
-        laidOut = bounds.size
+        guard bounds.width != laidOut else { return }
+        let first = laidOut == 0
+        laidOut = bounds.width
         if !first { scrollView.setZoomScale(scrollView.minimumZoomScale, animated: false) }
     }
 }

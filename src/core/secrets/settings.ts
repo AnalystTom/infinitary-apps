@@ -249,16 +249,6 @@ export class SecretsSettings {
     else this.said.set(askingWindow(), line);
   }
 
-  /** The question open in the window this request came from. */
-  private get question(): (Question & { group: string }) | null {
-    return this.questions.get(askingWindow()) ?? null;
-  }
-
-  private set question(question: (Question & { group: string }) | null) {
-    if (question === null) this.questions.delete(askingWindow());
-    else this.questions.set(askingWindow(), question);
-  }
-
   /**
    * A change made from a window on another computer, for its feed line; nothing from this
    * computer's own. `secret` names it, and runs only for a line: this computer's own window
@@ -530,16 +520,24 @@ export class SecretsSettings {
   }
 
   private questionView(): SecretsView["question"] {
-    if (!this.question) return null;
-    const { group: _group, ...question } = this.question;
-    if (question.removal && !askingViewLists(SIGNED_SECRET_REMOVALS)) return null;
-    if (question.removal && question.removal.expires <= this.now()) {
-      this.dropQuestion();
-      this.message = m.settingsSecretsRemovalExpired();
-      if (question.handedOff) this.said.set("", this.message);
-      return null;
-    }
+    const open = this.liveQuestion();
+    if (!open || (open.removal && !askingViewLists(SIGNED_SECRET_REMOVALS))) return null;
+    const { group: _group, ...question } = open;
     return structuredClone(question);
+  }
+
+  private liveQuestion(window = askingWindow()) {
+    const question = this.questions.get(window);
+    if (question?.removal && question.removal.expires <= this.now()) {
+      this.dropQuestion(window);
+      if (window === askingWindow()) {
+        const expired = m.settingsSecretsRemovalExpired();
+        this.said.set(window, expired);
+        if (question.handedOff) this.said.set("", expired);
+      }
+      return undefined;
+    }
+    return question;
   }
 
   private offering(group: string): boolean {
@@ -1461,7 +1459,7 @@ export class SecretsSettings {
   ): void {
     const { about, title, lines, confirm, keep, saved, unchanged } = spec;
     const reachable = this.options.approvingMac?.(target.paired);
-    if (reachable && this.questions.has(target.paired)) {
+    if (reachable && this.liveQuestion(target.paired)) {
       this.message = m.settingsSecretsRemovalMacBusy({ mac: target.label });
       return;
     }
@@ -1617,7 +1615,8 @@ export class SecretsSettings {
     if (offer.kind && offer.kind !== "deny" && askingView()) return;
     for (const [key, sibling] of this.offers)
       if (sibling.group === offer.group) this.offers.delete(key);
-    if (this.question?.group === offer.group) this.question = null;
+    if (this.questions.get(askingWindow())?.group === offer.group)
+      this.questions.delete(askingWindow());
     this.message = null;
     const running = offer.run(proof).catch(() => {
       this.message = SECRETS_WORDS.unavailable;

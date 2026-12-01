@@ -2,14 +2,18 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { asAView } from "../askedFromAView";
 import { hostEnv } from "../hostEnv";
 import { decisionMessage } from "./approvals";
 import type { ApprovalDevice, Rule } from "./authority";
+import { SIGNED_SECRET_REMOVALS } from "./fromAWindow";
 import { ProtectedSecrets } from "./protected";
+import { SecretsSettings } from "./settings";
 
 // INF-7970, signed removals: only current, single-use approval of an exact removal may change authority.
 async function setup() {
   let now = Date.now();
+  let canConfirm = true;
   const keys = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const device: ApprovalDevice = {
     device: "planning-mac-key",
@@ -26,7 +30,7 @@ async function setup() {
     custody,
     initialize: true,
     environment: hostEnv,
-    authentication: { available: async () => true, confirm: async () => true },
+    authentication: { available: async () => canConfirm, confirm: async () => true },
     now: () => now,
   });
   async function localSave(rules: Rule[], devices: ApprovalDevice[]) {
@@ -66,6 +70,13 @@ async function setup() {
     propose,
     removeRule,
     signed,
+    setTime: (time: number) => {
+      now = time;
+    },
+    now: () => now,
+    disableLocalConfirmation: () => {
+      canConfirm = false;
+    },
     advance: (ms: number) => {
       now += ms;
     },
@@ -146,4 +157,37 @@ describe("Signed authority removals", () => {
     expect(await removed.save(signed(removed.challenge))).toBe(false);
     expect(backend.authority()).toMatchObject({ rules: [rule], devices: [] });
   });
+});
+
+// INF-8072: a dead question must not stop a new home-start removal before the Mac opens Settings.
+it("hands off a new removal when the Mac's previous question expired unread", async () => {
+  const { backend, device, rule, now, setTime, disableLocalConfirmation } = await setup();
+  const settings = new SecretsSettings({
+    open: async () => backend,
+    approvingMac: (pair) => pair === device.paired,
+    now,
+    raise: () => {},
+    withdraw: () => {},
+    changed: () => {},
+  });
+  const fromMac = <T>(work: () => T) =>
+    asAView(work, { view: device.paired, changes: [SIGNED_SECRET_REMOVALS] });
+  const occupied = (await fromMac(() => settings.action({ kind: "save-rules", rules: [] })))
+    .question;
+  if (!occupied?.removal) throw new Error("Expected a signed question on the Mac");
+  setTime(occupied.removal.expires);
+  disableLocalConfirmation();
+
+  const home = (await settings.action({ kind: "forget-device", device: device.device })).question;
+  if (!home) throw new Error("Expected a removal question at home");
+  await settings.action({ kind: "answer", pass: home.confirm.pass });
+
+  const delivered = (await fromMac(() => settings.view())).question;
+  expect(delivered).toMatchObject({
+    about: { kind: "device", device: device.device },
+    handedOff: true,
+  });
+  await fromMac(() => settings.action({ kind: "answer", pass: occupied.confirm.pass }));
+  expect((await fromMac(() => settings.view())).question).toEqual(delivered);
+  expect(backend.authority()).toMatchObject({ rules: [rule], devices: [device] });
 });

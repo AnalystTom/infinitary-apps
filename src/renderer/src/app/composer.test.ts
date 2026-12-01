@@ -1,4 +1,5 @@
 import { CONVERSE_TEXT_MAX_CHARS, TURN_IMAGES_MAX } from "@shared/cards";
+import { FRAME_REFUSAL } from "@shared/connection";
 import type { LastTurn } from "@shared/lastTurn";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { MAIN_FILES_KEY, useIntakeStore } from "../attachments/intake";
@@ -170,6 +171,27 @@ describe("never lose a draft", () => {
 
     const state = useShellStore.getState();
     expect(state.inputText).toBe("look at this");
+    expect(state.attachments.map((a) => a.id)).toEqual(["a"]);
+  });
+
+  // INF-8051's review: the window's measure leaves out the request's envelope, so the link
+  // can still refuse a message as too long for one frame; the box then says why.
+  it("puts back a turn the link refused as too long for one frame, saying why", async () => {
+    const send = vi.fn(async () =>
+      Promise.reject(
+        new Error(`Error invoking remote method 'inf:converse': Error: ${FRAME_REFUSAL}`),
+      ),
+    );
+    vi.stubGlobal("window", { infinitary: { conversation: { send } } });
+    useShellStore.setState({ inputText: "every screen", attachments: [picture("a")] });
+
+    useShellStore.getState().submit();
+    await vi.waitFor(() =>
+      expect(useShellStore.getState().composerNotice).toBe("too-large-for-home"),
+    );
+
+    const state = useShellStore.getState();
+    expect(state.inputText).toBe("every screen");
     expect(state.attachments.map((a) => a.id)).toEqual(["a"]);
   });
 

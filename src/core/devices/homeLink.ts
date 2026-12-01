@@ -13,6 +13,7 @@ import {
   CONNECTION_CLOSE,
   CONNECTION_MAX_FRAME_BYTES,
   type ConnectionCursor,
+  FRAME_REFUSAL,
   type HomeFrame,
   homeFrameSchema,
   invokeArgs,
@@ -1090,11 +1091,7 @@ export class HomeLink {
     // so such a request is refused here before any of it goes.
     const frames = [...ahead.map((frame) => JSON.stringify(frame)), text];
     if (frames.some((frame) => Buffer.byteLength(frame, "utf8") > CONNECTION_MAX_FRAME_BYTES))
-      return Promise.reject(
-        new Error(
-          `This message is too long to send to the other ${COMPUTER.one} at once, so nothing was sent. Send fewer pictures or shorter files with it, or update Infinitary there.`,
-        ),
-      );
+      return Promise.reject(new Error(FRAME_REFUSAL));
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
       try {

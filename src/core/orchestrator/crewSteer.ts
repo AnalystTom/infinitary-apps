@@ -24,6 +24,7 @@ import {
   HANDOVER_UPDATE_REFUSED,
   handoverHost,
   type PictureHandoverHost,
+  type SteerPictures,
   splitSteerPictures,
 } from "./pictureHandover";
 import { describeStatus } from "./settleService";
@@ -65,6 +66,12 @@ export class CrewSteer {
    * recorded on it meanwhile is read after the files, in the order sent.
    */
   private readonly handing = new Map<string, Promise<void>>();
+
+  /**
+   * A task's last steer whose pictures past those that ride are still being delivered: each
+   * steer to the task meanwhile waits behind it, so the lane keeps the order they were sent.
+   */
+  private readonly splitting = new Map<string, Promise<void>>();
 
   constructor(private readonly core: CrewCore) {}
 
@@ -488,6 +495,50 @@ export class CrewSteer {
      */
     held = false,
   ): Promise<SteerDelivery> {
+    const ahead = this.splitting.get(taskId);
+    const steer = (split?: SteerPictures) =>
+      this.steerRecorded(taskId, body, given, images, response, behind, held, split, attachments);
+    // Past the first few, a steer's pictures are delivered into the task's folder, to be named
+    // under its words, before anything is recorded.
+    const count = attachments?.length ?? 0;
+    if (count <= TURN_IMAGES_MAX && !ahead)
+      return steer(attachments?.length ? { riding: [...attachments], handed: [] } : undefined);
+    const refused = this.pictureSetRefusal(taskId, count);
+    if (refused) throw new Error(refused);
+    let release = () => {};
+    const place = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.splitting.set(taskId, place);
+    void place.then(() => {
+      if (this.splitting.get(taskId) === place) this.splitting.delete(taskId);
+    });
+    try {
+      await ahead;
+      // Every steer records itself before its first wait, so the next one is let in only once
+      // this one holds its place on the lane.
+      return steer(
+        attachments?.length
+          ? await splitSteerPictures(this.pictureHost(taskId), attachments)
+          : undefined,
+      );
+    } finally {
+      release();
+    }
+  }
+
+  /** A steer recorded on the task's lane, with its pictures past those that ride already delivered. */
+  private async steerRecorded(
+    taskId: string,
+    body: WakeBody,
+    given: SteerSource,
+    images: TurnImage[] | undefined,
+    response: ResponsePolicy | undefined,
+    behind: boolean,
+    held: boolean,
+    split: SteerPictures | undefined,
+    attachments: readonly AttachmentRef[] | undefined,
+  ): Promise<SteerDelivery> {
     let message = renderWake(body);
     // A reply the captain typed under a card: the record reads the captain's words in the message.
     const span = replyWordsSpan(body);
@@ -509,11 +560,6 @@ export class CrewSteer {
       ...(attachments?.length ? { pictures: attachments } : {}),
     };
     const reviewBuilder = this.core.reviewBuilderOf(this.core.options.tasks.get(taskId));
-    // The record keeps every picture the message carried; past the first few,
-    // they wait in the task's folder, named under the words, before anything is recorded.
-    const split = attachments?.length
-      ? await splitSteerPictures(this.pictureHost(taskId), attachments)
-      : undefined;
     const hasImages = Boolean(images?.length);
     const withPictures = (guidance: WakeBody): WakeBody =>
       split?.riding.length

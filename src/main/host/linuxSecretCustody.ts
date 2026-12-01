@@ -191,7 +191,7 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
   });
   // Serialize operations over the service session without blocking the event loop.
   let tail: Promise<unknown> = Promise.resolve();
-  let prompting: Promise<void> | undefined;
+  let prompting: { answered: Promise<void>; limit: Promise<void> } | undefined;
   const run = <T>(operation: () => Promise<T>): Promise<T> => {
     const next = tail.then(operation);
     tail = next.catch(() => {});
@@ -296,13 +296,18 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
       // The person's own gesture: the store's prompt asks them for the new
       // keyring's password, and a dismissed prompt leaves no keyring. It runs
       // outside the queue, so a prompt the store never answers (KWallet's
-      // cancelled new-wallet wizard) holds no later read, and Unlocks pressed
-      // meanwhile share it rather than opening a second prompt.
+      // cancelled new-wallet wizard) holds no later read. Unlocks pressed
+      // while it is outstanding share it rather than opening a second prompt,
+      // and stop waiting at its limit, even one pressed after the limit.
       if (lacking === "no-keyring") {
-        prompting ??= promptWithin(service).finally(() => {
-          prompting = undefined;
-        });
-        await prompting;
+        if (!prompting) {
+          const current = promptWithin(service);
+          prompting = current;
+          void current.answered.finally(() => {
+            if (prompting === current) prompting = undefined;
+          });
+        }
+        await Promise.race([prompting.answered, prompting.limit]);
       }
       return run(async () => {
         try {
@@ -332,23 +337,35 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
 }
 
 /**
- * How long the store's new-keyring prompt may stay open before Unlock cancels
- * it and reads the store again: a person answers in well under this, and
- * KWallet never answers a cancelled one. Cancelling ends the native call, so
- * it holds no worker thread past the limit.
+ * How long the store's new-keyring prompt may stay open before Unlock stops
+ * waiting on it and reads the store again: a person answers in well under
+ * this. Unlock also cancels the prompt then, but KWallet never answers a
+ * cancelled new-wallet prompt and its native call does not return even after
+ * the cancel (lab run on KWallet 6 under Electron), so that call holds one
+ * worker thread until restart; sharing the one prompt keeps it to one thread,
+ * and a fresh prompt then needs a restart.
  */
 export const KEYRING_PROMPT_LIMIT_MS = 3 * 60_000;
 
-async function promptWithin(service: LibsecretService): Promise<void> {
+function promptWithin(service: LibsecretService): {
+  answered: Promise<void>;
+  limit: Promise<void>;
+} {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), KEYRING_PROMPT_LIMIT_MS);
-  try {
-    await service.createDefault(abort.signal);
-  } catch {
-    // A dismissed or cancelled prompt leaves no keyring; the reading after says so.
-  } finally {
-    clearTimeout(timer);
-  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      resolve();
+    }, KEYRING_PROMPT_LIMIT_MS);
+  });
+  const answered = service
+    .createDefault(abort.signal)
+    .catch(() => {
+      // A dismissed or cancelled prompt leaves no keyring; the reading after says so.
+    })
+    .finally(() => clearTimeout(timer));
+  return { answered, limit };
 }
 
 /** Koffi dispatches this call on a native worker; no synchronous store call is made here. */

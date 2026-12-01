@@ -102,11 +102,9 @@ function fixture() {
     presence: vi.fn(async () => presence),
     createDefault: vi.fn(async (abort: AbortSignal) => {
       if (presence === "absent") throw new LibsecretFailure(false);
-      // A prompt the store never answers ends only when Unlock cancels it.
-      if (prompt === "never")
-        await new Promise((_, reject) =>
-          abort.addEventListener("abort", () => reject(new LibsecretFailure(false))),
-        );
+      // KWallet's cancelled new-wallet prompt: the call returns neither on its
+      // own nor when Unlock cancels it.
+      if (prompt === "never") await new Promise(() => {});
       if (prompt === "accept") {
         collectionExists = true;
         collectionLocked = false;
@@ -408,9 +406,10 @@ describe("a Linux store that lacks what a first key needs", () => {
   });
 
   // Intent: the lab run on KWallet 6, whose cancelled new-wallet prompt never
-  // answers; Unlock must not hold every later read behind it, and cancels the
-  // prompt at the limit so its native call returns.
-  it("cancels a prompt the store never answers at the limit, and reads meanwhile", async () => {
+  // answers even when cancelled, and the captain's choice: Unlock stops
+  // waiting at the limit and says the keyring is still missing, holds no read
+  // meanwhile, and a press after the limit ends at once without a new prompt.
+  it("stops waiting on a prompt the store never answers at the limit, and reads meanwhile", async () => {
     vi.useFakeTimers();
     try {
       const f = fixture();
@@ -430,6 +429,13 @@ describe("a Linux store that lacks what a first key needs", () => {
       await vi.advanceTimersByTimeAsync(1);
       expect(abort?.aborted).toBe(true);
       expect(answered).toBe(false);
+      let again: boolean | undefined;
+      void f.custody.unlock().then((value) => {
+        again = value;
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(again).toBe(false);
+      expect(f.service.createDefault).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

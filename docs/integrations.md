@@ -271,7 +271,8 @@ The connection keeps its row ID, name, pause state, action switches and saved ke
 A successful edit rotates the connection authority reference, which ends the old program's Always allow grants, place and task allowances, and waiting approvals, even on an older build.
 A Settings draft is tied to the saved command and its key assignments when the editor opened.
 A server that cannot connect or list its actions leaves the saved command and permissions as they were.
-The app retires the authority reference before publishing the command, and restores the old reference if publication fails. An interruption between the two legacy-readable files, or a failure that also prevents restoring the reference, can require approval again for the original command; it cannot authorize the replacement.
+The app retires the authority reference before publishing the command, and restores the old reference if publication fails.
+An interruption between the two legacy-readable files, or a failure that also prevents restoring the reference, can require approval again for the original command; it cannot authorize the replacement.
 An MCP connection at a web address does not offer this edit.
 The servers, what each runs, its held network class and the lists it answered live in `userData/integrations/mcp.json`, 0600 in the same folder; what a server runs is never shown to the first mate or a crewmate.
 

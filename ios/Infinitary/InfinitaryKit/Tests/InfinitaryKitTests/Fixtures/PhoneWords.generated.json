@@ -3610,7 +3610,7 @@
   {"said":{"m":"settingsSecretsRecoveryNeeded"},"words":"Recovery needed"},
   {"said":{"m":"settingsSecretsRefresh"},"words":"Refresh"},
   {"said":{"m":"settingsSecretsRestoreNote"},"words":"Restoring replaces stored values and clears saved decisions, phone approvals and temporary access. History stays, and it never allows a use."},
-  {"said":{"m":"settingsSecretsRowOfferSays","a":{"seconds":"‹seconds›"}},"words":"Copy value on its row puts the value on this computer's clipboard once your computer confirms it is you, and clears it ‹seconds› seconds later. What you do there stays yours."},
+  {"said":{"m":"settingsSecretsRowOfferSays","a":{"seconds":"‹seconds›"}},"words":"Copy value on its row puts the value on the clipboard of the computer where your first mate lives, once that computer confirms it is you, and clears it ‹seconds› seconds later. What you do there stays yours."},
   {"said":{"m":"settingsSecretsRowOfferTitle","a":{"secret":"‹secret›"}},"words":"Open ‹secret› in Secrets"},
   {"said":{"m":"settingsSecretsSaving"},"words":"Saving…"},
   {"said":{"m":"settingsSecretsStorageLocked"},"words":"Storage locked"},

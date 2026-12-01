@@ -1,5 +1,5 @@
 ---
-source: bc8a1258a6a2f665
+source: 4f95059188f0d952
 title: Secrets
 description: Gardez les mots de passe et les clés dont votre équipage a besoin, autorisez chaque utilisation sur une carte et voyez ce qui les a utilisés.
 ---
@@ -38,7 +38,7 @@ Chaque changement fait depuis un autre ordinateur apparaît dans **Activité**, 
 La valeur reste masquée après l’enregistrement.
 Seule une utilisation que vous autorisez la reçoit, sauf si vous la copiez vous-même.
 Ouvrez la ligne d’un secret pour [copier sa valeur](#copy-a-value), la **Remplacer** ou l’**Oublier**.
-Oublier le retire de cet ordinateur, mais ne désactive pas la clé là où elle a été créée.
+Oublier le retire de l’ordinateur où vit votre second, mais ne désactive pas la clé là où elle a été créée.
 
 ### Quand un équipier en a besoin d’un que vous n’avez pas gardé {#when-a-crewmate-needs-one-you-have-not-kept}
 
@@ -58,7 +58,7 @@ Ne tapez un secret que dans un champ dessiné par Infinitary, jamais dans le cha
 Quand vous avez vous-même besoin d’une valeur, par exemple pour coller une clé dans un site web, ouvrez la ligne du secret et choisissez **Copier la valeur**.
 Chaque fois, votre ordinateur vous demande de confirmer que c’est vous : sur un Mac avec Touch ID ou votre mot de passe, sous Linux avec votre mot de passe, et sous Windows avec Windows Hello ou votre mot de passe Windows.
 
-La valeur va dans le presse-papiers de cet ordinateur, et d’aucun autre.
+La valeur va dans le presse-papiers de l’ordinateur où vit votre second, et d’aucun autre.
 Sur un Mac et sous Windows, elle ne part pas vers vos autres appareils.
 Sous Linux, un outil d’historique du presse-papiers peut tout de même la garder, et la ligne le dit.
 

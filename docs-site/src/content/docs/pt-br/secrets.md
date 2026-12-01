@@ -1,5 +1,5 @@
 ---
-source: bc8a1258a6a2f665
+source: 4f95059188f0d952
 title: Segredos
 description: Guarde as senhas e chaves de que sua tripulação precisa, permita cada uso em um cartão e veja o que as usou.
 ---
@@ -38,7 +38,7 @@ Cada mudança que você faz de outro computador aparece em **Atividade**, com o 
 O valor fica oculto depois de salvo.
 Só um uso que você permite o recebe, a menos que você mesmo o copie.
 Abra a linha de um segredo para [copiar o valor dele](#copy-a-value), **Substituir** esse valor ou **Esquecer** o segredo.
-Esquecer o remove deste computador, mas não desativa a chave no lugar onde ela foi criada.
+Esquecer o remove do computador onde vive seu imediato, mas não desativa a chave no lugar onde ela foi criada.
 
 ### Quando um tripulante precisa de um que você não guardou {#when-a-crewmate-needs-one-you-have-not-kept}
 
@@ -58,7 +58,7 @@ Digite um segredo só em um campo que o Infinitary desenha, nunca no campo de re
 Quando você mesmo precisar de um valor, por exemplo para colar uma chave em um site, abra a linha do segredo e escolha **Copiar valor**.
 A cada vez, seu computador pede que você confirme que é você: no Mac com Touch ID ou sua senha, no Linux com sua senha, e no Windows com o Windows Hello ou sua senha do Windows.
 
-O valor vai para a área de transferência deste computador, e de nenhum outro.
+O valor vai para a área de transferência do computador onde vive seu imediato, e de nenhum outro.
 No Mac e no Windows, ele não passa para seus outros dispositivos.
 No Linux, uma ferramenta de histórico da área de transferência ainda pode guardá-lo, e a linha avisa isso.
 

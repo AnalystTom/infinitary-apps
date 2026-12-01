@@ -759,12 +759,14 @@ export class SecretsSettings {
               (one.consumer !== undefined &&
                 this.appServices.namedFor(one.consumer)?.includes(one.ref) === false)),
         );
+        // A window on another computer names the first mate's, where the secret is kept.
+        const there = fromAnotherWindow() ? (this.options.homeName ?? HOME.the) : undefined;
         if (entry)
           this.askInPlace(
             `forget-${entry.ref}`,
             { kind: "forget", ref: entry.ref },
             SECRET_QUESTION_WORDS.forgetTitle(nameOf(identitiesOf(entries), entry.ref)),
-            SECRET_QUESTION_WORDS.forgetLines,
+            SECRET_QUESTION_WORDS.forgetLines(there),
             {
               confirm: {
                 label: SECRET_QUESTION_WORDS.forget,
@@ -774,9 +776,11 @@ export class SecretsSettings {
                     entry.version,
                     entry.revision,
                   );
-                  this.message = forgotten
-                    ? SECRET_QUESTION_WORDS.forgotten
-                    : SECRET_QUESTION_WORDS.notForgotten;
+                  this.message = !forgotten
+                    ? SECRET_QUESTION_WORDS.notForgotten
+                    : there
+                      ? SECRET_QUESTION_WORDS.forgottenOn(there)
+                      : SECRET_QUESTION_WORDS.forgotten;
                   if (forgotten)
                     this.changedHere({
                       kind: "forgot",

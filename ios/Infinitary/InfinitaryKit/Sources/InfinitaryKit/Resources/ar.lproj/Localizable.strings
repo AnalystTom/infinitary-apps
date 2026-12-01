@@ -4292,7 +4292,7 @@
 "settingsSecretsRecoveryNeeded" = "يلزم الاسترداد";
 "settingsSecretsRefresh" = "تحديث";
 "settingsSecretsRestoreNote" = "الاستعادة تستبدل القيم المخزّنة وتمسح القرارات المحفوظة وموافقات الهاتف والوصول المؤقت. يبقى السجل، ولا يسمح أبدًا بأي استخدام.";
-"settingsSecretsRowOfferSays" = "«نسخ القيمة» في صفه يضع القيمة في حافظة هذا الحاسوب بعد أن يتأكد حاسوبك من أنك أنت، ويمسحها بعد %1$@ ثانية. ما تفعله هناك يبقى قرارك.";
+"settingsSecretsRowOfferSays" = "«نسخ القيمة» في صفه يضع القيمة في حافظة الحاسوب الذي يعمل عليه نائب القبطان بعد أن يتأكد ذلك الحاسوب من أنك أنت، ويمسحها بعد %1$@ ثانية. ما تفعله هناك يبقى قرارك.";
 "settingsSecretsRowOfferTitle" = "فتح %1$@ في الأسرار";
 "settingsSecretsSaving" = "جارٍ الحفظ…";
 "settingsSecretsStorageLocked" = "التخزين مقفل";

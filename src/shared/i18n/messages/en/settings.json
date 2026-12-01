@@ -1287,7 +1287,7 @@
   "settingsSecretsRecoveryNeeded": "Recovery needed",
   "settingsSecretsRefresh": "Refresh",
   "settingsSecretsRestoreNote": "Restoring replaces stored values and clears saved decisions, phone approvals and temporary access. History stays, and it never allows a use.",
-  "settingsSecretsRowOfferSays": "Copy value on its row puts the value on this computer's clipboard once your computer confirms it is you, and clears it {seconds} seconds later. What you do there stays yours.",
+  "settingsSecretsRowOfferSays": "Copy value on its row puts the value on the clipboard of the computer where your first mate lives, once that computer confirms it is you, and clears it {seconds} seconds later. What you do there stays yours.",
   "settingsSecretsRowOfferTitle": "Open {secret} in Secrets",
   "settingsSecretsSaving": "Saving…",
   "settingsSecretsStorageLocked": "Storage locked",

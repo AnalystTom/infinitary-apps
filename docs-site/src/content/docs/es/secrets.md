@@ -1,5 +1,5 @@
 ---
-source: bc8a1258a6a2f665
+source: 4f95059188f0d952
 title: Secretos
 description: Guarda las contraseñas y claves que necesita tu tripulación, permite cada uso en una tarjeta y mira qué las usó.
 ---
@@ -38,7 +38,7 @@ Cada cambio que haces desde otra computadora aparece en **Actividad**, con el no
 El valor se queda oculto después de guardarlo.
 Solo lo recibe un uso que permitas, salvo que lo copies tú mismo.
 Abre la fila de un secreto para [copiar su valor](#copy-a-value), **Reemplazarlo** u **Olvidarlo**.
-Olvidar lo quita de esta computadora, pero no desactiva la clave donde se creó.
+Olvidar lo quita de la computadora donde vive tu primer oficial, pero no desactiva la clave donde se creó.
 
 ### Cuando un tripulante necesita uno que no has guardado {#when-a-crewmate-needs-one-you-have-not-kept}
 
@@ -58,7 +58,7 @@ Escribe un secreto solo en un campo que dibuje Infinitary, nunca en el campo de 
 Cuando necesitas tú mismo un valor, por ejemplo para pegar una clave en un sitio web, abre la fila del secreto y elige **Copiar valor**.
 Cada vez, tu computadora te pide confirmar que eres tú: en una Mac con Touch ID o tu contraseña, en Linux con tu contraseña, y en Windows con Windows Hello o tu contraseña de Windows.
 
-El valor va al portapapeles de esta computadora, y a ningún otro.
+El valor va al portapapeles de la computadora donde vive tu primer oficial, y a ningún otro.
 En una Mac y en Windows, no viaja a tus otros dispositivos.
 En Linux, una herramienta de historial del portapapeles podría conservarlo de todos modos, y la fila lo dice.
 

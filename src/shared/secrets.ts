@@ -996,13 +996,15 @@ export const SECRET_CHECKED_WORDS = {
 /** The words of the questions Settings asks on a row (`secretQuestionSchema`), and what each answer reports. */
 export const SECRET_QUESTION_WORDS = {
   forgetTitle: (name: string) => `Forget the ${name} secret?`,
-  forgetLines: [
-    "Infinitary removes it from this computer, and no task can use it after this.",
+  /** `home` names the first mate's computer when the question shows in a window on another one. */
+  forgetLines: (home?: string) => [
+    `Infinitary removes it from ${home ?? "this computer"}, and no task can use it after this.`,
     "This does not turn it off where it was made, and it cannot take back a copy a program already received.",
   ],
   forget: "Forget secret",
   keepSecret: "Keep secret",
   forgotten: "Secret forgotten locally.",
+  forgottenOn: (home: string) => `Secret forgotten on ${home}.`,
   notForgotten: "This secret changed or storage is locked. Nothing was forgotten.",
   historyTitle: "Delete Secrets history?",
   historyLines: [

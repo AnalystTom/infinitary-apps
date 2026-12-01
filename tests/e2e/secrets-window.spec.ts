@@ -173,7 +173,7 @@ test("Secrets opens in a window on another computer: add, forget and the row car
       await focusOn(confirm);
       await pressKey(confirm, "Enter");
       await expect(rowOf(KEPT)).toHaveCount(0);
-      await expect(section.getByRole("status")).toHaveText(SECRET_QUESTION_WORDS.forgotten);
+      await expect(section.getByRole("status")).toHaveText("Secret forgotten on MacBook Pro.");
       expect((await homeView()).entries.map((entry) => entry.label)).toEqual([ADDED]);
       await expect(
         feedLine(pro.page, m.secretsWindowForgot({ computer: "MacBook Air", secret: KEPT })),

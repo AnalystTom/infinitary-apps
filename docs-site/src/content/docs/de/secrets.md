@@ -1,5 +1,5 @@
 ---
-source: bc8a1258a6a2f665
+source: 4f95059188f0d952
 title: Geheimnisse
 description: Bewahre die Passwörter und Schlüssel auf, die deine Crew braucht, erlaube jede Nutzung auf einer Karte und sieh, was sie genutzt hat.
 ---
@@ -38,7 +38,7 @@ Jede Änderung, die du von einem anderen Computer aus machst, erscheint in **Akt
 Der Wert bleibt nach dem Speichern verborgen.
 Nur eine Nutzung, die du erlaubst, erhält ihn, außer du kopierst ihn selbst.
 Öffne die Zeile eines Geheimnisses, um [seinen Wert zu kopieren](#copy-a-value), ihn zu **ersetzen** oder es zu **vergessen**.
-Vergessen entfernt es von diesem Computer, schaltet den Schlüssel aber nicht dort ab, wo er erstellt wurde.
+Vergessen entfernt es von dem Computer, auf dem dein erster Offizier lebt, schaltet den Schlüssel aber nicht dort ab, wo er erstellt wurde.
 
 ### Wenn ein Crewmitglied eines braucht, das du nicht aufbewahrt hast {#when-a-crewmate-needs-one-you-have-not-kept}
 
@@ -58,7 +58,7 @@ Gib ein Geheimnis nur in ein Feld ein, das Infinitary zeichnet, nie in das Antwo
 Wenn du einen Wert selbst brauchst, etwa um einen Schlüssel auf einer Website einzufügen, öffne die Zeile des Geheimnisses und wähl **Wert kopieren**.
 Jedes Mal bittet dich dein Computer, zu bestätigen, dass du es bist: auf einem Mac mit Touch ID oder deinem Passwort, unter Linux mit deinem Passwort und unter Windows mit Windows Hello oder deinem Windows-Passwort.
 
-Der Wert kommt in die Zwischenablage dieses Computers und in keine andere.
+Der Wert kommt in die Zwischenablage des Computers, auf dem dein erster Offizier lebt, und in keine andere.
 Auf einem Mac und unter Windows wandert er nicht auf deine anderen Geräte.
 Unter Linux kann ein Verlaufswerkzeug der Zwischenablage ihn trotzdem behalten, und die Zeile sagt das.
 

@@ -167,6 +167,10 @@ describe("Secrets from a window on another computer", () => {
     const asked = (await fromAir(() => f.settings.action({ kind: "forget", ref: INPUT.ref })))
       .question;
     expect(asked?.title).toBe("Forget the Planning calendar secret?");
+    // The secret is kept on the first mate's computer, not the one the window is on.
+    expect(asked?.lines[0]).toBe(
+      "Infinitary removes it from MacBook Pro, and no task can use it after this.",
+    );
     expect(asked?.keep.label).toBe(SECRET_QUESTION_WORDS.keepSecret);
     expect((await f.settings.view()).question).toBeNull();
     if (!asked) throw new Error("no question");
@@ -179,7 +183,7 @@ describe("Secrets from a window on another computer", () => {
 
     const forgotten = await fromAir(() => f.answer(SECRET_QUESTION_WORDS.forget, asked));
     expect(forgotten.entries.map((one) => one.ref)).toEqual(["deploy"]);
-    expect(forgotten.message).toBe(SECRET_QUESTION_WORDS.forgotten);
+    expect(forgotten.message).toBe("Secret forgotten on MacBook Pro.");
     expect((await f.settings.view()).message).toBe(SECRETS_WORDS.saved);
     expect(f.elsewhere).toEqual([
       { window: AIR, kind: "added", secret: "Planning calendar" },

@@ -1317,7 +1317,7 @@
   "settingsSecretsRecoveryNeeded": "Se necesita recuperación",
   "settingsSecretsRefresh": "Actualizar",
   "settingsSecretsRestoreNote": "Restaurar reemplaza los valores guardados y borra las decisiones guardadas, las aprobaciones desde el teléfono y los accesos temporales. El historial se conserva y nunca permite un uso.",
-  "settingsSecretsRowOfferSays": "Copiar valor en su fila pone el valor en el portapapeles de esta computadora cuando tu computadora confirma que eres tú, y lo borra {seconds} segundos después. Lo que hagas allí es solo tuyo.",
+  "settingsSecretsRowOfferSays": "Copiar valor en su fila pone el valor en el portapapeles de la computadora donde vive tu primer oficial cuando esa computadora confirma que eres tú, y lo borra {seconds} segundos después. Lo que hagas allí es solo tuyo.",
   "settingsSecretsRowOfferTitle": "Abrir {secret} en Secretos",
   "settingsSecretsSaving": "Guardando…",
   "settingsSecretsStorageLocked": "Almacenamiento bloqueado",

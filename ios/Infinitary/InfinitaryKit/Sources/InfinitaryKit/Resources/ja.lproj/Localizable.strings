@@ -4292,7 +4292,7 @@
 "settingsSecretsRecoveryNeeded" = "復元が必要です";
 "settingsSecretsRefresh" = "更新";
 "settingsSecretsRestoreNote" = "復元すると、保存された値が置き換えられ、保存済みの判断、スマートフォンでの承認、一時的なアクセスが消去されます。履歴は残りますが、履歴によって使用が許可されることはありません。";
-"settingsSecretsRowOfferSays" = "行の「値をコピー」は、コンピュータがあなた本人であることを確認すると値をこのコンピュータのクリップボードに置き、%1$@ 秒後に消去します。そこでの操作はあなただけのものです。";
+"settingsSecretsRowOfferSays" = "行の「値をコピー」は、一等航海士がいるコンピュータがあなた本人であることを確認すると値をそのコンピュータのクリップボードに置き、%1$@ 秒後に消去します。そこでの操作はあなただけのものです。";
 "settingsSecretsRowOfferTitle" = "シークレットで %1$@ を開く";
 "settingsSecretsSaving" = "保存中…";
 "settingsSecretsStorageLocked" = "ストレージはロック中";

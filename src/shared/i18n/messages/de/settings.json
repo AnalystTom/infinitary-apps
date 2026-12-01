@@ -1287,7 +1287,7 @@
   "settingsSecretsRecoveryNeeded": "Wiederherstellung nötig",
   "settingsSecretsRefresh": "Aktualisieren",
   "settingsSecretsRestoreNote": "Wiederherstellen ersetzt die gespeicherten Werte und löscht gespeicherte Entscheidungen, Freigaben per Telefon und befristeten Zugriff. Der Verlauf bleibt und erlaubt nie eine Nutzung.",
-  "settingsSecretsRowOfferSays": "„Wert kopieren“ in seiner Zeile legt den Wert in die Zwischenablage dieses Computers, sobald dein Computer bestätigt, dass du es bist, und entfernt ihn {seconds} Sekunden später. Was du dort tust, bleibt deine Sache.",
+  "settingsSecretsRowOfferSays": "„Wert kopieren“ in seiner Zeile legt den Wert in die Zwischenablage des Computers, auf dem dein erster Offizier lebt, sobald dieser Computer bestätigt, dass du es bist, und entfernt ihn {seconds} Sekunden später. Was du dort tust, bleibt deine Sache.",
   "settingsSecretsRowOfferTitle": "{secret} in Geheimnisse öffnen",
   "settingsSecretsSaving": "Wird gespeichert …",
   "settingsSecretsStorageLocked": "Speicher gesperrt",

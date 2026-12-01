@@ -1257,7 +1257,7 @@
   "settingsSecretsRecoveryNeeded": "需要復原",
   "settingsSecretsRefresh": "重新整理",
   "settingsSecretsRestoreNote": "還原會取代儲存的值，並清除已儲存的決定、手機核准和暫時存取權。歷史紀錄會保留，但它絕不會允許任何使用。",
-  "settingsSecretsRowOfferSays": "在其所在列按「複製值」，你的電腦確認是你本人後，會把值放到這台電腦的剪貼簿上，並在 {seconds} 秒後清除。你在那裡做的事仍由你自己決定。",
+  "settingsSecretsRowOfferSays": "在其所在列按「複製值」，你的大副所在的電腦確認是你本人後，會把值放到那台電腦的剪貼簿上，並在 {seconds} 秒後清除。你在那裡做的事仍由你自己決定。",
   "settingsSecretsRowOfferTitle": "在機密中開啟 {secret}",
   "settingsSecretsSaving": "儲存中…",
   "settingsSecretsStorageLocked": "儲存空間已鎖定",

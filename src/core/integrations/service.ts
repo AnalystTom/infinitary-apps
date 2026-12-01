@@ -1017,8 +1017,10 @@ Do not repeat this call; read ${name} to check what happened first.`
   }
 
   /** Captain-only action-catalog setting, separate from agents' rename/pause changes. */
-  setRule(id: string, action: string, allowed: boolean): IntegrationsView {
+  setRule(id: string, action: string, allowed: boolean, expected?: string): IntegrationsView {
     const row = this.byId(id);
+    if (allowed && row.connection.canEditRuns && expected !== commandRevision(row))
+      throw new IntegrationRefusal(m.integrationsMcpEditChanged());
     const spec = row.connection.actions.find((entry) => entry.name === action);
     if (!spec) throw new IntegrationRefusal(`${this.viewOf(row).name} has no action ${action}.`);
     this.grant(row, spec, allowed);

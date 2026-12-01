@@ -155,7 +155,10 @@ for (const runtime of READER_RUNTIMES) {
     await page.evaluate(
       async ({ standIn, notesId }) => {
         await window.infinitary.integrations.rule(standIn, "count_items", true);
-        await window.infinitary.integrations.rule(notesId, "list_notes", true);
+        const notes = (await window.infinitary.integrations.list()).integrations.find(
+          (row) => row.id === notesId,
+        );
+        await window.infinitary.integrations.rule(notesId, "list_notes", true, notes?.runsRevision);
       },
       { standIn: idOf("Stand-in"), notesId: idOf("Notes") },
     );

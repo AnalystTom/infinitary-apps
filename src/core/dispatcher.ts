@@ -1361,8 +1361,8 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       "runs" in patch
         ? services.integrations.editRuns(id, patch.runs, patch.expected)
         : services.integrations.configure(id, patch),
-    "inf:integrations:rule": (id, action, allowed) =>
-      services.integrations.setRule(id, action, allowed),
+    "inf:integrations:rule": (id, action, allowed, expected) =>
+      services.integrations.setRule(id, action, allowed, expected),
     "inf:integrations:places": () => services.integrations.places(),
     "inf:integrations:forget-place": (id, action, scope) =>
       services.integrations.forgetPlace(id, action, scope),

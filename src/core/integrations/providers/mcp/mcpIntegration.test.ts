@@ -781,7 +781,12 @@ describe.each(["legacy", "modern"] as const)("a large %s notes workspace", (era)
       opened.push({ service, http, close });
       const { id } = await service.add("mcp", { name: "Notebooks", runs: http.url });
       service.configure(id, { actions: { get_note: false } });
-      service.setRule(id, "list_notes", true);
+      service.setRule(
+        id,
+        "list_notes",
+        true,
+        service.view().integrations.find((row) => row.id === id)?.runsRevision,
+      );
       names = notebooks;
       await service.check(id);
 
@@ -920,7 +925,12 @@ describe("an MCP server's key", () => {
     const nextNote = "Order the frames before Friday's installation";
     publishNotes(nextFile, { notes: [nextNote], key: KEY });
     const updated = `'${process.execPath}' '${STAND_IN}' stdio modern '${nextFile}'`;
-    service.setRule(id, "list_notes", true);
+    service.setRule(
+      id,
+      "list_notes",
+      true,
+      service.view().integrations.find((row) => row.id === id)?.runsRevision,
+    );
     service.configure(id, { actions: { get_note: false } });
     await service.call(task, "Notes", "add_note", { text: "Call the framer" }, "Keep a reminder.");
     const ask = tasks.get(task.taskId)?.delivery?.writeAsks?.[0];
@@ -952,7 +962,17 @@ describe("an MCP server's key", () => {
     });
     expect((await secrets.entries()).map(({ ref }) => ref)).toEqual([entry?.ref]);
     expect((await service.sendAsk(task.taskId, ask.id)).outcome).toMatchObject({ kind: "refused" });
-    service.setRule(id, "list_notes", true);
+    const store = new IntegrationSettingsStore(root);
+    const grants = store.approvals();
+    expect(() => service.setRule(id, "list_notes", true, queued.expected)).toThrow();
+    expect(() => service.setRule(id, "list_notes", true)).toThrow();
+    expect(store.approvals()).toEqual(grants);
+    service.setRule(
+      id,
+      "list_notes",
+      true,
+      service.view().integrations.find((row) => row.id === id)?.runsRevision,
+    );
     expect((await service.call(task, "Notes", "list_notes", {}, "Read the new book.")).text).toBe(
       `1. ${nextNote}`,
     );
@@ -968,7 +988,12 @@ describe("an MCP server's key", () => {
       name: "Notes",
       runs: `${NOTES_KEY_VARIABLE}=${KEY} ${program}`,
     });
-    service.setRule(id, "list_notes", true);
+    service.setRule(
+      id,
+      "list_notes",
+      true,
+      service.view().integrations.find((row) => row.id === id)?.runsRevision,
+    );
     const before = service.view().integrations[0];
     const [entry] = await secrets.entries();
     await expect(
@@ -1054,7 +1079,12 @@ describe("an MCP server's key", () => {
     opened.push({ service, close });
     const original = await serve("modern", "stdio", root);
     const { id } = await service.add("mcp", { name: "Notes", runs: original.runs });
-    service.setRule(id, "list_notes", true);
+    service.setRule(
+      id,
+      "list_notes",
+      true,
+      service.view().integrations.find((row) => row.id === id)?.runsRevision,
+    );
     const before = service.view().integrations[0];
     const nextFile = join(root, "installation-notes.json");
     publishNotes(nextFile, { notes: ["Order the frames for the installation"] });

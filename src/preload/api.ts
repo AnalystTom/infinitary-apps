@@ -847,7 +847,10 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
         readableRequest("inf:integrations:configure", () =>
           invoke("inf:integrations:configure", id, patch),
         ),
-      rule: (id, action, allowed) => invoke("inf:integrations:rule", id, action, allowed),
+      rule: (id, action, allowed, expected) =>
+        expected === undefined
+          ? invoke("inf:integrations:rule", id, action, allowed)
+          : invoke("inf:integrations:rule", id, action, allowed, expected),
       places: () => invoke("inf:integrations:places"),
       forgetPlace: (id, action, scope) =>
         invoke("inf:integrations:forget-place", id, action, scope),

@@ -621,7 +621,14 @@ export function IntegrationsTab() {
                       );
                   }}
                   onRule={(name, allowed) =>
-                    change(() => window.infinitary.integrations.rule(integration.id, name, allowed))
+                    change(() =>
+                      window.infinitary.integrations.rule(
+                        integration.id,
+                        name,
+                        allowed,
+                        integration.runsRevision,
+                      ),
+                    )
                   }
                   onAction={(name, enabled) =>
                     configure(integration.id, { actions: { [name]: enabled } })

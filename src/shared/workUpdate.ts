@@ -278,12 +278,15 @@ export const PACKAGE_INSTALL_STEPS = ["fetch", "mismatch", "install"] as const;
  * any of those. The home never replays it: a connection that drops before it
  * answers asks the captain again.
  */
+/** The longest account password the package install order carries, in characters. */
+export const PACKAGE_ORDER_PASSWORD_MAX = 1024;
+
 export const packageOrders = {
   "inf:package:install": {
     effect: "change",
     request: z.tuple([
       z.strictObject({
-        password: z.string().min(1).max(1024),
+        password: z.string().min(1).max(PACKAGE_ORDER_PASSWORD_MAX),
         size: z.number().int().positive(),
         sha256: z.string().regex(/^[0-9a-f]{64}$/),
       }),

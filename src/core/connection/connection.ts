@@ -1716,7 +1716,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           }
           if (client.out.sendSecretOrder(bytes, sent)) return;
           client.asked.delete(id);
-          reject(new Error("A credential's order is longer than one piece."));
+          reject(new Error("A credential's order is longer than SECRET_ORDER_MAX_BYTES."));
         });
       });
     },

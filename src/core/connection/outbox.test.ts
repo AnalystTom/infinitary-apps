@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import { PACKAGE_ORDER_PASSWORD_MAX, WORK_PACKAGE_ORDER } from "@shared/workUpdate";
 import { describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { FramePartsReader } from "./frameParts";
@@ -270,6 +271,26 @@ describe("the outbox that paces what the home writes to a device", () => {
     socket.pieces.at(-1)?.done?.();
     expect(heard).toBeUndefined();
     expect(credential.every((byte) => byte === 0)).toBe(true);
+
+    // The longest password the order takes, every character one JSON writes
+    // as six bytes, is far past a 4 KiB piece and still goes whole and at once.
+    const paced = outbox({ pieceBytes: 4 * 1024, aheadMs: 1_000 });
+    const longest = JSON.stringify({
+      t: "invoke",
+      id: Number.MAX_SAFE_INTEGER,
+      channel: WORK_PACKAGE_ORDER,
+      args: [
+        {
+          password: "\u0001".repeat(PACKAGE_ORDER_PASSWORD_MAX),
+          size: Number.MAX_SAFE_INTEGER,
+          sha256: "f".repeat(64),
+        },
+      ],
+    });
+    expect(longest.length).toBeGreaterThan(6 * PACKAGE_ORDER_PASSWORD_MAX);
+    expect(paced.out.sendSecretOrder(Buffer.from(longest, "utf8"))).toBe(true);
+    expect(paced.out.waiting).toBe(0);
+    expect(paced.socket.pieces.map((piece) => piece.data.toString("utf8"))).toEqual([longest]);
 
     // A connection that closed before it: nothing is written, and the bytes are zeroed.
     const closed = outbox({ pieceBytes: 64, aheadMs: 1_000 });

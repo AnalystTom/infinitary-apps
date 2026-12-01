@@ -189,22 +189,25 @@ export async function checkCustomApiModel(
       tools,
       messages: [{ role: "user", content: "Run the connection check.", timestamp: 0 }],
     });
-    const levels = piReasoningCapabilities(customPiModel(base))?.levels ?? [];
+    const model = customPiModel(base);
+    const levels = piReasoningCapabilities(model)?.levels ?? [];
     const roomToReason = Math.min(CHECK_REASONING_TOKENS, captured.limits.output);
-    // With no level offered, no request names a reasoning level.
-    const nothingSent = levels.length === 0;
+    // Pi writes a reasoning field, an explicit off included, only for a model
+    // it marks reasoning, so every request to an unmarked one sends nothing.
+    // A marked model asked no level may still get an off value: never counted.
+    const nothingSent = !model.reasoning;
     let reasonsOnItsOwn = false;
     const ask = async (input: Parameters<typeof generateCustomApi>[1]) => {
-      let reply = await generateCustomApi(transport, input, cancellation);
-      if (onlyReasonedOutOfRoom(reply) && base.maxOutput < roomToReason)
-        reply = await generateCustomApi(
-          transport,
-          { ...input, maxOutput: roomToReason },
-          cancellation,
-        );
-      if (nothingSent && reply.content.some((part) => part.type === "thinking"))
-        reasonsOnItsOwn = true;
-      return reply;
+      const send = async (maxOutput: number) => {
+        const reply = await generateCustomApi(transport, { ...input, maxOutput }, cancellation);
+        // Recorded per reply, before a retry replaces it or a later request fails.
+        if (nothingSent && reasoned(reply)) reasonsOnItsOwn = true;
+        return reply;
+      };
+      const reply = await send(base.maxOutput);
+      return onlyReasonedOutOfRoom(reply) && base.maxOutput < roomToReason
+        ? send(roomToReason)
+        : reply;
     };
     for (const reasoning of levels.length ? levels : [undefined]) {
       const first = await ask({ ...base, reasoning, context });
@@ -432,12 +435,23 @@ export async function listCustomApiModels(
   }
 }
 
-/** The reply stopped at its allowance with reasoning and nothing else: no words, no call. */
+/**
+ * The reply reasoned: as thinking the server sent, or as reasoning tokens it
+ * counted without sending them.
+ */
+function reasoned(message: AssistantMessage): boolean {
+  return (
+    message.content.some((part) => part.type === "thinking") || (message.usage.reasoning ?? 0) > 0
+  );
+}
+
+/** The reply stopped at its allowance having reasoned and nothing else: no words, no call. */
 function onlyReasonedOutOfRoom(message: AssistantMessage): boolean {
   return (
     message.stopReason === "length" &&
-    message.content.length > 0 &&
-    message.content.every((part) => part.type === "thinking")
+    reasoned(message) &&
+    !message.content.some((part) => part.type === "toolCall") &&
+    !textOf(message).trim()
   );
 }
 

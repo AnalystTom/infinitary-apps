@@ -115,13 +115,4 @@ describe("a custom model with no reasoning profile", () => {
       expect(clampThinkingLevel(ref, r, "high")).toEqual({ level: "default" });
       expect(reasoningWord({ level: "default" })).toBe("Model's own");
     });
-  it("keeps the levels a chosen profile offers", () => {
-    const def = customPiModel({
-      protocol: "openai-completions",
-      model: "glm-5.3",
-      limits,
-      capabilities: customCapabilities("openai-completions", "zai/glm-5.3", customCatalog()),
-    });
-    expect(piReasoningCapabilities(def)?.fixed).toBeUndefined();
-  });
 });

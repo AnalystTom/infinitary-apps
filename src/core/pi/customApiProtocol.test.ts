@@ -1327,20 +1327,41 @@ describe("an OpenCode address's session header", () => {
 // 497 tokens. Its server streams that reasoning in the `reasoning` field.
 describe("a check reply that ran out of room only reasoning", () => {
   const thought = "The check asks me to call firstmate_echo with the token, so I will.";
-  function thinksByDefault(wire: number[]) {
+  // How the 128-token reply shows it only reasoned: streamed reasoning, the
+  // same beside a blank text delta, or reasoning tokens counted but never sent.
+  const outOfRoom = {
+    thinking: chatFrame({ reasoning: thought }),
+    blank: chatFrame({ reasoning: thought }) + chatFrame({ content: " \n" }),
+    hidden: "",
+  };
+  function thinksByDefault(
+    wire: number[],
+    first: keyof typeof outOfRoom = "thinking",
+    retryReasons = true,
+  ) {
     return fixture(async (req, res) => {
       const payload = await bodyOf(req);
       const room = payload.max_tokens as number;
       wire.push(room);
-      const reasoning = chatFrame({ reasoning: thought });
       if (room <= 128) {
-        sendCustomStream(res, `${reasoning}${chatFrame({}, "length")}data: [DONE]\n\n`);
+        const usage = `data: ${JSON.stringify({
+          choices: [],
+          usage: {
+            prompt_tokens: 40,
+            completion_tokens: 128,
+            completion_tokens_details: { reasoning_tokens: 128 },
+          },
+        })}\n\n`;
+        sendCustomStream(
+          res,
+          `${outOfRoom[first]}${chatFrame({}, "length")}${usage}data: [DONE]\n\n`,
+        );
         return;
       }
       const transcript = JSON.stringify(payload);
       sendCustomStream(
         res,
-        reasoning +
+        (retryReasons ? chatFrame({ reasoning: thought }) : "") +
           (transcript.includes("data:image/png;base64,")
             ? customChatText("47")
             : transcript.includes('"role":"tool"')
@@ -1372,6 +1393,29 @@ describe("a check reply that ran out of room only reasoning", () => {
     };
     await checkCustomApiModel(config);
     expect(wire).toEqual([128, 1024, 128, 1024, 128, 1024]);
+  });
+
+  for (const first of ["blank", "hidden"] as const)
+    it(`retries a ${first} reply that only reasoned, and keeps what it showed`, async () => {
+      const wire: number[] = [];
+      const config = {
+        ...candidate(await thinksByDefault(wire, first), "openai-completions"),
+        limits: { context: 32_768, output: 8192 },
+      };
+      const proof = await checkCustomApiModel(config);
+      expect(wire).toEqual([128, 2048, 128, 2048, 128, 2048]);
+      expect(proof.reasonsOnItsOwn).toBe(true);
+    });
+
+  it("marks the model from the reply the retry replaced, even when the retry shows no reasoning", async () => {
+    const wire: number[] = [];
+    const config = {
+      ...candidate(await thinksByDefault(wire, "thinking", false), "openai-completions"),
+      limits: { context: 32_768, output: 8192 },
+    };
+    const proof = await checkCustomApiModel(config);
+    expect(wire).toEqual([128, 2048, 128, 2048, 128, 2048]);
+    expect(proof.reasonsOnItsOwn).toBe(true);
   });
 
   it("does not mark a model that reasoned at a level the app sent it", async () => {

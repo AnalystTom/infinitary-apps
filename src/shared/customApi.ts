@@ -149,7 +149,7 @@ export const customModelInputSchema = z.object({
   id: z.string().min(1).max(256),
   context: z.number().int().nonnegative(),
   output: z.number().int().nonnegative(),
-  /** Absent on older connections: reasoning off and explicit caching off. */
+  /** Absent on older connections and Model's own: no reasoning setting sent, and explicit caching off. */
   reasoningProfile: z.string().max(512).optional(),
   cacheRetention: customCacheRetentionSchema.optional(),
   /**

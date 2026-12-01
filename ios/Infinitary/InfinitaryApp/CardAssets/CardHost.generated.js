@@ -146842,7 +146842,7 @@ ${startersHtml()}`;
     id: string().min(1).max(256),
     context: number().int().nonnegative(),
     output: number().int().nonnegative(),
-    /** Absent on older connections: reasoning off and explicit caching off. */
+    /** Absent on older connections and Model's own: no reasoning setting sent, and explicit caching off. */
     reasoningProfile: string().max(512).optional(),
     cacheRetention: customCacheRetentionSchema.optional(),
     /**

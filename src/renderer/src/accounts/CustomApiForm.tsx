@@ -17,7 +17,7 @@ import {
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useShellStore } from "../app/store";
-import { Button, IconButton, StatusDot, type StatusDotTone } from "../design";
+import { Badge, Button, IconButton, StatusDot, type StatusDotTone } from "../design";
 import { useModalKeys } from "../design/core/modalKeys";
 import { focusWithRing } from "../design/focus";
 import { useFirstMatePlace } from "../devices/useFirstMatePlace";
@@ -45,6 +45,8 @@ type FormModel = {
   output: number;
   uiId: string;
   state?: RowState;
+  /** Its check saw it reason with no reasoning level sent; shown only while the line is ok. */
+  reasonsOnItsOwn?: boolean;
   reasoningProfile?: string;
   /** A person chose this line's profile, or it was saved: an exact ID match never replaces it. */
   profileChosen?: boolean;
@@ -286,7 +288,17 @@ export function CustomApiForm({
       }),
     ) ??
       original?.models.map(
-        ({ id, context, output, checked, reasoningProfile, cacheRetention, name, cost }) => ({
+        ({
+          id,
+          context,
+          output,
+          checked,
+          reasonsOnItsOwn,
+          reasoningProfile,
+          cacheRetention,
+          name,
+          cost,
+        }) => ({
           reasoningProfile,
           name,
           prices: priceText(cost),
@@ -296,7 +308,7 @@ export function CustomApiForm({
           context,
           output,
           uiId: crypto.randomUUID(),
-          ...(checked ? { state: "ok" as const } : {}),
+          ...(checked ? { state: "ok" as const, reasonsOnItsOwn } : {}),
         }),
       ) ??
       [],
@@ -713,8 +725,10 @@ export function CustomApiForm({
           return stop();
         }
         let current = filled(models, view);
-        const mark = (uiId: string, state: RowState) => {
-          current = current.map((row) => (row.uiId === uiId ? { ...row, state } : row));
+        const mark = (uiId: string, state: RowState, reasonsOnItsOwn?: boolean) => {
+          current = current.map((row) =>
+            row.uiId === uiId ? { ...row, state, reasonsOnItsOwn } : row,
+          );
           setModels(current);
         };
         setModels(current);
@@ -729,8 +743,9 @@ export function CustomApiForm({
           tested = true;
           const modelId = row.id.trim();
           // A saved check that still counts, such as after a name or price edit, is not sent again.
-          if (view.models.find((model) => model.id === modelId)?.checked) {
-            mark(row.uiId, "ok");
+          const saved = view.models.find((model) => model.id === modelId);
+          if (saved?.checked) {
+            mark(row.uiId, "ok", saved.reasonsOnItsOwn);
             continue;
           }
           mark(row.uiId, "run");
@@ -744,7 +759,7 @@ export function CustomApiForm({
           const checked = await api.check(view.draftId, modelId);
           const after = checked.models.find((model) => model.id === modelId);
           if (after?.checked) {
-            mark(row.uiId, "ok");
+            mark(row.uiId, "ok", after.reasonsOnItsOwn);
             continue;
           }
           mark(row.uiId, "bad");
@@ -1466,7 +1481,12 @@ export function CustomApiForm({
                       )}
                       <div className="fm-custom-capabilities">
                         <label className="fm-custom-field">
-                          <span>{m.accountsCustomApiReasoning()}</span>
+                          <span className="fm-custom-field-head">
+                            {m.accountsCustomApiReasoning()}
+                            {model.state === "ok" && model.reasonsOnItsOwn && (
+                              <Badge>{m.accountsCustomApiReasonsOnItsOwn()}</Badge>
+                            )}
+                          </span>
                           <select
                             aria-label={m.accountsCustomApiReasoningFor({ name })}
                             disabled={locked}

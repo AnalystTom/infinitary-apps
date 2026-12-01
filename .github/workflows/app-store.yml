@@ -43,8 +43,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # kunchenguid/app-review-submit, with free apps and listing languages.
-  APP_REVIEW_SUBMIT_COMMIT: 07d62a87696a272b9a34e543f2d7c1b1ab8d90e5
+  # kunchenguid/app-review-submit, with the optional variable handoff.
+  APP_REVIEW_SUBMIT_COMMIT: 658a86613bc3823a27080651e9babe23a1652400
 
 jobs:
   prepare:
@@ -148,7 +148,7 @@ jobs:
           path: .app-review-submit
           ssh-key: ${{ secrets.APP_REVIEW_SUBMIT_DEPLOY_KEY }}
           persist-credentials: false
-      # Each step gets only what it needs: the Apple key and the variable token reach the tool's Apple step alone.
+      # The Apple key reaches the tool's Apple step alone.
       - name: Gather the evidence
         if: inputs.mode != 'create-version'
         env:
@@ -172,7 +172,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           APP_STORE_VERSION: ${{ inputs.version }}
           APP_STORE_CONFIRM: ${{ inputs.confirm }}
-          APP_STORE_VARIABLE_TOKEN: ${{ secrets.APP_STORE_VARIABLE_TOKEN }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.COMPANY_APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.COMPANY_APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY: ${{ secrets.COMPANY_APP_STORE_CONNECT_API_KEY }}
@@ -185,11 +184,6 @@ jobs:
           # The tool needs unwrapped base64, and the release environment may wrap it.
           APP_STORE_CONNECT_API_KEY="$(printf %s "$APP_STORE_CONNECT_API_KEY" | tr -d '[:space:]')"
           trap 'rm -f -- "$APP_REVIEW_CONFIG"' EXIT
-          env -u GITHUB_TOKEN -u APP_STORE_VARIABLE_TOKEN \
+          env -u GITHUB_TOKEN \
             node scripts/app-store.ts contact --out "$APP_REVIEW_CONFIG"
-          # The tool arms the watch only by changing a variable that exists.
-          if [ "$MODE" = submit ]; then
-            env -u GITHUB_TOKEN -u APP_STORE_CONNECT_KEY_ID -u APP_STORE_CONNECT_ISSUER_ID -u APP_STORE_CONNECT_API_KEY \
-              node scripts/app-store.ts watch-variable
-          fi
           node .app-review-submit/app_review_pipeline.js "$MODE"

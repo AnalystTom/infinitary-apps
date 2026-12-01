@@ -65,15 +65,13 @@ describe("the App Store step's checkout", () => {
   });
 });
 
-// The proof run on INF-7413 found the shared tool finishes a first submission only when the watch's variable exists, so
-// the Apple step creates it before the tool submits, and only then. INF-8006 requires contact settings before the
-// Apple step creates that variable or runs the tool. The earlier prepare job can still open the journal.
-// This runs the step's own script, substituting the processes that would reach GitHub or Apple.
+// INF-8006: submission uses the journal, and missing TestFlight contact must still prevent the tool from running.
+// Run the production shell while substituting the processes that would reach GitHub or Apple.
 describe("the App Store step's run with Apple", () => {
   const apple = workflow.jobs.apple?.steps.find(
     (each) => each.name === "Run the shared tool's step with Apple",
   );
-  const run = (mode: string, failing = "") => {
+  const run = (mode: string, contactFails = false) => {
     const folder = scratchDir("app-store-apple-step-");
     mkdirSync(join(folder, "bin"));
     writeFileSync(
@@ -81,20 +79,15 @@ describe("the App Store step's run with Apple", () => {
       `#!/bin/bash
 if [ "$1" = scripts/app-store.ts ]; then
   printf '%s\n' "$2" >> "$RUNNER_TEMP/calls"
-  [ "$2" != ${JSON.stringify(failing)} ] || exit 1
-  if [ "$2" = contact ]; then
-    [ "$3" = --out ] && [ "$4" = "$APP_REVIEW_CONFIG" ] || exit 2
-    [ "$APP_STORE_CONNECT_KEY_ID:$APP_STORE_CONNECT_ISSUER_ID:$APP_STORE_CONNECT_API_KEY" = "test-key-id:test-issuer:dGVzdA==" ] || exit 3
-    [ "\${GITHUB_TOKEN+x}\${APP_STORE_VARIABLE_TOKEN+x}" = "" ] || exit 4
-    printf '%s\n' '{}' > "$4"
-  elif [ "$2" = watch-variable ]; then
-    [ "\${GITHUB_TOKEN+x}\${APP_STORE_CONNECT_KEY_ID+x}\${APP_STORE_CONNECT_ISSUER_ID+x}\${APP_STORE_CONNECT_API_KEY+x}" = "" ] || exit 5
-    [ "$APP_STORE_VARIABLE_TOKEN" = "test-variable-token" ] || exit 6
-  fi
+  [ "$2" = contact ] && [ ${contactFails ? "1" : "0"} = 0 ] || exit 1
+  [ "$3" = --out ] && [ "$4" = "$APP_REVIEW_CONFIG" ] || exit 2
+  [ "$APP_STORE_CONNECT_KEY_ID:$APP_STORE_CONNECT_ISSUER_ID:$APP_STORE_CONNECT_API_KEY" = "test-key-id:test-issuer:dGVzdA==" ] || exit 3
+  [ "\${GITHUB_TOKEN+x}" = "" ] || exit 4
+  printf '%s\n' '{}' > "$4"
 else
   printf '%s\n' "$1 $2" >> "$RUNNER_TEMP/calls"
   test -f "$APP_REVIEW_CONFIG" &&
-    [ "$GITHUB_TOKEN:$APP_STORE_VARIABLE_TOKEN" = "test-github-token:test-variable-token" ] &&
+    [ "$GITHUB_TOKEN" = "test-github-token" ] && [ "\${APP_STORE_VARIABLE_TOKEN+x}" = "" ] &&
     [ "$APP_STORE_CONNECT_KEY_ID:$APP_STORE_CONNECT_ISSUER_ID:$APP_STORE_CONNECT_API_KEY" = "test-key-id:test-issuer:dGVzdA==" ]
 fi
 `,
@@ -109,7 +102,6 @@ fi
           github: { token: "test-github-token" },
           inputs: { mode, version: "1.0.0", confirm: "1.0.0" },
           secrets: {
-            APP_STORE_VARIABLE_TOKEN: "test-variable-token",
             COMPANY_APP_STORE_CONNECT_KEY_ID: "test-key-id",
             COMPANY_APP_STORE_CONNECT_ISSUER_ID: "test-issuer",
             COMPANY_APP_STORE_CONNECT_API_KEY: "dGVz\ndA==",
@@ -140,15 +132,15 @@ fi
     };
   };
 
-  it("creates the watch's variable before the tool submits", () => {
+  it("reaches the tool to submit without a variables credential", () => {
     expect(run("submit")).toEqual({
       status: 0,
-      calls: ["contact", "watch-variable", ".app-review-submit/app_review_pipeline.js submit"],
+      calls: ["contact", ".app-review-submit/app_review_pipeline.js submit"],
       settingsKept: false,
     });
   });
 
-  it.each(["create-version", "assemble"])("leaves the variable alone in %s", (mode) => {
+  it.each(["create-version", "assemble"])("runs %s without a variables credential", (mode) => {
     expect(run(mode)).toEqual({
       status: 0,
       calls: ["contact", `.app-review-submit/app_review_pipeline.js ${mode}`],
@@ -156,22 +148,16 @@ fi
     });
   });
 
-  it("submits nothing when the variable cannot be created", () => {
-    expect(run("submit", "watch-variable")).toEqual({
-      status: 1,
-      calls: ["contact", "watch-variable"],
-      settingsKept: false,
-    });
+  it("submits nothing when TestFlight's contact cannot be read", () => {
+    expect(run("submit", true)).toEqual({ status: 1, calls: ["contact"], settingsKept: false });
   });
 
-  // INF-8006: a missing contact must stop the Apple step before the watch variable or the shared tool can write.
-  it("stops before writing when TestFlight's contact cannot be read", () => {
-    expect(run("submit", "contact")).toEqual({
-      status: 1,
-      calls: ["contact"],
-      settingsKept: false,
-    });
-  });
+  it.each(["create-version", "assemble"])(
+    "stops %s when TestFlight's contact cannot be read",
+    (mode) => {
+      expect(run(mode, true)).toEqual({ status: 1, calls: ["contact"], settingsKept: false });
+    },
+  );
 });
 
 // INF-8006: production uses only SSH, so an absent deploy key must stop before checkout can try HTTPS.

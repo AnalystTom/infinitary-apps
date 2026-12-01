@@ -33,6 +33,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
+import { TaskService } from "../tasks/taskService";
 import { CardChoiceUnavailableError } from "./cardActions";
 import { WRITE_ANSWERED_LEAD } from "./deliveryWakes";
 import type { WriteAskSent } from "./githubGateway";
@@ -767,6 +768,77 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     await tick();
     expect(sent).toEqual([ninth, `pr-${WRITE_ASK_CAP + 2}`]);
     expect(h.supervisor.cards.get("integration-ask-pr-1")).toBeUndefined();
+  });
+
+  // Review INF-7935: a Not now kept its turn-downs only once the click's
+  // writes ran, so a stop first, or the capped list dropping the taken rows
+  // first, lost them and a decision model could screen what the captain
+  // declined (INF-7339 piece 6).
+  it("keeps every row's turn-down in the write that resolves a Not now, past a stop and the capped list", async () => {
+    const crewmate = fakeCrewmate();
+    const h = setup(crewmate, {
+      // Never answers, standing for an app that stops before the click's answer is kept.
+      sendTakenIntegrationAsk: () => new Promise<never>(() => {}),
+    });
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Ship the queue's GitHub part",
+      intent: intentOf("ship the queue's GitHub part"),
+    });
+    await tick();
+    const issue: IntegrationAsk = {
+      ...ask(3),
+      action: "comment",
+      label: "Comment on GitHub",
+      signature: '["comment","changes"]',
+    };
+    for (const kept of [ask(1), ask(2), issue]) {
+      h.tasks.delivery.keepWriteAsk(taskId, kept);
+      h.supervisor.integrationAsks.askIntegration(taskId, kept);
+    }
+    await endTurn(crewmate, taskId, "The pull requests wait on the captain's click.");
+    expect(
+      [
+        ...(h.supervisor.cards.get("integration-ask-pr-1")?.body ?? "").matchAll(
+          /data-inf-ask-row="([^"]+)"/g,
+        ),
+      ].map((match) => match[1]),
+    ).toEqual(["pr-1", "pr-2", "pr-3"]);
+
+    h.supervisor.cardActions.act(
+      "integration-ask-pr-1",
+      "deny",
+      "chrome",
+      { answers: [] },
+      { id: "gesture-0001", offerId: h.supervisor.cards.get("integration-ask-pr-1")?.offerId },
+    );
+
+    // Read before any await: what the click's own write committed.
+    const declines = (tasks: Pick<TaskService, "get"> = h.tasks) =>
+      (tasks.get(taskId)?.delivery?.integrationDeclines ?? []).map(
+        ({ connection, action }) => `${connection} ${action}`,
+      );
+    expect(declines().sort()).toEqual(["c-github comment", "c-github write"]);
+    expect(
+      h.tasks.get(taskId)?.delivery?.writeAsks?.map((kept) => [kept.id, kept.outcome]),
+    ).toEqual([
+      ["pr-3", { kind: "refused", why: "The captain chose Not now. Nothing ran.", declined: true }],
+      ["pr-2", { kind: "refused", why: "The captain chose Not now. Nothing ran.", declined: true }],
+      ["pr-1", { kind: "refused", why: "The captain chose Not now. Nothing ran.", declined: true }],
+    ]);
+
+    // A full list of newer asks drops the three answered rows.
+    for (let n = 10; n < 10 + WRITE_ASK_CAP; n++) h.tasks.delivery.keepWriteAsk(taskId, ask(n));
+    expect(h.tasks.get(taskId)?.delivery?.writeAsks?.map((kept) => kept.id)).not.toContain("pr-1");
+    const reopened = new TaskService({ db: h.db, strict: true });
+    const restarted = reboot(
+      { paths: h.paths, db: h.db, workspace: h.workspace },
+      async () => fakeCrewmate(),
+      { tasks: reopened },
+    );
+    restarted.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+    await tick();
+    expect(declines(reopened).sort()).toEqual(["c-github comment", "c-github write"]);
+    await restarted.disposeAll();
   });
 
   it("counts the asks waiting behind a card left with one row", () => {

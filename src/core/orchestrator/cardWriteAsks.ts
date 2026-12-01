@@ -5,7 +5,7 @@ import {
   buildRowChoiceOf,
   type IntegrationAllowance,
 } from "@shared/writeAsk";
-import type { IntegrationAskTaken } from "../integrations";
+import { type IntegrationAskTaken, NOT_NOW_WHY } from "../integrations";
 import { TaskService } from "../tasks/taskService";
 import {
   addressesRowIssue,
@@ -89,7 +89,20 @@ export class CardWriteAsks {
           id,
           sent: { ok: false, ask, call: askCall(ask), place: ask.place, outcome },
         });
-      } else taken.push({ id, taken: took });
+        continue;
+      }
+      // Not now's turn-down is kept in this same write, not only once the
+      // answer runs: a stop before then, or the capped list dropping the
+      // taken row first, would lose it, and a decision model could then
+      // screen what the captain declined (INF-7339 piece 6). The answer
+      // still runs and records the same outcome.
+      if (choice === "deny" && "ask" in took && took.ask.kind === "integration")
+        delivery.recordWriteAskOutcome(taskId, id, {
+          kind: "refused",
+          why: NOT_NOW_WHY,
+          declined: true,
+        });
+      taken.push({ id, taken: took });
     }
     // Every row's pick is read before the first write runs, so a reply that
     // comes before its issue's row on the card is held back all the same.

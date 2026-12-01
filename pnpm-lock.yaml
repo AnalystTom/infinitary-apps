@@ -140,9 +140,6 @@ importers:
       '@types/react-dom':
         specifier: 19.2.4
         version: 19.2.4(@types/react@19.2.18)
-      '@types/twitter-text':
-        specifier: 3.1.10
-        version: 3.1.10
       '@types/ws':
         specifier: 8.18.1
         version: 8.18.1
@@ -182,15 +179,22 @@ importers:
       tsrs:
         specifier: 0.18.0-ts7.1.0-dev.20260929
         version: 0.18.0-ts7.1.0-dev.20260929
-      twitter-text:
-        specifier: 3.1.0
-        version: 3.1.0
       vite:
         specifier: 7.3.7
         version: 7.3.7(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0)
       vitest:
         specifier: 4.1.12
         version: 4.1.12(patch_hash=10aee613d76e8c8df991e37365c931885a7825f9222f050f2595478f183679d0)(@types/node@24.13.3)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@7.3.7(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.0))
+
+  scripts/x-release-text:
+    dependencies:
+      twitter-text:
+        specifier: 3.1.0
+        version: 3.1.0
+    devDependencies:
+      '@types/twitter-text':
+        specifier: 3.1.10
+        version: 3.1.10
 
 packages:
 

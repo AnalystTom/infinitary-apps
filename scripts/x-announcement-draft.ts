@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import twitterText from "twitter-text";
 import type { LedgerEntry } from "./release-announce.ts";
+import { xTextWeight } from "./x-release-text/index.ts";
 
 export type StableChanges = { previous: string; total: number };
 export type XPicture = { name: string; alt: string; mime: "image/png" | "image/webp"; bytes: Buffer };
@@ -30,7 +30,7 @@ export function fitXText(version: string, { previous, total }: StableChanges, ti
   const lines = titles.map((title) => `– ${title.replace(/\s+/g, " ").trim()}`);
   const attempt = (head: string, count: number, lead: string) => {
     const text = [head, lines.slice(0, count).join("\n"), lead + link].filter(Boolean).join("\n\n");
-    return { text, weight: twitterText.parseTweet(text).weightedLength };
+    return { text, weight: xTextWeight(text) };
   };
   for (const draft of [attempt(headline, lines.length, `What's new in ${version}: `), attempt(headline, lines.length, "")]) {
     if (draft.weight <= 280) return draft;

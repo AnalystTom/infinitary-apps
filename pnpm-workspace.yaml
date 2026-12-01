@@ -1,5 +1,6 @@
 packages:
   - "."
+  - scripts/x-release-text
 # Universal mac builds need both architectures' native prebuilds present so
 # electron-builder can lipo them together (see docs/architecture.md section 10).
 supportedArchitectures:

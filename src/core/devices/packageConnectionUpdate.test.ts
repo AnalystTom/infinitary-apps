@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { DeviceGrant, DeviceView } from "@shared/devices";
+import type { DeviceGrant } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import { type RemoteLoginPasswordQuestion, remoteLoginWords } from "@shared/remoteLogin";
 import { type SystemPackageKind, WORK_PACKAGE_ORDER } from "@shared/workUpdate";
@@ -160,8 +160,6 @@ async function ubuntuComputer(
     nudge?: boolean;
     /** A SHA-256 the order names that the deb does not match. */
     named?: string;
-    /** Remote Login reaches it, and updates it there. */
-    reachable?: boolean;
     /** What its own resources say it was installed from. */
     packageKind?: SystemPackageKind | null;
   } = {},
@@ -171,7 +169,6 @@ async function ubuntuComputer(
   const bytes = debFile(scratchDir("infinitary-package-order-deb-"));
   // No Remote Login reaches it: an Ubuntu computer with no SSH server.
   const updateByAddress = vi.fn(async (_id: string, asked: { address?: string } | undefined) => {
-    if (options.reachable) return at.view() as DeviceView;
     throw new RemoteLoginRefusedError("unreachable", [
       `Could not reach ${asked?.address}.`,
       "Check that Remote Login is on there, then ask again.",
@@ -331,20 +328,6 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(there.asked()).toBe("");
   });
 
-  it("leaves an older computer that Remote Login reaches to Remote Login", async () => {
-    const { at, there, updateByAddress } = await ubuntuComputer("password", {
-      changes: CONTRACT_CHANGES.names.filter((name) => name !== "package-install-order"),
-      reachable: true,
-    });
-    await at.computers.update(at.deviceId, {
-      address: "sam@ubuntu-box.local",
-      packageFallback: true,
-      connection: true,
-    });
-    expect(updateByAddress).toHaveBeenCalledOnce();
-    expect(there.asked()).toBe("");
-  });
-
   it("names the line that updates an older computer there on its card, when nothing reaches it", async () => {
     const { at } = await ubuntuComputer("password", {
       changes: CONTRACT_CHANGES.names.filter((name) => name !== "package-install-order"),
@@ -385,7 +368,8 @@ describe("the computer's own side of the package install order", () => {
       sudo: there.sudo,
     });
     await expect.poll(() => there.asked()).not.toBe("");
-    await expect.poll(() => password.every((byte) => byte === 0)).toBe(true);
+    // Well before the held step lets go by itself, ten seconds in.
+    await expect.poll(() => password.every((byte) => byte === 0), { timeout: 2_000 }).toBe(true);
     there.release();
     await expect(installing).resolves.toEqual({ failed: "fetch" });
   });

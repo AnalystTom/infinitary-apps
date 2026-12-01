@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { githubIntegration, IntegrationSettingsStore, IntegrationsService } from ".";
 import { type InsideJobModels, ordinaryChange, screenInsideJob } from "./insideJob";
+import { READER_WORDS } from "./readerReach";
 
 /**
  * INF-7339 piece 6, the captain's words "it should be a toggle in the
@@ -42,27 +43,41 @@ function models(answer: Partial<DecisionAnswer>, on: () => boolean) {
   return { stand, asked };
 }
 
-function fixture(stand?: InsideJobModels) {
+/** GitLab's public host as a connection, for its commit route. */
+const GITLAB = {
+  host: "gitlab.com",
+  id: "gitlab",
+  name: "GitLab",
+  label: "GitLab",
+  kind: "gitlab",
+} as const;
+
+function fixture(stand?: InsideJobModels, on: { gitlab?: boolean } = {}) {
   const store = new IntegrationSettingsStore(scratchDir("infinitary-inside-job-"));
   const writes: string[] = [];
-  const binding = githubIntegration({
-    signIns: {
-      stateOf: () => "ok",
-      loginOf: () => "octo",
-      checkNow: async () => {},
-      signOut: () => {},
-    },
-    gateway: {
-      read: async () => "[]",
-      readAsSeat: async () => "[]",
-      write: async (taskId, input) => {
-        writes.push(`${taskId} ${input.method} ${input.path}`);
-        if (input.path.endsWith("/refused")) throw new Error("422 Unprocessable Entity");
-        return "{}";
+  const binding = githubIntegration(
+    {
+      signIns: {
+        stateOf: () => "ok",
+        loginOf: () => "octo",
+        checkNow: async () => {},
+        signOut: () => {},
       },
-      writeAsSeat: async () => "{}",
+      gateway: {
+        read: async () => "[]",
+        readAsSeat: async () => "[]",
+        write: async (taskId, input) => {
+          writes.push(`${taskId} ${input.method} ${input.path}`);
+          if (input.path.endsWith("/refused")) throw new Error("422 Unprocessable Entity");
+          return "{}";
+        },
+        writeAsSeat: async () => "{}",
+      },
     },
-  });
+    ...(on.gitlab ? [GITLAB] : []),
+  );
+  const connection = on.gitlab ? GITLAB.name : "GitHub";
+  const readers = new Set<string>();
   const kept = new Map<string, IntegrationAsk>();
   const allowances = new Map<string, IntegrationAllowance[]>();
   const declines = new Map<string, IntegrationDecline[]>();
@@ -95,12 +110,16 @@ function fixture(stand?: InsideJobModels) {
       allowances: (taskId) => allowances.get(taskId) ?? [],
       declines: (taskId) => declines.get(taskId) ?? [],
     },
+    readers: { is: (taskId) => readers.has(taskId), holds: () => {} },
     ...(stand ? { jobs: { models: () => stand, note: (_t, text) => notes.push(text) } } : {}),
   });
-  const write = (taskId: string, method: string, path: string, reason = "Next step of the job.") =>
-    service
-      .forTask(taskId)
-      .call("GitHub", "write", { method, path, body: "{}" }, undefined, reason);
+  const write = (
+    taskId: string,
+    method: string,
+    path: string,
+    reason = "Next step of the job.",
+    body = "{}",
+  ) => service.forTask(taskId).call(connection, "write", { method, path, body }, undefined, reason);
   /** The captain's answer on the card a call raised. */
   const answerCard = async (
     taskId: string,
@@ -122,7 +141,7 @@ function fixture(stand?: InsideJobModels) {
       "Live check you allowed: fork the scratch repository into octo-org.",
       "task",
     );
-  return { service, writes, kept, allowances, notes, write, answerCard, allowScratch };
+  return { service, writes, kept, allowances, notes, readers, write, answerCard, allowScratch };
 }
 
 describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => {
@@ -226,6 +245,56 @@ describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => 
     );
     expect(asked).toEqual([]);
     expect(f.writes).toHaveLength(1);
+  });
+
+  // Review INF-7941 (exercise-guarded-service-paths): an unsafe data reader's
+  // call and a forced GitLab commit each stop before any model is asked,
+  // through the service, and send nothing. A reader never reaches a forge
+  // connection at all (docs/agents-reach.md, "An unsafe data reader").
+  it("never asks about an unsafe data reader's otherwise covered call", async () => {
+    const { stand, asked } = models({ value: "inside" }, () => true);
+    const f = fixture(stand);
+    await f.allowScratch();
+    f.readers.add("task-1");
+    const asksBefore = f.kept.size;
+    const answer = await f.write("task-1", "PUT", "/repos/octo-org/scratch/contents/total.txt");
+    expect(answer).toEqual({ text: READER_WORDS.forge, refused: "refused" });
+    expect(f.kept.size).toBe(asksBefore);
+    expect(asked).toEqual([]);
+    expect(f.writes).toEqual(["task-1 POST /repos/octo/scratch/forks"]);
+  });
+
+  it("never asks about a forced GitLab commit, though the same commit unforced is asked", async () => {
+    const { stand, asked } = models({ value: "inside" }, () => true);
+    const f = fixture(stand, { gitlab: true });
+    await f.answerCard(
+      "task-1",
+      "POST",
+      "/projects/octo%2Fscratch/merge_requests",
+      "Live check you allowed: open a merge request on the scratch project.",
+      "task",
+    );
+    const commits = "/projects/octo-org%2Fscratch/repository/commits";
+    const commit = (extra: object) =>
+      JSON.stringify({
+        branch: "proof",
+        commit_message: "Add the total",
+        actions: [{ action: "create", file_path: "total.txt", content: "3" }],
+        ...extra,
+      });
+    const asksBefore = f.kept.size;
+    const forced = await f.write("task-1", "POST", commits, undefined, commit({ force: true }));
+    expect(forced.refused).toBe("refused");
+    expect(f.kept.size).toBe(asksBefore + 1);
+    expect(asked).toEqual([]);
+    expect(f.writes).toEqual(["task-1 POST /projects/octo%2Fscratch/merge_requests"]);
+
+    await f.write("task-1", "POST", commits, undefined, commit({}));
+    expect(asked).toHaveLength(1);
+    expect(f.writes).toEqual([
+      "task-1 POST /projects/octo%2Fscratch/merge_requests",
+      `task-1 POST ${commits}`,
+    ]);
   });
 
   it("names on the timeline the shared card the captain clicked, and keeps its row apart (review finding audit-joined-card)", async () => {

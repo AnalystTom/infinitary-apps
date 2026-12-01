@@ -391,6 +391,21 @@ describe("an Antigravity crewmate", () => {
     expect(moved.prompts()).toEqual([]);
   });
 
+  it("sends no prompt when the program confirms Gemini and says it moved off in the same read", async () => {
+    // Replies and updates count in the order their lines arrive, even when
+    // one read carries both.
+    const run = setUp({
+      models: [OTHER, GEMINI],
+      currentModel: OTHER.id,
+      moveAfterConfirm: OTHER.id,
+      turns: [[{ say: "Never." }]],
+    });
+    await expect(run.start()).rejects.toThrow(
+      `Infinitary runs Antigravity on Gemini models only, and ${OTHER.name} is not one.`,
+    );
+    expect(run.prompts()).toEqual([]);
+  });
+
   it("reads a sign-in refused at any startup step as signed out", async () => {
     for (const authAt of ["initialize", "session/set_config_option"] as const) {
       const run = setUp({ models: [OTHER, GEMINI], currentModel: OTHER.id, authAt, turns: [] });

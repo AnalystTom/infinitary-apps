@@ -62,6 +62,11 @@ export type AgyScenario = {
   bareConfigReplies?: true;
   /** Before it answers a model change, it says the conversation moved to this model. */
   modelUpdateOnSet?: string;
+  /**
+   * It confirms a model change, then says in the same write that the
+   * conversation moved to this model, so both lines are read together.
+   */
+  moveAfterConfirm?: string;
   /** Each prompt's steps, in order across every process the log holds. */
   turns: AgyStep[][];
 };
@@ -330,6 +335,24 @@ async function handle(message: Message): Promise<void> {
       ) {
         log({ ignoredModelSet: params.value });
       } else if (params.configId === "model") currentModel = String(params.value);
+      if (params.configId === "model" && scenario.moveAfterConfirm) {
+        const confirmed = {
+          jsonrpc: "2.0",
+          id: message.id,
+          result: { configOptions: configOptions() },
+        };
+        currentModel = scenario.moveAfterConfirm;
+        const moved = {
+          jsonrpc: "2.0",
+          method: "session/update",
+          params: {
+            sessionId,
+            update: { sessionUpdate: "current_model_update", currentModelId: currentModel },
+          },
+        };
+        process.stdout.write(`${JSON.stringify(confirmed)}\n${JSON.stringify(moved)}\n`);
+        return;
+      }
       if (params.configId === "model" && scenario.modelUpdateOnSet) {
         currentModel = scenario.modelUpdateOnSet;
         update(sessionId, { sessionUpdate: "current_model_update", currentModelId: currentModel });

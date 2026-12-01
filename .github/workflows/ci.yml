@@ -306,11 +306,8 @@ jobs:
         if: ${{ steps.base.outputs.batch == '' }}
         with:
           node-version: 24
-      # browser=true when one changed path is the renderer or its browser
-      # tests (INF-2915's plan). Plain Node, no install, before anything
-      # else is set up, so a change that does not touch them frees the
-      # machine within about a minute. Skipped, it says nothing, so every
-      # later step skips too.
+      # Plain Node can select browser paths before pnpm or its store is set up.
+      # A skipped paths step returns no selection, so the install is skipped too.
       - name: Changed paths
         id: paths
         if: ${{ steps.base.outputs.batch == '' }}

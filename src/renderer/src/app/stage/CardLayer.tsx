@@ -18,7 +18,6 @@ import { CardFindField } from "../../cards/CardFindField";
 import { CardPictureViewer } from "../../cards/CardPictureViewer";
 import { closeCardFind, openCardFind, useCardFind, useCardFindStage } from "../../cards/cardFind";
 import { CARD_DRAG_MIN, CARD_SIZES, cardPlacement, shownCardSize } from "../../cards/cardGeometry";
-import { readingScrollTop } from "../../cards/cardKeys";
 import {
   holdReadingAnchor,
   isMaximized,
@@ -32,7 +31,7 @@ import { ExpandPartContext } from "../../cards/expandPart";
 import { usePastCard } from "../../cards/PastCard";
 import type { ExpandRequest } from "../../cards/PrototypeBody";
 import { setDemoSounding, stopAnyCardSound } from "../../cards/playingSound";
-import { StageEntry } from "../../cards/SurfaceReveal";
+import { StageEntry, scrollCardBody } from "../../cards/SurfaceReveal";
 import {
   markStage,
   type PreparedDrawing,
@@ -991,23 +990,15 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     const entry = shellRef.current?.querySelector<HTMLElement>(
       `:scope > [data-stage-entry="shown"][data-stage-entry-id="${CSS.escape(id)}"]`,
     );
-    if (!entry || entry.inert) return false;
-    const body = entry.querySelector<HTMLElement>("[data-card-body]");
-    if (!body) return false;
-    const top = readingScrollTop(dir === 1 ? "PageDown" : "PageUp", false, {
-      top: body.scrollTop,
-      height: body.clientHeight,
-      scrollHeight: body.scrollHeight,
-    });
-    if (top !== null) body.scrollTo({ top });
-    return true;
+    return entry && !entry.inert ? scrollCardBody(entry, dir === 1 ? "PageDown" : "PageUp") : false;
   };
   lentStage.current =
     card && cardId
       ? {
           shownId: cardId,
           page,
-          ...(!card.panelCard && !card.browserTaskId && !card.crewmateTaskId
+          // A selected incoming entry may be non-inert while the outgoing drawing is still visible.
+          ...(stage.revealed && !card.panelCard && !card.browserTaskId && !card.crewmateTaskId
             ? { scroll: (dir: 1 | -1) => scrollBody(cardId, dir) }
             : {}),
           showNew,

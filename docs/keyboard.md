@@ -517,7 +517,7 @@ The shown card is one of the window's parts, and inside it a person reads its bo
   They leave the thread, the draft, the caret and focus alone, even at the top or bottom.
   With no eligible card shown, including when a panel owns its own page, the keys keep their usual job in the field.
   Keyboard settings can change both keys.
-  On a Mac, Emacs’s ⌃V presses Page Down into the field and scrolls the card too.
+  On a Mac, Emacs’s ⌃V presses Page Down into the field, so it scrolls the card while Page Down is still bound to Scroll the card down.
 - Go to the card's body, Go to the card's buttons and Go to the card's reply (⇧⌘L) go to the card's own places (`toShownPart`), each found inside the `StageEntry` that names the entry; a prepared, leaving or not-yet-ready entry is inert and takes none.
 - A button pressed with Enter or Space is the click itself: it reads the body's answers fresh, a default with a question unanswered puts focus on that question inside the body instead of sending, a default sent with every answer given leaves focus in the window's own page, the shared minus preserves picked answers without a close question, and a choice carries the offer the card showed (`docs/card-evidence.md`, "What a click carries"). ⌘1 presses the default and ⌘2 through ⌘4 the other footer choices from right to left, through that same click, and the button shows the key (`cards.choice-1` and the three after it).
   They work from inside the card's one field too, which Tab reaches after the body's last control and before the buttons, so its words go with the choice; Enter there sends them as a reply instead.

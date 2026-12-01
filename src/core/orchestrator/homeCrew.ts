@@ -306,7 +306,7 @@ export function startHomeCrew({
       computerLoads.hasTask(taskId, tasks.get(taskId)?.deviceId ?? null),
     lineRun: (taskId) => computerLoads.waitingRun(taskId, tasks.get(taskId)?.deviceId ?? null),
     moveChangedLine: (computerId) =>
-      computerLoads.resend(computerId === RUNS_ON_THIS_MAC ? null : computerId),
+      computerLoads.confirm(computerId === RUNS_ON_THIS_MAC ? null : computerId),
     oldestRunningJob: (taskId) => jobs.oldestRunningJob(taskId),
     // Every whose-turn sort is one `sort` row in the decision ledger, with
     // its rule and the wake's typed facts (S7c, R4.4; P6). The wake rides

@@ -194,6 +194,9 @@ describe("a computer added by its address, whose update over Remote Login asks a
       pauseTasks: (_deviceId, { signal, waiting, now }) => {
         asked.push(now);
         if (now) return Promise.resolve("saved");
+        // Only the first save waits: a retry that lost Update now ends at once, so
+        // the test fails on its mode, not on a save left pending past the fixture.
+        if (asked.length > 1) return Promise.resolve("withdrawn");
         return new Promise((resolve) => {
           waiting(["Fix the footer"]);
           signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
@@ -218,11 +221,16 @@ describe("a computer added by its address, whose update over Remote Login asks a
     // With the password, the update goes ahead there: its pause cuts with no wait,
     // and only then does the installer go on to install.
     const updating = at.computers.update(at.deviceId, { now: true, password });
-    await expect.poll(() => asked).toEqual([undefined, true]);
-    const updated = await updating;
-    if ("asks" in updated) throw new Error("Update asked a question again.");
-    expect(installed).toEqual([at.deviceId]);
-    expect(at.view()?.updateLetGo).toBeUndefined();
+    try {
+      await expect.poll(() => asked).toEqual([undefined, true]);
+      const updated = await updating;
+      if ("asks" in updated) throw new Error("Update asked a question again.");
+      expect(installed).toEqual([at.deviceId]);
+      expect(at.view()?.updateLetGo).toBeUndefined();
+    } finally {
+      // Settled before the fixture closes its database, whichever way it went.
+      await updating.catch(() => {});
+    }
   });
 });
 
@@ -291,6 +299,9 @@ describe("a computer that connects on an older version than the home's", () => {
         asked.push(now);
         // Update now cuts from here: nothing there is waited for.
         if (now) return Promise.resolve("saved");
+        // Only the first save waits: a retry that lost Update now ends at once, so
+        // the test fails on its mode, not on a save left pending past the fixture.
+        if (asked.length > 1) return Promise.resolve("withdrawn");
         return new Promise((resolve) => {
           waiting(["Fix the footer"]);
           signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
@@ -322,11 +333,16 @@ describe("a computer that connects on an older version than the home's", () => {
     // wait for the computer the action names, and the copy there replaced.
     const updateNow = (pressed as { effect: { updateNow: string } }).effect.updateNow;
     const updating = at.computers.update(updateNow, { now: true });
-    await expect.poll(() => asked).toEqual([undefined, true]);
-    expect(await before.ended).toBe("updated");
-    at.start({ appVersion: HOME_APP });
-    const updated = await updating;
-    if ("asks" in updated) throw new Error("Update asked a question.");
-    expect(updated.otherVersion).toBeUndefined();
+    try {
+      await expect.poll(() => asked).toEqual([undefined, true]);
+      expect(await before.ended).toBe("updated");
+      at.start({ appVersion: HOME_APP });
+      const updated = await updating;
+      if ("asks" in updated) throw new Error("Update asked a question.");
+      expect(updated.otherVersion).toBeUndefined();
+    } finally {
+      // Settled before the fixture closes its database, whichever way it went.
+      await updating.catch(() => {});
+    }
   });
 });

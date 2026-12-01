@@ -13,6 +13,7 @@ export type DiskWatchOptions = {
 export class DiskWatch {
   private nextId = 0;
   private readonly volumes = new Map<string, { id: number; rates: DiskRates }>();
+  private mountedByDevice = new Map<bigint, string>();
   private readonly diagnosis = new DiskDiagnosis();
   private readonly reader = new DiskVolumeReader();
   private readonly qualifying = new Map<
@@ -68,7 +69,7 @@ export class DiskWatch {
     processes: DiskProcesses,
   ): DiskResources {
     const falling = new Map<bigint, number>();
-    const present = new Set(space.volumes.map(({ volumeIdentity }) => volumeIdentity));
+    const present = new Set(space.volumes.map(({ mountIdentity }) => mountIdentity));
     for (const identity of this.volumes.keys()) {
       const episode = this.qualifying.get(identity);
       if (!present.has(identity) && !space.incomplete && (!episode || episode.delivered)) {
@@ -76,26 +77,28 @@ export class DiskWatch {
         this.qualifying.delete(identity);
       }
     }
+    const mounted = space.incomplete ? new Map(this.mountedByDevice) : new Map<bigint, string>();
     const reading = space.volumes.map((space) => {
-      const { device, freeBytes, totalBytes, location, volumeIdentity } = space;
-      let volume = this.volumes.get(volumeIdentity);
+      const { device, freeBytes, totalBytes, location, mountIdentity, volumeIdentity } = space;
+      if (this.mountedByDevice.get(device) !== mountIdentity) this.diagnosis.forget(device);
+      mounted.set(device, mountIdentity);
+      let volume = this.volumes.get(mountIdentity);
       if (!volume) {
-        this.diagnosis.forget(device);
         volume = { id: ++this.nextId, rates: new DiskRates() };
-        this.volumes.set(volumeIdentity, volume);
+        this.volumes.set(mountIdentity, volume);
       }
       const { state, fallBytesPerMinute, needsBaseline } = volume.rates.observe({
         at,
         freeBytes,
       });
-      let episode = this.qualifying.get(volumeIdentity);
+      let episode = this.qualifying.get(mountIdentity);
       if (episode?.delivered && state === "normal") {
-        this.qualifying.delete(volumeIdentity);
+        this.qualifying.delete(mountIdentity);
         episode = undefined;
       }
       if (!episode && (state === "filling" || state === "low")) {
         episode = { start: space, state, rate: fallBytesPerMinute };
-        this.qualifying.set(volumeIdentity, episode);
+        this.qualifying.set(mountIdentity, episode);
       }
       if (episode && (fallBytesPerMinute > 0 || (!episode.delivered && episode.rate > 0)))
         falling.set(device, fallBytesPerMinute || episode.rate);
@@ -129,6 +132,7 @@ export class DiskWatch {
         episode,
       });
     }
+    this.mountedByDevice = mounted;
     this.diagnosis.sample(at, falling, tasks, processes);
     return {
       incomplete: space.incomplete,
@@ -141,7 +145,11 @@ export class DiskWatch {
         return {
           ...volume,
           ...(episode && !episode.delivered
-            ? { qualifying: { state: episode.state, freeBytes: episode.start.freeBytes } }
+            ? {
+                location: episode.start.location,
+                volumeIdentity: episode.start.volumeIdentity,
+                qualifying: { state: episode.state, freeBytes: episode.start.freeBytes },
+              }
             : {}),
           diagnosing,
           growth,

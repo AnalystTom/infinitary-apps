@@ -36,6 +36,7 @@ it("reports work locations on the same real filesystem once, in bytes", async ()
       {
         device: (await stat(work, { bigint: true })).dev,
         location: { kind: "app-data" },
+        mountIdentity: expect.any(String),
         volumeIdentity: identity,
         totalBytes: Number(after.blocks * after.bsize),
         freeBytes: expect.any(Number),
@@ -69,60 +70,91 @@ it("delivers a steady-low warning after the only work root disappears", async ()
   expect(watch.observe(absent, [], 32_000, 3, processes).volumes).toEqual([]);
 });
 
-it("keeps a warning on its original root when a replacement reuses its device number", async () => {
-  // INF-7973 scopes cleanup consent to the affected volume, not a reused native number.
-  const root = scratchDir("infinitary-disk-replacement-");
-  const replacement = join(root, "replacement");
-  await mkdir(replacement);
+it("retains five minutes of rates and its cleanup selector across two roots on one filesystem", async () => {
+  // INF-7973: history belongs to the filesystem; cleanup approval belongs to the original root.
+  const root = scratchDir("infinitary-disk-root-switch-");
+  const work = join(root, "work");
+  await mkdir(work);
   const original = { path: root, location: { kind: "app-data" as const } };
-  const next = { path: replacement, location: { kind: "work-area" as const } };
+  const alternate = { path: work, location: { kind: "work-area" as const } };
   const reader = new DiskVolumeReader();
   const before = await reader.read([original]);
-  const after = await reader.read([next]);
+  const after = await reader.read([alternate]);
   const first = before.volumes[0];
   const second = after.volumes[0];
   if (!first || !second) throw new Error("The native roots were not read");
-  expect(second.device).toBe(first.device);
-  expect(second.volumeIdentity).not.toBe(first.volumeIdentity);
-  const watch = new DiskWatch({ roots: [original, next], tasks: () => [] });
+  const watch = new DiskWatch({ roots: [original, alternate], tasks: () => [] });
   const processes = { processes: [], owners: new Map<number, string>() };
-  watch.observe(
-    { ...before, volumes: [{ ...first, freeBytes: 10 * 1024 ** 3 }] },
+  const gib = 1024 ** 3;
+  for (let seconds = 0; seconds <= 300; seconds += 2)
+    watch.observe(
+      {
+        ...before,
+        volumes: [{ ...first, freeBytes: Math.round((220 - (3.5 * seconds) / 60) * gib) }],
+      },
+      [],
+      seconds * 1000,
+      seconds / 2 + 1,
+      processes,
+    );
+  const switched = watch.observe(
+    { ...after, volumes: [{ ...second, freeBytes: 202 * gib }] },
     [],
-    0,
-    1,
+    302_000,
+    152,
     processes,
   );
-  const reconnect = watch.observe(
-    { ...after, volumes: [{ ...second, freeBytes: 38 * 1024 ** 3 }] },
-    [],
-    30_000,
-    2,
-    processes,
-  );
-  expect(reconnect.volumes).toMatchObject([
-    { id: 2, volumeIdentity: second.volumeIdentity, location: next.location },
+  expect(switched.volumes).toMatchObject([
     {
       id: 1,
+      state: "filling",
       volumeIdentity: first.volumeIdentity,
       location: original.location,
-      qualifying: { state: "low" },
+      qualifying: { state: "filling", freeBytes: 202.5 * gib },
     },
   ]);
-  expect(reconnect.volumes[0]?.qualifying).toBeUndefined();
-  watch.acknowledge({ epoch: "d46b67d1-a5e2-41a2-aec4-4373fbc33d9e", through: 2, volumes: [2] });
-  expect(
-    watch
-      .observe(
-        { ...after, volumes: [{ ...second, freeBytes: 38 * 1024 ** 3 }] },
-        [],
-        32_000,
-        3,
-        processes,
-      )
-      .volumes.map(({ id }) => id),
-  ).toEqual([2, 1]);
 });
+
+it.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
+  "keeps an undelivered warning separate when a different mounted filesystem reuses a device number",
+  async () => {
+    // INF-7973: replay a device-number collision with identities read from two real mounts.
+    const root = scratchDir("infinitary-disk-replacement-");
+    const original = { path: root, location: { kind: "app-data" as const } };
+    const next = { path: "/dev", location: { kind: "work-area" as const } };
+    const reader = new DiskVolumeReader();
+    const before = await reader.read([original]);
+    const after = await reader.read([next]);
+    const first = before.volumes[0];
+    const second = after.volumes[0];
+    if (!first || !second) throw new Error("The native mounts were not read");
+    expect(second.device).not.toBe(first.device);
+    const watch = new DiskWatch({ roots: [original, next], tasks: () => [] });
+    const processes = { processes: [], owners: new Map<number, string>() };
+    watch.observe(
+      { ...before, volumes: [{ ...first, freeBytes: 10 * 1024 ** 3 }] },
+      [],
+      0,
+      1,
+      processes,
+    );
+    const reused = { ...after, volumes: [{ ...second, device: first.device }] };
+    const reconnect = watch.observe(reused, [], 30_000, 2, processes);
+    expect(reconnect.volumes).toMatchObject([
+      { id: 2, volumeIdentity: second.volumeIdentity, location: next.location },
+      {
+        id: 1,
+        volumeIdentity: first.volumeIdentity,
+        location: original.location,
+        qualifying: { state: "low" },
+      },
+    ]);
+    watch.acknowledge({ epoch: "d46b67d1-a5e2-41a2-aec4-4373fbc33d9e", through: 2, volumes: [2] });
+    expect(watch.observe(reused, [], 32_000, 3, processes).volumes.map(({ id }) => id)).toEqual([
+      2, 1,
+    ]);
+  },
+);
 
 it.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
   "attributes a bounded self-feeding file via real OS descriptors without sending process numbers or absolute paths",

@@ -5,6 +5,7 @@ import { hostEnv } from "../hostEnv";
 
 export type VolumeSpace = {
   device: bigint;
+  mountIdentity: string;
   volumeIdentity: string;
   freeBytes: number;
   totalBytes: number;
@@ -17,19 +18,30 @@ const DISK_READ_BUDGET_MS = 150;
 // Synchronous native reads on disposable workers never consume the host’s filesystem pool.
 const READ_VOLUME = `
   const { parentPort, workerData: path } = require("node:worker_threads");
-  const { statSync, statfsSync } = require("node:fs");
+  const { realpathSync, statSync, statfsSync } = require("node:fs");
+  const { dirname } = require("node:path");
   const { createHash } = require("node:crypto");
   try {
     const meta = statSync(path, { bigint: true });
     const fs = statfsSync(path, { bigint: true });
-    const current = statSync(path, { bigint: true });
     const root = (entry) => [entry.dev, entry.ino, entry.birthtimeNs].join(":");
+    let mountPath = realpathSync(path);
+    let mount = meta;
+    for (let parent = dirname(mountPath); parent !== mountPath; parent = dirname(mountPath)) {
+      const entry = statSync(parent, { bigint: true });
+      if (entry.dev !== meta.dev) break;
+      mountPath = parent;
+      mount = entry;
+    }
+    const current = statSync(path, { bigint: true });
+    const currentMount = statSync(mountPath, { bigint: true });
     const freeBytes = Number(fs.bavail * fs.bsize);
     const totalBytes = Number(fs.blocks * fs.bsize);
-    const stable = root(meta) === root(current);
+    const stable = root(meta) === root(current) && root(mount) === root(currentMount);
     parentPort.postMessage(stable && Number.isSafeInteger(freeBytes) && Number.isSafeInteger(totalBytes) &&
       freeBytes >= 0 && totalBytes > 0 && freeBytes <= totalBytes ? {
         device: meta.dev, freeBytes, totalBytes,
+        mountIdentity: createHash("sha256").update(JSON.stringify([mountPath, root(mount), fs.type.toString()])).digest("hex"),
         volumeIdentity: createHash("sha256").update(root(current)).digest("hex"),
       } : undefined);
   } catch (error) {
@@ -121,14 +133,14 @@ export class DiskVolumeReader {
       this.changed = advance;
       advance();
     });
-    const volumes = new Map<bigint, VolumeSpace>();
+    const volumes = new Map<string, VolumeSpace>();
     let incomplete = false;
     for (const { path, location } of ordered) {
       const result = this.completed.get(path)?.result;
       this.completed.delete(path);
       if (result === undefined) incomplete = true;
-      else if (result && !volumes.has(result.device))
-        volumes.set(result.device, { ...result, location });
+      else if (result && !volumes.has(result.mountIdentity))
+        volumes.set(result.mountIdentity, { ...result, location });
     }
     return { incomplete: incomplete || !volumes.size, volumes: [...volumes.values()] };
   }

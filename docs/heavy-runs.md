@@ -120,6 +120,7 @@ When a disk reading is ready, the resource sampler adds free and total space on 
 A volume is filling when both the five-minute and one-minute rates would fill it within two hours and at least 1 GiB disappeared in five minutes.
 A volume under 20 GiB is low even when it is steady.
 A missing reading is unknown, not clear.
+Rate and diagnosis history follow the mounted filesystem when a different work folder supplies its reading; an undelivered warning keeps its original cleanup location.
 While filling or low and falling, the computer compares open regular files every 30 seconds and uses the same process owners as the memory reading.
 It sends the task and root-relative file, program, size, growth and whether the writer also has it open to read.
 For an unowned writer, it sends only its program and growth.

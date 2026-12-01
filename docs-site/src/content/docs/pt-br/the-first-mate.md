@@ -1,5 +1,5 @@
 ---
-source: a82465781c39e9b0
+source: 17add309e1496974
 title: O imediato
 description: Quem é o seu imediato, o que ele faz e o que não faz, como falar com ele e como escolher o modelo com que ele responde.
 ---

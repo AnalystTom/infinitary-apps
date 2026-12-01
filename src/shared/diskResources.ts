@@ -1,0 +1,51 @@
+import { z } from "zod";
+
+const bytes = z.number().int().nonnegative();
+const growth = z.number().int().positive();
+const taskId = z.string().min(1).max(128);
+const program = z.string().min(1).max(256);
+const root = z.enum(["working-copy", "temp", "evidence", "task"]);
+
+export const diskGrowthSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("task-file"),
+    taskId,
+    root,
+    program,
+    sizeBytes: bytes,
+    path: z
+      .string()
+      .min(1)
+      .max(4096)
+      .refine((path) => !/^[\\/]|^[A-Za-z]:|\0/.test(path) && !path.split(/[\\/]/).includes("..")),
+    growthBytesPerMinute: growth,
+    readsItToo: z.boolean(),
+  }),
+  z.object({ kind: z.literal("other-program"), program, growthBytesPerMinute: growth }),
+  z.object({
+    kind: z.literal("task-folder"),
+    taskId,
+    root,
+    sizeBytes: bytes,
+    growthBytesPerMinute: growth,
+  }),
+]);
+export type DiskGrowth = z.infer<typeof diskGrowthSchema>;
+export type DiskRoot = z.infer<typeof root>;
+
+const volume = z
+  .object({
+    id: z.number().int().positive(),
+    freeBytes: bytes,
+    totalBytes: bytes.positive(),
+    state: z.enum(["unknown", "normal", "low", "filling"]),
+    diagnosing: z.boolean(),
+    growth: z.array(diskGrowthSchema).max(8),
+  })
+  .refine((reading) => reading.freeBytes <= reading.totalBytes);
+export const diskResourcesSchema = z.object({
+  /** The platform could not read one or more of the known work locations. */
+  incomplete: z.boolean(),
+  volumes: z.array(volume),
+});
+export type DiskResources = z.infer<typeof diskResourcesSchema>;

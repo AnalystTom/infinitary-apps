@@ -1,18 +1,17 @@
 import type { FmEvent } from "@shared/events";
+import { said, saidLine } from "@shared/i18n/said";
 import type { ComputerResourcesView } from "@shared/resources";
 import type { TypedWake } from "../orchestrator/wakes";
 import type { LeftBehindHere } from "../tasks/leftBehind";
 import type { TaskService } from "../tasks/taskService";
+import { DiskWarning } from "./diskWarning";
 import { finishedTask, LineBlocked, leftBehindReader } from "./leftBehindNotices";
 import { recordedPressureLeftovers, resolveClearedLeftovers } from "./pressureLeftovers";
 import { ResourcePressure } from "./resourcePressure";
 import type { WorkDevices } from "./workDevices";
 
 /**
- * The home's two notices about a computer's resources, the memory-pressure
- * notice and the line-blocked notice, observing each view the feed sends and
- * the one it holds now. Both carry what finished tasks left on that computer
- * (docs/leftover-programs.md, "What a close leaves").
+ * Resource notices share the home's feed, independently of work admission.
  */
 export function attachComputerNotices(
   feed: { attachPressure: (observe: (view: ComputerResourcesView) => void) => void },
@@ -49,10 +48,21 @@ export function attachComputerNotices(
         ...(fact.pressure === "normal" ? {} : { tone: "warn" as const }),
       }),
   });
+  const diskWarning = new DiskWarning({
+    notify: options.notify,
+    heard: options.heard,
+    activity: ({ label, filling }) =>
+      options.broadcast({
+        type: "firstmate_note",
+        ...saidLine(said(filling ? "feedDiskFilling" : "feedDiskLow", { computer: label })),
+        tone: "warn",
+      }),
+  });
   const lineBlocked = new LineBlocked({ finished, leftBehind, notify: options.notify });
   const observe = (view: ComputerResourcesView): void => {
     resourcePressure.observe(view);
     lineBlocked.observe(view);
+    diskWarning.observe(view);
   };
   feed.attachPressure(observe);
   observe(now);

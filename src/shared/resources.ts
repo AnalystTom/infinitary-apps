@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { diskResourcesSchema } from "./diskResources";
 import { keptJobOrders } from "./keptJobs";
 import { leftBehindOrders } from "./leftoverPrograms";
 import { computerLoadReadingSchema, loadOrders } from "./load";
@@ -68,6 +69,7 @@ const sampledResourceObservationSchema = z.object({
   memory: resourceMemorySchema,
   /** Absent on older computers. Process identifiers never cross the connection. */
   processes: processResourcesSchema.optional(),
+  disk: diskResourcesSchema.optional(),
 });
 export const resourceObservationSchema = z.discriminatedUnion("status", [
   sampledResourceObservationSchema,

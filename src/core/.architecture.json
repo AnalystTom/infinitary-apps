@@ -219,7 +219,7 @@
     {
       "name": "placed",
       "path": "src/core/placed",
-      "about": "Work placed on other computers",
+      "about": "Work placed on other computers, their resource readings and warnings",
       "group": "Other computers"
     },
     {
@@ -1075,7 +1075,7 @@
     {
       "from": "placed",
       "to": "orchestrator",
-      "why": "wakes the first mate and resumes crewmates"
+      "why": "wakes the first mate about resource warnings and resumes crewmates"
     },
     {
       "from": "placed",

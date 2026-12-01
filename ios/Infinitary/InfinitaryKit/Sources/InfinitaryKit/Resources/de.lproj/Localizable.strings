@@ -1318,6 +1318,8 @@
 "feedDeliveryLocal" = "lokal zusammengeführt";
 "feedDeliveryPull" = "Pull Request";
 "feedDiscarded" = "Verworfen";
+"feedDiskFilling" = "Datenträger füllt sich · %1$@";
+"feedDiskLow" = "Wenig freier Speicherplatz · %1$@";
 "feedDropped" = "Aufgegeben: %1$@";
 "feedFailed" = "Fehlgeschlagen: %1$@";
 "feedFinished" = "Abgeschlossen";

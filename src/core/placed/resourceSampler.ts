@@ -9,6 +9,8 @@ import {
   validResourceMemory,
 } from "@shared/resources";
 
+import type { DiskTaskFolders } from "./diskFolders";
+import { DiskWatch, type DiskWatchOptions } from "./diskWatch";
 import { ProcessAttribution, type ProcessReading, processResources } from "./processResources";
 import { processRoots } from "./processRoots";
 import { folderOwners, readWorkingFolders, type TaskFolders } from "./workingFolders";
@@ -30,6 +32,7 @@ export type ResourceSamplerOptions = {
   wait?: (ms: number) => Promise<unknown>;
   /** The open tasks here and their folders: a program working in one counts as that task's. */
   taskFolders?: () => readonly TaskFolders[];
+  disk?: DiskWatchOptions;
   /** Local owners reuse this completed window; process metadata never crosses the connection. */
   observed?: (
     observation: ResourceObservation,
@@ -45,6 +48,7 @@ export class ResourceSampler {
   private readonly epoch = randomUUID();
   private sequence = 0;
   private readonly attribution = new ProcessAttribution();
+  private readonly disk: DiskWatch | undefined;
   private pending: Promise<ResourceObservation> | undefined;
   private lastProcesses: ProcessReading[] | null = null;
   private processWindow: ProcessWindow | undefined;
@@ -59,7 +63,9 @@ export class ResourceSampler {
       }
     | undefined;
 
-  constructor(private readonly options: ResourceSamplerOptions = {}) {}
+  constructor(private readonly options: ResourceSamplerOptions = {}) {
+    this.disk = options.disk ? new DiskWatch(options.disk) : undefined;
+  }
 
   /** Simultaneous readers share one bounded window, not independent CPU baselines. */
   read(): Promise<ResourceObservation> {
@@ -84,11 +90,28 @@ export class ResourceSampler {
   }
 
   /** No open task here, or an unreadable listing, attributes nothing by folder. */
-  private async folderOwners(rows: ProcessReading[]): Promise<Map<number, string>> {
-    const tasks = this.options.taskFolders?.() ?? [];
+  private async folderOwners(
+    rows: ProcessReading[],
+    diskTasks: readonly DiskTaskFolders[],
+  ): Promise<Map<number, string>> {
+    const tasks =
+      this.options.taskFolders?.() ??
+      diskTasks.map(({ taskId, work, temp }) => ({
+        taskId,
+        folders: work ? [work, temp] : [temp],
+      }));
     if (tasks.length === 0) return new Map();
     const folders = await readWorkingFolders(rows.map((row) => row.pid)).catch(() => null);
     return folders ? folderOwners(folders, tasks) : new Map();
+  }
+
+  private diskTasks(): readonly DiskTaskFolders[] {
+    try {
+      return this.options.disk?.tasks() ?? [];
+    } catch {
+      // A folder inventory unavailable to the watch must not refuse a resource reading.
+      return [];
+    }
   }
 
   private async sample(): Promise<ResourceObservation> {
@@ -103,6 +126,8 @@ export class ResourceSampler {
     });
     if (!this.options.memory) return unknown("unavailable");
     try {
+      const diskTasks = this.diskTasks();
+      const diskSpace = this.disk?.space(diskTasks).catch(() => undefined);
       const readCpus = this.options.cpus ?? cpus;
       const now = this.options.now ?? (() => performance.now());
       const readProcess = this.options.processes;
@@ -139,21 +164,31 @@ export class ResourceSampler {
       this.baseline = { cpus: last, at, processes: lastProcesses, processAt, processWallAt };
       if (firstProcesses)
         this.processWindow = { first: firstProcesses, firstAt, elapsedMs: processMs };
+      const diskAndProcessOwners = lastProcesses
+        ? this.attribution.owners(
+            lastProcesses,
+            processRoots.read(),
+            processRoots.readGroups(),
+            await this.folderOwners(lastProcesses, diskTasks),
+          )
+        : new Map<number, string>();
       const processes =
         firstProcesses && lastProcesses
           ? processResources(
               firstProcesses,
               lastProcesses,
-              this.attribution.owners(
-                lastProcesses,
-                processRoots.read(),
-                processRoots.readGroups(),
-                await this.folderOwners(lastProcesses),
-              ),
+              diskAndProcessOwners,
               processMs,
               firstAt,
             )
           : { status: "unknown" as const };
+      const space = await diskSpace;
+      const disk =
+        space &&
+        this.disk?.observe(space, diskTasks, now(), {
+          processes: lastProcesses ?? [],
+          owners: diskAndProcessOwners,
+        });
       const memory = await this.options.memory();
       if (!memory || !validResourceMemory(memory)) return unknown("unavailable");
       let total = 0;
@@ -179,6 +214,7 @@ export class ResourceSampler {
         sampleMs,
         cpu: { logicalCpus: last.length, idleFraction: idle / total },
         memory,
+        ...(disk ? { disk } : {}),
         ...(readProcess ? { processes } : {}),
       };
     } catch {

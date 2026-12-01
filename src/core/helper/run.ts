@@ -32,7 +32,7 @@ import {
   STANDBY_PHONE_TAKE_OVER,
   standbyPhoneOrders,
 } from "@shared/standbyPhone";
-import { placedTaskFolders, worktreesDirOf } from "@shared/work";
+import { worktreesDirOf } from "@shared/work";
 import { isBrowserOrderChannel } from "@shared/workBrowsers";
 import {
   downloadOrders,
@@ -405,15 +405,17 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
   const resources = new ResourceSampler({
     memory: options.resourceMemory,
     processes: readProcesses,
-    // A program a task's shell left behind still counts as that task's.
-    taskFolders: () =>
-      placedTasks
-        .list()
-        .filter((task) => !placedTasks.state(task).closed)
-        .map((task) => {
-          const folders = placedTaskFolders(placedTasks.tasksDir, task, worktreesDirOf(dataDir));
-          return { taskId: task, folders: [folders.work, folders.temp] };
-        }),
+    disk: {
+      roots: [dirname(dataDir), dataDir, placedTasks.tasksDir, worktreesDirOf(dataDir)],
+      tasks: () =>
+        placedTasks
+          .list()
+          .filter((task) => !placedTasks.state(task).closed)
+          .map((task) => ({
+            taskId: task,
+            ...placedTasks.folders(task),
+          })),
+    },
     observed: (observation, processes, started, window, cpuWindow) =>
       loadLine.observe(observation, processes, started, window, cpuWindow),
   });

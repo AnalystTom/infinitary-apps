@@ -164,7 +164,10 @@ export type DevicesCrew = {
 
 export async function startHomeDevices(options: {
   host: Pick<HostCapabilities, "app" | "resourceMemory">;
-  paths: Pick<AppPaths, "userData" | "devicesDir" | "phoneDoorDir" | "crewmatesDir">;
+  paths: Pick<
+    AppPaths,
+    "userData" | "devicesDir" | "phoneDoorDir" | "crewmatesDir" | "worktreesDir"
+  >;
   standIns: StandIns;
   tasks: TaskService;
   emit: CoreEventSink;
@@ -193,20 +196,25 @@ export async function startHomeDevices(options: {
     local: new ResourceSampler({
       memory: host.resourceMemory,
       processes: readProcesses,
-      // A program a task's shell left behind still counts as that task's.
-      taskFolders: () =>
-        tasks
-          .listActive()
-          .filter((record) => !record.deviceId)
-          .map((record) => ({
-            taskId: record.id,
-            folders: [
-              ...(record.worktreeDir && record.workspaceState === "present"
-                ? [record.worktreeDir]
-                : []),
-              join(paths.crewmatesDir, record.id, TEMP_DIR_NAME),
-            ],
-          })),
+      disk: {
+        roots: [paths.userData, paths.crewmatesDir, paths.worktreesDir],
+        tasks: () =>
+          tasks
+            .listActive()
+            .filter((record) => !record.deviceId)
+            .map((record) => {
+              const root = join(paths.crewmatesDir, record.id);
+              return {
+                taskId: record.id,
+                root,
+                temp: join(root, TEMP_DIR_NAME),
+                evidence: join(root, "evidence"),
+                ...(record.worktreeDir && record.workspaceState === "present"
+                  ? { work: record.worktreeDir }
+                  : {}),
+              };
+            }),
+      },
       observed: (observation, processes, started, window, cpuWindow) =>
         loadLine.observe(observation, processes, started, window, cpuWindow),
     }),

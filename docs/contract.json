@@ -8289,6 +8289,189 @@
                                   ]
                                 }
                               ]
+                            },
+                            "disk": {
+                              "type": "object",
+                              "properties": {
+                                "incomplete": {
+                                  "type": "boolean"
+                                },
+                                "volumes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "freeBytes": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "totalBytes": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "unknown",
+                                          "normal",
+                                          "low",
+                                          "filling"
+                                        ]
+                                      },
+                                      "diagnosing": {
+                                        "type": "boolean"
+                                      },
+                                      "growth": {
+                                        "maxItems": 8,
+                                        "type": "array",
+                                        "items": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "task-file"
+                                                },
+                                                "taskId": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 128
+                                                },
+                                                "root": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "working-copy",
+                                                    "temp",
+                                                    "evidence",
+                                                    "task"
+                                                  ]
+                                                },
+                                                "program": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 256
+                                                },
+                                                "sizeBytes": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "path": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 4096
+                                                },
+                                                "growthBytesPerMinute": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "readsItToo": {
+                                                  "type": "boolean"
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "taskId",
+                                                "root",
+                                                "program",
+                                                "sizeBytes",
+                                                "path",
+                                                "growthBytesPerMinute",
+                                                "readsItToo"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "other-program"
+                                                },
+                                                "program": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 256
+                                                },
+                                                "growthBytesPerMinute": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "program",
+                                                "growthBytesPerMinute"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "task-folder"
+                                                },
+                                                "taskId": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 128
+                                                },
+                                                "root": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "working-copy",
+                                                    "temp",
+                                                    "evidence",
+                                                    "task"
+                                                  ]
+                                                },
+                                                "sizeBytes": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "growthBytesPerMinute": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "taskId",
+                                                "root",
+                                                "sizeBytes",
+                                                "growthBytesPerMinute"
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "freeBytes",
+                                      "totalBytes",
+                                      "state",
+                                      "diagnosing",
+                                      "growth"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "incomplete",
+                                "volumes"
+                              ]
                             }
                           },
                           "required": [
@@ -59984,6 +60167,189 @@
                                         "status"
                                       ]
                                     }
+                                  ]
+                                },
+                                "disk": {
+                                  "type": "object",
+                                  "properties": {
+                                    "incomplete": {
+                                      "type": "boolean"
+                                    },
+                                    "volumes": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "integer",
+                                            "exclusiveMinimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "freeBytes": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "totalBytes": {
+                                            "type": "integer",
+                                            "exclusiveMinimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "state": {
+                                            "type": "string",
+                                            "enum": [
+                                              "unknown",
+                                              "normal",
+                                              "low",
+                                              "filling"
+                                            ]
+                                          },
+                                          "diagnosing": {
+                                            "type": "boolean"
+                                          },
+                                          "growth": {
+                                            "maxItems": 8,
+                                            "type": "array",
+                                            "items": {
+                                              "oneOf": [
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "kind": {
+                                                      "type": "string",
+                                                      "const": "task-file"
+                                                    },
+                                                    "taskId": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 128
+                                                    },
+                                                    "root": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "working-copy",
+                                                        "temp",
+                                                        "evidence",
+                                                        "task"
+                                                      ]
+                                                    },
+                                                    "program": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 256
+                                                    },
+                                                    "sizeBytes": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "path": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 4096
+                                                    },
+                                                    "growthBytesPerMinute": {
+                                                      "type": "integer",
+                                                      "exclusiveMinimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "readsItToo": {
+                                                      "type": "boolean"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "kind",
+                                                    "taskId",
+                                                    "root",
+                                                    "program",
+                                                    "sizeBytes",
+                                                    "path",
+                                                    "growthBytesPerMinute",
+                                                    "readsItToo"
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "kind": {
+                                                      "type": "string",
+                                                      "const": "other-program"
+                                                    },
+                                                    "program": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 256
+                                                    },
+                                                    "growthBytesPerMinute": {
+                                                      "type": "integer",
+                                                      "exclusiveMinimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "kind",
+                                                    "program",
+                                                    "growthBytesPerMinute"
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "kind": {
+                                                      "type": "string",
+                                                      "const": "task-folder"
+                                                    },
+                                                    "taskId": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 128
+                                                    },
+                                                    "root": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "working-copy",
+                                                        "temp",
+                                                        "evidence",
+                                                        "task"
+                                                      ]
+                                                    },
+                                                    "sizeBytes": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "growthBytesPerMinute": {
+                                                      "type": "integer",
+                                                      "exclusiveMinimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "kind",
+                                                    "taskId",
+                                                    "root",
+                                                    "sizeBytes",
+                                                    "growthBytesPerMinute"
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "freeBytes",
+                                          "totalBytes",
+                                          "state",
+                                          "diagnosing",
+                                          "growth"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "incomplete",
+                                    "volumes"
                                   ]
                                 }
                               },
@@ -123618,6 +123984,189 @@
                                   ]
                                 }
                               ]
+                            },
+                            "disk": {
+                              "type": "object",
+                              "properties": {
+                                "incomplete": {
+                                  "type": "boolean"
+                                },
+                                "volumes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "freeBytes": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "totalBytes": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "unknown",
+                                          "normal",
+                                          "low",
+                                          "filling"
+                                        ]
+                                      },
+                                      "diagnosing": {
+                                        "type": "boolean"
+                                      },
+                                      "growth": {
+                                        "maxItems": 8,
+                                        "type": "array",
+                                        "items": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "task-file"
+                                                },
+                                                "taskId": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 128
+                                                },
+                                                "root": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "working-copy",
+                                                    "temp",
+                                                    "evidence",
+                                                    "task"
+                                                  ]
+                                                },
+                                                "program": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 256
+                                                },
+                                                "sizeBytes": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "path": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 4096
+                                                },
+                                                "growthBytesPerMinute": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "readsItToo": {
+                                                  "type": "boolean"
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "taskId",
+                                                "root",
+                                                "program",
+                                                "sizeBytes",
+                                                "path",
+                                                "growthBytesPerMinute",
+                                                "readsItToo"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "other-program"
+                                                },
+                                                "program": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 256
+                                                },
+                                                "growthBytesPerMinute": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "program",
+                                                "growthBytesPerMinute"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "task-folder"
+                                                },
+                                                "taskId": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 128
+                                                },
+                                                "root": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "working-copy",
+                                                    "temp",
+                                                    "evidence",
+                                                    "task"
+                                                  ]
+                                                },
+                                                "sizeBytes": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "growthBytesPerMinute": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "taskId",
+                                                "root",
+                                                "sizeBytes",
+                                                "growthBytesPerMinute"
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "freeBytes",
+                                      "totalBytes",
+                                      "state",
+                                      "diagnosing",
+                                      "growth"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "incomplete",
+                                "volumes"
+                              ]
                             }
                           },
                           "required": [
@@ -139082,6 +139631,189 @@
                         "status"
                       ]
                     }
+                  ]
+                },
+                "disk": {
+                  "type": "object",
+                  "properties": {
+                    "incomplete": {
+                      "type": "boolean"
+                    },
+                    "volumes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "freeBytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "totalBytes": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "unknown",
+                              "normal",
+                              "low",
+                              "filling"
+                            ]
+                          },
+                          "diagnosing": {
+                            "type": "boolean"
+                          },
+                          "growth": {
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "const": "task-file"
+                                    },
+                                    "taskId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 128
+                                    },
+                                    "root": {
+                                      "type": "string",
+                                      "enum": [
+                                        "working-copy",
+                                        "temp",
+                                        "evidence",
+                                        "task"
+                                      ]
+                                    },
+                                    "program": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 256
+                                    },
+                                    "sizeBytes": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "path": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 4096
+                                    },
+                                    "growthBytesPerMinute": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "readsItToo": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "taskId",
+                                    "root",
+                                    "program",
+                                    "sizeBytes",
+                                    "path",
+                                    "growthBytesPerMinute",
+                                    "readsItToo"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "const": "other-program"
+                                    },
+                                    "program": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 256
+                                    },
+                                    "growthBytesPerMinute": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "program",
+                                    "growthBytesPerMinute"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "const": "task-folder"
+                                    },
+                                    "taskId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 128
+                                    },
+                                    "root": {
+                                      "type": "string",
+                                      "enum": [
+                                        "working-copy",
+                                        "temp",
+                                        "evidence",
+                                        "task"
+                                      ]
+                                    },
+                                    "sizeBytes": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "growthBytesPerMinute": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "taskId",
+                                    "root",
+                                    "sizeBytes",
+                                    "growthBytesPerMinute"
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "freeBytes",
+                          "totalBytes",
+                          "state",
+                          "diagnosing",
+                          "growth"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "incomplete",
+                    "volumes"
                   ]
                 }
               },

@@ -1,5 +1,7 @@
 import type { ThisMac } from "@shared/devices";
 import type { HomeUpdate } from "@shared/homeUpdate";
+import { COMPUTER_LOCALE_ATTRIBUTE } from "@shared/i18n/languages";
+import * as m from "@shared/i18n/messages.generated";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { fakeBridge } from "./bridge";
@@ -32,20 +34,62 @@ const LET_GO: HomeUpdate = {
   letGo: { tasks: ["Fix the footer"] },
 };
 
+/** Mac mini's crew work saving for the update, with the time its save's limit lets the update go. */
+const SAVING: HomeUpdate = {
+  ...LET_GO,
+  step: "saving",
+  waitingFor: ["Fix the footer"],
+  letGo: undefined,
+  until: Date.UTC(2026, 11, 1, 18, 30),
+};
+
+/** A clock time in the window's own region (docs/i18n.md, "Dates and times"). */
+function clockTime(at: number): string {
+  const tag = document.documentElement.getAttribute(COMPUTER_LOCALE_ATTRIBUTE);
+  let region: string | undefined;
+  try {
+    region = tag ? Intl.getCanonicalLocales(tag)[0] : undefined;
+  } catch {
+    region = undefined;
+  }
+  return new Date(at).toLocaleTimeString(region, { hour: "numeric", minute: "2-digit" });
+}
+
 // The update save limit on a paired Mac (docs/view.md, "Updating the first
 // mate's computer"): once the home's save let its update go, the row offers
 // Update now, and only its confirmation asks the home to install with no wait.
 test("on a view, Update now asks the first mate's computer to install with no wait only once confirmed", async () => {
   const bridge = fakeBridge(freshHome());
   bridge.answer("inf:devices:this-mac", VIEW);
-  bridge.answer("inf:home-update:status", () => LET_GO);
+  let home = SAVING;
+  bridge.answer("inf:home-update:status", () => home);
   bridge.answer("inf:home-update:install", () => ({ ...LET_GO, step: "starting" }));
   await openSize();
   await openWindow(bridge);
   await userEvent.click(page.getByRole("button", { name: "Settings", exact: true }));
   await userEvent.click(page.getByRole("tab", { name: "General", exact: true }));
 
-  await shown('[data-home-update="offered"]');
+  // While Mac mini saves its crew's work, the row says when the save's limit lets the update go.
+  const saving = await shown('[data-home-update="saving"] [role="status"]');
+  expect(saving.textContent).toBe(
+    [
+      m.viewHomeUpdateSaving({ name: "Mac mini" }),
+      m.viewHomeUpdateWaitingFor({ tasks: "Fix the footer" }),
+      m.devicesUpdateSavingUntil({ time: clockTime(Date.UTC(2026, 11, 1, 18, 30)) }),
+    ].join(" "),
+  );
+  // Its limit let the update go: the row's next read says why, and offers Update now.
+  home = LET_GO;
+  await expect
+    .poll(
+      () => document.querySelector('[data-home-update="offered"] [role="status"]')?.textContent,
+      {
+        timeout: 10_000,
+      },
+    )
+    .toBe(
+      `${m.viewHomeUpdateOffered({ name: "Mac mini", version: "0.8.14" })} ${m.devicesUpdateLetGoRow({ tasks: "Fix the footer", minutes: "30" })}`,
+    );
   await userEvent.click(page.getByRole("button", { name: "Update now", exact: true }));
   await shown("[data-home-update-confirm]");
   expect(bridge.requests("inf:home-update:install")).toEqual([]);

@@ -203,7 +203,10 @@ describe("a computer added by its address, whose update over Remote Login asks a
       asks: "password",
     });
     expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
-    await at.computers.update(at.deviceId, { now: true, password });
+    // With the password, the update goes ahead there, past its save with no wait.
+    const updated = await at.computers.update(at.deviceId, { now: true, password });
+    if ("asks" in updated) throw new Error("Update asked a question again.");
+    expect(updated.id).toBe(at.deviceId);
     expect(asked).toEqual([undefined, true]);
     expect(at.view()?.updateLetGo).toBeUndefined();
   });
@@ -272,13 +275,15 @@ describe("a computer that connects on an older version than the home's", () => {
       schedule,
       pauseTasks: (_deviceId, { signal, waiting, now }) => {
         asked.push(now);
+        // Update now cuts from here: nothing there is waited for.
+        if (now) return Promise.resolve("saved");
         return new Promise((resolve) => {
           waiting(["Fix the footer"]);
           signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
         });
       },
     });
-    at.start({ appVersion: "0.1.20" });
+    const before = at.start({ appVersion: "0.1.20" });
     await expect.poll(() => limits.length).toBe(1);
     expect(at.nudged.updates).toEqual([at.deviceId]);
     limits[0]?.();
@@ -290,10 +295,22 @@ describe("a computer that connects on an older version than the home's", () => {
       m.devicesUpdateLetGoRow({ tasks: "Fix the footer", minutes: "30" }),
     );
     // Its default is Update now, which opens Devices to update with no wait.
-    expect(at.nudged.raised[0]?.actions[0]).toMatchObject({
+    const pressed = at.nudged.raised[0]?.actions[0];
+    expect(pressed).toMatchObject({
       label: "Update now",
       default: true,
       effect: { kind: "open", target: "devices", updateNow: at.deviceId },
     });
+
+    // Its press reaches Devices' Update now for that computer (DevicesTab's `deviceArrival`),
+    // which updates it with no wait: the work its save waited for is cut, and it updates.
+    const updateNow = (pressed as { effect: { updateNow: string } }).effect.updateNow;
+    const updating = at.computers.update(updateNow, { now: true });
+    expect(await before.ended).toBe("updated");
+    at.start({ appVersion: HOME_APP });
+    const updated = await updating;
+    if ("asks" in updated) throw new Error("Update asked a question.");
+    expect(updated.otherVersion).toBeUndefined();
+    expect(asked).toEqual([undefined, true]);
   });
 });

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { DeviceView } from "@shared/devices";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
-import { openDevices } from "./deviceFixtures";
+import { openDevices, selectDevice } from "./deviceFixtures";
 import { launchApp } from "./launch";
 import { resizeWindow, within } from "./layout";
 import { pressKey, runFromSearch, untilFocused } from "./windowKeys";
@@ -210,6 +210,56 @@ test("Update now from command search updates only the computer it chose, with no
     const studio = page.locator('[data-device-update-now="studio"]');
     await untilFocused(studio);
     await expect(page.locator('[data-device-update-now="garage"]')).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    const updated = () =>
+      app.evaluate(() => (globalThis as { __devicesUpdated?: unknown[] }).__devicesUpdated);
+    await expect.poll(updated).toEqual([["studio", { now: true }]]);
+  } finally {
+    await launched.close();
+  }
+});
+
+// INF-7992's approved plan, as INF-8000's proof read asked: the Devices row's
+// own Update now is reached by keys alone - Enter chooses the computer, Tab
+// reaches its Update now - and Enter updates that computer with no wait.
+// Only device facts are seeded; the built app draws the row and sends the request.
+test("Update now on a let-go computer's Devices row is reached and pressed by keys alone", async () => {
+  const studio: DeviceView = {
+    id: "studio",
+    kind: "work",
+    name: "Studio Mac",
+    pairedAt: 1,
+    onThisMac: false,
+    inReach: true,
+    tasks: 1,
+    runs: ["website"],
+    updateLetGo: { tasks: ["Release notes"] },
+  };
+  const launched = await launchApp({ withMockProvider: true });
+  try {
+    const { page, app } = launched;
+    await app.evaluate(
+      ({ ipcMain }, devices) => {
+        const asked: unknown[] = [];
+        Object.assign(globalThis, { __devicesUpdated: asked });
+        ipcMain.removeHandler("inf:devices:list");
+        ipcMain.handle("inf:devices:list", () => devices);
+        ipcMain.removeHandler("inf:devices:update");
+        ipcMain.handle("inf:devices:update", (_, deviceId: string, options?: unknown) => {
+          asked.push([deviceId, options]);
+          return devices.find((device) => device.id === deviceId);
+        });
+      },
+      [studio],
+    );
+    await openDevices(page);
+    const row = await selectDevice(page, "studio");
+    await expect(row.locator("[data-device-update-let-go]")).toBeVisible();
+    const updateNow = page.locator('[data-device-update-now="studio"]');
+    const focused = () => updateNow.evaluate((node) => node === document.activeElement);
+    for (let presses = 0; presses < 20 && !(await focused()); presses += 1)
+      await page.keyboard.press("Tab");
+    await untilFocused(updateNow);
     await page.keyboard.press("Enter");
     const updated = () =>
       app.evaluate(() => (globalThis as { __devicesUpdated?: unknown[] }).__devicesUpdated);

@@ -1,5 +1,5 @@
 ---
-source: a82465781c39e9b0
+source: 17add309e1496974
 title: Der erste Offizier
 description: Wer dein erster Offizier ist, was er tut und was nicht, wie du mit ihm sprichst und wie du das Modell wählst, mit dem er antwortet.
 ---

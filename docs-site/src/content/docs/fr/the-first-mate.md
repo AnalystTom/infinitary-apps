@@ -1,5 +1,5 @@
 ---
-source: a82465781c39e9b0
+source: 17add309e1496974
 title: Le second
 description: Qui est votre second, ce qu’il fait et ne fait pas, comment lui parler et comment choisir le modèle avec lequel il répond.
 ---

@@ -40,10 +40,7 @@ function recoverCommands(
  * service forgets it. A connection that answers for an account other
  * than the one it was first signed in as is another connection.
  */
-export function reconcileConnectionRows(
-  store: IntegrationSettingsStore,
-  rows: ConnectionRow[],
-): void {
+export function reconcileRows(store: IntegrationSettingsStore, rows: ConnectionRow[]): void {
   const refs = store.connections();
   recoverCommands(store, refs, rows);
   let changed = false;
@@ -79,6 +76,13 @@ export function commandRevision(row: ConnectionRow): string {
   return createHash("sha256")
     .update(JSON.stringify([row.ref, row.connection.runs]))
     .digest("hex");
+}
+
+export function checkGrant(row: ConnectionRow, expected: string | undefined): void {
+  if (!row.connection.canEditRuns) return;
+  if (expected === undefined) throw new IntegrationRefusal(m.integrationsMcpGrantUpdateView());
+  if (expected !== commandRevision(row))
+    throw new IntegrationRefusal(m.integrationsMcpGrantStale());
 }
 
 export function replaceCommand(

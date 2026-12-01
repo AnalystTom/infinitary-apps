@@ -72,7 +72,10 @@ Every change to the contract adds one Markdown file to `src/shared/contract-chan
   A major change replaces the folder's one major file, `major-<N>.md`, with `major-<N+1>.md`, removes every minor file, and sets `PROTOCOL_VERSION` to `<N+1>.0.0`.
   Its file says on a line of its own whether it broke views: `Views: keep.` or `Views: break.`
 
-The local MCP grant exception refuses a new Always allow grant from a Settings view that cannot send the displayed command revision with `inf:integrations:rule`. The refusal asks the person to update that view. Revoking a grant and changing approvals for integrations without editable local commands still work without a revision. The exception does not change the view floor.
+The local MCP grant exception refuses a new Always allow grant from a Settings view that cannot send the displayed command revision with `inf:integrations:rule`.
+The refusal asks the person to update that view.
+Revoking a grant and changing approvals for integrations without editable local commands still work without a revision.
+The exception does not change the view floor.
 
 The minor stays where it is until the next major: major 10 keeps 10.1, the last minor typed before changes had names, and every later major stays at its first minor, 0.
 `src/core/connection/contractChanges.test.ts` holds `PROTOCOL_VERSION` to the version the folder allows, so two majors open at once both add the same file and conflict on purpose, and the one that merges second takes the next number.

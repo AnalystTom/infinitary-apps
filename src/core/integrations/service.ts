@@ -39,7 +39,7 @@ import {
   IntegrationOutcomeUnknown,
   type PanelCaller,
 } from "./binding";
-import { commandRevision, reconcileConnectionRows, replaceCommand } from "./connectionRows";
+import { checkGrant, commandRevision, reconcileRows, replaceCommand } from "./connectionRows";
 import { type AskedCall, confirmAgain, keepAsk, keepConfirm } from "./keptAsks";
 import { FIRSTMATE_READER } from "./outsideReads";
 import {
@@ -106,7 +106,7 @@ type Row = {
 /** A placed call (`IntegrationsService.insideJob`) with its connection and action as checked again. */
 type Placed = PlacedCall & { row: Row; view: IntegrationView; spec: IntegrationActionSpec };
 
-/** A connection's reference as `reconcileConnectionRows` gives it. */
+/** A connection's reference as `reconcileRows` gives it. */
 const CONNECTION_REF = /^c-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** What holds a name now (`IntegrationsService.holder`). */
@@ -1019,11 +1019,7 @@ Do not repeat this call; read ${name} to check what happened first.`
   /** Captain-only action-catalog setting, separate from agents' rename/pause changes. */
   setRule(id: string, action: string, allowed: boolean, expected?: string): IntegrationsView {
     const row = this.byId(id);
-    if (allowed && row.connection.canEditRuns) {
-      if (expected === undefined) throw new IntegrationRefusal(m.integrationsMcpGrantUpdateView());
-      if (expected !== commandRevision(row))
-        throw new IntegrationRefusal(m.integrationsMcpGrantStale());
-    }
+    if (allowed) checkGrant(row, expected);
     const spec = row.connection.actions.find((entry) => entry.name === action);
     if (!spec) throw new IntegrationRefusal(`${this.viewOf(row).name} has no action ${action}.`);
     this.grant(row, spec, allowed);
@@ -1426,10 +1422,11 @@ Do not repeat this call; read ${name} to check what happened first.`
     } catch (error) {
       if (!saved || !(error instanceof Error) || !("code" in error)) throw error;
       // A receipt must not replace a list or row a caller has read more recently.
+      const revision = commandRevision(saved);
       return {
         integrations: [],
         addable: [],
-        refreshPending: { id, name: this.rowName(saved), revision: commandRevision(saved) },
+        refreshPending: { id, name: this.rowName(saved), revision },
       };
     }
   }
@@ -1540,7 +1537,7 @@ Do not repeat this call; read ${name} to check what happened first.`
         })),
       );
     this.repairNames(rows, settings);
-    reconcileConnectionRows(this.options.store, rows);
+    reconcileRows(this.options.store, rows);
     this.yeses.prune(rows.map(yesRow));
     return rows;
   }

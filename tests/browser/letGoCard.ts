@@ -56,6 +56,14 @@ export async function pressUpdateNow(
   await expect
     .poll(() => bridge.requests("inf:devices:update"))
     .toEqual([[deviceId, { now: true }]]);
+  // The retry's mode is read the moment its save arrives, so a retry that lost
+  // Update now fails on that mode rather than waiting out a finish it never reaches.
+  await expect
+    .poll(async () => (await commands.letGoCardTrace("observed")).saves.length, {
+      timeout: 10_000,
+    })
+    .toBe(2);
+  expect((await commands.letGoCardTrace("observed")).saves).toEqual([null, true]);
   await expect
     .poll(() => commands.letGoCardTrace("observed"), { timeout: 10_000 })
     .toEqual({ saves: [null, true], given: given.after, behind: false, cardUp: false });

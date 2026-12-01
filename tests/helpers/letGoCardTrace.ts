@@ -101,18 +101,23 @@ export async function startTrace(
     free = resolve;
   });
   await before;
-  const crew = setup(fakeCrewmate());
+  let crew: Crew | undefined;
+  // The line is freed whatever setup or cleanup throws, so the next page's trace still starts.
   const end = async () => {
     current = undefined;
-    await crew.supervisor.disposeAll();
-    for (const stop of releaseStops.splice(0).reverse()) await stop();
-    for (const stop of sourceStops.splice(0).reverse()) stop();
-    // No test file's cleanup runs in this process: the trace removes its own folders,
-    // the only ones a command here makes with `scratchDir`.
-    removeScratchDirs();
-    free();
+    try {
+      await crew?.supervisor.disposeAll();
+      for (const stop of releaseStops.splice(0).reverse()) await stop();
+      for (const stop of sourceStops.splice(0).reverse()) stop();
+    } finally {
+      // No test file's cleanup runs in this process: the trace removes its own folders,
+      // the only ones a command here makes with `scratchDir`.
+      removeScratchDirs();
+      free();
+    }
   };
   try {
+    crew = setup(fakeCrewmate());
     const { deviceId, trace } = await (kind === "release" ? release(crew) : source(crew));
     const cards = crew.supervisor.cards;
     const cardId = deviceUpdateCardId(deviceId);

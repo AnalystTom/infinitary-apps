@@ -294,12 +294,17 @@ export async function world(
   // The join dialed once to hear the home's name; that connection goes. Waited
   // for on the list's own pushes, with no vitest wait, so a browser test's
   // command can build this world in its Node process (./letGoCardTrace.ts).
-  await new Promise<void>((resolve) => {
+  await new Promise<void>((resolve, reject) => {
     const gone = () => {
       if (computers.list().find((device) => device.id === deviceId)?.inReach !== false) return;
       listed.delete(gone);
+      clearTimeout(timer);
       resolve();
     };
+    const timer = setTimeout(() => {
+      listed.delete(gone);
+      reject(new Error("The join's own connection to the home did not close within 8 s"));
+    }, 8_000);
     listed.add(gone);
     gone();
   });

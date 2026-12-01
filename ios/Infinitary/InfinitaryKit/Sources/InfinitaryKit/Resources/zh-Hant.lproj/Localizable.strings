@@ -978,15 +978,14 @@
 "commandViewerSavePictureWords" = "下載, 圖片, 影像, 檢視器";
 "commandWhatsNewShow" = "顯示新功能";
 "commandWhatsNewShowWords" = "發布, 說明, 變更, 版本";
+"composerContinueWriting" = "繼續輸入";
 "composerFolderNotProject" = "無法將該資料夾加入為專案。";
 "composerFolderProject" = "該資料夾已經是你的專案了。";
 "composerHintFeedback" = "%1$@：向 Infinitary 的開發者回報問題或提出想法";
 "composerHintReplaces" = "取代 ·";
 "composerHintSendsAsNew" = "作為新訊息送出";
-"composerNotTyping" = "未在輸入";
 "composerReplacesLast" = "取代你的上一則訊息";
 "composerTooLongShorten" = "太長了，無法傳送。請先縮短。";
-"composerTypingMarkToWrite" = "返回輸入";
 "composerWordsOnly" = "在 Infinitary 更新之前只能傳送文字。請移除圖片和檔案後再傳送。";
 "crewAPart" = "一個部分";
 "crewFirstmateLabel" = "大副 - %1$@";
@@ -3953,7 +3952,7 @@
 "settingsKeyboardSaveFailed" = "無法儲存這些按鍵。";
 "settingsKeyboardSaving" = "儲存中…";
 "settingsKeyboardSearch" = "搜尋按鍵";
-"settingsKeyboardTypingMark" = "顯示字母鍵何時觸發快捷操作";
+"settingsKeyboardTypingMark" = "輸入框失去焦點時顯示按鍵提示";
 "settingsKeyboardTypingMarkDescription" = "在訊息框顯示提示，並標出返回輸入的按鍵。";
 "settingsKeyboardTypingMarkDisabled" = "已關閉字母快捷鍵提示";
 "settingsKeyboardTypingMarkEnabled" = "已開啟字母快捷鍵提示";

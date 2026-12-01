@@ -20,13 +20,8 @@ export function TypingMark({ id, keys }: { id: string; keys: string | null }) {
         pointerEvents: "none",
       }}
     >
-      <span>{m.composerNotTyping()}</span>
-      {keys && (
-        <>
-          <KeyCap>{keys}</KeyCap>
-          <span>{m.composerTypingMarkToWrite()}</span>
-        </>
-      )}
+      <span>{m.composerContinueWriting()}</span>
+      {keys && <KeyCap>{keys}</KeyCap>}
     </span>
   );
 }

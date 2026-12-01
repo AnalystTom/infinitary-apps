@@ -816,7 +816,7 @@
   "settingsKeyboardSaveFailed": "無法儲存這些按鍵。",
   "settingsKeyboardSaving": "儲存中…",
   "settingsKeyboardSearch": "搜尋按鍵",
-  "settingsKeyboardTypingMark": "顯示字母鍵何時觸發快捷操作",
+  "settingsKeyboardTypingMark": "輸入框失去焦點時顯示按鍵提示",
   "settingsKeyboardTypingMarkDescription": "在訊息框顯示提示，並標出返回輸入的按鍵。",
   "settingsKeyboardTypingMarkDisabled": "已關閉字母快捷鍵提示",
   "settingsKeyboardTypingMarkEnabled": "已開啟字母快捷鍵提示",

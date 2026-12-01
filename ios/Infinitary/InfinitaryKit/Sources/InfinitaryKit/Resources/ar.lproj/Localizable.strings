@@ -978,15 +978,14 @@
 "commandViewerSavePictureWords" = "تنزيل, صورة, عارض";
 "commandWhatsNewShow" = "عرض ما الجديد";
 "commandWhatsNewShowWords" = "إصدار, ملاحظات, تغييرات, نسخة";
+"composerContinueWriting" = "متابعة الكتابة";
 "composerFolderNotProject" = "تعذّرت إضافة هذا المجلد كمشروع.";
 "composerFolderProject" = "هذا المجلد من مشاريعك بالفعل.";
 "composerHintFeedback" = "%1$@: أخبر صانع Infinitary بمشكلة أو فكرة";
 "composerHintReplaces" = "يستبدل ·";
 "composerHintSendsAsNew" = "يرسل كرسالة جديدة";
-"composerNotTyping" = "لست في وضع الكتابة";
 "composerReplacesLast" = "تحل محل آخر رسالة لك";
 "composerTooLongShorten" = "النص أطول من أن يُرسل. اختصره أولًا.";
-"composerTypingMarkToWrite" = "للكتابة";
 "composerWordsOnly" = "يمكن إرسال الكلمات فقط حتى يتم تحديث Infinitary. أزل الصور والملفات لإرسال هذه الرسالة.";
 "crewAPart" = "جزء";
 "crewFirstmateLabel" = "نائب القبطان - %1$@";
@@ -3953,7 +3952,7 @@
 "settingsKeyboardSaveFailed" = "تعذّر حفظ هذه المفاتيح.";
 "settingsKeyboardSaving" = "جارٍ الحفظ...";
 "settingsKeyboardSearch" = "البحث في المفاتيح";
-"settingsKeyboardTypingMark" = "إظهار متى تُشغّل الحروف الاختصارات";
+"settingsKeyboardTypingMark" = "إظهار تلميح المفتاح عندما لا يكون حقل الإدخال محددًا";
 "settingsKeyboardTypingMarkDescription" = "إظهار علامة في مربع الرسالة مع مفتاح العودة إلى الكتابة.";
 "settingsKeyboardTypingMarkDisabled" = "تم إيقاف علامة اختصارات الحروف";
 "settingsKeyboardTypingMarkEnabled" = "تم تفعيل علامة اختصارات الحروف";

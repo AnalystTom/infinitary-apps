@@ -1,4 +1,5 @@
 {
+  "composerContinueWriting": "Weiterschreiben",
   "composerFolderNotProject": "Dieser Ordner konnte nicht als Projekt hinzugefügt werden.",
   "composerFolderProject": "Dieser Ordner ist schon eines deiner Projekte.",
   "composerHintFeedback": "{command}: dem Macher von Infinitary ein Problem oder eine Idee mitteilen",
@@ -9,9 +10,7 @@
     "one": "{count} Zeile",
     "other": "{count} Zeilen"
   },
-  "composerNotTyping": "Nicht im Schreibmodus",
   "composerReplacesLast": "Ersetzt deine letzte Nachricht",
   "composerTooLongShorten": "Zu lang zum Senden. Kürze es zuerst.",
-  "composerTypingMarkToWrite": "zum Schreiben",
   "composerWordsOnly": "Bis Infinitary aktualisiert ist, können nur Worte gesendet werden. Entferne die Bilder und Dateien, um dies zu senden."
 }

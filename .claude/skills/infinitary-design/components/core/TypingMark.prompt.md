@@ -1,7 +1,7 @@
-# Not typing mark
+# Continue writing hint
 
-When a letter can run a shortcut, the main message carries **Not typing** at its far end, after the draft, in `--text-xs` and `--fg-3`.
-Its first installed Go to the main message shortcut sits in a `KeyCap`, followed by “to write”.
+When a letter can run a shortcut, the main message carries **Continue writing** at its far end, after the draft, in `--text-xs` and `--fg-3`.
+Its first installed Go to the main message shortcut follows the label in a `KeyCap`.
 An unbound command leaves the label alone.
 While the shown card is maximized, its reply carries the same mark instead.
 The mark shares the field's row without covering the draft, placeholder or send control.

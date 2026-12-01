@@ -901,7 +901,7 @@
   "settingsKeyboardSaveFailed": "تعذّر حفظ هذه المفاتيح.",
   "settingsKeyboardSaving": "جارٍ الحفظ...",
   "settingsKeyboardSearch": "البحث في المفاتيح",
-  "settingsKeyboardTypingMark": "إظهار متى تُشغّل الحروف الاختصارات",
+  "settingsKeyboardTypingMark": "إظهار تلميح المفتاح عندما لا يكون حقل الإدخال محددًا",
   "settingsKeyboardTypingMarkDescription": "إظهار علامة في مربع الرسالة مع مفتاح العودة إلى الكتابة.",
   "settingsKeyboardTypingMarkDisabled": "تم إيقاف علامة اختصارات الحروف",
   "settingsKeyboardTypingMarkEnabled": "تم تفعيل علامة اختصارات الحروف",

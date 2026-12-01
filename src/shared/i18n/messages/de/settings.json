@@ -833,7 +833,7 @@
   "settingsKeyboardSaveFailed": "Diese Tasten konnten nicht gespeichert werden.",
   "settingsKeyboardSaving": "Wird gespeichert ...",
   "settingsKeyboardSearch": "Tasten suchen",
-  "settingsKeyboardTypingMark": "Anzeigen, wenn Buchstaben Kurzbefehle auslösen",
+  "settingsKeyboardTypingMark": "Tastenhinweis anzeigen, wenn das Eingabefeld nicht im Fokus ist",
   "settingsKeyboardTypingMarkDescription": "Im Nachrichtenfeld erscheint ein Hinweis mit der Taste zum Weiterschreiben.",
   "settingsKeyboardTypingMarkDisabled": "Hinweis für Buchstaben-Kurzbefehle deaktiviert",
   "settingsKeyboardTypingMarkEnabled": "Hinweis für Buchstaben-Kurzbefehle aktiviert",

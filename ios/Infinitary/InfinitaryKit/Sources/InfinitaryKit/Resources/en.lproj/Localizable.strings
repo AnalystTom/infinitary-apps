@@ -978,15 +978,14 @@
 "commandViewerSavePictureWords" = "download, picture, image, viewer";
 "commandWhatsNewShow" = "Show what's new";
 "commandWhatsNewShowWords" = "release, notes, changes, version";
+"composerContinueWriting" = "Continue writing";
 "composerFolderNotProject" = "That folder could not be added as a project.";
 "composerFolderProject" = "That folder is already one of your projects.";
 "composerHintFeedback" = "%1$@: tell Infinitary's maker about a problem or an idea";
 "composerHintReplaces" = "replaces ·";
 "composerHintSendsAsNew" = "sends as new";
-"composerNotTyping" = "Not typing";
 "composerReplacesLast" = "Replaces your last message";
 "composerTooLongShorten" = "Too long to send. Shorten it first.";
-"composerTypingMarkToWrite" = "to write";
 "composerWordsOnly" = "Only words can go until Infinitary is updated. Remove the pictures and files to send this.";
 "crewAPart" = "A part";
 "crewFirstmateLabel" = "First mate - %1$@";
@@ -3953,7 +3952,7 @@
 "settingsKeyboardSaveFailed" = "Could not save these keys.";
 "settingsKeyboardSaving" = "Saving...";
 "settingsKeyboardSearch" = "Search keys";
-"settingsKeyboardTypingMark" = "Show when letters run shortcuts";
+"settingsKeyboardTypingMark" = "Show key hint when input is out of focus";
 "settingsKeyboardTypingMarkDescription" = "Show a mark in the message box with the key to return to writing.";
 "settingsKeyboardTypingMarkDisabled" = "letter shortcut mark disabled";
 "settingsKeyboardTypingMarkEnabled" = "letter shortcut mark enabled";

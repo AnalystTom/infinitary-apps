@@ -177,7 +177,7 @@ export const appearanceLines = {
       z.strictObject({ typingMark: z.boolean() }),
     ]),
     // i18n-exempt: served to the first mate, never shown as UI copy
-    line: "Turn the key reminder on or off, as Settings → Keyboard's switch, when asked: after a click on a control that has a key, it names the key for a few seconds. Use typingMark instead of on to set Show when letters run shortcuts. Each computer's window keeps its own; computer names which, this one's when omitted.",
+    line: "Turn the key reminder on or off, as Settings → Keyboard's switch, when asked: after a click on a control that has a key, it names the key for a few seconds. Use typingMark instead of on to set Show key hint when input is out of focus. Each computer's window keeps its own; computer names which, this one's when omitted.",
     toRequest: (v) => [typeof v.typingMark === "boolean" ? { typingMark: v.typingMark } : v.on],
     readValue: (current) => ({
       on: (current as KeyReminders | null)?.on ?? null,

@@ -816,7 +816,7 @@
   "settingsKeyboardSaveFailed": "これらのキーを保存できませんでした。",
   "settingsKeyboardSaving": "保存中...",
   "settingsKeyboardSearch": "キーを検索",
-  "settingsKeyboardTypingMark": "文字キーがショートカットになるときに表示",
+  "settingsKeyboardTypingMark": "入力欄にフォーカスがないときにキーのヒントを表示",
   "settingsKeyboardTypingMarkDescription": "メッセージ欄に、入力に戻るキーと目印を表示します。",
   "settingsKeyboardTypingMarkDisabled": "文字ショートカットの目印をオフにしました",
   "settingsKeyboardTypingMarkEnabled": "文字ショートカットの目印をオンにしました",

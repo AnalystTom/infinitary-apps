@@ -850,7 +850,7 @@
   "settingsKeyboardSaveFailed": "Impossible d’enregistrer ces raccourcis.",
   "settingsKeyboardSaving": "Enregistrement...",
   "settingsKeyboardSearch": "Rechercher des raccourcis",
-  "settingsKeyboardTypingMark": "Indiquer quand les lettres lancent des raccourcis",
+  "settingsKeyboardTypingMark": "Afficher la touche lorsque le champ de saisie n’a pas le focus",
   "settingsKeyboardTypingMarkDescription": "Affiche un repère dans la zone de message avec la touche pour reprendre la saisie.",
   "settingsKeyboardTypingMarkDisabled": "repère des raccourcis à une lettre désactivé",
   "settingsKeyboardTypingMarkEnabled": "repère des raccourcis à une lettre activé",

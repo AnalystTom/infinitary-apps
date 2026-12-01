@@ -34294,6 +34294,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `release, notes, changes, version`;
   }
+  function composerContinueWriting() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `متابعة الكتابة`;
+      case "de":
+        return `Weiterschreiben`;
+      case "es":
+        return `Seguir escribiendo`;
+      case "fr":
+        return `Continuer à écrire`;
+      case "ja":
+        return `入力を続ける`;
+      case "ko":
+        return `계속 쓰기`;
+      case "pt-BR":
+        return `Continuar escrevendo`;
+      case "zh-Hans":
+        return `继续输入`;
+      case "zh-Hant":
+        return `繼續輸入`;
+      case "en-XA":
+        return `[Çöñţîñûé ŵŕîţîñĝ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Continue writing‬`;
+    }
+    return `Continue writing`;
+  }
   function composerFolderNotProject() {
     switch (currentLanguage()) {
       case "ar":
@@ -34524,33 +34551,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${count} lines`;
     }
   }
-  function composerNotTyping() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `لست في وضع الكتابة`;
-      case "de":
-        return `Nicht im Schreibmodus`;
-      case "es":
-        return `Fuera del modo de escritura`;
-      case "fr":
-        return `Hors saisie`;
-      case "ja":
-        return `入力モードではありません`;
-      case "ko":
-        return `입력 모드 아님`;
-      case "pt-BR":
-        return `Fora do modo de digitação`;
-      case "zh-Hans":
-        return `未在输入`;
-      case "zh-Hant":
-        return `未在輸入`;
-      case "en-XA":
-        return `[Ñöţ ţýþîñĝ ~~~~]`;
-      case "ar-XB":
-        return `‮Not typing‬`;
-    }
-    return `Not typing`;
-  }
   function composerReplacesLast() {
     switch (currentLanguage()) {
       case "ar":
@@ -34604,33 +34604,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Too long to send. Shorten it first.‬`;
     }
     return `Too long to send. Shorten it first.`;
-  }
-  function composerTypingMarkToWrite() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `للكتابة`;
-      case "de":
-        return `zum Schreiben`;
-      case "es":
-        return `para escribir`;
-      case "fr":
-        return `pour écrire`;
-      case "ja":
-        return `で入力に戻る`;
-      case "ko":
-        return `키로 입력하기`;
-      case "pt-BR":
-        return `para escrever`;
-      case "zh-Hans":
-        return `返回输入`;
-      case "zh-Hant":
-        return `返回輸入`;
-      case "en-XA":
-        return `[ţö ŵŕîţé ~~~]`;
-      case "ar-XB":
-        return `‮to write‬`;
-    }
-    return `to write`;
   }
   function composerWordsOnly() {
     switch (currentLanguage()) {
@@ -93279,29 +93252,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function settingsKeyboardTypingMark() {
     switch (currentLanguage()) {
       case "ar":
-        return `إظهار متى تُشغّل الحروف الاختصارات`;
+        return `إظهار تلميح المفتاح عندما لا يكون حقل الإدخال محددًا`;
       case "de":
-        return `Anzeigen, wenn Buchstaben Kurzbefehle auslösen`;
+        return `Tastenhinweis anzeigen, wenn das Eingabefeld nicht im Fokus ist`;
       case "es":
-        return `Mostrar cuándo las letras activan atajos`;
+        return `Mostrar la tecla cuando el campo de entrada no tiene el foco`;
       case "fr":
-        return `Indiquer quand les lettres lancent des raccourcis`;
+        return `Afficher la touche lorsque le champ de saisie n’a pas le focus`;
       case "ja":
-        return `文字キーがショートカットになるときに表示`;
+        return `入力欄にフォーカスがないときにキーのヒントを表示`;
       case "ko":
-        return `문자 키가 단축키로 작동할 때 표시`;
+        return `입력란에 포커스가 없을 때 키 힌트 표시`;
       case "pt-BR":
-        return `Mostrar quando letras acionam atalhos`;
+        return `Mostrar a dica de tecla quando o campo de entrada estiver sem foco`;
       case "zh-Hans":
-        return `显示字母键何时触发快捷操作`;
+        return `输入框失去焦点时显示按键提示`;
       case "zh-Hant":
-        return `顯示字母鍵何時觸發快捷操作`;
+        return `輸入框失去焦點時顯示按鍵提示`;
       case "en-XA":
-        return `[Šĥöŵ ŵĥéñ ļéţţéŕš ŕûñ šĥöŕţçûţš ~~~~~~~~~~~]`;
+        return `[Šĥöŵ ķéý ĥîñţ ŵĥéñ îñþûţ îš öûţ öƒ ƒöçûš ~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Show when letters run shortcuts‬`;
+        return `‮Show key hint when input is out of focus‬`;
     }
-    return `Show when letters run shortcuts`;
+    return `Show key hint when input is out of focus`;
   }
   function settingsKeyboardTypingMarkDescription() {
     switch (currentLanguage()) {
@@ -131218,16 +131191,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     commandViewerSavePictureWords,
     commandWhatsNewShow,
     commandWhatsNewShowWords,
+    composerContinueWriting,
     composerFolderNotProject,
     composerFolderProject,
     composerHintFeedback,
     composerHintReplaces,
     composerHintSendsAsNew,
     composerLines,
-    composerNotTyping,
     composerReplacesLast,
     composerTooLongShorten,
-    composerTypingMarkToWrite,
     composerWordsOnly,
     crewAPart,
     crewFirstmateLabel,
@@ -135420,16 +135392,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "commandViewerSavePictureWords": [],
     "commandWhatsNewShow": [],
     "commandWhatsNewShowWords": [],
+    "composerContinueWriting": [],
     "composerFolderNotProject": [],
     "composerFolderProject": [],
     "composerHintFeedback": ["command"],
     "composerHintReplaces": [],
     "composerHintSendsAsNew": [],
     "composerLines": ["count"],
-    "composerNotTyping": [],
     "composerReplacesLast": [],
     "composerTooLongShorten": [],
-    "composerTypingMarkToWrite": [],
     "composerWordsOnly": [],
     "crewAPart": [],
     "crewFirstmateLabel": ["state"],

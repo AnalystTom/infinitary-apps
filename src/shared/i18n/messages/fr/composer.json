@@ -1,4 +1,5 @@
 {
+  "composerContinueWriting": "Continuer à écrire",
   "composerFolderNotProject": "Impossible d’ajouter ce dossier comme projet.",
   "composerFolderProject": "Ce dossier fait déjà partie de vos projets.",
   "composerHintFeedback": "{command} : signalez un problème ou une idée au créateur d’Infinitary",
@@ -10,9 +11,7 @@
     "many": "{count} lignes",
     "other": "{count} lignes"
   },
-  "composerNotTyping": "Hors saisie",
   "composerReplacesLast": "Remplace votre dernier message",
   "composerTooLongShorten": "Trop long pour être envoyé. Raccourcissez-le d’abord.",
-  "composerTypingMarkToWrite": "pour écrire",
   "composerWordsOnly": "Seuls des mots peuvent partir tant qu’Infinitary n’est pas mis à jour. Retirez les images et les fichiers pour envoyer ceci."
 }

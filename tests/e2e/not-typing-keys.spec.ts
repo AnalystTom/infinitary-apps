@@ -420,8 +420,8 @@ test("warned answer keys survive a restart, allow other saves and run their card
   }
 });
 
-/** INF-7877 part 2: the Not typing mark follows focus, and its switch stays off once set. */
-test("the first letter shortcut shows Not typing until writing resumes or the switch is off", async () => {
+/** INF-7877 part 2: the hint follows focus, and its switch stays off once set. */
+test("the first letter shortcut shows the Continue writing hint until writing resumes or the switch is off", async () => {
   test.setTimeout(120_000);
   const cardTitle = TYPING_MARK_NOTE;
   let launched = await launchApp({
@@ -432,7 +432,7 @@ test("the first letter shortcut shows Not typing until writing resumes or the sw
   const { userDataDir, homeDir } = launched;
   const selector = "[data-typing-mark]:visible";
   const setting = (page: typeof launched.page) =>
-    page.getByRole("switch", { name: "Show when letters run shortcuts" });
+    page.getByRole("switch", { name: "Show key hint when input is out of focus" });
   try {
     const { app, page } = launched;
     const prompt = promptInput(page);
@@ -459,9 +459,9 @@ test("the first letter shortcut shows Not typing until writing resumes or the sw
     await pressWindowKey(app, "i");
     await expect(prompt).toBeFocused();
     await pressWindowKey(app, "Escape");
-    await expect(mark).toContainText("Not typing");
+    await expect(mark).toHaveText(/^Continue writing\s*i$/i);
     await expect(mark.locator("kbd")).toHaveText(/^i$/i);
-    await expect(prompt).toHaveAccessibleDescription(/Not typing.+to write/);
+    await expect(prompt).toHaveAccessibleDescription(/Continue writing\s*i/i);
     await pressWindowKey(app, "k", ["meta"]);
     await expect(commandSearch(page).field).toBeFocused();
     await expect(mark).toHaveCount(0);

@@ -833,7 +833,7 @@
   "settingsKeyboardSaveFailed": "Could not save these keys.",
   "settingsKeyboardSaving": "Saving...",
   "settingsKeyboardSearch": "Search keys",
-  "settingsKeyboardTypingMark": "Show when letters run shortcuts",
+  "settingsKeyboardTypingMark": "Show key hint when input is out of focus",
   "settingsKeyboardTypingMarkDescription": "Show a mark in the message box with the key to return to writing.",
   "settingsKeyboardTypingMarkDisabled": "letter shortcut mark disabled",
   "settingsKeyboardTypingMarkEnabled": "letter shortcut mark enabled",

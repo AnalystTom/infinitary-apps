@@ -1,4 +1,5 @@
 {
+  "composerContinueWriting": "Seguir escribiendo",
   "composerFolderNotProject": "No se pudo añadir esa carpeta como proyecto.",
   "composerFolderProject": "Esa carpeta ya es uno de tus proyectos.",
   "composerHintFeedback": "{command}: cuéntale al creador de Infinitary un problema o una idea",
@@ -10,9 +11,7 @@
     "many": "{count} de líneas",
     "other": "{count} líneas"
   },
-  "composerNotTyping": "Fuera del modo de escritura",
   "composerReplacesLast": "Reemplaza tu último mensaje",
   "composerTooLongShorten": "Demasiado largo para enviar. Acórtalo primero.",
-  "composerTypingMarkToWrite": "para escribir",
   "composerWordsOnly": "Solo se pueden enviar palabras hasta que se actualice Infinitary. Quita las imágenes y los archivos para enviar esto."
 }

@@ -113,8 +113,10 @@ export class ComputerWorkSaves {
     }
     // A computer that caught up meanwhile (`caughtUp`) needs no update: its turns are never cut.
     const cut =
-      how.now === true && offer !== undefined && offer.target === how.target && !how.caughtUp?.();
-    if (cut) this.cut.set(device.id, offer);
+      how.now === true && offer !== undefined && offer.target === how.target && !how.caughtUp?.()
+        ? offer
+        : undefined;
+    if (cut) this.cut.set(device.id, cut);
     const limitMs = how.limitMs ?? UPDATE_SAVE_LIMIT_MS;
     const own = {
       controller: new AbortController(),

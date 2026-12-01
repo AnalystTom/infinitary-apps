@@ -366,9 +366,17 @@ for (const route of ["panel", "search"] as const)
       expect(await fixture("installations")).toBe(0);
 
       if (route === "panel") {
+        // The let-go line names its release as a button, so Tab reaches the
+        // release, Check for updates, then Update now.
         await focusOn(page.getByRole("button", { name: /Update available/ }));
-        await page.keyboard.press("Tab");
-        await untilFocused(now);
+        for (const next of [
+          panel.locator("[data-update-release]"),
+          panel.getByRole("button", { name: UPDATE_WORDS.check }),
+          now,
+        ]) {
+          await page.keyboard.press("Tab");
+          await untilFocused(next);
+        }
         await page.keyboard.press("Enter");
       } else await runFromSearch(app, page, "updates.now");
       // Update now's save cut the work instead of waiting for it, and the update installed.

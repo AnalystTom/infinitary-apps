@@ -140,8 +140,9 @@ extension PhoneJourney {
         let past = try XCTUnwrap(seeded["past"] as? [String: Any])
         let title = try XCTUnwrap(past["title"] as? String)
         _ = try await home("sent-past", body: try XCTUnwrap(past["id"] as? String))
-        XCTAssertTrue(app.staticTexts.matching(identifier: "card-title").firstMatch.waitForPresence(timeout: 20), app.debugDescription)
-        showCard(title)
+        // The stage brings the past card forward by itself. Waiting for any shown title let the pager open while that
+        // move was still under way, and its menu then never offered the past card.
+        XCTAssertTrue(cardHeading(title).waitForPresence(timeout: 20), app.debugDescription)
         let tile = sentTile(north)
         reveal(tile)
         waitUntilEnabled(tile)

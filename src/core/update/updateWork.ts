@@ -37,6 +37,11 @@ export type UpdateSaving = {
    * Update later, or the save's limit, let the update go first.
    */
   save: (options?: { now?: boolean }) => Promise<boolean>;
+  /**
+   * Update now while work is being saved: the crew cuts the turns the save
+   * still waits for, and that save then ends as saved; false when none is.
+   */
+  cut: () => boolean;
   /** Update later: lets the update go while work is being saved; false when none is. */
   later: () => boolean;
   /** The update did not replace the copy after its work was saved: the work carries on. */
@@ -84,6 +89,19 @@ export function createUpdateSaving(
       } finally {
         if (saving === own) saving = undefined;
       }
+    },
+    cut: () => {
+      const own = saving;
+      if (!own || !work) return false;
+      // Joins the save under way (`CrewUpdates.saveForUpdate`), which answers for both.
+      void work.save({
+        signal: own.controller.signal,
+        waiting: (tasks) => {
+          own.tasks = tasks;
+        },
+        now: true,
+      });
+      return true;
     },
     later: () => {
       if (!saving) return false;

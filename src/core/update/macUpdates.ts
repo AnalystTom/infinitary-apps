@@ -251,6 +251,8 @@ export function createMacUpdateChecker(options: {
     stillWanted?: () => boolean,
     installOptions?: UpdateInstallOptions,
   ): Promise<UpdateInstallResult> {
+    // Update now while the install saves the crew's work: that install goes on with no wait.
+    if (inFlight && installOptions?.now && saving.cut()) return inFlight;
     if (inFlight) return installOnce(stillWanted, installOptions);
     const run = installOnce(stillWanted, installOptions);
     inFlight = run;

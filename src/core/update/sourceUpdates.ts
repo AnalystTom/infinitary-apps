@@ -252,6 +252,8 @@ export function createSourceUpdateChecker(options: SourceUpdateOptions): UpdateC
   let inFlight: Promise<UpdateInstallResult> | undefined;
 
   function install(asked?: UpdateInstallOptions): Promise<UpdateInstallResult> {
+    // Update now while the update saves the crew's work: that update goes on with no wait.
+    if (inFlight && asked?.now && saving.cut()) return inFlight;
     if (inFlight) return Promise.resolve({ ok: false, problem: m.updateSourceAlreadyUpdating() });
     const run = installOnce(asked).finally(() => {
       inFlight = undefined;

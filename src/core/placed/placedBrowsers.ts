@@ -670,6 +670,11 @@ export class HomeBrowsers {
     return !this.there.holds(taskId) && this.local.waits(taskId);
   }
 
+  /** A task that moved to a computer that runs work forgets its refusal on this Mac. */
+  forgetWait(taskId: string): void {
+    this.local.forgetWait(taskId);
+  }
+
   withCaptain(taskId: string): boolean {
     return this.there.holds(taskId)
       ? this.there.withCaptain(taskId)

@@ -116,7 +116,7 @@ export async function openTaskChannel(options: {
   /** Where a Claude crewmate's shell that names itself is kept (docs/axi-commands.md, "Never the crew's"). */
   shellGroups?: Pick<ShellGroups, "add">;
   /** The task browsers, which go with their tasks. */
-  browsers: Pick<HomeBrowsers, "fact" | "waits" | "closeTask"> | undefined;
+  browsers: Pick<HomeBrowsers, "fact" | "waits" | "forgetWait" | "closeTask"> | undefined;
 }): Promise<AxiChannel | undefined> {
   const { host, tasks, browsers } = options;
   const taskCommands = host.axiProcess
@@ -142,6 +142,9 @@ export async function openTaskChannel(options: {
         taskCommands?.revoke(taskId);
       }
       for (const taskId of change.taskIds) {
+        // A refusal belongs to the computer it was refused on, so a task
+        // that moved away forgets it here, and coming back brings none.
+        if (tasks.get(taskId)?.deviceId) browsers?.forgetWait(taskId);
         // A browser stopped before the close still has a page Open again would
         // start, so its close is heard too; only one the close already ended is not.
         const fact = browsers?.fact(taskId);

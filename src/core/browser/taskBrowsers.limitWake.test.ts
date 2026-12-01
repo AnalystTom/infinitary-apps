@@ -95,6 +95,23 @@ describe("a browser open refused at the four-browser limit", () => {
     ]);
   });
 
+  it("wakes a crewmate refused while the last room was claimed by a start that then failed", async () => {
+    let refuse = false;
+    const h = harness({ session: "run-1", refuseOpen: () => refuse });
+    for (const task of ["t1", "t2", "t3"]) await h.browsers.forTask(task).navigate(PAGE);
+    refuse = true;
+    // t4's start claims the last room before t5 asks, then its browser cannot start.
+    const [fourth, fifth] = await Promise.all([
+      h.browsers.forTask("t4").navigate(PAGE),
+      h.browsers.forTask("t5").navigate(PAGE),
+    ]);
+    expect([fourth.text.includes("Opened"), fifth.text]).toEqual([false, REFUSAL]);
+    expect(h.slotFree.map((wake) => wake.taskId)).toEqual(["t5"]);
+    refuse = false;
+    const again = await h.browsers.forTask("t5").navigate(PAGE);
+    expect(again.text).toContain("Opened");
+  });
+
   it("wakes nobody for a refused task that closed before the slot freed", async () => {
     const { h } = await fillAndRefuseFifth();
     h.browsers.closeTask("t5");

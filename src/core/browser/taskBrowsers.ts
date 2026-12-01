@@ -1010,6 +1010,11 @@ export class TaskBrowsers {
     return this.waiting.has(taskId);
   }
 
+  /** The task left this computer: a refusal here belonged to that placement alone. */
+  forgetWait(taskId: string): void {
+    this.waiting.delete(taskId);
+  }
+
   /** The task closed: its browser goes, with nothing kept and nothing to tell. */
   closeTask(taskId: string, options: { gone?: boolean } = {}): void {
     // A closed task's build is never started again, and one the host started stops.
@@ -1083,10 +1088,15 @@ export class TaskBrowsers {
     // racing for the last room under the limit never both take it.
     if (this.full()) return undefined;
     this.starting += 1;
+    let browser: Browser | undefined;
     try {
-      return await this.startClaimed(taskId, url, opened, options);
+      browser = await this.startClaimed(taskId, url, opened, options);
+      return browser;
     } finally {
       this.starting -= 1;
+      // A start that failed gives its room back, so a crewmate refused while
+      // it held the room is woken as by a stop; it has no browser to name it.
+      if (!browser) this.wakeWaiting(`${this.session}:failed-start:${randomUUID()}`);
     }
   }
 

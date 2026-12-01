@@ -32,8 +32,8 @@ It stops on `infinitary-browser-axi stop`, on the captain's Stop browser, when i
 Whatever stopped it is told to the crewmate once, and the next open is a fresh browser, signed in only where the task may still use a kept sign-in ("What a task keeps").
 At most four task browsers run on this Mac at once; the next one is refused in words, and none is stopped to make room.
 The refused task is remembered on that computer until it opens a browser or closes: when any browser there stops for a reason (its crewmate's `stop`, the captain's Stop browser or Close page, its task's close, the idle half hour, or its page crashing), every crewmate waiting there is woken once (`browser-slot-free`, `docs/inbox.md`) to run its refused open again, the first to open takes the room, and one refused again waits for the next stop.
-A browser still starting holds its room, so two opens racing for the last one never both get it.
-The app's quit wakes nobody, and a task that moved to another computer is not woken for room on this one.
+A browser still starting holds its room, so two opens racing for the last one never both get it, and a start that fails gives its room back and wakes the waiting crewmates as a stop does.
+The app's quit wakes nobody, and a task that moved to another computer forgets its refusal on this one, so it is not woken for room here, even after it moves back.
 One command runs at a time per task, in the order they came, and each answers within 30 seconds, in words when the page did not finish.
 
 `TaskBrowsers` (`src/core/browser/taskBrowsers.ts`) is the one owner of every task browser and every word a crewmate reads from one.

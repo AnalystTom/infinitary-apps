@@ -59,9 +59,7 @@ struct CardMediaView: View {
                                                          drawing: source.hasPrefix(CardDrawing.prefix)),
                                      // A picture's own key, where its caller gives one, keeps its view, and so its zoom,
                                      // when pages join before it.
-                                     close: { dismiss() },
-                                     // A list that grows gains its paging row below the picture shown.
-                                     keepsZoomOnHeight: selected != nil).id(pictures[at]["key"].text ?? String(at))
+                                     close: { dismiss() }).id(pictures[at]["key"].text ?? String(at))
                     Text(pictures[at]["alt"].text ?? "").font(PhoneFont.caption)
                     if pictures.count > 1 {
                         HStack {
@@ -71,6 +69,15 @@ struct CardMediaView: View {
                             if let place = pictures[at]["where"].text { Text(place).font(PhoneFont.caption) }
                             Button(PhoneMessages.phoneMediaNextPicture()) { page(to: at + 1) }.disabled(at == pictures.count - 1)
                         }.padding()
+                    } else if selected != nil {
+                        // A list that grows keeps the paging row's room while it holds one picture: the row arriving
+                        // with a second page would shrink the picture's view, and WebKit puts a zoom set in code back
+                        // to the page's own scale when its view changes size, so the picture shown would lose its zoom.
+                        // Its buttons alone set the row's height, as in the row itself; hidden, nobody reads or presses them.
+                        HStack {
+                            Button(PhoneMessages.phoneMediaPreviousPicture()) {}
+                            Button(PhoneMessages.phoneMediaNextPicture()) {}
+                        }.padding().hidden().accessibilityHidden(true).disabled(true)
                     }
                 }
             }.background(PhoneTheme.background)
@@ -152,7 +159,6 @@ private struct PassiveCardMedia: UIViewRepresentable {
     let session: ReadOnlySession
     var zoom: CardMediaZoom? = nil
     var close: (() -> Void)? = nil
-    var keepsZoomOnHeight = false
     func makeCoordinator() -> Coordinator { Coordinator(session: session) }
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -162,7 +168,6 @@ private struct PassiveCardMedia: UIViewRepresentable {
         configuration.mediaTypesRequiringUserActionForPlayback = .all
         configuration.setURLSchemeHandler(context.coordinator.assets, forURLScheme: "app-frame")
         let view = FittingWebView(frame: .zero, configuration: configuration)
-        view.keepsZoomOnHeight = keepsZoomOnHeight
         view.allowsLinkPreview = false
         view.navigationDelegate = context.coordinator
         view.isOpaque = false; view.backgroundColor = .clear; view.accessibilityIdentifier = "card-picture"
@@ -291,16 +296,12 @@ private struct PassiveCardMedia: UIViewRepresentable {
     }
 }
 
-/// Turning the device refits the picture: a new size starts fitted again. Where keepsZoomOnHeight is set, a new height
-/// alone keeps the zoom, as when the sent pictures' viewer gains its paging row because an earlier picture joined while
-/// one is zoomed in; a new width still refits.
+/// Turning the device refits the picture: a new size starts fitted again.
 private final class FittingWebView: WKWebView {
-    var keepsZoomOnHeight = false
     private var laidOut: CGSize = .zero
     override func layoutSubviews() {
         super.layoutSubviews()
-        let changed = keepsZoomOnHeight ? bounds.width != laidOut.width : bounds.size != laidOut
-        guard changed else { laidOut = bounds.size; return }
+        guard bounds.size != laidOut else { return }
         let first = laidOut == .zero
         laidOut = bounds.size
         if !first { scrollView.setZoomScale(scrollView.minimumZoomScale, animated: false) }

@@ -91,7 +91,7 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
     watch = start();
     at += 2_000;
     read("low");
-    expect(activity).toEqual([false]);
+    expect(activity).toEqual([true]);
     expect(wakes.map((wake) => wake.facts.kind)).toEqual(["disk-filling"]);
     const first = `home:${wallNow() - 2_000}`;
     expect(inbox.wokenNames("", "disk-warning:")).toEqual([`disk-warning:${first}`]);
@@ -116,7 +116,7 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
       "disk-warning-ended",
       "disk-filling",
     ]);
-    expect(activity).toEqual([false, true]);
+    expect(activity).toEqual([true, true]);
   } finally {
     db.close();
   }

@@ -1,0 +1,139 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { fakeClockEachTest, setup, tick, toolsOf } from "../../../tests/helpers/firstmateHarness";
+import { solidPng } from "../../../tests/helpers/images";
+import { InboxStore } from "../storage/inboxStore";
+
+fakeClockEachTest();
+
+/**
+ * The approved plan for handing a set of pictures to a running task (part 3,
+ * "Carry every named message's pictures to a crewmate"): a steer may name
+ * several of the captain's messages as a start can, and a steer or a start
+ * carries the pictures of every message it names, in order, each once.
+ * Driven through the real agent, crew and task record over scripted
+ * sessions, with real PNG pictures.
+ */
+describe("work that names several messages carries all their pictures", () => {
+  type Fixture = ReturnType<typeof setup>;
+  const finish = async (f: Fixture, text = "On it.") => {
+    f.session.emitTurnEnd(text);
+    f.session.resolveNextPrompt();
+    await tick();
+  };
+  const run = async (f: Fixture, name: string, params: Record<string, unknown>) =>
+    (await toolsOf(f.specs).get(name)?.execute(name, params))?.content[0]?.text ?? "";
+  /** What the task's crewmate session was handed, prompts and steers alike. */
+  const handed = (f: Fixture, taskId: string) => {
+    const session = f.crewSessions[f.crewSpecs.findIndex((spec) => spec.owner === taskId)];
+    return [...(session?.prompts ?? []), ...(session?.steers ?? [])];
+  };
+  const started = async (f: Fixture, taskId: string) =>
+    vi.waitFor(() => {
+      expect(f.tasks.get(taskId)?.status).toBe("active");
+      expect(f.tasks.starts.startAttemptOf(taskId)).toBeUndefined();
+      expect(handed(f, taskId)).not.toHaveLength(0);
+    });
+  /** A crewmate already at work on the dialog fix, from a turn of its own. */
+  const runningCrewmate = async (f: Fixture) => {
+    await f.agent.converse("fix the settings dialog");
+    const text = await run(f, "spawn_crewmate", {
+      title: "Fix the settings dialog",
+      goal: "The settings dialog opens and closes cleanly.",
+      user_words: "fix the settings dialog",
+    });
+    const taskId = text.match(/task (\w{8})/)?.[1] ?? "";
+    await started(f, taskId);
+    await finish(f);
+    return taskId;
+  };
+
+  it("one steer naming messages of 4, 4 and 1 pictures carries all 9, each once", async () => {
+    const f = setup({ silent: true });
+    const taskId = await runningCrewmate(f);
+    const pictures = Array.from({ length: 9 }, (_, n) => solidPng(20 * n, 255 - 20 * n, 90));
+    await f.agent.converse({ text: "here is how it looks now", images: pictures.slice(0, 4) });
+    await f.agent.converse({ text: "and after clicking Save", images: pictures.slice(4, 8) });
+    // The last message repeats the first picture, which goes once.
+    await f.agent.converse({
+      text: "and the error",
+      images: [...pictures.slice(8), ...pictures.slice(0, 1)],
+    });
+    const asks = f.tasks.capture.listAsks().slice(-3);
+    await run(f, "steer_crewmate", {
+      task_id: taskId,
+      message: "Compare these screens with your fix.",
+      response_mode: "guidance-only",
+      ask_id: asks.map((ask) => ask.id),
+    });
+    let steer: ReturnType<typeof handed>[number] | undefined;
+    await vi.waitFor(() => {
+      steer = handed(f, taskId).find((input) => input.text.includes("Compare these screens"));
+      expect(steer).toBeDefined();
+    });
+    // The first four ride with the words, in message order.
+    expect(steer?.images?.map((image) => image.data)).toEqual(
+      pictures.slice(0, 4).map((picture) => picture.data),
+    );
+    // The other five are copies in the task's hand-over folder, named by path.
+    const named = [...(steer?.text ?? "").matchAll(/^- .+: (\/.+)$/gm)].map((line) => line[1]);
+    expect(named).toHaveLength(5);
+    expect(named.map((path) => readFileSync(path ?? "").toString("base64"))).toEqual(
+      pictures.slice(4, 9).map((picture) => picture.data),
+    );
+    expect(steer?.text).toContain("carry 9 pictures");
+    // Every named message is about the task.
+    expect(asks.map((ask) => f.tasks.capture.getAsk(ask.id)?.taskId)).toEqual([
+      taskId,
+      taskId,
+      taskId,
+    ]);
+    await finish(f);
+  });
+
+  it("a start naming two messages briefs both messages' pictures, each once", async () => {
+    const f = setup({ silent: true });
+    const [before, after, error] = [
+      solidPng(200, 30, 30),
+      solidPng(30, 200, 30),
+      solidPng(30, 30, 200),
+    ];
+    await f.agent.converse({ text: "the dialog before and after", images: [before, after] });
+    await f.agent.converse({ text: "and the error it shows", images: [after, error] });
+    const asks = f.tasks.capture.listAsks();
+    const text = await run(f, "spawn_crewmate", {
+      title: "Fix the settings dialog",
+      goal: "The settings dialog opens and closes cleanly.",
+      user_words: "the dialog before and after, and the error it shows",
+      ask_id: asks.map((ask) => ask.id),
+    });
+    const taskId = text.match(/task (\w{8})/)?.[1] ?? "";
+    await started(f, taskId);
+    const [brief] = handed(f, taskId);
+    expect(brief?.images?.map((image) => image.data)).toEqual([
+      before.data,
+      after.data,
+      error.data,
+    ]);
+    expect(brief?.text).toContain("the captain attached 3 pictures");
+    await finish(f);
+  });
+
+  it("a steer naming two messages ties both to the answer it asks for", async () => {
+    const f = setup({ silent: true });
+    const taskId = await runningCrewmate(f);
+    await f.agent.converse("does the dialog still flicker?");
+    await f.agent.converse("on the second monitor, I mean");
+    const asks = f.tasks.capture.listAsks().slice(-2);
+    await run(f, "steer_crewmate", {
+      task_id: taskId,
+      message: "Does the dialog still flicker on a second monitor?",
+      ask_id: asks.map((ask) => ask.id),
+    });
+    const [request] = new InboxStore(f.db).pendingResponses(taskId);
+    expect(f.tasks.capture.requestAsks(taskId, request?.id ?? "").map((ask) => ask.id)).toEqual(
+      asks.map((ask) => ask.id),
+    );
+    await finish(f);
+  });
+});

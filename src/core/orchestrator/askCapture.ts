@@ -332,9 +332,33 @@ export class AskCapture {
     return askId ? this.tasks.capture.getAsk(askId) : undefined;
   }
 
-  /** The copies of the current message's pictures: what a tool acting on it carries along. */
-  currentPictures(): AttachmentRef[] {
-    return this.current()?.attachments ?? [];
+  /**
+   * The messages the running action acts on: its own, then the others its
+   * `ask_id` named, when it names several.
+   */
+  actionAsks(): AskRecord[] {
+    const current = this.current();
+    if (!current) return [];
+    const also = (this.actionAsk.getStore()?.also ?? []).flatMap(
+      (id) => this.tasks.capture.getAsk(id) ?? [],
+    );
+    return [current, ...also];
+  }
+
+  /**
+   * The copies of the pictures of every message the action acts on, in
+   * order, each picture once by its digest: what a tool acting on them
+   * carries along.
+   */
+  actionPictures(): AttachmentRef[] {
+    const seen = new Set<string>();
+    return this.actionAsks()
+      .flatMap((ask) => ask.attachments ?? [])
+      .filter((ref) => {
+        if (seen.has(ref.sha256)) return false;
+        seen.add(ref.sha256);
+        return true;
+      });
   }
 
   /** The task the current ask's card or panel pointed at, if it still exists. */

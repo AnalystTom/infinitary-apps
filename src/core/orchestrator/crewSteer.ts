@@ -213,6 +213,19 @@ export class CrewSteer {
     return this.sendSteer(taskId, message, actor, checked);
   }
 
+  /**
+   * The pictures a first mate steer carries (`CrewBrief.steerPictures`),
+   * none for a task the steer would refuse, so nothing is copied for it.
+   */
+  async steerPictures(
+    taskId: string,
+    refs: readonly AttachmentRef[],
+  ): Promise<{ section: string; riding: AttachmentRef[]; images?: TurnImage[] }> {
+    if (refs.length === 0 || this.steerRefusal(taskId, "firstmate"))
+      return { section: "", riding: [] };
+    return this.core.briefs.steerPictures(taskId, refs);
+  }
+
   /** Whether a hand-over of files to the task is still crossing, which holds its lane. */
   handingOver(taskId: string): boolean {
     return this.handing.has(taskId);
@@ -654,8 +667,8 @@ export class CrewSteer {
           durable,
         );
         // A request asked for a captain's message ties that message to it.
-        if (response.ask)
-          this.core.options.tasks.capture.tieRequest(response.ask, taskId, requested.request.id);
+        for (const ask of response.ask ? [response.ask, ...(response.alsoAsks ?? [])] : [])
+          this.core.options.tasks.capture.tieRequest(ask, taskId, requested.request.id);
         durable = requested.body;
         message = renderWake(durable);
         return requested.inboxId;

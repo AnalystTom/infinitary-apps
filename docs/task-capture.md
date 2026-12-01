@@ -25,7 +25,7 @@ An answer given while the first mate handles a crewmate's report saves that repo
    The host checks only typed facts (`AskEnding.nameRefusal`): a message still waiting for its own step is refused as unread, and one that has ended - answered, or its notice closed - is refused with a reason saying it ended.
    Omission uses the latest read message for ordinary direct-request calls.
    A turn itself runs outside every action's selection (`AskCapture.outsideActions`), so a turn woken by work an earlier action started attaches only the messages it reads.
-   The host pins that selection for the action's whole asynchronous execution (`withAskAttribution` and `AskCapture.withAsk`), including pictures and complete text files carried in a brief, and attaches only that selected ask, or with `emit_card`, `spawn_crewmate` or `create_task` every message its `ask_id` list names, with `attached_via = tool:<name>`:
+   The host pins that selection for the action's whole asynchronous execution (`withAskAttribution` and `AskCapture.withAsk`), including pictures and complete text files carried in a brief, and attaches only that selected ask, or with `emit_card`, `spawn_crewmate`, `create_task` or `steer_crewmate` every message its `ask_id` list names, with `attached_via = tool:<name>`:
    - `spawn_crewmate` -> the new task; `steer_crewmate`, `interrupt_crewmate`, `settle_task`, `update_task` (including `start_now`) -> the named task.
    - `emit_card` with `task_id` -> that task: a decision a `card_raised` event whose resolution `act()`/`close()` record as `card_resolved`, and a review relay (with `review_task_id`) an `answered` event carrying the body.
      A note with `task_id` and no `review_task_id` is refused (`NOTE_NAMES_TASK_REFUSAL` in `src/core/pi/cardLint.ts`).
@@ -72,7 +72,7 @@ A captain message the first mate read and then did nothing visible about is a hi
 Each message saved from INF-1610 piece 2 on is followed until a card the captain accepts answers it ("How a message ends" below); a message saved before it keeps the older rule, which only checked that at least one action took effect after the first mate read it.
 The host never judges whether an answer is right (`src/core/orchestrator/answerDelivery.ts`, the pure rule and the served words; `askEnding.ts`, how a message stands; `answerDeliveryCheck.ts`, the stateful check; `FirstmateAgent` records the facts).
 
-What the first mate did is recorded where the call succeeds (a typed result, never the words) for every message the running turn had read when it took effect, or, when the call named a message with `ask_id`, for that message alone (`AskCapture.namedAsks`); `emit_card`'s, `spawn_crewmate`'s and `create_task`'s `ask_id` may name a list instead, such as a question and the correction sent after it, and the call is then recorded for each message it names (INF-7157: work started for a correction alone left the question with no work running once its card closed, and the app forced a second answer):
+What the first mate did is recorded where the call succeeds (a typed result, never the words) for every message the running turn had read when it took effect, or, when the call named a message with `ask_id`, for that message alone (`AskCapture.namedAsks`); `emit_card`'s, `spawn_crewmate`'s, `create_task`'s and `steer_crewmate`'s `ask_id` may name a list instead, such as a question and the correction sent after it, and the call is then recorded for each message it names (INF-7157: work started for a correction alone left the question with no work running once its card closed, and the app forced a second answer):
 
 - a card shown or revised (`emit_card`, the Settings hand-over card, the app's approval card for a held `use_integration` call), with the card's id;
 - the closing words written into the card's replies, for a reply under a first mate card or a done task's kept note (`CardService.recordFirstmateThreadAnswer` returns whether it wrote), with the card's id;
@@ -150,7 +150,7 @@ One module owns the walk (`src/core/tasks/askThreads.ts`, `AskThreads`): the thr
   A tied task is about the message, so its cards count as above, but the work after it is not walked (`asksAbove` with ties left out).
   The first mate's reads of open messages (`open_asks`, `open_work`) list a tied task while the message waits on it for an answer (`AskEnding.listedWork`).
 - **Waiting for an answer.**
-  Each response request the first mate asks for a message is saved on that message's `ask` event (`TaskService.capture.tieRequest`, from `CrewSteer`).
+  Each response request the first mate asks for a message is saved on that message's `ask` event (`TaskService.capture.tieRequest`, from `CrewSteer`), and on each message a steer's `ask_id` list names, so every one of them waits for that answer (`ResponsePolicy.alsoAsks`).
   The message waits on it while the request is open and its task is open, and while its answer is still waiting unread on the first mate's lane, whether or not its task has closed (`InboxStore.requestOpen`).
   A crewmate that answers not yet, or never answers, keeps it waiting until the task closes, so the message never waits longer than its task; a request the first mate cancels waits no longer.
   An answer a message still waits on is served in a turn of its own, as the one retry is, never batched with other wakes and never carried on a captain's turn (`AnswerDeliveryCheck.waitingOn`), so nothing else in that turn counts toward the message.
@@ -277,7 +277,7 @@ Routing reads the same sources first, so that crewmate runs on a model that read
 The first `TURN_IMAGES_MAX`, the most one model request carries, ride the first turn as images, split as a steer's are (`ridingAndMore`), and every copy delivered into the task's folder is verified against the digest its message recorded; the brief's pictures section, right under the captain's words, names every copy by its path in the task’s `temp/handover/` folder on the computer running it, says how many did not fit, and counts a copy that is gone instead of sending its name as if it were there.
 When a copy is gone, the section tells the crewmate to say so plainly and ask the captain to send it again, rather than answer without it.
 The brief's inbox row keeps the riding copies (`attachments-kept`), so a retried or re-presented first turn carries them again (`docs/inbox.md`, "Pictures ride the row by reference").
-`spawn_crewmate` hands the action's selected message's pictures to the brief directly, because the brief goes out before the message attaches to the new task; a planned task reads them from its record whenever it starts, after a relaunch too.
+`spawn_crewmate` hands the pictures of every message its `ask_id` names to the brief directly, in order and each once by digest, because the brief may go out before the messages attach to the new task; a planned task reads them from its record whenever it starts, after a relaunch too.
 A spawn on a project that runs on Automatic starts through the queued start at once, so that start carries the message's pictures and files too (`dispatchQueuedTask`'s `message`, INF-2422); one that waits for room reads them from its record when it starts.
 Supported text attachments also keep typed references to their complete overflow copies (name, path, size and digest) on the ask, alongside the picture references in `images_json`.
 A task reads those references from its asks and the same source tasks at dispatch; an immediate spawn also receives the selected ask’s references before capture attaches it.
@@ -290,6 +290,9 @@ The row keeps the riding copies and the named paths, so a queued or retried stee
 A steer is recorded on the task's lane when it is accepted, and holds the lane while its pictures past those that ride cross, as a hand-over of files does (`docs/inbox.md`, "A lane behind a hand-over of files").
 A remote computer that cannot receive handed files refuses a steer with more than four pictures with the same update request, and nothing is sent.
 The first mate's own copy of a message rides the first four and one line saying how many more came: starting or steering a crewmate from that message gives the crewmate every picture.
+A `steer_crewmate` carries the pictures of every message its `ask_id` names, in order and each once by digest (`AskCapture.actionPictures`), so a set the captain sent over several messages reaches the crewmate whole.
+As many as one turn takes (`TURN_IMAGES_MAX`) ride with the first mate's guidance, kept on its row the same way; each one past them is delivered to the task's hand-over folder and named by its path under the guidance (`CrewBrief.steerPictures`), and a copy that is gone is counted there instead of riding.
+A work computer that cannot receive hand-over files refuses such a steer with an update request, and nothing is sent.
 A reply under a crewmate's card already goes straight to that crewmate with its copies (`docs/card-threads.md`), and a reply under a first mate card is a captain message like any other.
 
 ## What capture does not do

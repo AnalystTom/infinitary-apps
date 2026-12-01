@@ -612,6 +612,46 @@ export function renderPicturesSection(pictures: BriefPictures): string {
 }
 
 /**
+ * What a steer says under its words about pictures that do not ride with
+ * it: those past one turn's riding count, named by their hand-over paths,
+ * and copies that are gone. Nothing when every picture rides.
+ */
+export function renderSteerPicturesSection(pictures: BriefPictures): string {
+  const more = pictures.more.length;
+  if (more === 0 && pictures.missing === 0) return "";
+  const riding = pictures.riding.length;
+  const total = riding + more + pictures.missing;
+  // Served to a crewmate under the steer's words, so they stay English.
+  const lines = [
+    // i18n-exempt: served to a crewmate, never shown to a person
+    `Pictures: the captain's messages behind this guidance carry ${pictureWords(total)}.`,
+    // i18n-exempt: served to a crewmate, never shown to a person
+    ...(riding > 0
+      ? [`The first ${pictureWords(riding)} ${riding === 1 ? "rides" : "ride"} with it.`]
+      : []),
+  ];
+  if (more > 0) {
+    // i18n-exempt: served to a crewmate, never shown to a person
+    const are = more === 1 ? "1 more is" : `${more} more are`;
+    // i18n-exempt: served to a crewmate, never shown to a person
+    lines.push(
+      `${are} in your hand-over folder, where you can open ${more === 1 ? "it" : "each"} by its path:`,
+    );
+    for (const picture of pictures.more) lines.push(`- ${picture.name}: ${picture.path ?? ""}`);
+  }
+  if (pictures.missing > 0) {
+    // i18n-exempt: served to a crewmate, never shown to a person
+    lines.push(`${pictureWords(pictures.missing)} could not be found among the app's copies.`);
+    // INF-2422: say it and ask, never answer as if the picture had been seen.
+    // i18n-exempt: served to a crewmate, never shown to a person
+    lines.push(
+      "Where your work depends on a picture you cannot see, say so plainly and ask the captain on a card to send it again, rather than answering without it.",
+    );
+  }
+  return lines.join("\n");
+}
+
+/**
  * Which of an answer task's cards closes it (INF-1226): INF-1220's consent
  * card closed its task answered before it signed anything. The crewmate
  * declares the card it goes on from; the host reads only that declaration.

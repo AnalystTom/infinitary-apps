@@ -58,3 +58,27 @@ describe("a panel's change of your own ambient styles", () => {
     ]);
   });
 });
+
+// The accepted edit has two entry points; the panel settings grant does not let it start a program.
+it("lets a panel pause a local integration but not replace its command", async () => {
+  const { dispatch, writes } = core();
+  const grant = () => "Studio notes";
+  const id = "studio-notes";
+  expect(
+    await panelChange(dispatch, grant, "notes", "integration-settings", {
+      id,
+      changes: { runs: "notes-mcp --book studio" },
+    }),
+  ).toEqual({
+    ok: false,
+    text: englishOf(said("panelChangeNotGranted", { setting: "integration-settings" })),
+  });
+  expect(writes).toEqual([]);
+  expect(
+    await panelChange(dispatch, grant, "notes", "integration-settings", {
+      id,
+      changes: { paused: true },
+    }),
+  ).toEqual({ ok: true });
+  expect(writes).toEqual([["inf:integrations:configure", [id, { paused: true }]]]);
+});

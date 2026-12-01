@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
@@ -923,7 +923,13 @@ describe("an MCP server's key", () => {
     const ask = tasks.get(task.taskId)?.delivery?.writeAsks?.[0];
     if (!ask) throw new Error("The old program’s write must wait for approval.");
 
-    const view = await service.editRuns(id, updated);
+    const baseline = service.view().integrations[0];
+    const reference = new IntegrationSettingsStore(root).connections()[id]?.ref;
+    const view = await service.editRuns(id, updated, baseline?.runsRevision);
+    // Review: older builds check this same saved reference before honoring a held approval.
+    expect(new IntegrationSettingsStore(root).connections()[id]?.ref).not.toBe(reference);
+    await expect(service.editRuns(id, program, baseline?.runsRevision)).rejects.toThrow();
+    expect(service.view()).toEqual(view);
     expect(view.integrations).toHaveLength(1);
     expect(view.integrations[0]).toMatchObject({
       id,
@@ -959,6 +965,31 @@ describe("an MCP server's key", () => {
     ).rejects.toThrow();
     expect(service.view().integrations[0]).toEqual(before);
     expect((await secrets.entries()).map(({ ref }) => ref)).toEqual([entry?.ref]);
+    expect(
+      (await service.call(task, "Notes", "list_notes", {}, "Read the original book.")).text,
+    ).toContain(SAMPLE_NOTES[0]);
+  });
+
+  // The Careful review requires a refused disk write to leave the original authority intact.
+  it("keeps the original grant when the replacement's command file cannot be written", async () => {
+    const root = scratchDir("mcp-command-save-");
+    const { service, close } = serviceIn(root);
+    opened.push({ service, close });
+    const original = await serve("modern", "stdio", root);
+    const { id } = await service.add("mcp", { name: "Notes", runs: original.runs });
+    service.setRule(id, "list_notes", true);
+    const before = service.view().integrations[0];
+    const nextFile = join(root, "installation-notes.json");
+    publishNotes(nextFile, { notes: ["Order the frames for the installation"] });
+    const updated = `'${process.execPath}' '${STAND_IN}' stdio modern '${nextFile}'`;
+    const blocked = join(root, `mcp.json.${process.pid}.tmp`);
+    mkdirSync(blocked);
+    try {
+      await expect(service.editRuns(id, updated)).rejects.toThrow();
+    } finally {
+      rmdirSync(blocked);
+    }
+    expect(service.view().integrations[0]).toEqual(before);
     expect(
       (await service.call(task, "Notes", "list_notes", {}, "Read the original book.")).text,
     ).toContain(SAMPLE_NOTES[0]);

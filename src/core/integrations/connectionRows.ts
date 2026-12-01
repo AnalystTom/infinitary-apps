@@ -1,5 +1,7 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationConnection } from "./binding";
+import { IntegrationRefusal } from "./serviceTypes";
 import type { IntegrationSettingsStore } from "./store";
 import { actionSignature } from "./yeses";
 
@@ -33,15 +35,6 @@ export function reconcileConnectionRows(
   }
   if (changed) store.writeConnections(refs);
 
-  const marks = store.ruleMarks();
-  for (const row of rows) {
-    const commandMark = marks[row.ref]?.[""];
-    if (commandMark)
-      row.connection = {
-        ...row.connection,
-        actions: row.connection.actions.map((spec) => ({ ...spec, commandMark })),
-      };
-  }
   // Forget invalidated grants, not just ignore them: changing a tool back must ask again.
   const all = store.approvals();
   const valid: Record<string, Record<string, string>> = {};
@@ -54,4 +47,31 @@ export function reconcileConnectionRows(
       }
     }
   if (JSON.stringify(all) !== JSON.stringify(valid)) store.writeApprovals(valid);
+}
+
+export function commandRevision(row: ConnectionRow): string {
+  return createHash("sha256")
+    .update(JSON.stringify([row.ref, row.connection.runs]))
+    .digest("hex");
+}
+
+export function replaceCommand(
+  store: IntegrationSettingsStore,
+  row: ConnectionRow,
+  save: () => void,
+): void {
+  const { id } = row.connection;
+  const refs = store.connections();
+  const earlier = refs[id];
+  if (!earlier || earlier.ref !== row.ref)
+    throw new IntegrationRefusal(m.integrationsMcpEditChanged());
+  // Older builds only fence grants by reference. Rotate it before publishing the
+  // new program, so an interruption between files can only lose authority.
+  store.writeConnections({ ...refs, [id]: { ...earlier, ref: `c-${randomUUID()}` } });
+  try {
+    save();
+  } catch (error) {
+    store.writeConnections(refs);
+    throw error;
+  }
 }

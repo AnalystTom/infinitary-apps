@@ -36992,9 +36992,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",
@@ -37526,6 +37527,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 2048
+                  },
+                  "expected": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64
                   }
                 },
                 "required": [
@@ -37620,9 +37626,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",
@@ -38206,9 +38213,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",
@@ -39132,9 +39140,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",
@@ -39711,9 +39720,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",
@@ -40306,9 +40316,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",
@@ -40899,9 +40910,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",
@@ -41514,9 +41526,10 @@
                       "type": "string",
                       "maxLength": 2048
                     },
-                    "canEditRuns": {
-                      "type": "boolean",
-                      "const": true
+                    "runsRevision": {
+                      "type": "string",
+                      "minLength": 64,
+                      "maxLength": 64
                     },
                     "actions": {
                       "type": "array",
@@ -42099,9 +42112,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",
@@ -42671,9 +42685,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",
@@ -43279,9 +43294,10 @@
                       "type": "string",
                       "maxLength": 2048
                     },
-                    "canEditRuns": {
-                      "type": "boolean",
-                      "const": true
+                    "runsRevision": {
+                      "type": "string",
+                      "minLength": 64,
+                      "maxLength": 64
                     },
                     "actions": {
                       "type": "array",
@@ -43907,9 +43923,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",
@@ -44479,9 +44496,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",
@@ -124175,9 +124193,10 @@
                   "type": "string",
                   "maxLength": 2048
                 },
-                "canEditRuns": {
-                  "type": "boolean",
-                  "const": true
+                "runsRevision": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
                 },
                 "actions": {
                   "type": "array",

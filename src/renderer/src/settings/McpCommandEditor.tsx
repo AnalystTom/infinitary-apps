@@ -7,18 +7,22 @@ import { focusWithRing } from "../design/focus";
 
 export function McpCommandEditor({
   runs,
+  revision,
   onSave,
 }: {
   runs: string;
-  onSave: (runs: string) => Promise<void>;
+  revision: string;
+  onSave: (runs: string, expected: string) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
+  const opening = useRef({ revision, runs });
   const edit = useRef<HTMLButtonElement>(null);
   const id = useId();
   const tooLong = (draft?.trim().length ?? 0) > MCP_RUNS_MAX;
-  const ready = draft !== null && draft.trim() !== "" && draft.trim() !== runs && !tooLong;
+  const ready =
+    draft !== null && draft.trim() !== "" && draft.trim() !== opening.current.runs && !tooLong;
   const close = () => {
     setDraft(null);
     setProblem("");
@@ -30,7 +34,7 @@ export function McpCommandEditor({
     setSaving(true);
     setProblem("");
     try {
-      await onSave(draft);
+      await onSave(draft, opening.current.revision);
       close();
     } catch (caught) {
       setProblem(caught instanceof Error ? caught.message : String(caught));
@@ -46,8 +50,10 @@ export function McpCommandEditor({
         size="sm"
         onClick={() => {
           if (!saving) {
-            if (draft === null) setDraft(runs);
-            else close();
+            if (draft === null) {
+              opening.current = { revision, runs };
+              setDraft(runs);
+            } else close();
           }
         }}
         aria-expanded={draft !== null}

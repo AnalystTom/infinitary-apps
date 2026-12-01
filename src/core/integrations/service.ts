@@ -39,7 +39,7 @@ import {
   IntegrationOutcomeUnknown,
   type PanelCaller,
 } from "./binding";
-import { reconcileConnectionRows } from "./connectionRows";
+import { commandRevision, reconcileConnectionRows, replaceCommand } from "./connectionRows";
 import { type AskedCall, confirmAgain, keepAsk, keepConfirm } from "./keptAsks";
 import { FIRSTMATE_READER } from "./outsideReads";
 import {
@@ -450,6 +450,7 @@ export class IntegrationsService {
         text: `${this.viewOf(row).name} is paused. The captain resumes it in Settings → Integrations.`,
         refused: "refused",
       };
+    const ref = row.ref;
     try {
       await row.binding.prepare?.(row.connection.id);
     } catch (error) {
@@ -459,6 +460,7 @@ export class IntegrationsService {
     }
     row = this.find(name);
     if (!("connection" in row)) return row;
+    if (row.ref !== ref) return { text: m.integrationsMcpEditChanged(), refused: "refused" };
     const view = this.viewOf(row);
     if (view.paused)
       return {
@@ -746,6 +748,11 @@ export class IntegrationsService {
     // stand-in label are not.
     const noted = !row.connection.fence && row.binding.fence !== undefined;
     try {
+      if (
+        row.connection.canEditRuns &&
+        this.options.store.connections()[row.connection.id]?.ref !== row.ref
+      )
+        return { answer: { text: m.integrationsMcpEditChanged(), refused: "refused" } };
       const called = await (confirmed
         ? row.binding.call(row.connection.id, action, input, caller, confirmed)
         : row.binding.call(row.connection.id, action, input, caller));
@@ -1396,19 +1403,13 @@ Do not repeat this call; read ${name} to check what happened first.`
     await Promise.all(this.options.bindings.map((binding) => binding.close?.()));
   }
 
-  async editRuns(id: string, runs: string): Promise<IntegrationsView> {
-    const { binding, ref } = this.byId(id);
-    if (!binding.editRuns) throw new IntegrationRefusal(m.integrationsMcpEditUnavailable());
-    await binding.editRuns(id, runs, () => {
-      const marks = this.options.store.ruleMarks();
-      // The empty key cannot name an action; its mark invalidates even held approval cards.
-      marks[ref] = { "": randomUUID() };
-      this.options.store.writeRuleMarks(marks);
-      const approvals = this.options.store.approvals();
-      delete approvals[ref];
-      this.options.store.writeApprovals(approvals);
-      this.yeses.forgetConnection(ref);
-    });
+  async editRuns(id: string, runs: string, expected?: string): Promise<IntegrationsView> {
+    const row = this.byId(id);
+    if (!row.binding.editRuns || !row.connection.canEditRuns)
+      throw new IntegrationRefusal(m.integrationsMcpEditUnavailable());
+    if (expected !== undefined && expected !== commandRevision(row))
+      throw new IntegrationRefusal(m.integrationsMcpEditChanged());
+    await row.binding.editRuns(id, runs, (save) => replaceCommand(this.options.store, row, save));
     return this.changed();
   }
 
@@ -1609,7 +1610,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       health: row.connection.health,
       paused: row.settings.paused === true,
       ...(row.connection.runs !== undefined ? { runs: row.connection.runs } : {}),
-      ...(row.connection.canEditRuns ? { canEditRuns: true as const } : {}),
+      ...(row.connection.canEditRuns ? { runsRevision: commandRevision(row) } : {}),
       ...(row.connection.door ? { door: row.connection.door } : {}),
       ...(row.connection.signIn ? { signIn: true as const } : {}),
       ...(row.binding.client ? { client: row.binding.client() } : {}),

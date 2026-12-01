@@ -782,44 +782,65 @@ export function mcpIntegration(
     }
   };
 
-  const linkOf = async (id: string): Promise<Link> => {
-    // A signed-out row asks for nothing until the person signs in again, even
-    // over a link still open from before: its key is dead.
-    const saved = servers.find((entry) => entry.id === id);
-    if (saved?.health === "needs_reauth" && signInOf(id)) {
+  const currentLink = (id: string, pending: Promise<Link>, link: Link): Link => {
+    if (links.get(id) !== pending || link.closed)
+      throw new McpConnectError(m.integrationsMcpEditChanged());
+    return link;
+  };
+
+  const linkOf = async (id: string): Promise<() => Link> => {
+    const server = serverOf(id);
+    // A signed-out row asks for nothing until the person signs in again.
+    if (server.health === "needs_reauth" && signInOf(id)) {
       await stop(id);
       throw signedOut(id);
     }
-    const running = links.get(id);
-    if (running) {
-      const link = await running.catch(() => undefined);
-      if (link && !link.closed) return touch(id, link);
-      if (links.get(id) === running) links.delete(id);
+    let pending = links.get(id);
+    if (!pending) {
+      // Publish the promise before connecting, so all waiters select the same link
+      // and see its discovered actions before they decide whether a call can run.
+      const starting: Promise<Link> = Promise.resolve().then(async () => {
+        let link: Link | undefined;
+        try {
+          link = await connect(server);
+          currentLink(id, starting, link);
+          const lists = await listed(link.client);
+          currentLink(id, starting, link);
+          update(id, { ...savedLists(lists, serverOf(id)), health: "ok" });
+          return link;
+        } catch (error) {
+          if (links.get(id) === starting) {
+            links.delete(id);
+            if (!(error instanceof McpSignedOutError)) setHealth(id, "unavailable");
+          }
+          await link?.client.close().catch(() => undefined);
+          throw error;
+        }
+      });
+      pending = starting;
+      links.set(id, starting);
     }
-    const server = serverOf(id);
-    const starting = connect(server);
-    links.set(id, starting);
-    let started: Link | undefined;
-    try {
-      started = await starting;
-      await refresh(id, started);
-      return touch(id, started);
-    } catch (error) {
-      // A server that started but could not list is closed here, or its program runs on.
-      await started?.client.close().catch(() => undefined);
-      if (links.get(id) === starting) {
-        links.delete(id);
-        if (!(error instanceof McpSignedOutError)) setHealth(id, "unavailable");
-      }
-      throw error;
+    const link = await pending;
+    if (links.get(id) === pending && link.closed) {
+      links.delete(id);
+      return linkOf(id);
     }
+    return () => touch(id, currentLink(id, pending, link));
   };
 
   const touch = (id: string, link: Link): Link => {
     clearTimeout(link.idle);
-    link.idle = setTimeout(() => void stop(id), idleMs);
+    const owner = links.get(id);
+    link.idle = setTimeout(() => {
+      if (links.get(id) === owner) void stop(id);
+    }, idleMs);
     link.idle.unref?.();
     return link;
+  };
+
+  const installLink = (id: string, link: Link) => {
+    links.set(id, Promise.resolve(link));
+    touch(id, link);
   };
 
   const stop = async (id: string): Promise<void> => {
@@ -835,7 +856,7 @@ export function mcpIntegration(
 
   const refresh = async (id: string, link: Link) => {
     const active = links.get(id);
-    if ((await active) !== link) return;
+    if ((await active) !== link || links.get(id) !== active) return;
     const lists = await listed(link.client);
     if (links.get(id) === active) update(id, { ...savedLists(lists, serverOf(id)), health: "ok" });
   };
@@ -1067,7 +1088,7 @@ export function mcpIntegration(
           throw new McpConnectError(wordsOf(error, link));
         }
         kept = [];
-        links.set(id, Promise.resolve(touch(id, link)));
+        installLink(id, link);
         return id;
       } finally {
         await dropPending(id, network ?? "public");
@@ -1076,7 +1097,7 @@ export function mcpIntegration(
       }
     },
 
-    editRuns: async (id, typed, beforeSave) => {
+    editRuns: async (id, typed, commit) => {
       const before = serverOf(id);
       const earlier = parseRuns(before.runs);
       const proposed = parseRuns(typed);
@@ -1117,14 +1138,15 @@ export function mcpIntegration(
         if (current.runs !== before.runs || editing.get(id) !== candidateId)
           throw new McpConnectError(m.integrationsMcpEditChanged());
         const lists = savedLists(discovered, current);
-        beforeSave();
-        save(
-          servers.map((entry) =>
-            entry === current ? { ...entry, runs, health: "ok", ...lists } : entry,
+        commit(() =>
+          save(
+            servers.map((entry) =>
+              entry === current ? { ...entry, runs, health: "ok", ...lists } : entry,
+            ),
           ),
         );
         const stopped = stop(id);
-        links.set(id, Promise.resolve(touch(id, link)));
+        installLink(id, link);
         link = undefined;
         kept = [];
         await stopped;
@@ -1165,7 +1187,7 @@ export function mcpIntegration(
           const made = pendingSignIns.get(id);
           if (made) saveSignIns([...signIns.filter((entry) => entry.id !== id), made]);
           pendingSignIns.delete(id);
-          links.set(id, Promise.resolve(touch(id, link)));
+          installLink(id, link);
           await refresh(id, link);
         } catch (error) {
           await link.client.close().catch(() => undefined);
@@ -1181,7 +1203,12 @@ export function mcpIntegration(
 
     check: async (id) => {
       await stop(id);
-      await linkOf(id).catch(() => undefined);
+      await linkOf(id)
+        .then(
+          (linked) => linked(),
+          () => undefined,
+        )
+        .catch(() => undefined);
       options.changed();
     },
 
@@ -1212,21 +1239,24 @@ export function mcpIntegration(
     },
 
     prepare: async (id) => {
-      await refresh(id, await linkOf(id));
+      const linked = await linkOf(id);
+      await refresh(id, linked());
     },
 
     call: async (id, action, input) => {
       const server = serverOf(id);
       if (action === MCP_READ_RESOURCE) {
         const { uri } = input as { uri: string };
-        const link = await linkOf(id);
+        const linked = await linkOf(id);
+        const link = linked();
         return { text: resourceAnswer(await link.client.readResource({ uri })) };
       }
       const tool = server.tools.find((entry) => entry.action === action);
       if (!tool) return { text: `${server.name} has no action ${action}.`, refused: "invalid" };
       // The service checked this tool's current declaration and either a
       // persistent grant or the captain's once-only choice before reaching it.
-      const link = await linkOf(id);
+      const linked = await linkOf(id);
+      const link = linked();
       let result: CallToolResult;
       try {
         result = (await link.client.callTool({
@@ -1248,8 +1278,10 @@ export function mcpIntegration(
       const server = serverOf(id);
       if (event !== MCP_RESOURCE_EVENT || !server.subscribe || server.resources.length === 0)
         throw new McpConnectError(`${server.name} tells of nothing called ${event}.`);
-      const link = await linkOf(id);
+      const linked = await linkOf(id);
+      const link = linked();
       await listen(server, link);
+      linked();
       const now = `${link.generation}:${link.seq}`;
       if (cursor === null) return { cursor: now, items: [] };
       const [generation, seqText] = cursor.split(":");

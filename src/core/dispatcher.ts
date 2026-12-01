@@ -1359,7 +1359,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     },
     "inf:integrations:configure": (id, patch) =>
       "runs" in patch
-        ? services.integrations.editRuns(id, patch.runs)
+        ? services.integrations.editRuns(id, patch.runs, patch.expected)
         : services.integrations.configure(id, patch),
     "inf:integrations:rule": (id, action, allowed) =>
       services.integrations.setRule(id, action, allowed),
@@ -1605,6 +1605,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
   // Its own queue still takes the readiness snapshot after the previous download.
   let voiceTail = Promise.resolve();
   let setupTail = Promise.resolve();
+  const commandTails = new Map<string, Promise<void>>();
   /** Each window's own changes, in order (`route`). */
   const windowTails = new Map<string, Promise<void>>();
   // A work request is a device's own, about the conversation it holds; it
@@ -1733,6 +1734,23 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       )
     )
       return dispatch(channel, rawArgs, actor);
+    if (channel === "inf:integrations:configure" && Array.isArray(rawArgs)) {
+      const [id, patch] = rawArgs as unknown[];
+      if (typeof id === "string" && patch && typeof patch === "object" && "runs" in patch) {
+        const result = (commandTails.get(id) ?? Promise.resolve()).then(() =>
+          dispatch(channel, rawArgs, actor),
+        );
+        const settled = result.then(
+          () => undefined,
+          () => undefined,
+        );
+        commandTails.set(id, settled);
+        void settled.then(() => {
+          if (commandTails.get(id) === settled) commandTails.delete(id);
+        });
+        return result;
+      }
+    }
     if (channel === "inf:repos:setup") {
       const result = setupTail.then(() => dispatch(channel, rawArgs, actor));
       setupTail = result.then(

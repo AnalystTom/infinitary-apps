@@ -593,12 +593,16 @@ export function IntegrationsTab() {
                   {googleReturn.cleared}
                 </p>
               )}
-              {open === integration.id && integration.canEditRuns && integration.runs && (
+              {open === integration.id && integration.runsRevision && integration.runs && (
                 <McpCommandEditor
                   runs={integration.runs}
-                  onSave={async (runs) => {
+                  revision={integration.runsRevision}
+                  onSave={async (runs, expected) => {
                     setView(
-                      await window.infinitary.integrations.configure(integration.id, { runs }),
+                      await window.infinitary.integrations.configure(integration.id, {
+                        runs,
+                        expected,
+                      }),
                     );
                   }}
                 />

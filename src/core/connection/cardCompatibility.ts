@@ -258,7 +258,7 @@ export function lookFor(channel: string, value: unknown, unread: readonly string
   }
   if (integrationRowsRead(channel, unread)) {
     const view = value as { integrations?: object[]; view?: { integrations: object[] } };
-    const strip = (rows: object[]) => rows.map((row) => without(row, ["canEditRuns"]));
+    const strip = (rows: object[]) => rows.map((row) => without(row, ["runsRevision"]));
     if (Array.isArray(view.integrations))
       return { ...view, integrations: strip(view.integrations) };
     if (Array.isArray(view.view?.integrations))
@@ -290,7 +290,7 @@ function devicesRead(channel: string, unread: readonly string[]): boolean {
 function integrationRowsRead(channel: string, unread: readonly string[]): boolean {
   return (
     (channel === "inf:integrations" || channel.startsWith("inf:integrations:")) &&
-    unread.includes("canEditRuns")
+    unread.includes("runsRevision")
   );
 }
 

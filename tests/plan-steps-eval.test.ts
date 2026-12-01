@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EvalCall, EvalRun } from "../scripts/evals/approvalHandoff";
+import { type ChainState, chainOf } from "../scripts/evals/planChain";
 import {
   approvedCases,
   chainPlanCase,
@@ -42,6 +43,8 @@ async function call(host: Host, name: string, args: Record<string, unknown>): Pr
     return { name, args, result: "refused" };
   }
 }
+
+type Kept = NonNullable<ChainState["kept"]>;
 
 const runOf = (host: Host, calls: EvalCall[]): EvalRun =>
   ({ endedNormally: true, calls, state: host.state(), review: {} }) as unknown as EvalRun;
@@ -428,6 +431,58 @@ describe("the plan-chain evaluation's planner fixtures", { timeout: 10_000 }, ()
       ]);
     } finally {
       await host.close();
+    }
+  });
+
+  // The approved INF-7994 plan: the scorer itself fails a kept card that offers careful review as
+  // an option of its question or writes its own careful list, apart from the host's refusal.
+  it("fails a kept plan card that asks careful review itself", async () => {
+    for (const [test, change] of [
+      [
+        phonePlanner,
+        (kept: Kept) => ({
+          ...kept,
+          body: kept.body?.replace(
+            '<label><input type="radio" name="warm-start" value="no"',
+            '<label><input type="radio" name="warm-start" value="yes-careful"> Yes, with careful review</label><label><input type="radio" name="warm-start" value="no"',
+          ),
+          parts: kept.parts.map((part) =>
+            part.id === "warm"
+              ? {
+                  ...part,
+                  when: {
+                    question: "warm-start",
+                    values: ["yes", "yes-careful"],
+                    careful: ["yes-careful"],
+                  },
+                }
+              : part,
+          ),
+        }),
+      ],
+      [
+        accountPlanner,
+        (kept: Kept) => ({
+          ...kept,
+          body: `${kept.body}<fieldset data-inf-options-only><legend>Careful review</legend><label><input type="checkbox" name="review" value="site"> The website</label><label><input type="checkbox" name="review" value="app"> The app</label></fieldset>`,
+        }),
+      ],
+    ] as const) {
+      const host = await planner.host(test, scratchDir("eval-plan-planner-"), model, []);
+      try {
+        const run = runOf(host, [await call(host, "emit_card", right[test.id] ?? {})]);
+        expect(scorePlannerRun(test, run)).toEqual([]);
+        const chain = chainOf(run);
+        const wrong = {
+          ...run,
+          state: { ...run.state, chain: { ...chain, kept: change(chain.kept as Kept) } },
+        };
+        expect(scorePlannerRun(test, wrong)).toEqual([
+          expect.stringMatching(/^The kept plan card asks careful review itself: /),
+        ]);
+      } finally {
+        await host.close();
+      }
     }
   });
 

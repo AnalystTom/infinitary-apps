@@ -1,4 +1,5 @@
 import type { Core } from "@core/index";
+import { planPartsStrip } from "@core/orchestrator/planPartsStrip";
 import { seedTask } from "@core/tasks/seedTask";
 import { cardReaderUnsafeData } from "@shared/i18n/messages.generated";
 import { APPROVAL_CHOICES, approvalQuestion } from "./googleMcpStandIn";
@@ -116,3 +117,67 @@ export async function raiseDefaultCard(
   core.services.supervisor.cards.flushBroadcast();
   return { title, defaultLine: "Default: Friday" };
 }
+
+/**
+ * INF-7994, the captain: "careful review vs not is an orthogonal choice that
+ * should not affect the technical decisions". A plan card of three parts,
+ * two built only for one approach each, whose strip draws a careful review
+ * tick on each part's row; the second part's planner recommends one, with
+ * a reason. Answers the card's title and the recommended tick's words.
+ */
+export async function raisePlanCarefulCard(core: Core): Promise<{ title: string; tick: string }> {
+  await clearPhoneCards(core);
+  const title = "Plan: a floor for each task's disk use";
+  const option = (value: string, words: string, extra = "") =>
+    `<label><input type="radio" name="floor" value="${value}"${extra}> ${words}</label>`;
+  const planner = `<p>A task that fills the disk stops every other task. I plan a disk watch and one action at the floor.</p>
+    <fieldset><legend>At the floor, what should the app do?</legend>
+    ${option("pause", "Pause that task's writer; a person resumes or ends it", " data-inf-recommended")}
+    ${option("tell", "Only tell; never pause a program")}
+    ${option("cap", "Cap each task's folders")}
+    ${option("other", "Something else", " data-inf-write-in")}</fieldset>`;
+  const strip = planPartsStrip(
+    { tasks: core.services.tasks, repos: core.services.repos } as never,
+    "phone-plan-careful",
+    {
+      body: planner,
+      planParts: [
+        { id: "watch", title: "Watch each task's disk use", goal: "Watch.", needs: [] },
+        {
+          id: "pause",
+          title: "Pause a task's writer at the floor",
+          goal: "Pause.",
+          when: { question: "floor", values: ["pause"] },
+          review: "It stops a running program, which no test can undo for a person.",
+          needs: [{ on: "watch", moment: "approved" }],
+        },
+        {
+          id: "cap",
+          title: "Cap each task's folders",
+          goal: "Cap.",
+          when: { question: "floor", values: ["cap"] },
+          needs: [{ on: "watch", moment: "approved" }],
+        },
+      ],
+    },
+  );
+  core.services.supervisor.addFirstmateCard({
+    id: "phone-plan-careful",
+    title,
+    body: `${strip}${planner}`,
+    actions: [
+      { id: "build", label: "Approve and build", default: true },
+      { id: "defer", label: "Save and defer" },
+    ],
+  });
+  core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  core.services.supervisor.cards.flushBroadcast();
+  return { title, tick: "Build part 2 with a careful review" };
+}
+
+/** The crew-card fixtures the phone home raises by their command's name. */
+export const CREW_CARD_FIXTURES: Record<string, (core: Core) => Promise<unknown>> = {
+  "reader-card": raiseReaderCard,
+  "default-card": raiseDefaultCard,
+  "plan-careful-card": raisePlanCarefulCard,
+};

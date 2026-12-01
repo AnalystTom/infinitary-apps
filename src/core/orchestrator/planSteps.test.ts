@@ -8,7 +8,6 @@
  */
 import { inLanguage } from "@shared/i18n/current";
 import { wordSaidMarks } from "@shared/i18n/said";
-import type { RequiredAction } from "@shared/requiredActions";
 import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -20,6 +19,7 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { firstmateSeat } from "../../../tests/helpers/firstmateTools";
+import { GOOGLE_REQUEST, plannerWithPlanCard } from "../../../tests/helpers/planCards";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { EMIT_CARD_TOOL } from "../pi/cardTool";
@@ -37,63 +37,6 @@ import { lookOnClose, TASK_CLOSED_EVENT, TASK_EVENTS_ID, withTaskEvents } from "
 import { renderWake, type WakeFacts } from "./wakes";
 
 fakeCrewTimersEachTest();
-
-/** INF-7139's part 2, the captain's own request to Google, as its plan would declare it. */
-const GOOGLE_REQUEST: RequiredAction = {
-  id: "google-request",
-  target: "Google Cloud",
-  title: "Ask Google to verify the app's sign-in",
-  consequence: "Until Google answers, the Gemini sign-in cannot start.",
-  instructions: ["Open the Google Cloud console.", "Submit the verification request."],
-  criterion: "Google shows the request as submitted.",
-  prerequisites: [],
-  completion: { kind: "manual", label: "I submitted it" },
-};
-
-/** A read-only planner whose plan card is up, declaring what `first` names. */
-async function plannerWithPlanCard(
-  first: Record<string, unknown> = { required_actions: [GOOGLE_REQUEST] },
-  /** What the home sets up before the plan card goes up, such as Automation; it may name what the card declares. */
-  prepare?: (h: ReturnType<typeof setup>) => Record<string, unknown> | undefined,
-) {
-  const crewmate = fakeCrewmate();
-  const h = setup(crewmate, {
-    classifier: {
-      classify: async () =>
-        ({ kind: "research", source: "classifier:test", version: "kc1" }) as const,
-    },
-  });
-  const declared = prepare?.(h) ?? first;
-  const { taskId } = await h.supervisor.intake.commission({
-    title: "Plan the Gemini sign-in",
-    intent: {
-      ...intentOf("plan a Google sign-in for Gemini plans"),
-      constraints: [{ kind: "read-only" }],
-    },
-  });
-  await tick();
-  const emitCard = bindTool(EMIT_CARD_TOOL, h.specs.at(-1) as CrewmateSpec);
-  const planCard = (fields: Record<string, unknown>) =>
-    emitCard.run({
-      id: "gemini-plan",
-      title: "Build the Gemini sign-in in three parts",
-      body: "<p>Part 1 adds the guard. Part 2 is your request to Google. Part 3 adds the sign-in once Google answers.</p>",
-      actions: [
-        { id: "abandon", label: "Abandon" },
-        { id: "defer", label: "Save and defer" },
-        { id: "build", label: "Approve and build", default: true },
-      ],
-      ...fields,
-    } as never);
-  await planCard(declared);
-  crewmate.emit({ type: "turn_end", taskId });
-  crewmate.finishPrompt();
-  await tick();
-  const plan = h.cardStore.listOpen().find((card) => card.taskId === taskId);
-  if (!plan) throw new Error("the plan card is not up");
-  const steps = () => h.tasks.list().filter((row) => row.delivery?.captainAction);
-  return { ...h, crewmate, taskId, plan, steps, planCard };
-}
 
 /** The step tasks one start_plan call answered. */
 function stepsOf(started: StartedPlan | { refused: string }) {
@@ -545,133 +488,6 @@ describe("an approved plan's chain", () => {
     ).not.toBe("reviewed");
   });
 
-  // The captain on INF-7994: "careful review vs not is an orthogonal choice that should not affect
-  // the technical decisions". The ticks on the part rows ask it for every part, whatever the answer.
-  it("files a ticked part its answer builds at Careful, and nothing for a ticked part its answer leaves out", async () => {
-    const DRAW = {
-      id: "phone",
-      title: "Show the chain on the phone",
-      goal: "The phone draws the chain.",
-      when: { question: "show-chain", values: ["draw"] },
-      needs: [{ on: "guard" }],
-    };
-    const LIST = {
-      id: "list",
-      title: "List the chain on the phone",
-      goal: "The phone lists the chain.",
-      when: { question: "show-chain", values: ["list"] },
-      needs: [{ on: "guard" }],
-    };
-    const h = await plannerWithPlanCard({ parts: [GUARD, DRAW, LIST], required_actions: [] });
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
-      answers: [
-        { name: "show-chain", values: ["list"], changed: true },
-        { name: "careful", values: ["phone", "list"], changed: true },
-      ],
-    });
-    await tick();
-    const started = h.supervisor.startPlan(h.taskId);
-    if ("refused" in started) throw new Error(started.refused);
-    expect(started.filed.map((entry) => entry.id)).toEqual(["guard", "list"]);
-    const rigor = (title: string) =>
-      h.tasks.policiesOf(h.tasks.get(byTitle(h, title)?.id ?? ""))?.rigor.value;
-    expect(rigor(LIST.title)).toBe("reviewed");
-    expect(rigor(GUARD.title)).not.toBe("reviewed");
-    expect(byTitle(h, DRAW.title)).toBeUndefined();
-  });
-
-  // A plan card saved between alphas 91 and 95 offered careful review in a part's own question
-  // (INF-7784's rule); it still files as its captain answered, though emit_card now refuses it.
-  it("files a saved card's part at Careful when its own question's answer holds one of its careful values", async () => {
-    const PHONE = {
-      id: "phone",
-      title: "Show the chain on the phone",
-      goal: "The phone draws the chain.",
-      when: {
-        question: "build-phone",
-        values: ["build", "build-careful"],
-        careful: ["build-careful"],
-      },
-      needs: [{ on: "guard", moment: "approved" as const }],
-    };
-    const saved = async () => {
-      const h = await plannerWithPlanCard({
-        parts: [
-          GUARD,
-          { ...PHONE, when: { question: "build-phone", values: ["build", "build-careful"] } },
-        ],
-        required_actions: [],
-      });
-      const offer = h.tasks.get(h.taskId)?.delivery?.requiredActionOffer;
-      if (!offer?.chain) throw new Error("the plan card kept no chain");
-      h.tasks.delivery.recordPermissionRecords(h.taskId, {
-        requiredActionOffer: { ...offer, chain: { ...offer.chain, parts: [GUARD, PHONE] } },
-      });
-      return h;
-    };
-    const h = await saved();
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
-      answers: [
-        { name: "build-phone", values: ["build-careful"], changed: true },
-        { name: "careful", values: ["guard"], changed: true },
-      ],
-    });
-    await tick();
-    const started = h.supervisor.startPlan(h.taskId);
-    if ("refused" in started) throw new Error(started.refused);
-    expect(started.careful).toEqual(["guard", "phone"]);
-    expect(h.tasks.policiesOf(h.tasks.get(byTitle(h, PHONE.title)?.id ?? ""))?.rigor.value).toBe(
-      "reviewed",
-    );
-
-    const h2 = await saved();
-    h2.supervisor.cardActions.act(h2.plan.id, "build", "chrome", {
-      answers: [{ name: "build-phone", values: ["build"], changed: true }],
-    });
-    await tick();
-    const plain = h2.supervisor.startPlan(h2.taskId);
-    if ("refused" in plain) throw new Error(plain.refused);
-    expect(plain.filed.map((entry) => entry.id)).toEqual(["guard", "phone"]);
-    expect(plain.careful).toEqual([]);
-  });
-
-  it("refuses a plan card whose part offers careful review as an option of its question", async () => {
-    const h = await plannerWithPlanCard({ parts: [GUARD], required_actions: [] });
-    await expect(
-      h.planCard({
-        parts: [
-          GUARD,
-          {
-            id: "phone",
-            title: "Show the chain on the phone",
-            goal: "The phone draws the chain.",
-            when: {
-              question: "build-phone",
-              values: ["build", "build-careful"],
-              careful: ["build-careful"],
-            },
-            needs: [],
-          },
-        ],
-        required_actions: [],
-      }),
-    ).rejects.toThrow("part phone declares when.careful");
-  });
-
-  it("refuses a plan card of two or more parts that writes its own careful question", async () => {
-    const h = await plannerWithPlanCard({ parts: [GUARD], required_actions: [] });
-    const list = (name: string) =>
-      `<fieldset data-inf-options-only><legend>Careful review</legend><label><input type="checkbox" name="${name}" value="guard"> The guard</label><label><input type="checkbox" name="${name}" value="privacy-page"> The page</label></fieldset>`;
-    for (const name of ["review", "careful"])
-      await expect(
-        h.planCard({
-          body: `<p>Two parts.</p>${list(name)}`,
-          parts: [GUARD, PRIVACY],
-          required_actions: [],
-        }),
-      ).rejects.toThrow(`the body asks careful review in its own question ${name}`);
-  });
-
   // The captain's choice on the plan chain's review: a part needing approved work in another
   // project waits for that work's merge, then starts.
   it("holds a part needing approved work in another project until that work merges", async () => {
@@ -768,50 +584,6 @@ describe("an approved plan's chain", () => {
         head: base.head,
       });
     };
-
-    // The captain's pick on INF-7994: careful review sits on each part's row, beside the answer
-    // that builds it, apart from every question's options.
-    it("draws a careful review tick on each part's row, ticking and marking a part with a review reason", async () => {
-      const PHONE = {
-        id: "phone",
-        title: "Show the chain on the phone",
-        goal: "The phone draws the chain.",
-        when: { question: "show-chain", values: ["draw"] },
-        review: "It changes what every phone draws.",
-        needs: [{ on: "guard" }],
-      };
-      const h = await plannerWithPlanCard({
-        body: '<fieldset><legend>Show the chain</legend><label><input type="radio" name="show-chain" value="draw"> Draw it</label><label><input type="radio" name="show-chain" value="list" data-inf-recommended> List it</label><label><input type="radio" name="show-chain" value="other" data-inf-write-in> Something else</label></fieldset>',
-        parts: [GUARD, PHONE],
-        required_actions: [],
-      });
-      const rows = [
-        ...section(shownBody(h)).matchAll(/<li data-inf-plan-part="([^"]+)">([\s\S]*?)<\/li>/g),
-      ];
-      expect(rows.map((row) => row[1])).toEqual(["guard", "phone"]);
-      const [guard, phone] = rows.map((row) => row[2] ?? "");
-      expect(guard).toContain('<input type="checkbox" name="careful" value="guard">');
-      expect(lines(guard ?? "")).toEqual([
-        "Starts when you approve this plan",
-        "Build part 1 with a careful review",
-      ]);
-      expect(phone).toContain(
-        '<input type="checkbox" name="careful" value="phone" checked data-inf-recommended>',
-      );
-      expect(lines(phone ?? "")).toEqual([
-        "Starts after part 1 merges",
-        "Only if you choose “Draw it”",
-        "Build part 2 with a careful review",
-      ]);
-      expect(phone).toContain(`<p class="inf-plan-careful-why">${PHONE.review}</p>`);
-      // The ticks are one question, labelled apart from the body's own questions.
-      expect(section(shownBody(h))).toMatch(
-        /<span id="inf-plan-careful-prompt" hidden data-inf-said="[^"]*">Careful review<\/span><div role="group" aria-labelledby="inf-plan-careful-prompt">/,
-      );
-
-      const one = await plannerWithPlanCard({ parts: [GUARD], required_actions: [] });
-      expect(section(shownBody(one))).not.toContain('name="careful"');
-    });
 
     it("leads the body with each part's and step's start, by the rule the graph starts them by", async () => {
       const h = await plannerWithPlanCard(CHAIN);

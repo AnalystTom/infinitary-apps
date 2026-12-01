@@ -5,7 +5,7 @@ import type { RequiredAction } from "@shared/requiredActions";
 import { effectiveTaskPolicies } from "@shared/taskPolicies";
 import { parseDocument } from "htmlparser2";
 import type { TaskRecord } from "../storage/taskRecords";
-import { needWaitsForMerge, partRepoId } from "../tasks/planChain";
+import { CAREFUL_TICKS_NAME, needWaitsForMerge, partRepoId } from "../tasks/planChain";
 import { TaskGraph } from "../tasks/taskGraph";
 import { escapeCardText } from "./cardText";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
@@ -190,9 +190,6 @@ export function planPartsStrip(
   return `<section class="inf-plan-parts" data-inf-plan-parts>${saidMark(said("planPartsLead"), "div", 'class="inf-plan-parts-k"')}${shown}</section>`;
 }
 
-/** The control name of the careful ticks the strip draws, one per part. */
-export const CAREFUL_TICKS_NAME = "careful";
-
 /** The hidden words the ticks' group is labelled by: the question's prompt. */
 const CAREFUL_PROMPT_ID = "inf-plan-careful-prompt";
 
@@ -212,9 +209,9 @@ function row(id: string, number: string, title: string, lines: string): string {
  * Why a plan card's own words ask careful review where the app now asks it
  * itself (INF-7994): a part declaring `when.careful`, which offers careful
  * review as one more option of its question, or on a card of two or more
- * parts, a body control named as the app's ticks or a checkbox question,
- * not one a part's `when` names, whose options are part ids. Undefined when
- * neither.
+ * parts, a part whose `when` names the ticks' answer, a body control named
+ * as the app's ticks, or a checkbox question, not one a part's `when` names,
+ * whose options are part ids. Undefined when none.
  */
 export function carefulAskRefusal(parts: readonly PlanPart[], body: string): string | undefined {
   const offered = parts.find((part) => part.when?.careful?.length);
@@ -222,6 +219,10 @@ export function carefulAskRefusal(parts: readonly PlanPart[], body: string): str
     // i18n-exempt: a refusal served to the model that declares the chain, never shown to a person
     return `part ${offered.id} declares when.careful, which offers careful review as an option of its question. Careful review is never an option of another question: drop when.careful and the careful option, and give the part a review reason if you recommend a careful review of it. The app draws a careful review tick on each part's row.`;
   if (parts.length < 2) return undefined;
+  const gate = parts.find((part) => part.when?.question === CAREFUL_TICKS_NAME);
+  if (gate)
+    // i18n-exempt: a refusal served to the model that declares the chain, never shown to a person
+    return `part ${gate.id}'s when names ${CAREFUL_TICKS_NAME}, the answer of the app's careful review ticks, so a careful review tick would decide whether the part is built. Name the question that chooses the approach instead.`;
   const ids = new Set(parts.map((part) => part.id));
   const gating = new Set(parts.flatMap((part) => (part.when ? [part.when.question] : [])));
   const boxes = new Map<string, string[]>();

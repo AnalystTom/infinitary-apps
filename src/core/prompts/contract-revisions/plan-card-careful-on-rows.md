@@ -9,7 +9,7 @@ What the crew and the first mate are now told:
 - `emit_card`'s `parts` description: `when` is `{question, values}` again, a part may carry `review?`, and with two or more parts the app draws the ticks and the body asks no careful question.
 - The first mate's handoff for a plan with no declared parts: the clause on a part whose own question chose careful review is gone, as no new card asks that.
 
-The host holds the rest: `planPartsStrip` draws a `careful` checkbox per part row on a card of two or more parts, ticked and marked recommended for a part with `review`; `carefulFromAnswers` reads those ticks unchanged; `checkPlanDeclaration` refuses a new card whose part declares `when.careful` or whose body asks its own careful question of part ids. A saved card with `when.careful` still files that part at Careful.
+The host holds the rest: `planPartsStrip` draws a `careful` checkbox per part row on a card of two or more parts, ticked and marked recommended for a part with `review`; `carefulFromAnswers` reads only those ticks on such a card, an empty answer included; `checkPlanDeclaration` refuses a new card whose part declares `when.careful`, whose part's `when` names the ticks' answer, or whose body asks its own careful question of part ids. A saved card with `when.careful` still files that part at Careful.
 
 Homes: the plan-card rule is the card contract's, the field's shape is the `parts` description's, and the refusal answers the call that breaks it. The `parts` description repeats the tick sentence for the reason its doc comment gives.
 The words cost about 25 more tokens on an answer crewmate's card contract, about 10 fewer on the `parts` description and about 8 fewer on the first mate's handoff.

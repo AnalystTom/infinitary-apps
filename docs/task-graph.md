@@ -110,7 +110,8 @@ A change that leaves a cycle or an unresolved need refuses the call, and nothing
 In that write each part is filed in an order where its part needs come first, when-ready, with the plan as basis, the plan's user words, the plan's parent, and a constraint naming the part and what it needs.
 Each part and task need is a `blocked_by` wait; a merged need is named in `needs_merge`, and so is an approved need on work in another project, since the part's working copy cannot build on that project's unmerged branch; an approved need in the same project starts the part at that approval ("A part that starts at approval" above).
 Each step becomes its own task as `docs/required-actions.md` ("A plan's steps") says, waiting on the parts its prerequisites name, and each part that needs a step is linked as blocked by that step's task.
-The parts the careful answer names (the ticks on the card's rows, or a written question whose values are part ids), each part of a saved card whose own `when` answer holds one of its `careful` values, or the call's own `careful` list instead of both, are filed at the Careful level (`carefulFromAnswers`); a tick on a part the answers leave out files nothing.
+The parts the careful answer names, each part of a saved card whose own `when` answer holds one of its `careful` values, or the call's own `careful` list instead of both, are filed at the Careful level (`carefulFromAnswers`); a tick on a part the answers leave out files nothing.
+On a card whose rows carry the ticks the careful answer is theirs alone, empty when the captain cleared them all, so no answer about the approach is read as careful review; a card saved before the ticks reads its written question whose values are part ids.
 The plan records what it filed, so a second call files nothing new and answers the same tasks.
 The parts reach the feed and the gate sweep only after the write commits.
 

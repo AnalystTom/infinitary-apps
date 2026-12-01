@@ -328,12 +328,18 @@ export function partsInOrder(parts: readonly PlanPart[]): PlanPart[] {
   return ordered;
 }
 
+/** The answer name of the careful review ticks the app draws on a plan card's part rows. */
+export const CAREFUL_TICKS_NAME = "careful";
+
 /**
- * The careful-review answer: the first of the captain's answers whose every
- * value is one of the plan's part ids, as the plan card's careful question
- * names them, and each part whose own `when` answer holds one of its
- * `careful` values. A question a part's `when` names is never read as the
- * careful list, even when its values are part ids. None ticked means none.
+ * The careful-review answer. On a card whose part rows carry the app's
+ * ticks it is that answer alone, empty when the captain cleared every tick,
+ * so no technical answer is ever read as careful review (INF-7994). A card
+ * saved before the ticks reads, as it was answered, the first answer whose
+ * every value is one of the plan's part ids, never a question a part's
+ * `when` names. Each part of a saved card whose own `when` answer holds one
+ * of its `careful` values is added; a new card declares none. None ticked
+ * means none.
  */
 export function carefulFromAnswers(
   parts: readonly PlanPart[],
@@ -341,13 +347,16 @@ export function carefulFromAnswers(
 ): string[] {
   const ids = new Set(parts.map((part) => part.id));
   const gating = new Set(parts.flatMap((part) => (part.when ? [part.when.question] : [])));
+  const ticks = answers.find((answer) => answer.name === CAREFUL_TICKS_NAME);
   const listed =
+    ticks?.values ??
     answers.find(
       (answer) =>
         !gating.has(answer.name) &&
         answer.values.length > 0 &&
         answer.values.every((value) => ids.has(value)),
-    )?.values ?? [];
+    )?.values ??
+    [];
   const ownAnswer = parts.filter((part) => {
     const careful = part.when?.careful;
     if (!careful?.length) return false;

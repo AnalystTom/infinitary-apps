@@ -179,6 +179,77 @@ describe("a first mate steer's pictures past the riding count", () => {
     expect(h.crewmate.steer).not.toHaveBeenCalled();
   });
 
+  it("tells a running turn it is steered into which pictures did not arrive, as its row does", async () => {
+    const h = await placed({ sourceFile: vi.fn(), takesHandover: () => true });
+    const pictures = sixPictures();
+    h.tasks.capture.openAsk({ id: "ask-flow", text: "the flow", attachments: pictures });
+    h.tasks.capture.attachAsk("ask-flow", h.taskId, "tool:steer_crewmate", undefined, false, true);
+
+    // Three ride; one more was named but its saved copy was gone.
+    expect(
+      await h.supervisor.steer.steerCrewmate(h.taskId, "walk through this flow", "firstmate", {
+        response: { mode: "guidance-only" },
+        ...shown(pictures.slice(0, 3)),
+        asks: ["ask-flow"],
+        gone: 1,
+      }),
+    ).toBe("mid-turn");
+    // Every copy was gone: the words go with the line alone.
+    expect(
+      await h.supervisor.steer.steerCrewmate(h.taskId, "and this one", "firstmate", {
+        response: { mode: "guidance-only" },
+        asks: ["ask-flow"],
+        gone: 2,
+      }),
+    ).toBe("mid-turn");
+
+    const [first, second] = h.crewmate.steer.mock.calls;
+    expect(first?.[0]).toContain("walk through this flow");
+    expect(first?.[0]).toContain(
+      "This message carried 1 more picture than ride with it; they did not reach your hand-over folder.",
+    );
+    expect(first?.[1]).toHaveLength(3);
+    expect(second?.[0]).toContain("and this one");
+    expect(second?.[0]).toContain(
+      "This message carried 2 more pictures than ride with it; they did not reach your hand-over folder.",
+    );
+    expect(second?.[1] ?? []).toHaveLength(0);
+  });
+
+  it("refuses a hand-over of files whose task was placed on a computer that cannot take the pictures while they were prepared", async () => {
+    let receives = true;
+    const sourceFile = vi.fn(
+      async (_device: string, _task: string, file: string) => `/mini/${file}`,
+    );
+    const h = await placed({ sourceFile, takesHandover: () => receives });
+    seedTask(h.tasks, { id: "t-source", title: "Draw the mockups", status: "idle" });
+    const from = h.tasks.get("t-source");
+    if (!from) throw new Error("t-source was not seeded");
+    vi.spyOn(h.supervisor.sessions, "handSource").mockImplementation(async () => ({
+      from,
+      kept: [],
+    }));
+    // The computer it runs on stops taking hand-over files while the source's files are prepared.
+    vi.spyOn(h.supervisor.sessions, "prepareHandFiles").mockImplementation(async () => {
+      receives = false;
+      return { files: 1, copy: async () => "handed" };
+    });
+    const unstick = vi.spyOn(h.inbox, "unstick");
+    const lane = h.inbox.allFor(h.taskId).length;
+
+    await expect(
+      h.supervisor.steer.steerAfterFiles("t-source", h.taskId, "compare these", {
+        response: { mode: "guidance-only" },
+        ...shown(sixPictures()),
+      }),
+    ).rejects.toThrow("Update Infinitary on the work computer before it can receive");
+
+    expect(unstick).not.toHaveBeenCalled();
+    expect(h.supervisor.steer.handingOver(h.taskId)).toBe(false);
+    expect(h.inbox.allFor(h.taskId)).toHaveLength(lane);
+    expect(sourceFile).not.toHaveBeenCalled();
+  });
+
   it("leaves them to the brief of a task not yet placed, which delivers every one on the computer it starts on", async () => {
     const h = await waitingTask();
     const pictures = sixPictures();

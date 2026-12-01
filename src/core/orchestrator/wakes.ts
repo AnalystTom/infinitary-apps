@@ -310,9 +310,10 @@ const CARRIER_WORDS: KindWords<CarrierFacts> = {
       typeof facts.guidance === "string"
         ? facts.guidance
         : renderWake({ facts: facts.guidance, ...(wake.ways ? { ways: wake.ways } : {}) })
-    }\n\n[attached: ${attachmentWords(facts.attachments)}]${
-      facts.handed?.length ? `\n${handedPicturesLines(facts.handed)}` : ""
     }${
+      // A steer whose every picture's copy was gone keeps only the line saying so.
+      facts.attachments.length ? `\n\n[attached: ${attachmentWords(facts.attachments)}]` : "\n"
+    }${facts.handed?.length ? `\n${handedPicturesLines(facts.handed)}` : ""}${
       facts.pending ? `\n${pendingPicturesLine(facts.pending, Boolean(facts.handed?.length))}` : ""
     }${facts.briefed ? `\n${briefedPicturesLine(facts.briefed)}` : ""}`,
   "kept-merge-guidance": (facts, wake) =>

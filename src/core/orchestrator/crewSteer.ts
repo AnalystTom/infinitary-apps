@@ -21,6 +21,7 @@ import type { CrewCore } from "./crewCore";
 import type { SteerDelivery, SteerSource, TaskRuntime, UnreadSteer } from "./crewRuntime";
 import { retiredResumeText } from "./crewSessions";
 import { laneOrder } from "./crewTurns";
+import { briefedPicturesLine, pendingPicturesLine } from "./handedPictures";
 import { isCaptainGuidance } from "./mergeAuthorization";
 import {
   HANDOVER_UPDATE_REFUSED,
@@ -285,11 +286,8 @@ export class CrewSteer {
         throw new Error(`Response request ${id} does not belong to this task. Nothing was sent.`);
     }
     // Checked before the lane changes, so a refused steer leaves waiting messages as they were.
-    // Pictures a task not yet placed leaves to its brief are not checked here (`steerInternal`).
-    if (!(source.asks?.length && this.unplaced(taskId))) {
-      const pictures = this.pictureSetRefusal(taskId, source.attachments?.length ?? 0);
-      if (pictures) throw new Error(pictures);
-    }
+    const pictures = this.destinationRefusal(taskId, source);
+    if (pictures) throw new Error(pictures);
     if (!source.response) return { ...source, response: undefined };
     const { card, ...response } = source.response;
     return {
@@ -424,6 +422,9 @@ export class CrewSteer {
       target && this.waitsToStart(target)
         ? undefined
         : await this.core.sessions.prepareHandFiles(from.id, taskId);
+    // The task may have been placed while the files were prepared: checked again before the lane changes.
+    const placedMeanwhile = this.destinationRefusal(taskId, checked);
+    if (placedMeanwhile) throw new Error(placedMeanwhile);
     let files: number | undefined = ready?.files;
     let arrived = 0;
     let resolveLine: (inboxId: number) => void = () => {};
@@ -634,6 +635,10 @@ export class CrewSteer {
           ? withAttachmentsDropped(guidance)
           : guidance;
     let durable = withPictures(body);
+    // What its row says about pictures that did not ride, for a steer sent straight into a turn.
+    const notice = `${split?.pending ? `\n\n${pendingPicturesLine(split.pending)}` : ""}${
+      split?.briefed ? `\n\n${briefedPicturesLine(split.briefed)}` : ""
+    }`;
     const liveImages = hasImages ? images?.slice(0, TURN_IMAGES_MAX) : undefined;
     // The captain's guidance while his kept merge approval stands takes its
     // mark as its row is recorded, and the mark rides the message, so the
@@ -745,7 +750,7 @@ export class CrewSteer {
         this.core.options.inbox.markDelivered([id]);
         this.announceReach(taskId);
         // Handled when the turn it landed in ends: ack rides turnComplete.
-        const steered = this.steerIntoTurn(task, task.session, message, [id], liveImages)
+        const steered = this.steerIntoTurn(task, task.session, message + notice, [id], liveImages)
           .then((): SteerDelivery => {
             this.recordSteer(taskId, message, source, "mid-turn", id);
             return "mid-turn";
@@ -811,6 +816,18 @@ export class CrewSteer {
     return count > TURN_IMAGES_MAX && !this.pictureHost(taskId).receives
       ? HANDOVER_UPDATE_REFUSED
       : undefined;
+  }
+
+  /**
+   * The refusal a steer's pictures meet at the task's computer. A first mate steer naming messages
+   * to a task not yet placed sends nothing past the riding count to a computer (`steerInternal`).
+   */
+  private destinationRefusal(
+    taskId: string,
+    source: { asks?: readonly string[]; attachments?: readonly AttachmentRef[] },
+  ): string | undefined {
+    if (source.asks?.length && this.unplaced(taskId)) return undefined;
+    return this.pictureSetRefusal(taskId, source.attachments?.length ?? 0);
   }
 
   /**

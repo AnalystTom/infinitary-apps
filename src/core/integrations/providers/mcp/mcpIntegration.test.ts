@@ -76,7 +76,10 @@ function serviceIn(
   root: string,
   keys?: IntegrationKeys,
   signIn?: Pick<Parameters<typeof mcpIntegration>[0], "open" | "now">,
-  reads?: Pick<ConstructorParameters<typeof IntegrationsService>[0], "reads" | "panelReads">,
+  reads?: Pick<
+    ConstructorParameters<typeof IntegrationsService>[0],
+    "reads" | "panelReads" | "push"
+  >,
 ): {
   service: IntegrationsService;
   tasks: TaskService;
@@ -976,6 +979,46 @@ describe("an MCP server's key", () => {
     expect(
       (await service.call(task, "Notes", "list_notes", {}, "Read the original book.")).text,
     ).toContain(SAMPLE_NOTES[0]);
+  });
+
+  it("returns a receipt instead of a whole list when the saved command cannot refresh", async () => {
+    const root = scratchDir("mcp-command-refresh-");
+    let blockRefresh = false;
+    const blocked = join(root, "refresh-output");
+    mkdirSync(blocked);
+    const { service, close } = serviceIn(root, undefined, undefined, {
+      push: () => {
+        if (blockRefresh) writeFileSync(blocked, "refresh");
+      },
+    });
+    const other = await serveNotesHttp("modern");
+    opened.push({ service, http: other, close });
+    const original = await serve("modern", "stdio", root);
+    const { id } = await service.add("mcp", { name: "Notes", runs: original.runs });
+    await service.add("mcp", { name: "Shared notes", runs: other.url });
+    const before = service.view();
+    const nextFile = join(root, "installation-notes.json");
+    publishNotes(nextFile, { notes: ["Order frames for the installation"] });
+    const runs = `'${process.execPath}' '${STAND_IN}' stdio modern '${nextFile}'`;
+    blockRefresh = true;
+    const result = await service.editRuns(id, runs);
+    expect(result).toEqual({
+      integrations: [],
+      addable: [],
+      refreshPending: {
+        id,
+        name: "Notes",
+        revision: service.view().integrations.find((row) => row.id === id)?.runsRevision,
+      },
+    });
+    expect(new McpServerStore(root).read()?.find((row) => row.id === id)?.runs).toBe(runs);
+    const line = integrationLines["integration-settings"];
+    expect(line.trailOf([id, { runs }], result, before)).toEqual({ id: "Notes" });
+    expect(line.answers(result)).toEqual({
+      saved: true,
+      integration: { id, name: "Notes" },
+      refreshPending: true,
+    });
   });
 
   it("does not defer grant invalidation for an action that disappears on a live connection", async () => {

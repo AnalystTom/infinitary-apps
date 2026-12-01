@@ -602,7 +602,7 @@ export function IntegrationsTab() {
                       runs,
                       expected,
                     });
-                    setView(next);
+                    if (!next.refreshPending) setView(next);
                     setError(next.refreshPending ? m.integrationsMcpEditRefreshPending() : null);
                   }}
                 />

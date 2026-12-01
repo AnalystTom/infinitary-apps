@@ -199,14 +199,22 @@ export const integrationLines = {
       if (!expected) throw new Error(m.integrationsMcpEditUnavailable());
       return [v.id, { runs: patch.runs, expected }];
     },
-    answers: (result) =>
-      (result as IntegrationsView).refreshPending ? { saved: true, refreshPending: true } : {},
+    answers: (result) => {
+      const saved = (result as IntegrationsView).refreshPending;
+      return saved
+        ? { saved: true, integration: { id: saved.id, name: saved.name }, refreshPending: true }
+        : {};
+    },
     readValue: (c) => ({ integrations: integrationsBrief(c as IntegrationsView) }),
     trailOf: ([id, changes], result, before) => {
       const earlier = before as IntegrationsView;
       const next = result as IntegrationsView;
       const row = next.integrations.find((entry) => entry.id === id);
       const old = earlier.integrations.find((entry) => entry.id === id);
+      if (next.refreshPending?.id === id)
+        return old?.runsRevision !== next.refreshPending?.revision
+          ? { id: next.refreshPending?.name }
+          : null;
       if (!row || !old || !changes || typeof changes !== "object") return null;
       if ("runs" in changes) return old.runsRevision !== row.runsRevision ? { id: row.name } : null;
       const patch = integrationConfigureSchema.parse(changes);

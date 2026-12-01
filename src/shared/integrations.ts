@@ -363,7 +363,13 @@ export type IntegrationView = z.infer<typeof integrationViewSchema>;
 export const integrationsViewSchema = z
   .object({
     integrations: z.array(integrationViewSchema).max(64),
-    refreshPending: z.literal(true).optional(),
+    refreshPending: z
+      .strictObject({
+        id: integrationIdSchema,
+        name: integrationNameSchema,
+        revision: z.string().length(64),
+      })
+      .optional(),
     /** The kinds that can be connected now, each once: the tab's add chips. */
     addable: z
       .array(

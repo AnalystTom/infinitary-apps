@@ -153,7 +153,8 @@ export class IntegrationsService {
     );
   }
 
-  view(rows = this.rows()): IntegrationsView {
+  view(): IntegrationsView {
+    const rows = this.rows();
     const connected = new Set(rows.map((row) => row.binding.kind));
     return {
       integrations: rows.map((row) => this.viewOf(row)),
@@ -1403,8 +1404,7 @@ Do not repeat this call; read ${name} to check what happened first.`
   }
 
   async editRuns(id: string, runs: string, expected?: string): Promise<IntegrationsView> {
-    const rows = this.rows();
-    const row = this.byId(id, rows);
+    const row = this.byId(id);
     if (!row.binding.editRuns || !row.connection.canEditRuns)
       throw new IntegrationRefusal(m.integrationsMcpEditUnavailable());
     if (expected !== undefined && expected !== commandRevision(row))
@@ -1420,11 +1420,12 @@ Do not repeat this call; read ${name} to check what happened first.`
       return this.changed();
     } catch (error) {
       if (!saved || !(error instanceof Error) || !("code" in error)) throw error;
-      // A view snapshot is not used to authorize calls, and must not be pushed as a fresh global read.
-      console.warn("[integrations] command saved; could not refresh integrations");
-      const updated = saved;
-      const snapshot = this.view(rows.map((entry) => (entry === row ? updated : entry)));
-      return { ...snapshot, refreshPending: true };
+      // A receipt must not replace a list or row a caller has read more recently.
+      return {
+        integrations: [],
+        addable: [],
+        refreshPending: { id, name: this.rowName(saved), revision: commandRevision(saved) },
+      };
     }
   }
 

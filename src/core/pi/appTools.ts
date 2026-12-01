@@ -14,6 +14,7 @@ import {
   isProjectChange,
   OWN_WORDS_ACTIONS,
 } from "@shared/actions";
+import type { IntegrationsView } from "@shared/integrations";
 import type { CoreInvokeChannel } from "@shared/ipc";
 import type { KeymapSnapshot } from "@shared/keymap";
 import type { KnowledgeDirectionHeard } from "@shared/knowledge";
@@ -384,7 +385,9 @@ export function createAppTools(delegate: AppToolsDelegate) {
             text: JSON.stringify({
               action,
               ...(line.answers ? { answer: line.answers(answer) } : {}),
-              current: actionValue(action, result),
+              ...(action === "integration-settings" && (result as IntegrationsView).refreshPending
+                ? {}
+                : { current: actionValue(action, result) }),
             }),
           };
         } catch (error) {

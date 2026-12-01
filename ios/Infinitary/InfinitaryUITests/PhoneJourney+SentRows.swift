@@ -55,8 +55,10 @@ extension PhoneJourney {
         // The picture alone shows its row alone: no bubble names it as a picture.
         XCTAssertTrue(sentTile(alone).waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertFalse(sentTile(alone).isEnabled, "The picture alone's read is held back")
+        // A round the phone holds from its last turn knows no pictures and stands in with the strip's cue until the
+        // page's round, which holds them, replaces it; the settled view shows the row alone.
         let named = app.staticTexts.matching(NSPredicate(format: "identifier == 'conversation-you' AND label == 'A picture'"))
-        XCTAssertEqual(named.count, 0, "A picture sent alone shows no words in its place\n\(app.debugDescription)")
+        XCTAssertTrue(named.firstMatch.waitForAbsence(timeout: 10), "A picture sent alone shows no words in its place\n\(app.debugDescription)")
         picture("1-conversation-rows")
 
         // The second picture joins after the first, and the first stays shown.

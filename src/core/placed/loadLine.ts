@@ -193,12 +193,15 @@ export class LoadLine {
     // Saved once, so a later restart counts the same wait instead of starting it again.
     if (!this.failure && this.held.some((held) => held.joined === undefined)) {
       const joined = this.wallNow();
+      const dated = this.held.map((held) =>
+        held.joined === undefined ? { ...held, joined } : held,
+      );
       try {
-        this.commit(
-          this.held.map((held) => (held.joined === undefined ? { ...held, joined } : held)),
-        );
-      } catch (error) {
-        this.failure = error;
+        this.commit(dated);
+      } catch {
+        // The join time is additive: a failed write leaves it for the next commit to
+        // save, and the restored holds stay readable. Admission writes still fail closed.
+        this.held = dated;
       }
     }
     const first = this.held.find((held) => held.state === "waiting");

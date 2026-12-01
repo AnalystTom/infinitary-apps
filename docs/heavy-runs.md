@@ -143,6 +143,7 @@ A running group keeps its hold whatever becomes of its caller, and a hold saved 
 The line persists only the task id, request id, declaration, group id, birth stamp, waiting/running state, when the run joined the line, optional verified payload identity and optional caller identity in its own `load/holds.json`, under the home or work data folder.
 The join time is that computer's own wall clock in milliseconds, so a run's wait survives a restart.
 It is additive: a hold saved without one takes the time the line first reads it after an update, saved once, and older code ignores the field.
+When that save fails, the restored holds still show and the time is saved with the line's next change; only a write that admits a run fails closed.
 It writes before answering admission and refuses admissions when its saved state cannot be read or written.
 A failed declaration store leaves independent measured Use available and marks last-known declarations unavailable, never ended.
 It stores no command, arguments, environment or credentials.
@@ -191,7 +192,8 @@ A run behind others says how many runs wait ahead of it; running runs are not co
 A waiting run says how long it has waited in whole minutes, or under a minute.
 Every run carries its age (`ageMs`), the milliseconds since it joined, which the computer that owns the line computes from its own saved join time, so no two computers' clocks are compared.
 The age moves with every reading, so neither the feed's push on a task change nor the home's presentation counts an age-only difference as runs that moved (`loadRunsKey`).
-The first mate's crew line names a task's run waiting in its computer's line from a fresh reading: which computer, how many runs wait ahead, and when it joined, on the first mate's own clock, fixed at its first reading (`line_wait`); `crew_status` says the same with the time waited (`line`).
+The first mate's crew line names a task's run waiting in its computer's line from a fresh reading: which computer, how many runs wait ahead, and when it joined (`line_wait`); `crew_status` says the same with the owner's latest time waited (`line`).
+The join time is placed on the first mate's own clock from the owner's age and holds still while later readings land within a minute of it, so the line changes only when a clock on either side was corrected; an age no date can place leaves `line_wait` out.
 The run first in line, when it waits for room, says how many processors and how much memory are free, from the room the line last compared it with (`free` on the run); the waiting wrapper prints the same room to the crewmate.
 Running shows the same declaration with its admitted state; it never calls that declaration measured use.
 A lost connection preserves explicitly unavailable last-known run state instead of implying the run ended.

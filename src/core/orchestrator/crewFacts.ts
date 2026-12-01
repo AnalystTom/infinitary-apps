@@ -58,6 +58,8 @@ export function isStandingNotice(row: InboxRow): boolean {
  */
 export const SERVABLE_BOUND_MS = 15 * 60_000;
 
+const LINE_ANCHOR_SLACK_MS = 60_000;
+
 /**
  * The crew's facts (docs/report-sort.md, docs/inbox.md): each task's crew
  * status for the first mate, the crew counts the window shows, and the
@@ -478,11 +480,11 @@ export class CrewFacts {
         ...(stalled ? { stalled } : {}),
         ...timing.words,
         ...(line ? { line: line.words } : {}),
-        ...(Object.keys(timing.times).length > 0 || stalledSince || line
+        ...(Object.keys(timing.times).length > 0 || stalledSince || line?.times
           ? {
               times: {
                 ...timing.times,
-                ...(line ? { line: line.times } : {}),
+                ...(line?.times ? { line: line.times } : {}),
                 ...(stalledSince
                   ? { stalledSince: stalledSince.since, stalledWakes: stalledSince.wakes }
                   : {}),
@@ -586,21 +588,28 @@ export class CrewFacts {
     computer: string,
     now: number,
   ):
-    | { words: string; times: NonNullable<NonNullable<CrewStatusEntry["times"]>["line"]> }
+    | { words: string; times?: NonNullable<NonNullable<CrewStatusEntry["times"]>["line"]> }
     | undefined {
     const run = record.status === "active" ? this.core.options.lineRun?.(record.id) : undefined;
     if (!run || run.ageMs === undefined) {
       this.lineSince.delete(record.id);
       return undefined;
     }
+    // i18n-exempt: served to the first mate, which reads English
+    const words = `waiting ${formatDurationShort(run.ageMs)} in ${computer}'s heavy-run line, ${run.ahead} ahead`;
+    const estimate = now - run.ageMs;
+    // The age is the owning computer's; this computer's clock only places it in time.
+    // A reading lags by up to its freshness window, so the anchor holds still within
+    // LINE_ANCHOR_SLACK_MS and moves only when a clock on either side was corrected.
     const kept = this.lineSince.get(record.id);
-    const since = kept?.hold === run.id ? kept.since : now - run.ageMs;
-    if (kept?.hold !== run.id) this.lineSince.set(record.id, { hold: run.id, since });
-    return {
-      // i18n-exempt: served to the first mate, which reads English
-      words: `waiting ${formatDurationShort(Math.max(0, now - since))} in ${computer}'s heavy-run line, ${run.ahead} ahead`,
-      times: { since, computer, ahead: run.ahead },
-    };
+    const since =
+      kept?.hold === run.id && Math.abs(kept.since - estimate) <= LINE_ANCHOR_SLACK_MS
+        ? kept.since
+        : estimate;
+    this.lineSince.set(record.id, { hold: run.id, since });
+    // An age the schema accepts can still place the anchor outside the dates a clock can name.
+    if (Number.isNaN(new Date(since).getTime())) return { words };
+    return { words, times: { since, computer, ahead: run.ahead } };
   }
 
   /**

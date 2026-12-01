@@ -81,12 +81,24 @@ describe("CrewSupervisor", () => {
     const waiting = supervisor.facts.crewStatus()[0];
     expect(waiting?.line).toBe("waiting 1h 16m in this computer's heavy-run line, 2 ahead");
     expect(waiting?.times?.line).toEqual({ since: joined, computer: "this computer", ahead: 2 });
-    // A later reading's age carries the line's jitter; the time it joined stays put.
-    vi.setSystemTime(joined + 80 * 60_000);
-    run = { ...run, ageMs: 80 * 60_000 - 1_500 };
+    // A later reading lags by a few seconds; the time it joined stays put.
+    vi.setSystemTime(joined + 80 * 60_000 + 3_000);
+    run = { ...run, ageMs: 80 * 60_000 };
     const later = supervisor.facts.crewStatus()[0];
     expect(later?.line).toBe("waiting 1h 20m in this computer's heavy-run line, 2 ahead");
     expect(later?.times?.line?.since).toBe(joined);
+    // This computer's clock was corrected 10 minutes back: the wait is still the
+    // owner's, and the time it joined moves with the corrected clock.
+    vi.setSystemTime(joined + 71 * 60_000);
+    run = { ...run, ageMs: 81 * 60_000 };
+    const corrected = supervisor.facts.crewStatus()[0];
+    expect(corrected?.line).toBe("waiting 1h 21m in this computer's heavy-run line, 2 ahead");
+    expect(corrected?.times?.line?.since).toBe(joined - 10 * 60_000);
+    // An age the schema accepts but no date can place keeps the words and drops the time.
+    run = { ...run, ageMs: Number.MAX_SAFE_INTEGER };
+    const unplaced = supervisor.facts.crewStatus()[0];
+    expect(unplaced?.line).toContain("in this computer's heavy-run line, 2 ahead");
+    expect(unplaced?.times?.line).toBeUndefined();
     run = undefined;
     expect(supervisor.facts.crewStatus()[0]?.line).toBeUndefined();
   });

@@ -1,5 +1,5 @@
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { type LoadRun, loadRunWords } from "@shared/load";
@@ -1091,5 +1091,33 @@ describe("how long a run has waited", () => {
     const again = waiting(stateFile, wall);
     expect(again.snapshot().runs[0]?.ageMs).toBe(5 * minute);
     expect(JSON.parse(readFileSync(stateFile, "utf8"))[0].joined).toBe(readAt);
+  });
+
+  it("still shows restored holds when their join time cannot be saved, and saves it with the next change", async () => {
+    const stateFile = join(scratchDir("waited-unwritable-"), "holds.json");
+    const wall = { now: joinedAt };
+    const first = waiting(stateFile, wall);
+    await first.forTask("INF-7904").claim(input);
+    first.dispose();
+    const legacy = JSON.parse(readFileSync(stateFile, "utf8"));
+    delete legacy[0].joined;
+    writeFileSync(stateFile, JSON.stringify(legacy));
+    const readAt = joinedAt + 20 * minute;
+    wall.now = readAt;
+    chmodSync(dirname(stateFile), 0o500);
+    let restored: LoadLine;
+    try {
+      restored = waiting(stateFile, wall);
+      expect(restored.snapshot().runs.map((run) => [run.taskId, run.state, run.ageMs])).toEqual([
+        ["INF-7904", "waiting", 0],
+      ]);
+      expect(JSON.parse(readFileSync(stateFile, "utf8"))[0].joined).toBeUndefined();
+    } finally {
+      chmodSync(dirname(stateFile), 0o700);
+    }
+    wall.now = readAt + 5 * minute;
+    await restored.forTask("INF-7905").claim({ ...input, pid: rowAt(identities, 1).pid });
+    expect(JSON.parse(readFileSync(stateFile, "utf8"))[0].joined).toBe(readAt);
+    expect(restored.snapshot().runs[0]?.ageMs).toBe(5 * minute);
   });
 });

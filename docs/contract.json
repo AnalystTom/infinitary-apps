@@ -103872,6 +103872,10 @@
                                     }
                                   }
                                 },
+                                "bypassWithheld": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
                                 "paused": {
                                   "type": "boolean"
                                 },
@@ -109381,6 +109385,10 @@
                     "type": "string"
                   }
                 }
+              },
+              "bypassWithheld": {
+                "type": "boolean",
+                "const": true
               },
               "paused": {
                 "type": "boolean"

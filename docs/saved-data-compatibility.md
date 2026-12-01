@@ -581,7 +581,9 @@ A window that controls another computer keeps its color theme the same way, in `
 ## The 40% default window wash
 
 The wash's default is 40%, and saved 0% moves to 40% once: the first mate's `appearance` row under the `wash-default-forty-v1` settings flag (`SettingsStore.getAppearance`), and a controlling computer's own `appearance.json` under `wash-default-forty.json` beside it (`JoinedHome.look`).
-Either marker is written whether or not anything moved, and every later write of the look writes it too, so a 0% chosen afterwards stays.
+Either marker is written whether or not anything moved, and a later write of the look writes it when it is missing, so a 0% chosen afterwards stays.
+A controlling computer writes its marker before a 0% look and fails that save when it cannot, so no 0% is saved unmarked; a look of any other wash saves whether or not its marker could be written.
+When the moved look cannot be saved, `JoinedHome.look` still answers it at 40% and leaves the marker absent, so the next read tries the move again.
 `appearance.json` keeps its shape and version, so an older build still reads it; it ignores the marker.
 
 ## A task's pin

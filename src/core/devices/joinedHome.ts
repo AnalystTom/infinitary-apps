@@ -419,6 +419,10 @@ export class JoinedHome {
 
   setLook(look: OwnLook): void {
     const { colorTheme, ownColorThemes, ...appearance } = look.appearance;
+    // The marker goes first for a 0% look, and its failure fails the save:
+    // a 0% saved unmarked would read as an older version's and move to 40%.
+    if (appearance.washStrength === 0 && !existsSync(join(this.dir, WASH_MOVED_FILE)))
+      this.write(WASH_MOVED_FILE, { version: 1 });
     this.write(LOOK_FILE, { version: 1, ...look, appearance });
     this.markWashMoved();
     if (colorTheme === undefined) rmSync(join(this.dir, COLOR_THEME_FILE), { force: true });

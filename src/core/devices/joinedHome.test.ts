@@ -6,13 +6,14 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { JoinedHome } from "./joinedHome";
 
 // A full or read-only disk, standing in where a test sets it.
-const disk = vi.hoisted(() => ({ full: false }));
+const disk = vi.hoisted(() => ({ fails: null as ((path: string) => boolean) | null }));
 vi.mock("./identity", async (original) => {
   const real = await original<typeof import("./identity")>();
   return {
     ...real,
     writePrivate: (...args: Parameters<typeof real.writePrivate>) => {
-      if (disk.full) throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
+      if (disk.fails?.(args[0]))
+        throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
       real.writePrivate(...args);
     },
   };
@@ -137,7 +138,7 @@ it("keeps reading an older 0% look when the move cannot be saved, and moves it o
   };
   writeFileSync(join(dir, "appearance.json"), JSON.stringify(older));
 
-  disk.full = true;
+  disk.fails = () => true;
   try {
     const look = new JoinedHome(dir).look();
     expect(look?.appearance).toMatchObject({ theme: "light", size: 110, washStrength: 40 });
@@ -146,7 +147,7 @@ it("keeps reading an older 0% look when the move cannot be saved, and moves it o
     ).toBe(0);
     expect(existsSync(join(dir, "wash-default-forty.json"))).toBe(false);
   } finally {
-    disk.full = false;
+    disk.fails = null;
   }
 
   expect(new JoinedHome(dir).look()?.appearance.washStrength).toBe(40);
@@ -154,6 +155,37 @@ it("keeps reading an older 0% look when the move cannot be saved, and moves it o
     JSON.parse(readFileSync(join(dir, "appearance.json"), "utf8")).appearance.washStrength,
   ).toBe(40);
   expect(existsSync(join(dir, "wash-default-forty.json"))).toBe(true);
+});
+
+it("refuses to save a 0% look it cannot mark, and saves another wash without the mark", () => {
+  const dir = scratchDir("joined-wash-marker-full-");
+  const older = {
+    version: 1,
+    appearance: { theme: "dark", size: 100, washStrength: 20, showCrewModelNames: true },
+    layout: DEFAULT_LAYOUT,
+  };
+  writeFileSync(join(dir, "appearance.json"), JSON.stringify(older));
+
+  disk.fails = (path) => path.includes("wash-default-forty.json");
+  try {
+    const joined = new JoinedHome(dir);
+    expect(() =>
+      joined.setLook({
+        appearance: { ...DEFAULT_APPEARANCE, washStrength: 0 },
+        layout: DEFAULT_LAYOUT,
+      }),
+    ).toThrow();
+    expect(new JoinedHome(dir).look()?.appearance.washStrength).toBe(20);
+
+    joined.setLook({
+      appearance: { ...DEFAULT_APPEARANCE, washStrength: 30 },
+      layout: DEFAULT_LAYOUT,
+    });
+    expect(new JoinedHome(dir).look()?.appearance.washStrength).toBe(30);
+    expect(existsSync(join(dir, "wash-default-forty.json"))).toBe(false);
+  } finally {
+    disk.fails = null;
+  }
 });
 
 it("keeps a 0% wash on a look this version seeded", () => {

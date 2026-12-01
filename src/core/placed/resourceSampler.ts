@@ -104,8 +104,9 @@ export class ResourceSampler {
     const sequence = ++this.sequence;
     const at = (this.options.now ?? (() => performance.now()))();
     const disk = this.disk.observe(space, tasks, at, sequence, async () => {
+      const platform = hostPlatform();
       const processes =
-        hostPlatform() === "linux" || tasks.length
+        platform === "darwin" || platform === "linux" || tasks.length
           ? ((await this.options.processes?.()) ?? [])
           : [];
       const owners = processes.length

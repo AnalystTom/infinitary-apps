@@ -96,7 +96,16 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
       readsItToo: false,
     };
     const ready = { ...filling, diagnosing: false };
-    read("low", { ...ready, growth: [writer] });
+    const newWriter = { ...writer, taskId: "54246eef", path: "capture.mp4" };
+    const folderLead = {
+      kind: "task-folder" as const,
+      basis: "allocated" as const,
+      taskId: newWriter.taskId,
+      root: "temp" as const,
+      sizeBytes: GIB,
+      growthBytesPerMinute: GIB / 4,
+    };
+    read("low", { ...ready, growth: [writer, folderLead] });
     expect(wakes[0]?.facts).toMatchObject({
       kind: "disk-filling",
       volumes: [{ id: 1 }, { id: 2 }],
@@ -108,21 +117,8 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
     expect(wakes.map((wake) => wake.facts.kind)).toEqual(["disk-filling"]);
     const first = `home:${wallNow() - 2_000}`;
     expect(inbox.wokenNames("", "disk-warning:")).toEqual([`disk-warning:${first}`]);
-    // The approved review choice routes one new file owner, never a folder lead or the first owner again.
-    const newWriter = { ...writer, taskId: "54246eef", path: "capture.mp4" };
-    read("low", {
-      ...ready,
-      growth: [
-        {
-          kind: "task-folder",
-          basis: "allocated",
-          taskId: newWriter.taskId,
-          root: "temp",
-          sizeBytes: GIB,
-          growthBytesPerMinute: GIB / 4,
-        },
-      ],
-    });
+    // A folder lead at onset must not suppress a confirmed file from that task after restart.
+    read("low", { ...ready, growth: [folderLead] });
     expect(wakes).toHaveLength(1);
     read("low", { ...ready, growth: [newWriter] });
     expect(wakes[1]?.facts).toEqual({

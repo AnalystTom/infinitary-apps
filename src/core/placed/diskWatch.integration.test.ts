@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, stat, statfs, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../hostEnv";
 import { diskFolders, readDiskFolderSizes } from "./diskFolders";
@@ -38,6 +38,52 @@ it("samples real work volumes without CPU or memory on an idle disk read", async
   });
   expect(resourceReads).toBe(0);
 });
+
+it.skipIf(process.platform !== "darwin")(
+  "collects native process identities only when idle Mac disk diagnosis needs them",
+  async () => {
+    // The approved idle check keeps outside-writer attribution but does not poll processes at rest.
+    const root = scratchDir("infinitary-idle-writer-");
+    const roots = [{ path: root, location: { kind: "app-data" as const } }];
+    const space = await new DiskVolumeReader().read(roots);
+    expect(space.incomplete).toBe(false);
+    const volume = space.volumes[0];
+    if (!volume) throw new Error("Native scratch volume did not report");
+    const gib = 1024 ** 3;
+    const replay = vi.spyOn(DiskWatch.prototype, "space");
+    replay
+      .mockResolvedValueOnce({ ...space, volumes: [{ ...volume, freeBytes: 20 * gib }] })
+      .mockResolvedValueOnce({ ...space, volumes: [{ ...volume, freeBytes: 19.75 * gib }] });
+    let at = 0;
+    const processes = vi.fn(readProcesses);
+    let fullReads = 0;
+    const sampler = new ResourceSampler({
+      now: () => at,
+      processes,
+      cpus: () => {
+        fullReads++;
+        return [];
+      },
+      memory: () => {
+        fullReads++;
+        return null;
+      },
+      disk: { roots, tasks: () => [] },
+    });
+    try {
+      await sampler.readDisk();
+      expect(processes).not.toHaveBeenCalled();
+      at = 5_000;
+      const low = await sampler.readDisk();
+      expect(low?.disk.volumes[0]).toMatchObject({ state: "low", diagnosing: true });
+      expect(processes).toHaveBeenCalledTimes(1);
+      expect(fullReads).toBe(0);
+    } finally {
+      replay.mockRestore();
+      await Promise.allSettled(processes.mock.results.map(({ value }) => value));
+    }
+  },
+);
 
 it("reports work locations on the same real filesystem once, in bytes", async () => {
   // INF-7973: paths on the same device are one observation, regardless of the folder's role.

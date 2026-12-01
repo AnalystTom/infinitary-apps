@@ -182,7 +182,7 @@ export class DiskWarning {
     const id = `${WARNING}${computerId ?? "home"}:${since}`;
     const initialOwners = new Set(
       volumes.flatMap(({ growth }) =>
-        growth.flatMap((entry) => ("taskId" in entry ? [entry.taskId] : [])),
+        growth.flatMap((entry) => (entry.kind === "task-file" ? [entry.taskId] : [])),
       ),
     );
     for (const taskId of initialOwners) this.options.remember?.(`${INITIAL_OWNER}${id}:${taskId}`);

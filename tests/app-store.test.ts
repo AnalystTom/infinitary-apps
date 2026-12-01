@@ -784,11 +784,12 @@ describe("the App Store workflows", () => {
     ) => {
       const discovery = jobOf(watch, "submitted-version");
       const step = discovery.steps[0];
+      if (!step?.id || !step.with?.script) throw new Error("The discovery job has no journal step");
       const listForRepo = Symbol("listForRepo");
       const listComments = Symbol("listComments");
       const [owner, repo] = config.github.repository.split("/");
       const outputs: Record<string, string> = {};
-      const execute = githubScript(step?.with?.script ?? "", ["github", "context", "core"]);
+      const execute = githubScript(step.with.script, ["github", "context", "core"]);
       await execute(
         {
           rest: { issues: { listForRepo, listComments } },
@@ -818,7 +819,7 @@ describe("the App Store workflows", () => {
         },
       );
       return workflowString(discovery.outputs?.version ?? "", {
-        steps: { [step.id ?? ""]: { outputs } },
+        steps: { [step.id]: { outputs } },
       });
     };
 

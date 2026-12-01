@@ -140,6 +140,8 @@ fi
         }),
       ]),
     );
+    const toolConfig = stepEnv.APP_REVIEW_CONFIG;
+    if (!toolConfig) throw new Error("The Apple step does not name its temporary settings file");
     const result = spawnSync(
       "bash",
       ["--noprofile", "--norc", "-eo", "pipefail", "-c", apple?.run ?? ""],
@@ -161,9 +163,7 @@ fi
       status: result.status,
       calls,
       toolSettings: existsSync(received) ? JSON.parse(readFileSync(received, "utf8")) : undefined,
-      settingsKept: [stepEnv.APP_REVIEW_CONFIG, `${stepEnv.APP_REVIEW_CONFIG}.contact`].some(
-        (file) => existsSync(file),
-      ),
+      settingsKept: [toolConfig, `${toolConfig}.contact`].some((file) => existsSync(file)),
     };
   };
 

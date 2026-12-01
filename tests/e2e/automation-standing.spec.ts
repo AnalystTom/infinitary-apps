@@ -280,7 +280,8 @@ test("a rule's run files its reader's reproduce step with no card on Start it, i
     await pressKey(
       readerRow
         .getByRole("group", { name: m.cardRunRowChoice({ task: reader?.key ?? "" }) })
-        .getByRole("radio", { name: m.cardBuildRowsFile(), exact: true }),
+        // The crew's pick carries a Default tag in its label, so its name is longer.
+        .getByRole("radio", { name: m.cardBuildRowsFile() }),
       " ",
     );
     await pressKey(

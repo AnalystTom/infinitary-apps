@@ -9,7 +9,7 @@ import { TaskStore } from "../../src/core/storage/taskRecords";
 import type { AutomationStandingStarts } from "../../src/shared/automation";
 import { feedLineFrom } from "../../src/shared/feed";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { WRITE_ASK_CAP } from "../../src/shared/writeAsk";
+import { type BuildRowAsk, WRITE_ASK_CAP } from "../../src/shared/writeAsk";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { STUB_OPEN_ISSUE, seedGitHubSignIn, startGitHubStub } from "./githubStub";
@@ -229,19 +229,23 @@ test("a rule's run files its reader's reproduce step with no card on Start it, i
         { timeout: 45_000 },
       )
       .toBe(true);
-    // The plan waits as the reader card's one Build row.
+    // The plan waits as the reader card's one Build row, which the captain
+    // answers as the reader's row of the rule's run card (docs/automation.md,
+    // "A run's card").
     const title = m.cardBuildRowsTitle({ place: "GitHub" });
+    const cards = () => page.evaluate(() => window.infinitary.cards.list());
     await expect
-      .poll(
-        async () =>
-          (await page.evaluate(() => window.infinitary.cards.list())).some(
-            (one) => one.title === title,
-          ),
-        { timeout: 60_000 },
-      )
+      .poll(async () => (await cards()).some((one) => one.id === `card-run-${rule.id}`), {
+        timeout: 60_000,
+      })
       .toBe(true);
-    await showCard(page, title);
-    const rows = cardBody(page, title).locator("[data-inf-build-row]");
+    const runTitle = (await cards()).find((one) => one.id === `card-run-${rule.id}`)?.title ?? "";
+    await showCard(page, runTitle);
+    const readerRow = cardBody(page, runTitle)
+      .locator("[data-inf-run-row]")
+      .filter({ hasText: title });
+    await expect(readerRow).toHaveCount(1, { timeout: 45_000 });
+    const rows = readerRow.locator("[data-inf-build-row]");
     await expect(rows).toHaveCount(1, { timeout: 45_000 });
     await expect(rows).toContainText(STANDING_PLAN.title);
     await expect(rows).not.toContainText(STANDING_REPRODUCE.title);
@@ -263,8 +267,8 @@ test("a rule's run files its reader's reproduce step with no card on Start it, i
       );
     }
     // The plan's row offers From now on for this automation, unticked; the
-    // captain ticks it with Keep for later and approves with File as picked,
-    // the yes of a card that only proposes steps.
+    // captain ticks it with Keep for later, picks File as picked, the yes of a
+    // card that only proposes steps, as the reader's answer, and sends it.
     const always = rows.getByRole("checkbox", {
       name: m.cardBuildRowAlwaysPlan({ rule: INTAKE }),
     });
@@ -274,10 +278,13 @@ test("a rule's run files its reader's reproduce step with no card on Start it, i
     await expect(always).toBeChecked();
     if (evidence) await page.screenshot({ path: join(evidence, "standing-row-ticked.png") });
     await pressKey(
-      shownCard(page, title).getByRole("button", {
-        name: m.cardBuildRowsFile(),
-        exact: true,
-      }),
+      readerRow
+        .getByRole("group", { name: m.cardRunRowChoice({ task: reader?.key ?? "" }) })
+        .getByRole("radio", { name: m.cardBuildRowsFile(), exact: true }),
+      " ",
+    );
+    await pressKey(
+      shownCard(page, runTitle).getByRole("button", { name: m.cardRunSend(), exact: true }),
       "Enter",
     );
     await expect
@@ -364,7 +371,7 @@ test("a rule's run files its reader's reproduce step with no card on Start it, i
 
 test("a round's two readers file a card's worth of plans on the rule's standing answer between them, and the rest ask on their cards", async () => {
   test.setTimeout(5 * 60_000);
-  const { app, github } = await launchRound(
+  const { app, github, rule } = await launchRound(
     "infinitary-automation-standing-pair-",
     PAIR_ROUND.prompt,
     { plan: "later" },
@@ -387,7 +394,7 @@ test("a round's two readers file a card's worth of plans on the rule's standing 
       return readSavedData(app.userDataDir, (db) =>
         ids.flatMap((id) =>
           (new TaskStore(db).get(id)?.delivery?.writeAsks ?? []).filter(
-            (ask) => ask.kind === "build" && ask.outcome === undefined,
+            (ask): ask is BuildRowAsk => ask.kind === "build" && ask.outcome === undefined,
           ),
         ),
       );
@@ -404,12 +411,22 @@ test("a round's two readers file a card's worth of plans on the rule's standing 
     const filed = (await board()).filter((task) => offered.includes(task.title));
     expect(filed).toHaveLength(WRITE_ASK_CAP);
     expect(filed.every((task) => task.status !== "active")).toBe(true);
-    expect(await kept()).toHaveLength(offered.length - WRITE_ASK_CAP);
-    expect(
-      (await page.evaluate(() => window.infinitary.cards.list())).some(
-        (one) => one.title === title,
-      ),
-    ).toBe(true);
+    const left = await kept();
+    expect(left).toHaveLength(offered.length - WRITE_ASK_CAP);
+    // The offers left ask as Build rows on the readers' rows of the rule's run card.
+    const runCard = async () =>
+      (await page.evaluate(() => window.infinitary.cards.list())).find(
+        (one) => one.id === `card-run-${rule.id}`,
+      );
+    await expect.poll(async () => (await runCard()) !== undefined, { timeout: 45_000 }).toBe(true);
+    const runTitle = (await runCard())?.title ?? "";
+    await showCard(page, runTitle);
+    const asking = cardBody(page, runTitle)
+      .locator("[data-inf-run-row]")
+      .filter({ hasText: title })
+      .locator("[data-inf-build-row]");
+    await expect(asking).toHaveCount(left.length, { timeout: 45_000 });
+    for (const ask of left) await expect(asking.filter({ hasText: ask.title })).toHaveCount(1);
     // The first mate hears each filing from the host, kept for later.
     const pair = await readers();
     const heard = () =>

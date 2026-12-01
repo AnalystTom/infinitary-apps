@@ -1,5 +1,5 @@
 ---
-source: d44990cd9b472074
+source: 686c0903317ca238
 title: Integrações
 description: Conecte GitHub, GitLab, Bitbucket, Google e servidores MCP para que seu imediato e sua tripulação possam alcançá-los, e escolha o que cada um pode fazer sem perguntar a você.
 ---
@@ -224,6 +224,7 @@ Esse cartão só oferece **Só desta vez** e **Agora não**.
 Uma leitura por uma integração só roda sem perguntar quando você definiu essa ação como **Sempre permitida**, e nunca em um servidor MCP.
 Uma tarefa que ele propõe a partir de uma issue também espera no cartão, com **Começar agora**, **Guardar para depois** e **Não registrar**.
 Um cartão que só propõe tarefas mostra **Registrar como escolhido** no lugar de **Só desta vez**.
+Quando esse cartão é uma linha do cartão de uma automação, **Registrar como escolhido** é a resposta da linha, e **Enviar minhas escolhas** a envia.
 
 Enquanto não tem nada seu, ele abre na hora qualquer página pública da web.
 Ele passa a ter algo seu depois de ler um projeto que não é público ou a resposta de uma integração.

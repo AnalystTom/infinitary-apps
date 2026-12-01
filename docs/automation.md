@@ -27,7 +27,7 @@ Pausing, resuming, pausing all and deleting are its own judgment at any turn, as
 A change the dispatcher runs, the captain's in Settings or the first mate's, leaves the catalog's trail: an operation on the task record and one Activity line that names who made it, such as "Captain · Automation paused - Weekly dependency audit".
 Its words are the Scheduler's (`automationWords`), handed to the dispatcher in place of a line of the Scheduler's own (`SaysChange`).
 A change that changes nothing leaves no line.
-The captain's ticked From now on leaves the same trail from the card, naming the captain and the answer kept, such as "Captain · Automation now files every idea's plan step for later, with no card - Outside intake" (`automationWords.standingStart`); a tick that keeps the answer the rule already has leaves none.
+The captain's ticked From now on leaves the same trail from the card, naming the captain and the answer kept, such as "Captain · Automation now files every idea's plan step for later, with no card - Outside intake" (`RuleNotes.keepStandingStart`); a tick that keeps the answer the rule already has leaves none.
 A rule `schedule_prompt` makes, and a one-time rule leaving once it ran, say their own line with no name before it (`firstmate_note`).
 `automation.list` and `automation.history` read again on either line.
 

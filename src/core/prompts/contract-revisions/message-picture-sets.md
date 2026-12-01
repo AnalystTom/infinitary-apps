@@ -17,6 +17,7 @@ What a crewmate is now told:
   This is the brief's existing picture list, now on every steer.
   Until those copies arrive, the steer instead ends with one line: how many more pictures than ride with it, that they did not reach its hand-over folder, and to ask for them if it needs them.
   That line stays if they never arrive.
+  When only some arrive, the list names those, and one line under it says how many more of its pictures did not reach its hand-over folder and to ask for them if it needs them.
 
 Each rule this revision adds names its one home:
 

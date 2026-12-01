@@ -35,7 +35,7 @@ import type { AccountServeability } from "./idleLadder";
 import { blockedText, gateText } from "./intake";
 import type { PersonalBriefFacts } from "./intentBrief";
 import { reviewCoversHead, reviewPassesUnpushed } from "./reviewCarry";
-import { rowAttachments } from "./wakes";
+import { oneRequestOfRows, rowAttachments } from "./wakes";
 import { deliverableOf } from "./workShape";
 
 /**
@@ -79,9 +79,10 @@ export class CrewFacts {
 
   constructor(private readonly core: CrewCore) {}
 
+  /** The lane's due rows one turn or steer serves: as many, in order, as one model request's pictures allow. */
   deliverableRows(taskId: string, now: number): InboxRow[] {
     const rows = this.core.options.inbox.pending(taskId, now, { maxAttempts: INBOX_ATTEMPT_MAX });
-    return this.served(taskId, rows);
+    return oneRequestOfRows(this.served(taskId, rows));
   }
 
   /**

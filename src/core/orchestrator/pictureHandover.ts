@@ -1,5 +1,4 @@
 import type { AttachmentRef } from "@shared/attachments";
-import { ridingAndMore } from "@shared/pictureSets";
 import { attachmentPath } from "../attachments";
 import type { CrewMachines } from "../placed/crewMachines";
 import { LOCAL_MACHINE_ID } from "../session/session";
@@ -11,8 +10,9 @@ import type { HandedPicture } from "./handedPictures";
  * "Pictures stay with the task"): `ridingAndMore` gives the first `TURN_IMAGES_MAX`
  * to ride with the words, and each one past them is delivered into the task's
  * hand-over folder on the computer it runs on and named there by its path. A steer
- * splits through `splitSteerPictures`; a crewmate's brief splits the same way and
- * also delivers a copy of each riding picture it read (`CrewBrief.briefPictures`).
+ * delivers its extras through `handOverMore` after it is recorded (`CrewSteer.steerInternal`);
+ * a crewmate's brief splits the same way and also delivers a copy of each riding
+ * picture it read (`CrewBrief.briefPictures`).
  */
 
 /** What the split reads of the task's computer. */
@@ -73,29 +73,23 @@ export async function handOverRead(
   return { name: ref.name, path: await host.deliver(attachmentPath(ref), ref.name, ref.sha256) };
 }
 
-/** A steer's pictures, split: those that ride with its words, and the rest as delivered. */
-export type SteerPictures = { riding: AttachmentRef[]; handed: HandedPicture[] };
+/** A message's pictures past those that ride, once crossed: each delivered copy by its path, and how many did not arrive. */
+export type HandedOver = { handed: HandedPicture[]; missing: number };
 
 /**
- * A steer's pictures, split: those that ride with its words, and the rest
- * delivered into the task's folder and named. A set that fits one model
- * request moves nothing.
+ * Delivers a message's pictures past those that ride (`ridingAndMore`'s `more`) into the task's
+ * folder, each on its own: one that is gone, changed or refused on the way counts as missing, and
+ * the rest still arrive and are named.
  */
-export async function splitSteerPictures(
+export async function handOverMore(
   host: PictureHandoverHost,
-  refs: readonly AttachmentRef[],
-): Promise<SteerPictures> {
-  const { riding, more } = ridingAndMore(refs);
-  if (more.length === 0) return { riding, handed: [] };
-  if (!host.receives) throw new Error(HANDOVER_UPDATE_REFUSED);
+  more: readonly AttachmentRef[],
+): Promise<HandedOver> {
   const handed: HandedPicture[] = [];
+  if (!host.receives) return { handed, missing: more.length };
   for (const ref of more) {
-    const named = await handOverPicture(host, ref);
-    if (!named)
-      throw new Error(
-        `The picture "${ref.name}" is not available (the saved copy changed or is missing).`,
-      );
-    handed.push(named);
+    const named = await handOverPicture(host, ref).catch(() => undefined);
+    if (named) handed.push(named);
   }
-  return { riding, handed };
+  return { handed, missing: more.length - handed.length };
 }

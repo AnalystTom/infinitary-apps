@@ -35,7 +35,6 @@ import type { MergeAuthorization } from "../storage/taskRecordTypes";
 import { keepHandoverFiles } from "../tasks/handoverFiles";
 import { seedTask } from "../tasks/seedTask";
 import type { CrewmateSpec } from "./crewSession";
-import { splitSteerPictures } from "./pictureHandover";
 import { renderWake } from "./wakes";
 
 fakeCrewTimersEachTest();
@@ -392,27 +391,121 @@ describe("a line sent while its other pictures are still crossing", () => {
 });
 
 describe("a task on a computer that cannot take the extra pictures", () => {
-  it("refuses the line out loud before anything is delivered", async () => {
-    const refs = keepImages("a-crewmate-steer", nine);
-    const delivered: string[] = [];
-    const split = splitSteerPictures(
-      {
-        receives: false,
-        deliver: async (path) => {
-          delivered.push(path);
-          return path;
-        },
-      },
-      refs,
-    );
-    await expect(split).rejects.toThrow(
-      "Update Infinitary on the work computer before it can receive this message’s attachments. Nothing was sent.",
-    );
-    expect(delivered).toEqual([]);
+  it("refuses the line out loud before anything is recorded or delivered", async () => {
+    const h = await cardOnAnotherComputer(() => false);
+    const sent = await h.supervisor.steer.steerFromCrewmateTab(h.taskId, "Match all of these", {
+      images: nine,
+    });
+    expect(sent).toMatchObject({ ok: false, text: expect.stringContaining(refusal) });
+    expect(h.delivered).toEqual([]);
+    expect(
+      h.inbox
+        .pending(h.taskId)
+        .map((row) => renderWake(row))
+        .join("\n"),
+    ).not.toContain("Match all of these");
     // Four pictures fit one request, so the same computer takes them with nothing to deliver.
     await expect(
-      splitSteerPictures({ receives: false, deliver: async (path) => path }, refs.slice(0, 4)),
-    ).resolves.toEqual({ riding: refs.slice(0, 4), handed: [] });
+      h.supervisor.steer.steerFromCrewmateTab(h.taskId, "Just these", { images: nine.slice(0, 4) }),
+    ).resolves.toEqual({ ok: true });
+    expect(h.delivered).toEqual([]);
+  });
+});
+
+// INF-8051's review: a send stays accepted once its words are recorded, even when some of its
+// other pictures fail to cross; the crewmate is told which arrived and how many did not, and the
+// feed says so once.
+describe("a line whose other pictures partly fail to cross", () => {
+  it("still sends, names the copies that arrived and says how many did not", async () => {
+    const failing = ["screen-6.png", "screen-8.png"];
+    const h = await cardOnAnotherComputer(
+      () => true,
+      false,
+      async (_machine, taskId, file) => {
+        if (failing.some((name) => file.endsWith(name))) throw new Error("the link dropped");
+        return `/mini/temp/${taskId}/${file}`;
+      },
+    );
+    const before = h.crewmate.promptCalls.length;
+    const sent = await h.supervisor.steer.steerFromCrewmateTab(h.taskId, "Match all of these", {
+      images: nine,
+    });
+    expect(sent).toEqual({ ok: true });
+    await vi.waitFor(() =>
+      expect(h.crewmate.promptCalls.slice(before).join("\n")).toContain("Match all of these"),
+    );
+    const read = h.crewmate.promptCalls.slice(before).join("\n");
+    expect(read).toContain("This message carries 3 more pictures than ride with it.");
+    for (const name of ["screen-5.png", "screen-7.png", "screen-9.png"])
+      expect(read).toMatch(new RegExp(`- ${name.replace(".", "\\.")}: /mini/temp/`));
+    for (const name of failing) expect(read).not.toContain(`- ${name}:`);
+    expect(read).toContain("2 more of its pictures did not reach your hand-over folder.");
+    expect(h.events).toContainEqual(
+      expect.objectContaining({
+        type: "firstmate_note",
+        taskId: h.taskId,
+        text: expect.stringContaining("2 pictures past the first four did not reach its folder"),
+      }),
+    );
+  });
+});
+
+// INF-8051's review: messages released together after a crossing still reach the model four
+// pictures to a request, in the order sent, with none of their pictures dropped.
+describe("picture-bearing lines released together after a crossing", () => {
+  it("reach the crewmate four pictures to a request, in order, each with its own", async () => {
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const h = await cardOnAnotherComputer(
+      () => true,
+      false,
+      async (_machine, taskId, file) => {
+        await arrived;
+        return `/mini/temp/${taskId}/${file}`;
+      },
+    );
+    const { taskId, crewmate } = h;
+    const before = crewmate.promptCalls.length;
+    const first = h.supervisor.steer.steerFromCrewmateTab(taskId, "Match all of these", {
+      images: nine,
+    });
+    await vi.waitFor(() => expect(h.delivered.length).toBeGreaterThan(0));
+    h.supervisor.cardActions.replyToCard(h.decision.id, "And these four", nine.slice(5));
+    await h.supervisor.steer.steerFromCrewmateTab(taskId, "Then keep the header");
+    arrive();
+    expect(await first).toEqual({ ok: true });
+
+    // Every request the crewmate's model is sent, as a turn or as guidance into the running one.
+    const requests = () => [
+      ...crewmate.promptCalls
+        .slice(before)
+        .map((text, i) => ({ text, images: crewmate.promptImageCalls[before + i] ?? [] })),
+      ...crewmate.steer.mock.calls.map(([text, images]) => ({ text, images: images ?? [] })),
+    ];
+    // The rest wait on the lane while the first turn runs, and the lane's sweep steers them into
+    // it one request at a time.
+    for (let sweep = 0; sweep < 3; sweep++)
+      await h.supervisor.watch.sweepTaskLane(taskId, Date.now());
+    const sent = requests();
+    expect(sent.map(({ text }) => text).join("\n")).toContain("Then keep the header");
+    for (const request of sent) expect(request.images.length).toBeLessThanOrEqual(4);
+    // The first request carries the first line and its four; the reply's four go in the next.
+    expect(sent[0]?.text).toContain("Match all of these");
+    expect(sent[0]?.text).not.toContain("And these four");
+    expect(sent[0]?.images.map((image) => image.data)).toEqual(nine.slice(0, 4).map((p) => p.data));
+    const rest = sent.slice(1);
+    const reply = rest.findIndex(({ text }) => text.includes("And these four"));
+    expect(rest[reply]?.images.map((image) => image.data)).toEqual(
+      nine.slice(5).map((p) => p.data),
+    );
+    const header = rest.findIndex(({ text }) => text.includes("Then keep the header"));
+    expect(header).toBeGreaterThanOrEqual(reply);
+    if (header === reply)
+      expect(rest[reply]?.text.indexOf("And these four")).toBeLessThan(
+        rest[reply]?.text.indexOf("Then keep the header") ?? -1,
+      );
   });
 });
 

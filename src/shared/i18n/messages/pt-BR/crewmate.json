@@ -38,6 +38,12 @@
   "crewmatePicture": "Uma imagem com que a chamada do tripulante respondeu",
   "crewmatePictureLarger": "Mostrar maior",
   "crewmatePictureSmaller": "Mostrar menor",
+  "crewmatePicturesMissing": {
+    "plural": "count",
+    "one": "{crewmate} recebeu a mensagem, mas {count} imagem depois das quatro primeiras não chegou à sua pasta. Envie-a de novo se for necessária.",
+    "many": "{crewmate} recebeu a mensagem, mas {count} de imagens depois das quatro primeiras não chegaram à sua pasta. Envie-as de novo se forem necessárias.",
+    "other": "{crewmate} recebeu a mensagem, mas {count} imagens depois das quatro primeiras não chegaram à sua pasta. Envie-as de novo se forem necessárias."
+  },
   "crewmatePlaceholderIdle": "Diga ao tripulante o que fazer em seguida",
   "crewmatePlaceholderWorking": "Diga algo ao tripulante; ele ouve no próximo passo",
   "crewmatePlan": "Plano",

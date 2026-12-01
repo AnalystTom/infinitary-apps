@@ -134,7 +134,7 @@ type CarrierFacts =
       attachments: AttachmentRef[];
       /** The message's pictures past those that ride, delivered into the task's hand-over folder. */
       handed?: HandedPicture[];
-      /** How many past those that ride are not in the task's hand-over folder yet (`withHandedNamed`). */
+      /** How many past those that ride are not in the task's hand-over folder: still crossing, or failed (`withHandedNamed`). */
       pending?: number;
     }
   | {
@@ -308,11 +308,9 @@ const CARRIER_WORDS: KindWords<CarrierFacts> = {
         ? facts.guidance
         : renderWake({ facts: facts.guidance, ...(wake.ways ? { ways: wake.ways } : {}) })
     }\n\n[attached: ${attachmentWords(facts.attachments)}]${
-      facts.handed?.length
-        ? `\n${handedPicturesLines(facts.handed)}`
-        : facts.pending
-          ? `\n${pendingPicturesLine(facts.pending)}`
-          : ""
+      facts.handed?.length ? `\n${handedPicturesLines(facts.handed)}` : ""
+    }${
+      facts.pending ? `\n${pendingPicturesLine(facts.pending, Boolean(facts.handed?.length))}` : ""
     }`,
   "kept-merge-guidance": (facts, wake) =>
     `${
@@ -438,10 +436,9 @@ export function laneTurnText(rows: readonly InboxRow[]): string {
 export function withAttachmentsKept(
   body: WakeBody,
   attachments: readonly AttachmentRef[],
-  handed: readonly HandedPicture[] = [],
   pending = 0,
 ): TypedWake {
-  const more = handed.length ? { handed: [...handed] } : pending ? { pending } : {};
+  const more = pending ? { pending } : {};
   if (typeof body === "string") {
     return {
       facts: { kind: "attachments-kept", guidance: body, attachments: [...attachments], ...more },
@@ -459,15 +456,24 @@ export function withAttachmentsKept(
 }
 
 /**
- * A recorded steer's body once its pictures past those that ride reached the task's folder:
- * its `attachments-kept` wrapper names them, under any response wrapper around it.
+ * A recorded steer's body once its pictures past those that ride crossed to the task's folder:
+ * its `attachments-kept` wrapper names those that arrived and counts those that did not, under
+ * any response wrapper around it.
  */
-export function withHandedNamed(body: WakeBody, handed: readonly HandedPicture[]): WakeBody {
+export function withHandedNamed(
+  body: WakeBody,
+  handed: readonly HandedPicture[],
+  missing = 0,
+): WakeBody {
   if (typeof body === "string") return body;
   const named = (facts: WakeFacts): WakeFacts => {
     if (facts.kind === "attachments-kept") {
-      const { pending: _arrived, ...kept } = facts;
-      return { ...kept, handed: [...handed] };
+      const { pending: _crossing, handed: _none, ...kept } = facts;
+      return {
+        ...kept,
+        ...(handed.length ? { handed: [...handed] } : {}),
+        ...(missing ? { pending: missing } : {}),
+      };
     }
     if (
       (facts.kind === "response-request" || facts.kind === "responses-cancelled") &&
@@ -515,6 +521,22 @@ export function rowAttachments(rows: readonly InboxRow[]): AttachmentRef[] {
     if (facts?.kind === "answer-closed") return ridingAndMore(facts.carried?.pictures ?? []).riding;
     return [];
   });
+}
+
+/**
+ * The rows from the first whose riding pictures fit one model request (`TURN_IMAGES_MAX`):
+ * one turn or steer serves them, and the rest wait, in order, for the next. The first row
+ * always goes, since its own pictures ride at most that many.
+ */
+export function oneRequestOfRows(rows: readonly InboxRow[]): InboxRow[] {
+  let pictures = 0;
+  const batch: InboxRow[] = [];
+  for (const row of rows) {
+    pictures += rowAttachments([row]).length;
+    if (batch.length > 0 && pictures > TURN_IMAGES_MAX) break;
+    batch.push(row);
+  }
+  return batch;
 }
 
 /**

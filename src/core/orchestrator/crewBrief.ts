@@ -187,8 +187,9 @@ export class CrewBrief {
     const facts: BriefPictures = { riding: [], more: [], missing: 0 };
     const riding: AttachmentRef[] = [];
     const images: TurnImage[] = [];
-    // The first pictures ride, split as a steer's are (`ridingAndMore`), each read once and a
-    // copy delivered; each one past them is only delivered, its copy checked against its digest.
+    // The first pictures ride, split as a steer's are (`ridingAndMore`), each read and a copy
+    // delivered; each one past them is only delivered. Every delivered copy is verified against
+    // the digest its message recorded.
     const split = ridingAndMore(refs);
     for (const ref of split.riding) {
       let read: TurnImage[];

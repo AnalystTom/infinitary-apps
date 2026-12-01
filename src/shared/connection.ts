@@ -283,6 +283,15 @@ export const COMMAND_PATH = "/command";
  */
 export const CONNECTION_MAX_FRAME_BYTES = 64 * 1024 * 1024;
 
+/**
+ * The words a view's link refuses a request with when one of its frames would pass
+ * `CONNECTION_MAX_FRAME_BYTES` (docs/connection.md, "A request longer than a frame"); the
+ * window shows its own words in their place for a message refused with them.
+ */
+// i18n-exempt: a connection refusal, as every other refusal the link answers is English
+export const FRAME_REFUSAL =
+  "This message is too long to send to the other computer at once, so nothing was sent. Send fewer pictures or shorter files with it, or update Infinitary there.";
+
 const versionSchema = z.string().regex(/^\d+\.\d+\.\d+$/);
 
 /**

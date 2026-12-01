@@ -19,6 +19,7 @@ import type { HandedPicture } from "./handedPictures";
 export type PictureHandoverHost = {
   /** False when the task runs on a computer that cannot take files into its hand-over folder. */
   receives: boolean;
+  /** Delivers the file at `path`, verified against `sha256`, and answers its path there. */
   deliver(path: string, name: string, sha256: string): Promise<string>;
 };
 
@@ -50,8 +51,8 @@ export const HANDOVER_UPDATE_REFUSED = `${HANDOVER_UPDATE_REFUSAL} Nothing was s
 
 /**
  * Delivers one kept picture into the task's folder, answering its path there, or
- * undefined when its copy is gone or changed since its message kept it: its one
- * read checks the copy against its digest, so a name never stands for other bytes.
+ * undefined when its copy is gone or changed since its message kept it. The delivered
+ * copy is verified against that same digest, so a name never stands for other bytes.
  */
 export async function handOverPicture(
   host: PictureHandoverHost,
@@ -61,13 +62,19 @@ export async function handOverPicture(
   return intact ? handOverRead(host, ref) : undefined;
 }
 
-/** Delivers a picture whose copy its caller has just read whole and checked, as `loadImages` does. */
+/**
+ * Delivers a picture whose copy its caller has just read and checked, as `loadImages` does; the
+ * delivery itself verifies the copy against the digest its message recorded (`deliver`).
+ */
 export async function handOverRead(
   host: PictureHandoverHost,
   ref: AttachmentRef,
 ): Promise<HandedPicture> {
   return { name: ref.name, path: await host.deliver(attachmentPath(ref), ref.name, ref.sha256) };
 }
+
+/** A steer's pictures, split: those that ride with its words, and the rest as delivered. */
+export type SteerPictures = { riding: AttachmentRef[]; handed: HandedPicture[] };
 
 /**
  * A steer's pictures, split: those that ride with its words, and the rest
@@ -77,7 +84,7 @@ export async function handOverRead(
 export async function splitSteerPictures(
   host: PictureHandoverHost,
   refs: readonly AttachmentRef[],
-): Promise<{ riding: AttachmentRef[]; handed: HandedPicture[] }> {
+): Promise<SteerPictures> {
   const { riding, more } = ridingAndMore(refs);
   if (more.length === 0) return { riding, handed: [] };
   if (!host.receives) throw new Error(HANDOVER_UPDATE_REFUSED);

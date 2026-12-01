@@ -5,7 +5,7 @@ import {
   type PastedText,
   pasteRefusal,
 } from "@shared/composer";
-import { CONNECTION_MAX_FRAME_BYTES } from "@shared/connection";
+import { CONNECTION_MAX_FRAME_BYTES, FRAME_REFUSAL } from "@shared/connection";
 import * as m from "@shared/i18n/messages.generated";
 import { messagePicturesGo, picturesBytes, takeWithinBudget } from "@shared/pictureSets";
 import { isPreparing, MAIN_FILES_KEY, whenPrepared } from "../attachments/intake";
@@ -169,7 +169,8 @@ export function takesPictureSets(s: Pick<ShellState, "thisMac">): boolean {
 /**
  * Whether a message's words, pasted files and pictures fit one frame of the connection, as a
  * view sends them to a home that takes no message in parts. The request's own envelope is left
- * out, so a message within a few hundred bytes of the limit is refused by the link instead.
+ * out, so a message within a few hundred bytes of the limit is refused by the link instead,
+ * with the same notice (`FRAME_REFUSAL`).
  */
 function fitsOneFrame(
   text: string,
@@ -465,10 +466,14 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
             const askId = get().lastTurn?.askId;
             if (get().lastSent === sent && askId) set({ lastSent: { ...sent, askId } });
           },
-          () => {
+          (caught: unknown) => {
             // A turn the core never took. An empty composer gets it back; a
             // newer draft is never overwritten, and the turn waits in the
             // recall slot instead.
+            const composerNotice =
+              caught instanceof Error && caught.message.includes(FRAME_REFUSAL)
+                ? "too-large-for-home"
+                : "not-sent";
             const now = get();
             if (
               !now.inputText.trim() &&
@@ -481,12 +486,12 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
                 pastes,
                 attachments,
                 inputCaret: draft.length,
-                composerNotice: "not-sent",
+                composerNotice,
                 focusRequest: s.focusRequest + 1,
                 focusCaret: { request: s.focusRequest + 1, at: draft.length },
               }));
             } else {
-              set({ composerNotice: "not-sent" });
+              set({ composerNotice });
             }
           },
         );

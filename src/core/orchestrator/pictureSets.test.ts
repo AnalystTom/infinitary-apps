@@ -293,6 +293,55 @@ describe("a card send on a computer that cannot take the extra pictures", () => 
   });
 });
 
+// INF-8051's review: a line sent while the one before it is still delivering its other pictures
+// keeps its place behind that one on the task's lane.
+describe("a line sent while the one before it is still delivering pictures", () => {
+  it("lands on the task's lane after it, in the order they were sent", async () => {
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const sourceFile = vi.fn(async (_machine: string, taskId: string, file: string) => {
+      await arrived;
+      return `/mini/temp/${taskId}/${file}`;
+    });
+    const crewmate = fakeCrewmate();
+    const h = setup(crewmate, {
+      machines: workComputer(MINI, "Studio Mac mini", { sourceFile, takesHandover: () => true }),
+    });
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Redesign the settings page",
+      intent: intentOf("redesign the settings page"),
+    });
+    await tick();
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    await tick();
+    h.tasks.placement.setDevice(taskId, MINI);
+
+    const first = h.supervisor.steer.steerFromCrewmateTab(taskId, "Match all of these", {
+      images: nine,
+    });
+    await vi.waitFor(() => expect(sourceFile).toHaveBeenCalled());
+    const second = h.supervisor.steer.steerFromCrewmateTab(taskId, "Then keep the header");
+    await tick();
+    arrive();
+    expect(await first).toEqual({ ok: true });
+    expect(await second).toEqual({ ok: true });
+
+    const lane = h.tasks
+      .timeline(taskId)
+      .filter((event) => event.kind === "steered")
+      .map((event) => ({ text: event.text ?? "", inboxId: Number(event.data?.inboxId) }))
+      .sort((a, b) => a.inboxId - b.inboxId)
+      .map(({ text }) => text);
+    const pictures = lane.findIndex((text) => text.includes("Match all of these"));
+    const after = lane.findIndex((text) => text.includes("Then keep the header"));
+    expect(pictures).toBeGreaterThanOrEqual(0);
+    expect(after).toBeGreaterThan(pictures);
+  });
+});
+
 describe("a task on a computer that cannot take the extra pictures", () => {
   it("refuses the line out loud before anything is delivered", async () => {
     const refs = keepImages("a-crewmate-steer", nine);

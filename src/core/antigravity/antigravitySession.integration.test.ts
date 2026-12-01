@@ -72,11 +72,13 @@ function setUp(
   writeFileSync(scenarioPath, JSON.stringify(scenario));
   const launches: string[][] = [];
   const cutOffs: [string, CutOff][] = [];
+  const turnMarks: boolean[] = [];
   const factory = createAntigravitySessionFactory({
     clientVersion: "9.9.9-test",
     cancelGraceMs: 2_000,
     home: personHome,
     onCutOff: (accountId, cutOff) => cutOffs.push([accountId, cutOff]),
+    onTurn: (running) => turnMarks.push(running),
     ...(options.openWaitMs ? { openWaitMs: options.openWaitMs } : {}),
     ...(options.offers ? { onOffered: options.offers.note.bind(options.offers) } : {}),
     launch: () => {
@@ -118,7 +120,7 @@ function setUp(
         const params = entry.params as { prompt: { text: string }[] };
         return params.prompt.map((block) => block.text);
       });
-  return { start, events, log, prompts, launches, cutOffs, factory, spec, cwd, personHome };
+  return { start, events, log, prompts, launches, cutOffs, turnMarks, factory, spec, cwd, personHome };
 }
 
 describe("an Antigravity crewmate", () => {
@@ -212,6 +214,8 @@ describe("an Antigravity crewmate", () => {
       usage: { input: 1200, output: 80, reasoning: 40 },
     });
     expect(run.events.at(-1)).toEqual({ type: "turn_closed", text: "Done: the tests pass." });
+    // Each turn's start and end pace the allowance's working reads (docs/quota.md).
+    expect(run.turnMarks).toEqual([true, false]);
 
     // The instructions arrive at the head of the first prompt only.
     await session.prompt("Carry on.");

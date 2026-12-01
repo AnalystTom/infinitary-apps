@@ -46,7 +46,7 @@ describe("the Antigravity usage report", () => {
     groupsNotList.command.data.groups = { gemini: true };
     expect(parseUsageReport(JSON.stringify(groupsNotList), NOW)).toBeUndefined();
     const bucketsNotList = JSON.parse(REPORT);
-    for (const group of bucketsNotList.command.data.groups) group.buckets = "weekly";
+    for (const group of bucketsNotList.command.data.groups) group.buckets = { weekly: 0.5 };
     expect(parseUsageReport(JSON.stringify(bucketsNotList), NOW)).toBeUndefined();
   });
 });

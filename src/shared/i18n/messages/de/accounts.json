@@ -15,6 +15,7 @@
   "accountsAntigravityModelNotOffered": "Antigravity bietet das Modell {model} mit dieser Anmeldung nicht an.",
   "accountsAntigravityNoGemini": "Antigravity bietet mit dieser Anmeldung kein Gemini-Modell an.",
   "accountsAntigravityNoModel": "Antigravity hat kein Modell zur Auswahl angeboten.",
+  "accountsAntigravityNoReader": "Antigravity kann kein Crewmitglied ausführen, das Daten von außen liest, weil sich seine Werkzeuge nicht aufs Lesen beschränken lassen.",
   "accountsAntigravityNoTools": "Antigravity auf {here} erreicht die Werkzeuge von Infinitary nicht. Aktualisiere Antigravity und starte die Aufgabe dann neu.",
   "accountsAntigravityNotGemini": "Infinitary nutzt Antigravity nur mit Gemini-Modellen, und {model} ist keins.",
   "accountsAntigravityNotNow": "Nicht jetzt",

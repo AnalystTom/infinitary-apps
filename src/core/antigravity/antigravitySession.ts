@@ -25,7 +25,7 @@ import type {
   ThinkingLevel,
 } from "../session/session";
 import { claimStagingFolder, type StagingFolder } from "../session/stagingFolders";
-import { ACP_AUTH_REQUIRED, AcpConnection, AcpError, isRecord } from "./acpConnection";
+import { ACP_AUTH_REQUIRED, AcpConnection, AcpError, AcpTimeout, isRecord } from "./acpConnection";
 import {
   chooseGeminiModel,
   contentText,
@@ -76,6 +76,13 @@ export const ANTIGRAVITY_CONTROL_PROFILE: ControlProfile = {
   failureSignals: "text",
 };
 
+/**
+ * How long each exchange that opens a conversation may wait for the
+ * program's answer before the program is stopped: reopening a long
+ * conversation is the slowest of them. A turn's prompt has no such limit.
+ */
+const OPEN_WAIT_MS = 120_000;
+
 /** The provider an Antigravity-served model is named under. */
 export const ANTIGRAVITY_MODEL_PROVIDER = "google-antigravity";
 
@@ -118,6 +125,12 @@ export const ANTIGRAVITY_WORDS = {
   get onlyCrew() {
     return m.accountsAntigravityOnlyCrew();
   },
+  get stopped() {
+    return m.accountsAntigravityStopped();
+  },
+  get noReader() {
+    return m.accountsAntigravityNoReader();
+  },
 };
 
 /** How a session finds and starts the program; a stand-in replaces it in tests. */
@@ -129,6 +142,8 @@ export type AntigravitySessionDeps = {
   launch?: AgyLaunch;
   log?: (line: string) => void;
   cancelGraceMs?: number;
+  /** How long an exchange that opens a conversation may wait (`OPEN_WAIT_MS`). */
+  openWaitMs?: number;
   now?: () => number;
   /** The home the person's own instructions and skills are read from; this user's by default. */
   home?: string;
@@ -139,6 +154,12 @@ export type AntigravitySessionDeps = {
    * read while work runs (`AntigravityAllowance.turnStarted`).
    */
   onTurn?: (running: boolean) => void;
+  /**
+   * Opening the conversation met a typed cut-off, such as a signed-out
+   * program: there is no turn yet to carry it, so it is recorded here and
+   * the account is withheld as a failed turn's cut-off would withhold it.
+   */
+  onCutOff?: (accountId: string, cutOff: CutOff) => void;
 };
 
 /**
@@ -242,9 +263,20 @@ export class AntigravitySession implements ModelSession {
       await session.attach();
     } catch (caught) {
       session.dispose();
+      if (
+        caught instanceof AntigravityRefusal &&
+        caught.cutOff &&
+        spec.binding.backend === "antigravity"
+      ) {
+        deps.onCutOff?.(spec.binding.accountId, caught.cutOff);
+      }
       throw caught;
     }
     return session;
+  }
+
+  private get openWaitMs(): number {
+    return this.deps.openWaitMs ?? OPEN_WAIT_MS;
   }
 
   get sessionId(): string {
@@ -403,14 +435,21 @@ export class AntigravitySession implements ModelSession {
   private async handshake(acp: AcpConnection): Promise<Live> {
     let init: unknown;
     try {
-      init = await acp.request("initialize", {
-        protocolVersion: ACP_PROTOCOL_VERSION,
-        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-        clientInfo: { name: "infinitary", title: "Infinitary", version: this.deps.clientVersion },
-      });
+      init = await acp.request(
+        "initialize",
+        {
+          protocolVersion: ACP_PROTOCOL_VERSION,
+          clientCapabilities: {
+            fs: { readTextFile: false, writeTextFile: false },
+            terminal: false,
+          },
+          clientInfo: { name: "infinitary", title: "Infinitary", version: this.deps.clientVersion },
+        },
+        this.openWaitMs,
+      );
     } catch (caught) {
       // A program with no `acp` mode exits on the unknown command.
-      if (!acp.alive) throw new Error(ANTIGRAVITY_WORDS.old);
+      if (!acp.alive && !(caught instanceof AcpTimeout)) throw new Error(ANTIGRAVITY_WORDS.old);
       throw caught;
     }
     const info = isRecord(init) ? init : {};
@@ -450,7 +489,11 @@ export class AntigravitySession implements ModelSession {
       if (method) {
         this.loading = method === "session/load";
         try {
-          opened = await acp.request(method, { sessionId: reopen, cwd, mcpServers });
+          opened = await acp.request(
+            method,
+            { sessionId: reopen, cwd, mcpServers },
+            this.openWaitMs,
+          );
           sessionId = reopen;
         } catch (caught) {
           if (caught instanceof AcpError && caught.code === ACP_AUTH_REQUIRED) throw signedOut();
@@ -468,7 +511,7 @@ export class AntigravitySession implements ModelSession {
     }
     if (!sessionId) {
       try {
-        opened = await acp.request("session/new", { cwd, mcpServers });
+        opened = await acp.request("session/new", { cwd, mcpServers }, this.openWaitMs);
       } catch (caught) {
         if (caught instanceof AcpError && caught.code === ACP_AUTH_REQUIRED) throw signedOut();
         throw caught;
@@ -505,7 +548,16 @@ export class AntigravitySession implements ModelSession {
     const chosen = chooseGeminiModel(choice, wanted);
     if (typeof chosen === "string") throw new Error(chosen);
     this.modelConfigId = choice.configId;
-    if (chosen.id !== choice.current) await this.setModel(live, chosen.id);
+    if (chosen.id !== choice.current) {
+      // A model selector answers with its options' current values: one that
+      // names another model has not switched, and no prompt goes out on it.
+      // `session/set_model` answers nothing, and its success is the switch.
+      const now = modelChoiceOf(await this.setModel(live, chosen.id));
+      if (now.current !== undefined && now.current !== chosen.id) {
+        const name = now.offered.find((model) => model.id === now.current)?.name ?? now.current;
+        throw new Error(m.accountsAntigravityNotGemini({ model: name }));
+      }
+    }
     const thinking = openingThinking(
       thinkingChoiceOf(opened),
       this.spec.thinking.level,
@@ -513,27 +565,30 @@ export class AntigravitySession implements ModelSession {
     );
     const choiceOfThinking = thinkingChoiceOf(opened);
     if (thinking.value !== undefined && choiceOfThinking) {
-      await live.acp.request("session/set_config_option", {
-        sessionId: live.sessionId,
-        configId: choiceOfThinking.configId,
-        value: thinking.value,
-      });
+      await live.acp.request(
+        "session/set_config_option",
+        { sessionId: live.sessionId, configId: choiceOfThinking.configId, value: thinking.value },
+        this.openWaitMs,
+      );
     }
     this.opened = thinking.reasoning;
     this.serve(chosen);
   }
 
-  /** Asks the program for a model, by its model selector when it offers one. */
-  private async setModel(live: Live, id: string): Promise<void> {
+  /** Asks the program for a model, by its model selector when it offers one; answers its reply. */
+  private setModel(live: Live, id: string): Promise<unknown> {
     if (this.modelConfigId) {
-      await live.acp.request("session/set_config_option", {
-        sessionId: live.sessionId,
-        configId: this.modelConfigId,
-        value: id,
-      });
-    } else {
-      await live.acp.request("session/set_model", { sessionId: live.sessionId, modelId: id });
+      return live.acp.request(
+        "session/set_config_option",
+        { sessionId: live.sessionId, configId: this.modelConfigId, value: id },
+        this.openWaitMs,
+      );
     }
+    return live.acp.request(
+      "session/set_model",
+      { sessionId: live.sessionId, modelId: id },
+      this.openWaitMs,
+    );
   }
 
   /** The model the conversation runs on now, said to the owner inside a turn. */
@@ -654,28 +709,20 @@ export class AntigravitySession implements ModelSession {
       this.serve(known);
       return;
     }
-    // Gemini only (INF-3776): the conversation is moved back to its Gemini
-    // model. When it cannot be, a running turn ends and the program is
-    // stopped, so the next prompt reattaches and chooses a Gemini model again
-    // or refuses (`chooseModel`).
+    // Gemini only (INF-3776, kept by INF-7957): no work goes on off Gemini.
+    // A running turn ends at once and the program is stopped, so the next
+    // prompt reattaches and chooses a Gemini model again or refuses
+    // (`chooseModel`).
     // i18n-exempt: a log line for developers
-    this.note(`the program moved the conversation to ${known.id}; moving it back`);
+    this.note(`the program moved the conversation to ${known.id}; stopping it`);
     const live = this.live;
     if (!live) return;
-    const refuse = () => {
-      if (this.live !== live) return;
-      const turn = this.turn;
-      if (turn.kind === "running") {
-        this.finish(turn, {
-          error: m.accountsAntigravityNotGemini({ model: known.name }),
-        });
-      }
-      this.live = undefined;
-      void live.acp.close(500);
-    };
-    const back = this.model;
-    if (!back) refuse();
-    else this.setModel(live, back.id).catch(refuse);
+    const turn = this.turn;
+    if (turn.kind === "running") {
+      this.finish(turn, { error: m.accountsAntigravityNotGemini({ model: known.name }) });
+    }
+    this.live = undefined;
+    void live.acp.close(500);
   }
 
   // ---- a turn -----------------------------------------------------------------

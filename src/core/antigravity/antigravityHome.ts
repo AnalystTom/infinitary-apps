@@ -1,3 +1,4 @@
+import type { CutOff } from "@shared/authFailure";
 import type { QuotaSnapshotView } from "@shared/quota";
 import type { ServedModels } from "../models/servedModels";
 import type { AccountVault } from "../pi/accountVault";
@@ -23,13 +24,16 @@ export class AntigravityHome {
   readonly offers = new AntigravityOffers();
   private allowance: AntigravityAllowance | undefined;
   private quota: Pick<QuotaService, "latest" | "refresh"> | undefined;
+  private noteCutOff: ((accountId: string, cutOff: CutOff) => void) | undefined;
 
   connect(
     vault: AccountVault,
     pushed: Pick<PushedQuotaStore, "record">,
     quota: Pick<QuotaService, "latest" | "refresh">,
+    noteCutOff: (accountId: string, cutOff: CutOff) => void,
   ): void {
     this.quota = quota;
+    this.noteCutOff = noteCutOff;
     this.allowance = new AntigravityAllowance({
       accounts: antigravityAccounts(
         () => vault.list(),
@@ -52,6 +56,7 @@ export class AntigravityHome {
         if (this.offers.note(accountId, models)) void served.refresh(accountId);
       },
       onTurn: (running) => this.allowance?.onTurn(running),
+      onCutOff: (accountId, cutOff) => this.noteCutOff?.(accountId, cutOff),
     });
   }
 

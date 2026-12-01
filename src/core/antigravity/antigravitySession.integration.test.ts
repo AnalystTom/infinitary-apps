@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
+import type { CutOff } from "@shared/authFailure";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AgyScenario } from "../../../tests/helpers/agyStandIn";
@@ -56,6 +57,7 @@ function setUp(
     model?: string;
     personal?: boolean;
     offers?: AntigravityOffers;
+    openWaitMs?: number;
   } = {},
 ) {
   const home = scratchDir("infinitary-antigravity-");
@@ -69,10 +71,13 @@ function setUp(
   const logPath = join(home, "agy-log.jsonl");
   writeFileSync(scenarioPath, JSON.stringify(scenario));
   const launches: string[][] = [];
+  const cutOffs: [string, CutOff][] = [];
   const factory = createAntigravitySessionFactory({
     clientVersion: "9.9.9-test",
     cancelGraceMs: 2_000,
     home: personHome,
+    onCutOff: (accountId, cutOff) => cutOffs.push([accountId, cutOff]),
+    ...(options.openWaitMs ? { openWaitMs: options.openWaitMs } : {}),
     ...(options.offers ? { onOffered: options.offers.note.bind(options.offers) } : {}),
     launch: () => {
       const args = [STAND_IN, scenarioPath, logPath];
@@ -113,7 +118,7 @@ function setUp(
         const params = entry.params as { prompt: { text: string }[] };
         return params.prompt.map((block) => block.text);
       });
-  return { start, events, log, prompts, launches, factory, spec, cwd, personHome };
+  return { start, events, log, prompts, launches, cutOffs, factory, spec, cwd, personHome };
 }
 
 describe("an Antigravity crewmate", () => {
@@ -261,34 +266,12 @@ describe("an Antigravity crewmate", () => {
     );
   });
 
-  it("moves a conversation the program moved off Gemini back to its Gemini model", async () => {
-    const run = setUp({
-      models: [GEMINI, OTHER],
-      turns: [[{ moveModel: OTHER.id }, { say: "Moved." }]],
-    });
-    const session = await run.start();
-    await session.prompt("Go.");
-    await until(() =>
-      run
-        .log()
-        .some(
-          (entry) =>
-            entry.method === "session/set_config_option" &&
-            (entry.params as { value?: string }).value === GEMINI.id,
-        ),
-    );
-    expect(session.modelRef()).toEqual({ provider: "google-antigravity", id: GEMINI.id });
-    expect(run.events).not.toContainEqual({
-      type: "model_served",
-      model: { provider: "google-antigravity", id: OTHER.id },
-    });
-  });
-
-  it("ends the turn and reattaches when the program will not move back to Gemini", async () => {
+  it("ends a turn at once when the program moves it off Gemini, and the next prompt chooses Gemini", async () => {
+    // INF-7957's approved plan keeps Gemini-only work: no step of a turn runs
+    // on another model while a move back is pending.
     const run = setUp({
       models: [GEMINI, OTHER],
       resume: true,
-      refuseModelSets: 1,
       turns: [[{ moveModel: OTHER.id }, { wait: "cancel" }], [{ say: "Back on Gemini." }]],
     });
     const session = await run.start();
@@ -298,13 +281,30 @@ describe("an Antigravity crewmate", () => {
       taskId: "task-1",
       error: `Infinitary runs Antigravity on Gemini models only, and ${OTHER.name} is not one.`,
     });
+    expect(run.events).not.toContainEqual({
+      type: "model_served",
+      model: { provider: "google-antigravity", id: OTHER.id },
+    });
 
     // The next prompt starts the program again and chooses Gemini.
     await session.prompt("Again.");
     expect(run.launches).toHaveLength(2);
-    expect(run.log()).toContainEqual({ refusedModelSet: GEMINI.id });
     expect(session.modelRef()).toEqual({ provider: "google-antigravity", id: GEMINI.id });
     expect(run.events.at(-1)).toEqual({ type: "turn_closed", text: "Back on Gemini." });
+  });
+
+  it("sends no prompt when the program answers a Gemini choice but keeps another model", async () => {
+    const run = setUp({
+      models: [OTHER, GEMINI],
+      currentModel: OTHER.id,
+      ignoreModelSets: 1,
+      turns: [[{ say: "Never." }]],
+    });
+    await expect(run.start()).rejects.toThrow(
+      `Infinitary runs Antigravity on Gemini models only, and ${OTHER.name} is not one.`,
+    );
+    expect(run.log()).toContainEqual({ ignoredModelSet: GEMINI.id });
+    expect(run.prompts()).toEqual([]);
   });
 
   it("serves the person's own instructions and skills only under the personal opt-in", async () => {
@@ -349,15 +349,33 @@ describe("an Antigravity crewmate", () => {
   });
 
   it("says plainly when the program is signed out, too old or cannot reach the app's tools", async () => {
-    await expect(setUp({ auth: "required", turns: [] }).start()).rejects.toThrow(
-      ANTIGRAVITY_WORDS.signedOut,
-    );
+    const signedOut = setUp({ auth: "required", turns: [] });
+    await expect(signedOut.start()).rejects.toThrow(ANTIGRAVITY_WORDS.signedOut);
+    // No turn exists yet to carry it, so the opening records the typed
+    // cut-off that withholds the account (docs/quota.md, "Typed cut-offs").
+    expect(signedOut.cutOffs).toEqual([["antigravity", { class: "signed_out" }]]);
     await expect(setUp({ version: "1.5.0", turns: [] }).start()).rejects.toThrow(
       ANTIGRAVITY_WORDS.old,
     );
     await expect(setUp({ mcpHttp: false, turns: [] }).start()).rejects.toThrow(
       ANTIGRAVITY_WORDS.noTools,
     );
+  });
+
+  it("stops a program that never answers while the conversation opens", async () => {
+    const run = setUp({ silent: true, turns: [] }, { openWaitMs: 500 });
+    await expect(run.start()).rejects.toThrow(ANTIGRAVITY_WORDS.stopped);
+    expect(run.cutOffs).toEqual([]);
+  });
+
+  it("refuses an unsafe data reader's fenced session before the program starts", async () => {
+    // docs/agents-reach.md: a reader's session has no shell and no file
+    // change, which the program's own tools cannot be held to.
+    const run = setUp({ turns: [[{ say: "Never." }]] });
+    await expect(run.factory.open({ ...run.spec, fenced: true })).rejects.toThrow(
+      ANTIGRAVITY_WORDS.noReader,
+    );
+    expect(run.launches).toEqual([]);
   });
 
   it("reports a spent plan as typed headroom, the one failure the program types", async () => {

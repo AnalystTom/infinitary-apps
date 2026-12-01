@@ -24,6 +24,9 @@ const REPORT_WAIT_MS = 30_000;
 /** The program's own limit on the report, passed as `--print-timeout`. */
 const PRINT_TIMEOUT = "20s";
 
+/** How long a stopped report may take to exit before it is killed. */
+const STOP_GRACE_MS = 2_000;
+
 /** More output than a usage report ever prints: the read stops there. */
 const REPORT_OUTPUT_MAX_BYTES = 1024 * 1024;
 
@@ -72,22 +75,31 @@ export async function readUsageReport(options: {
     const child = spawn(launch.command, launch.args, { env, stdio: ["ignore", "pipe", "ignore"] });
     let stdout = "";
     let bytes = 0;
-    const timer = setTimeout(() => child.kill("SIGTERM"), options.waitMs ?? REPORT_WAIT_MS);
+    // A program that ignores SIGTERM is killed, so the read always ends.
+    let hard: NodeJS.Timeout | undefined;
+    const stop = () => {
+      child.kill("SIGTERM");
+      hard ??= setTimeout(() => child.kill("SIGKILL"), STOP_GRACE_MS);
+      hard.unref?.();
+    };
+    const timer = setTimeout(stop, options.waitMs ?? REPORT_WAIT_MS);
     timer.unref?.();
     child.stdout?.on("data", (chunk: Buffer) => {
       bytes += chunk.length;
       if (bytes > REPORT_OUTPUT_MAX_BYTES) {
-        child.kill("SIGTERM");
+        stop();
         return;
       }
       stdout += chunk.toString("utf8");
     });
     child.once("error", (caught) => {
       clearTimeout(timer);
+      clearTimeout(hard);
       resolve(caught);
     });
     child.once("close", (code) => {
       clearTimeout(timer);
+      clearTimeout(hard);
       resolve({ code, stdout });
     });
   });
@@ -179,7 +191,10 @@ export class AntigravityAllowance {
       .find((candidate) => candidate.enabled && !candidate.signedOut);
     if (!account) return Promise.resolve(false);
     this.inFlight = (async () => {
-      const read = await (this.deps.read ?? (() => readUsageReport({})))();
+      const read = await (this.deps.read ?? (() => readUsageReport({})))().catch(
+        // i18n-exempt: a log detail for developers
+        (): UsageRead => ({ status: "unreadable", detail: "the read failed" }),
+      );
       if (read.status !== "ok") return false;
       this.lastReadAt = (this.deps.now ?? Date.now)();
       for (const window of read.windows) this.deps.record(account.id, window);

@@ -15,6 +15,7 @@
 "accountsAntigravityModelNotOffered" = "Antigravity ne propose pas le modèle %1$@ avec cette connexion.";
 "accountsAntigravityNoGemini" = "Antigravity ne propose aucun modèle Gemini avec cette connexion.";
 "accountsAntigravityNoModel" = "Antigravity n’a proposé aucun modèle à choisir.";
+"accountsAntigravityNoReader" = "Antigravity ne peut pas exécuter un équipier qui lit des données extérieures, car ses outils ne peuvent pas être limités à la lecture.";
 "accountsAntigravityNoTools" = "L’Antigravity de %1$@ ne peut pas atteindre les outils d’Infinitary. Mettez à jour Antigravity, puis relancez la tâche.";
 "accountsAntigravityNotGemini" = "Infinitary n’utilise Antigravity qu’avec des modèles Gemini, et %1$@ n’en est pas un.";
 "accountsAntigravityNotNow" = "Pas maintenant";

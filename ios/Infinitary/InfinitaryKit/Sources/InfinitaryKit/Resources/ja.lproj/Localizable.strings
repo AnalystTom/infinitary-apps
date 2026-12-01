@@ -15,6 +15,7 @@
 "accountsAntigravityModelNotOffered" = "このサインインでは、Antigravity はモデル %1$@ を提供していません。";
 "accountsAntigravityNoGemini" = "このサインインでは、Antigravity は Gemini モデルを提供していません。";
 "accountsAntigravityNoModel" = "Antigravity が選べるモデルを提示しませんでした。";
+"accountsAntigravityNoReader" = "Antigravity では、外部のデータを読む乗組員は動かせません。そのツールを読み取りだけに制限できないためです。";
 "accountsAntigravityNoTools" = "%1$@ の Antigravity が Infinitary のツールにアクセスできません。Antigravity を更新してから、タスクをもう一度開始してください。";
 "accountsAntigravityNotGemini" = "Infinitary は Antigravity を Gemini モデルでのみ使います。%1$@ は Gemini モデルではありません。";
 "accountsAntigravityNotNow" = "今はしない";

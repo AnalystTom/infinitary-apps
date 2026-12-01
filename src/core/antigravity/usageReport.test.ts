@@ -39,4 +39,14 @@ describe("the Antigravity usage report", () => {
     withoutGemini.command.data.groups = withoutGemini.command.data.groups.slice(1);
     expect(parseUsageReport(JSON.stringify(withoutGemini), NOW)).toBeUndefined();
   });
+
+  it("reads nothing, rather than throwing, when the groups or their limits are not lists", () => {
+    // A malformed report keeps the last reading: it must never break the read.
+    const groupsNotList = JSON.parse(REPORT);
+    groupsNotList.command.data.groups = { gemini: true };
+    expect(parseUsageReport(JSON.stringify(groupsNotList), NOW)).toBeUndefined();
+    const bucketsNotList = JSON.parse(REPORT);
+    for (const group of bucketsNotList.command.data.groups) group.buckets = "weekly";
+    expect(parseUsageReport(JSON.stringify(bucketsNotList), NOW)).toBeUndefined();
+  });
 });

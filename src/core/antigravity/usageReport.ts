@@ -5,19 +5,21 @@ import type { PushedWindow } from "../quota/pushedQuota";
  * (`agy -p /usage --output-format json`): one JSON document whose
  * `command.data.groups` each name a family of models and hold its limits
  * (`buckets`), each with a `window` ("weekly"), the `remaining_fraction`
- * of it and its `reset_time`. Only the Gemini group counts (INF-3776:
- * Google's forum reply scopes this way to Gemini models); its weekly limit
- * becomes the `seven_day` plan window the rest of the app already reads
- * (docs/quota.md). A limit of another length is left out, and a report
- * with no Gemini limit reads as nothing, never as an empty allowance.
+ * of it and its `reset_time`. Only the Gemini group counts, since crewmates
+ * run on Gemini models only; its weekly limit becomes the `seven_day` plan
+ * window the rest of the app already reads (docs/quota.md). A limit of
+ * another length is left out, and a report with no Gemini limit, or one
+ * whose groups or limits are not lists, reads as nothing, never as an empty
+ * allowance, so the last reading stays.
  */
 export function parseUsageReport(stdout: string, now: number): PushedWindow[] | undefined {
   const report = parse(stdout);
   if (report?.command?.name !== "usage") return undefined;
   const windows = new Map<string, PushedWindow>();
-  for (const group of report.command.data?.groups ?? []) {
+  const groups = report.command.data?.groups;
+  for (const group of (Array.isArray(groups) ? groups : []) as (Group | null)[]) {
     if (typeof group?.name !== "string" || !/gemini/i.test(group.name)) continue;
-    for (const bucket of group.buckets ?? []) {
+    for (const bucket of Array.isArray(group.buckets) ? group.buckets : []) {
       const window = readBucket(bucket, now);
       if (window && !windows.has(window.windowId)) windows.set(window.windowId, window);
     }
@@ -25,12 +27,14 @@ export function parseUsageReport(stdout: string, now: number): PushedWindow[] | 
   return windows.size > 0 ? [...windows.values()] : undefined;
 }
 
+type Group = { name?: unknown; buckets?: unknown };
+
 type Bucket = { window?: unknown; remaining_fraction?: unknown; reset_time?: unknown };
 
 type UsageReport = {
   command?: {
     name?: unknown;
-    data?: { groups?: ({ name?: unknown; buckets?: Bucket[] } | null)[] };
+    data?: { groups?: unknown };
   };
 };
 
@@ -46,8 +50,10 @@ function parse(stdout: string): UsageReport | undefined {
 /** The program's window names, as the plan windows the app reads. */
 const WINDOWS: Readonly<Record<string, string>> = { weekly: "seven_day" };
 
-function readBucket(bucket: Bucket | null, now: number): PushedWindow | undefined {
-  if (!bucket || typeof bucket.window !== "string") return undefined;
+function readBucket(value: unknown, now: number): PushedWindow | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const bucket = value as Bucket;
+  if (typeof bucket.window !== "string") return undefined;
   const windowId = WINDOWS[bucket.window];
   const remaining = bucket.remaining_fraction;
   if (!windowId || typeof remaining !== "number" || !Number.isFinite(remaining)) return undefined;

@@ -15,6 +15,7 @@
   "accountsAntigravityModelNotOffered": "Antigravity does not offer the model {model} on this sign-in.",
   "accountsAntigravityNoGemini": "Antigravity offers no Gemini model on this sign-in.",
   "accountsAntigravityNoModel": "Antigravity offered no model to choose.",
+  "accountsAntigravityNoReader": "Antigravity cannot run a crewmate that reads outside data, because its tools cannot be limited to reading.",
   "accountsAntigravityNoTools": "The Antigravity on {here} cannot reach Infinitary's tools. Update Antigravity, then start the task again.",
   "accountsAntigravityNotGemini": "Infinitary runs Antigravity on Gemini models only, and {model} is not one.",
   "accountsAntigravityNotNow": "Not now",

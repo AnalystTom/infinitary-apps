@@ -37,6 +37,9 @@ export function createAntigravitySessionFactory(deps: AntigravitySessionDeps): S
       if (spec.shape.turns !== "rolling" || spec.builtins !== "coding") {
         throw new Error(ANTIGRAVITY_WORDS.onlyCrew);
       }
+      // The program's own tools cannot be fenced (`providerFencesReaders`), so
+      // a reader's session is refused before the program starts.
+      if (spec.fenced) throw new Error(ANTIGRAVITY_WORDS.noReader);
       return AntigravitySession.open(spec, deps);
     },
   };

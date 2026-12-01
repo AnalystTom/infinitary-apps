@@ -15,6 +15,7 @@
   {"said":{"m":"accountsAntigravityModelNotOffered","a":{"model":"‹model›"}},"words":"Antigravity does not offer the model ‹model› on this sign-in."},
   {"said":{"m":"accountsAntigravityNoGemini"},"words":"Antigravity offers no Gemini model on this sign-in."},
   {"said":{"m":"accountsAntigravityNoModel"},"words":"Antigravity offered no model to choose."},
+  {"said":{"m":"accountsAntigravityNoReader"},"words":"Antigravity cannot run a crewmate that reads outside data, because its tools cannot be limited to reading."},
   {"said":{"m":"accountsAntigravityNoTools","a":{"here":"‹here›"}},"words":"The Antigravity on ‹here› cannot reach Infinitary's tools. Update Antigravity, then start the task again."},
   {"said":{"m":"accountsAntigravityNotGemini","a":{"model":"‹model›"}},"words":"Infinitary runs Antigravity on Gemini models only, and ‹model› is not one."},
   {"said":{"m":"accountsAntigravityNotNow"},"words":"Not now"},

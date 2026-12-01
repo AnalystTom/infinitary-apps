@@ -20,6 +20,7 @@ public enum PhoneMessages {
     public static func `accountsAntigravityModelNotOffered`(`model`: String) -> String { PhoneWords.format("accountsAntigravityModelNotOffered", [`model`]) }
     public static func `accountsAntigravityNoGemini`() -> String { PhoneWords.format("accountsAntigravityNoGemini", []) }
     public static func `accountsAntigravityNoModel`() -> String { PhoneWords.format("accountsAntigravityNoModel", []) }
+    public static func `accountsAntigravityNoReader`() -> String { PhoneWords.format("accountsAntigravityNoReader", []) }
     public static func `accountsAntigravityNoTools`(`here`: String) -> String { PhoneWords.format("accountsAntigravityNoTools", [`here`]) }
     public static func `accountsAntigravityNotGemini`(`model`: String) -> String { PhoneWords.format("accountsAntigravityNotGemini", [`model`]) }
     public static func `accountsAntigravityNotNow`() -> String { PhoneWords.format("accountsAntigravityNotNow", []) }
@@ -5329,6 +5330,7 @@ extension PhoneWords {
         "accountsAntigravityModelNotOffered": ["model"],
         "accountsAntigravityNoGemini": [],
         "accountsAntigravityNoModel": [],
+        "accountsAntigravityNoReader": [],
         "accountsAntigravityNoTools": ["here"],
         "accountsAntigravityNotGemini": ["model"],
         "accountsAntigravityNotNow": [],

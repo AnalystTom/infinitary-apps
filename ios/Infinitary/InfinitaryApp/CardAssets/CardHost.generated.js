@@ -6929,6 +6929,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Antigravity offered no model to choose.`;
   }
+  function accountsAntigravityNoReader() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يستطيع Antigravity تشغيل فرد طاقم يقرأ بيانات من الخارج، لأن أدواته لا يمكن قصرها على القراءة.`;
+      case "de":
+        return `Antigravity kann kein Crewmitglied ausführen, das Daten von außen liest, weil sich seine Werkzeuge nicht aufs Lesen beschränken lassen.`;
+      case "es":
+        return `Antigravity no puede ejecutar un tripulante que lee datos de fuera, porque sus herramientas no se pueden limitar a leer.`;
+      case "fr":
+        return `Antigravity ne peut pas exécuter un équipier qui lit des données extérieures, car ses outils ne peuvent pas être limités à la lecture.`;
+      case "ja":
+        return `Antigravity では、外部のデータを読む乗組員は動かせません。そのツールを読み取りだけに制限できないためです。`;
+      case "ko":
+        return `Antigravity는 외부 데이터를 읽는 선원을 실행할 수 없어요. 도구를 읽기 전용으로 제한할 수 없기 때문이에요.`;
+      case "pt-BR":
+        return `O Antigravity não pode executar um tripulante que lê dados de fora, porque as ferramentas dele não podem ficar limitadas à leitura.`;
+      case "zh-Hans":
+        return `Antigravity 无法运行读取外部数据的船员，因为它的工具无法限制为只读。`;
+      case "zh-Hant":
+        return `Antigravity 無法執行讀取外部資料的船員，因為它的工具無法限制為唯讀。`;
+      case "en-XA":
+        return `[Åñţîĝŕáṽîţý çáññöţ ŕûñ á çŕéŵɱáţé ţĥáţ ŕéáðš öûţšîðé ðáţá, ƀéçáûšé îţš ţööļš çáññöţ ƀé ļîɱîţéð ţö ŕéáðîñĝ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Antigravity cannot run a crewmate that reads outside data, because its tools cannot be limited to reading.‬`;
+    }
+    return `Antigravity cannot run a crewmate that reads outside data, because its tools cannot be limited to reading.`;
+  }
   function accountsAntigravityNoTools(input2) {
     const here = input2.here;
     switch (currentLanguage()) {
@@ -127555,6 +127582,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     accountsAntigravityModelNotOffered,
     accountsAntigravityNoGemini,
     accountsAntigravityNoModel,
+    accountsAntigravityNoReader,
     accountsAntigravityNoTools,
     accountsAntigravityNotGemini,
     accountsAntigravityNotNow,
@@ -131667,6 +131695,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "accountsAntigravityModelNotOffered": ["model"],
     "accountsAntigravityNoGemini": [],
     "accountsAntigravityNoModel": [],
+    "accountsAntigravityNoReader": [],
     "accountsAntigravityNoTools": ["here"],
     "accountsAntigravityNotGemini": ["model"],
     "accountsAntigravityNotNow": [],

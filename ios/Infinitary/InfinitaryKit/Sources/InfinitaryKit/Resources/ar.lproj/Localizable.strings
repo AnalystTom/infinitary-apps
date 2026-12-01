@@ -15,6 +15,7 @@
 "accountsAntigravityModelNotOffered" = "لا يقدّم Antigravity النموذج %1$@ مع تسجيل الدخول هذا.";
 "accountsAntigravityNoGemini" = "لا يقدّم Antigravity أي نموذج Gemini مع تسجيل الدخول هذا.";
 "accountsAntigravityNoModel" = "لم يقدّم Antigravity أي نموذج للاختيار.";
+"accountsAntigravityNoReader" = "لا يستطيع Antigravity تشغيل فرد طاقم يقرأ بيانات من الخارج، لأن أدواته لا يمكن قصرها على القراءة.";
 "accountsAntigravityNoTools" = "لا يستطيع Antigravity على %1$@ الوصول إلى أدوات Infinitary. حدّث Antigravity، ثم ابدأ المهمة من جديد.";
 "accountsAntigravityNotGemini" = "يشغّل Infinitary ‏Antigravity على نماذج Gemini فقط، و%1$@ ليس منها.";
 "accountsAntigravityNotNow" = "ليس الآن";

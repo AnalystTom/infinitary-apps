@@ -15,6 +15,7 @@
 "accountsAntigravityModelNotOffered" = "此登入下 Antigravity 不提供模型 %1$@。";
 "accountsAntigravityNoGemini" = "此登入下 Antigravity 不提供任何 Gemini 模型。";
 "accountsAntigravityNoModel" = "Antigravity 沒有提供可選的模型。";
+"accountsAntigravityNoReader" = "Antigravity 無法執行讀取外部資料的船員，因為它的工具無法限制為唯讀。";
 "accountsAntigravityNoTools" = "%1$@ 上的 Antigravity 無法存取 Infinitary 的工具。請更新 Antigravity，然後重新開始任務。";
 "accountsAntigravityNotGemini" = "Infinitary 只用 Gemini 模型執行 Antigravity，而 %1$@ 不是 Gemini 模型。";
 "accountsAntigravityNotNow" = "暫不";

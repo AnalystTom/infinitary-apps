@@ -559,7 +559,7 @@ export async function createServices(
     },
   });
   const quota = homeQuota.quota;
-  antigravity.connect(vault, homeQuota.pushed, quota);
+  antigravity.connect(vault, homeQuota.pushed, quota, homeQuota.noteCutOff);
   const quotaCatalogModels = homeQuota.catalogModels;
   const { recordClaudeRateLimit, noteCutOff } = homeQuota;
   const savedQuota = quota.latest();

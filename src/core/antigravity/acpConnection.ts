@@ -26,6 +26,14 @@ export class AcpError extends Error {
 /** The protocol's code for a session that needs a sign-in first (ACP `auth_required`). */
 export const ACP_AUTH_REQUIRED = -32000;
 
+/** A request the program did not answer in time; the program is stopped. */
+export class AcpTimeout extends Error {
+  constructor() {
+    super(m.accountsAntigravityStopped());
+    this.name = "AcpTimeout";
+  }
+}
+
 /** What a request the program makes of the client is answered with. */
 export type AcpRequestHandler = (method: string, params: unknown) => Promise<unknown>;
 
@@ -130,12 +138,31 @@ export class AcpConnection {
     return () => this.exitListeners.delete(listener);
   }
 
-  /** One request: resolves with its result, rejects with its error or the program's stop. */
-  request(method: string, params: unknown): Promise<unknown> {
+  /**
+   * One request: resolves with its result, rejects with its error or the
+   * program's stop. With `waitMs`, a program that has not answered by then
+   * is stopped, so a silent program never holds the caller.
+   */
+  request(method: string, params: unknown, waitMs?: number): Promise<unknown> {
     if (!this.alive) return Promise.reject(new Error(this.stoppedText()));
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer =
+        waitMs === undefined
+          ? undefined
+          : setTimeout(() => {
+              if (!this.pending.delete(id)) return;
+              // Rejected once the program is gone, so the caller reads it stopped.
+              void this.close(500).then(() => reject(new AcpTimeout()));
+            }, waitMs);
+      timer?.unref?.();
+      const settled =
+        <T>(then: (value: T) => void) =>
+        (value: T) => {
+          clearTimeout(timer);
+          then(value);
+        };
+      this.pending.set(id, { resolve: settled(resolve), reject: settled(reject) });
       this.send({ jsonrpc: "2.0", id, method, params });
     });
   }

@@ -52,6 +52,10 @@ export type AgyScenario = {
   thoughtLevels?: string[];
   /** How many model changes it refuses, counted across every process the log holds. */
   refuseModelSets?: number;
+  /** How many model changes it answers as done while keeping its current model. */
+  ignoreModelSets?: number;
+  /** It never answers `initialize`, as a program that hangs at start. */
+  silent?: true;
   /** Each prompt's steps, in order across every process the log holds. */
   turns: AgyStep[][];
 };
@@ -263,6 +267,7 @@ async function handle(message: Message): Promise<void> {
   const sessionId = typeof params.sessionId === "string" ? params.sessionId : "";
   switch (message.method) {
     case "initialize":
+      if (scenario.silent) return;
       send({
         id: message.id,
         result: {
@@ -309,7 +314,12 @@ async function handle(message: Message): Promise<void> {
         send({ id: message.id, error: { code: -32603, message: "Model unavailable" } });
         return;
       }
-      if (params.configId === "model") currentModel = String(params.value);
+      if (
+        params.configId === "model" &&
+        logged().filter((entry) => entry.ignoredModelSet).length < (scenario.ignoreModelSets ?? 0)
+      ) {
+        log({ ignoredModelSet: params.value });
+      } else if (params.configId === "model") currentModel = String(params.value);
       send({ id: message.id, result: { configOptions: configOptions() } });
       return;
     case "session/prompt": {

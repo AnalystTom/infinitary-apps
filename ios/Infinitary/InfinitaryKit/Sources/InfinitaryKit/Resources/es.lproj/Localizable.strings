@@ -15,6 +15,7 @@
 "accountsAntigravityModelNotOffered" = "Antigravity no ofrece el modelo %1$@ con este inicio de sesión.";
 "accountsAntigravityNoGemini" = "Antigravity no ofrece ningún modelo Gemini con este inicio de sesión.";
 "accountsAntigravityNoModel" = "Antigravity no ofreció ningún modelo para elegir.";
+"accountsAntigravityNoReader" = "Antigravity no puede ejecutar un tripulante que lee datos de fuera, porque sus herramientas no se pueden limitar a leer.";
 "accountsAntigravityNoTools" = "El Antigravity de %1$@ no puede acceder a las herramientas de Infinitary. Actualiza Antigravity y vuelve a iniciar la tarea.";
 "accountsAntigravityNotGemini" = "Infinitary usa Antigravity solo con modelos Gemini, y %1$@ no es uno de ellos.";
 "accountsAntigravityNotNow" = "Ahora no";

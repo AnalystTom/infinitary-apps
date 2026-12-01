@@ -318,6 +318,16 @@ export function providerServesRole(id: string, role: ProviderRole): boolean {
   return entry ? entry.roles.includes(role) : backendForProvider(id) === "pi";
 }
 
+/**
+ * Whether the provider's backend can build a fenced session for an unsafe
+ * data reader (`SessionSpec.fenced`: reads only, no shell, no file change,
+ * docs/agents-reach.md). Antigravity's program brings its own tools and no
+ * way to take them away, so a reader never routes there.
+ */
+export function providerFencesReaders(id: string): boolean {
+  return backendForProvider(id) !== "antigravity";
+}
+
 /** Providers whose accounts ride Pi's in-process runtime. */
 export function isPiProvider(id: string): boolean {
   return backendForProvider(id) === "pi" && isOfferedProvider(id);

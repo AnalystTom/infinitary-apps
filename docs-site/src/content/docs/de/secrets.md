@@ -1,5 +1,5 @@
 ---
-source: 4f95059188f0d952
+source: 27ae5f5f25740d50
 title: Geheimnisse
 description: Bewahre die Passwörter und Schlüssel auf, die deine Crew braucht, erlaube jede Nutzung auf einer Karte und sieh, was sie genutzt hat.
 ---

@@ -1,5 +1,5 @@
 ---
-source: 4f95059188f0d952
+source: 27ae5f5f25740d50
 title: Segredos
 description: Guarde as senhas e chaves de que sua tripulação precisa, permita cada uso em um cartão e veja o que as usou.
 ---

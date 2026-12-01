@@ -154,41 +154,44 @@ describe("SettingsStore preferences", () => {
     expect(settings.getDecisions()).toEqual(decisions);
   });
 
-  // The 40% default and its one-time move of saved 0% (the captain's plan D
-  // after a bug report that the window was unreadable over a bright desktop).
-  // Saved 20% went to 0% on an earlier move, so it lands at 40% too.
+  // Intent: a bug report that the window was unreadable over a bright
+  // desktop; the fix moves saved 0% to the 40% default once. Saved 20% went
+  // to 0% on an earlier move, so it lands at 40% too.
   it.each([
-    [0, 40],
-    [19, 19],
-    [20, 40],
-    [21, 21],
-    [35, 35],
-    [100, 100],
-  ])("moves saved 0%% to 40%% once (saved %s answers %s)", (washStrength, answered) => {
-    const db = openInMemoryDatabase();
-    const settings = new SettingsStore(db);
-    const appearance = { theme: "light", washStrength, size: 150, showCrewModelNames: false };
-    const write = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?)");
-    write.run("appearance", JSON.stringify(appearance));
-    write.run("wash-opacity-v2", "true");
-    const expected = { ...appearance, washStrength: answered };
-    expect(settings.getAppearance()).toEqual(expected);
-    expect(
-      JSON.parse(
-        (
-          db.prepare("SELECT value FROM settings WHERE key = ?").get("appearance") as {
-            value: string;
-          }
-        ).value,
-      ),
-    ).toEqual(expected);
-    for (const flag of ["wash-default-zero-v1", "wash-default-forty-v1"])
-      expect(db.prepare("SELECT value FROM settings WHERE key = ?").get(flag)).toEqual({
-        value: "true",
-      });
-    settings.setAppearance({ theme: "light", washStrength: 0 });
-    expect(new SettingsStore(db).getAppearance().washStrength).toBe(0);
-  });
+    { washStrength: 0, answered: 40 },
+    { washStrength: 19, answered: 19 },
+    { washStrength: 20, answered: 40 },
+    { washStrength: 21, answered: 21 },
+    { washStrength: 35, answered: 35 },
+    { washStrength: 100, answered: 100 },
+  ])(
+    "moves saved 0 to the 40 default once (saved $washStrength answers $answered)",
+    ({ washStrength, answered }) => {
+      const db = openInMemoryDatabase();
+      const settings = new SettingsStore(db);
+      const appearance = { theme: "light", washStrength, size: 150, showCrewModelNames: false };
+      const write = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?)");
+      write.run("appearance", JSON.stringify(appearance));
+      write.run("wash-opacity-v2", "true");
+      const expected = { ...appearance, washStrength: answered };
+      expect(settings.getAppearance()).toEqual(expected);
+      expect(
+        JSON.parse(
+          (
+            db.prepare("SELECT value FROM settings WHERE key = ?").get("appearance") as {
+              value: string;
+            }
+          ).value,
+        ),
+      ).toEqual(expected);
+      for (const flag of ["wash-default-zero-v1", "wash-default-forty-v1"])
+        expect(db.prepare("SELECT value FROM settings WHERE key = ?").get(flag)).toEqual({
+          value: "true",
+        });
+      settings.setAppearance({ theme: "light", washStrength: 0 });
+      expect(new SettingsStore(db).getAppearance().washStrength).toBe(0);
+    },
+  );
 
   it("records the move on a fresh install before a later 0% choice", () => {
     const db = openInMemoryDatabase();

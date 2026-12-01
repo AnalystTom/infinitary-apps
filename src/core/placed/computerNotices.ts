@@ -8,6 +8,7 @@ import type { TaskService } from "../tasks/taskService";
 import type { ComputerResources } from "./computerResources";
 import { type DiskComputerSample, DiskWarning } from "./diskWarning";
 import { finishedTask, LineBlocked, leftBehindReader } from "./leftBehindNotices";
+import { LineWait } from "./lineWait";
 import { recordedPressureLeftovers, resolveClearedLeftovers } from "./pressureLeftovers";
 import { ResourcePressure } from "./resourcePressure";
 import type { WorkDevices } from "./workDevices";
@@ -78,6 +79,20 @@ export function attachComputerNotices(
   const fseventsdPrefix = "fseventsd-high-footprint:";
   const heardDaemon = new Set(heard(fseventsdPrefix));
   const lineBlocked = new LineBlocked({ finished, leftBehind, notify: options.notify });
+  const lineWait = new LineWait({
+    task: (id) => {
+      const task = tasks.get(id);
+      return (
+        task && {
+          key: task.key || task.id,
+          taskState: task.status === "done" || task.status === "dropped" ? "finished" : "open",
+        }
+      );
+    },
+    takesWork: (id) => options.work.inReach(id) && options.work.takesCurrentWork(id),
+    notify: options.notify,
+    heard,
+  });
   const observe = (view: ComputerResourcesView): void => {
     const home = view.computers.find(({ computerId }) => computerId === null);
     const homeHasDaemon = home?.reading.status === "fresh" && home.reading.observation.fseventsd;
@@ -113,6 +128,7 @@ export function attachComputerNotices(
     }
     resourcePressure.observe(view);
     lineBlocked.observe(view);
+    lineWait.observe(view);
     diskWarning.observe(view);
   };
   feed.attachPressure(observe, (sample) => diskWarning.observeDisks([sample], false));

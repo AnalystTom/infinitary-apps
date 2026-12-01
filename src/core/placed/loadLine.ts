@@ -46,6 +46,7 @@ const heldSchema = z.object({
    * Additive: a hold saved without it takes the time this code first reads it.
    */
   joined: z.number().int().nonnegative().optional(),
+  admitted: z.number().int().nonnegative().optional(),
 });
 type Held = z.infer<typeof heldSchema>;
 
@@ -370,8 +371,8 @@ export class LoadLine {
     let waiting = 0;
     const wall = this.wallNow();
     // A wall clock set back reads as no wait yet, never a negative one.
-    const age = (held: Held) =>
-      held.joined === undefined ? {} : { ageMs: Math.max(0, Math.floor(wall - held.joined)) };
+    const elapsed = (at: number) => Math.max(0, Math.floor(wall - at));
+    const age = (held: Held) => (held.joined === undefined ? {} : { ageMs: elapsed(held.joined) });
     const unavailable = this.capacity();
     const pressure = this.observation()?.value.memory.memoryPressure;
     return {
@@ -384,6 +385,7 @@ export class LoadLine {
             state: held.state,
             ahead: 0,
             ...age(held),
+            ...(held.admitted === undefined ? {} : { runningMs: elapsed(held.admitted) }),
           };
         }
         const ahead = waiting++;
@@ -824,7 +826,7 @@ export class LoadLine {
         remaining.memoryBytes -= held.demand.memoryBytes;
       }
       running++;
-      return { ...held, state: "running" };
+      return { ...held, state: "running", admitted: this.wallNow() };
     });
     this.commit(next);
     if (outside !== undefined)

@@ -1118,40 +1118,48 @@ describe("an MCP server's key", () => {
     const oldCommand = readFileSync(commandFile);
     const store = new IntegrationSettingsStore(root);
     const oldGrants = store.approvals();
-    const write = IntegrationSettingsStore.prototype.writeCommandRecovery;
+    const write = IntegrationSettingsStore.prototype.writeConnections;
     let witness = store.commandRecovery();
-    const record = vi.spyOn(IntegrationSettingsStore.prototype, "writeCommandRecovery");
-    record.mockImplementation(function (this: IntegrationSettingsStore, value) {
-      write.call(this, value);
-      if (value[id]) witness = this.commandRecovery();
+    let commandAtRotation: Buffer | undefined;
+    const record = vi.spyOn(IntegrationSettingsStore.prototype, "writeConnections");
+    record.mockImplementation(function (this: IntegrationSettingsStore, refs) {
+      witness = this.commandRecovery();
+      commandAtRotation = readFileSync(commandFile);
+      write.call(this, refs);
     });
     const nextFile = join(root, "installation-notes.json");
     publishNotes(nextFile, { notes: ["Order the frames for the installation"] });
     const replacement = `'${process.execPath}' '${STAND_IN}' stdio modern '${nextFile}'`;
-    try {
-      await original.service.editRuns(id, replacement, revision);
-    } finally {
-      record.mockRestore();
-    }
+    await original.service.editRuns(id, replacement, revision).finally(() => record.mockRestore());
     await original.service.dispose();
     const rotated = store.connections();
     const newCommand = readFileSync(commandFile);
-    // These snapshots model the two sides of the command file's atomic rename.
-    for (const [command, expectedRuns, rule] of [
-      [oldCommand, runs, "allow"],
-      [newCommand, replacement, "ask"],
+    const pending = witness[id];
+    expect(commandAtRotation).toEqual(oldCommand);
+    expect(pending?.rotated).toBe(rotated[id]?.ref);
+    if (!pending) throw new Error("The rotation needs a saved recovery record.");
+    const blocked = join(root, `command-recovery.json.${process.pid}.tmp`);
+    for (const [command, expectedRuns, proof, rule] of [
+      [oldCommand, runs, pending, "allow"],
+      [newCommand, replacement, pending, "ask"],
+      [oldCommand, runs, { ...pending, rotated: pending.before }, "ask"],
     ] as const) {
       writeFileSync(commandFile, command);
       store.writeConnections(rotated);
       store.writeApprovals(oldGrants);
-      store.writeCommandRecovery(witness);
+      store.writeCommandRecovery({ [id]: proof });
       const restarted = serviceIn(root);
       opened.push(restarted);
-      expect(restarted.service.view().integrations[0]).toMatchObject({
-        id,
-        runs: expectedRuns,
-        actions: expect.arrayContaining([expect.objectContaining({ name: "list_notes", rule })]),
-      });
+      mkdirSync(blocked);
+      try {
+        const row = restarted.service.view().integrations.find((entry) => entry.id === id);
+        expect(row?.runs).toBe(expectedRuns);
+        expect(row?.actions.find((action) => action.name === "list_notes")?.rule).toBe(rule);
+      } finally {
+        rmdirSync(blocked);
+      }
+      restarted.service.view();
+      expect(store.commandRecovery()).toEqual({});
     }
   });
 

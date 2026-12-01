@@ -27,9 +27,14 @@ function recoverCommands(
       restored = true;
     }
   }
-  // Clear the witness only after any restored reference is durable, and before grant pruning.
+  // Only cleanup can wait: a restored reference must be durable before grant pruning.
   if (restored) store.writeConnections(refs);
-  store.writeCommandRecovery({});
+  try {
+    store.writeCommandRecovery({});
+  } catch (error) {
+    if (!(error instanceof Error) || !("code" in error)) throw error;
+    console.warn("[integrations] could not clear obsolete command recovery records; will retry");
+  }
 }
 
 /**

@@ -126,5 +126,20 @@ declare module "vitest/browser" {
       cardUp: boolean;
     }>;
     letGoCardTrace(op: "end"): Promise<void>;
+    ubuntuNowTrace(op: "start"): Promise<{ deviceId: string; password: string }>;
+    ubuntuNowTrace(op: "devices"): Promise<DeviceView[]>;
+    ubuntuNowTrace(op: "update", ...args: unknown[]): Promise<unknown>;
+    ubuntuNowTrace(op: "limit" | "drop" | "release" | "end"): Promise<void>;
+    ubuntuNowTrace(op: "observed"): Promise<{
+      orders: number;
+      saveOrders: number;
+      installed: boolean;
+      app: string | null;
+      requests: number;
+      rows: string[];
+      outcome: string | null;
+      carriedOn: boolean;
+      holding: boolean;
+    }>;
   }
 }

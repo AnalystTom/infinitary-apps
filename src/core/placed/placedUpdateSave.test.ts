@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   api,
   gate,
+  holdingProgress,
   model,
   placedWorldHooks,
   said,
@@ -16,8 +17,6 @@ import { ComputerWorkSaves } from "../devices/computerWorkSaves";
 import { pauseTasksFor, saveThereFor } from "../devices/saveThere";
 import { QUIT_SETTLE_MS } from "../orchestrator/crewRuntime";
 import { renderWake } from "../orchestrator/wakes";
-import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
-import type { CrewmateTool } from "../session/tools";
 import { RESTART_RESUMED_WORDS } from "../tasks/recordActivity";
 
 /**
@@ -48,43 +47,6 @@ placedWorldHooks({
 function aheadOf(contract: string): string {
   const [major, minor] = contract.split(".").map(Number);
   return `${major}.${(minor ?? 0) + 1}.0`;
-}
-
-/** The crewmate's tools there, with `note_progress` held there until the test lets it finish. */
-function holdingProgress(): {
-  tools: CrewmateTool[];
-  reached: Promise<void>;
-  open: () => void;
-  finished: () => number;
-} {
-  let reach!: () => void;
-  const reached = new Promise<void>((resolve) => {
-    reach = resolve;
-  });
-  const held = gate();
-  let finished = 0;
-  const tools = CREWMATE_TOOLS.map((tool: CrewmateTool): CrewmateTool => {
-    if (tool.name !== "note_progress") return tool;
-    return {
-      ...tool,
-      bind: (delegate) => {
-        const bound = tool.bind(delegate);
-        return (
-          bound && {
-            ...bound,
-            run: async (params, signal) => {
-              reach();
-              await held.held;
-              const result = await bound.run(params, signal);
-              finished += 1;
-              return result;
-            },
-          }
-        );
-      },
-    };
-  });
-  return { tools, reached, open: held.open, finished: () => finished };
 }
 
 describe("a computer that runs work saving its crew's work before its update", () => {

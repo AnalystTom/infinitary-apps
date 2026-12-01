@@ -1544,6 +1544,7 @@
 "integrationsMcpEditTooLong" = "Der Befehl ist zu lang, nachdem seine Schlüssel in Secrets gespeichert wurden.";
 "integrationsMcpEditUnavailable" = "Hier lässt sich nur der Befehl eines lokalen MCP-Servers bearbeiten.";
 "integrationsMcpGrantStale" = "Öffne den Tab Integrationen erneut und prüfe den Befehl, bevor du die Freigabe erneut erteilst.";
+"integrationsMcpGrantUpdateView" = "Aktualisiere die App, die die Einstellungen anzeigt, bevor du einen lokalen MCP-Befehl freigibst.";
 "integrationsMcpNameTooLong" = "Der Name darf höchstens %1$@ Zeichen lang sein.";
 "integrationsMcpNeedsSignIn" = "muss neu angemeldet werden";
 "integrationsMcpOfferBody" = "%1$@ verlangt eine Anmeldung, die du in deinem Browser machst. Seine Werkzeuge fragen dich danach auf einer Karte, bis du „Immer erlaubt“ wählst.";

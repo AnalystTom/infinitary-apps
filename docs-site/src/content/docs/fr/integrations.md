@@ -1,5 +1,5 @@
 ---
-source: 3a3eced04291b562
+source: d4070bfe346d60a4
 title: Intégrations
 description: Connectez GitHub, GitLab, Bitbucket, Google et des serveurs MCP pour que votre second et votre équipage puissent les joindre, et choisissez ce que chacun peut faire sans vous demander.
 ---
@@ -153,6 +153,9 @@ Pour changer la commande d’un serveur local, ouvrez sa ligne, choisissez **Mod
 Infinitary conserve les clés, vérifie les actions du nouveau programme et ne retire les autorisations précédentes qu’après sa réponse.
 Si le nouveau programme ne peut pas se connecter, la commande enregistrée reste inchangée.
 Vous pouvez aussi demander à votre second de la modifier en lui donnant la nouvelle commande sans les clés.
+
+Si l’enregistrement est interrompu, Infinitary ne rétablit les autorisations précédentes au redémarrage que s’il peut vérifier que la commande d’origine est toujours enregistrée.
+Si vous consultez les réglages depuis une ancienne application jumelée, mettez-la à jour avant de choisir **Toujours autoriser** pour une commande MCP locale. Vous pouvez retirer des autorisations sans la mettre à jour.
 
 ### Un serveur qui vous demande de vous connecter {#a-server-that-asks-you-to-sign-in}
 

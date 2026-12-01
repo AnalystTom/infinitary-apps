@@ -122,6 +122,7 @@
   "integrationsMcpEditTooLong": "The command is too long once its keys are kept in Secrets.",
   "integrationsMcpEditUnavailable": "Only a local MCP server’s command can be edited here.",
   "integrationsMcpGrantStale": "Reopen the Integrations tab and review the command before granting approval again.",
+  "integrationsMcpGrantUpdateView": "Update the app showing Settings before granting approval for a local MCP command.",
   "integrationsMcpNameTooLong": "A name can be at most {max} characters long.",
   "integrationsMcpNeedsSignIn": "needs a sign-in again",
   "integrationsMcpOfferBody": "{name} asks for a sign-in, which you make in your browser. Its tools then ask you on a card until you choose Always allow.",

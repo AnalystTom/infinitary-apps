@@ -1544,6 +1544,7 @@
 "integrationsMcpEditTooLong" = "الأمر طويل جدًا بعد حفظ مفاتيحه في الأسرار.";
 "integrationsMcpEditUnavailable" = "يمكن هنا تعديل أمر خادم MCP محلي فقط.";
 "integrationsMcpGrantStale" = "أعد فتح علامة تبويب عمليات التكامل وراجع الأمر قبل منح الموافقة من جديد.";
+"integrationsMcpGrantUpdateView" = "حدّث التطبيق الذي يعرض الإعدادات قبل منح الموافقة على أمر MCP محلي.";
 "integrationsMcpNameTooLong" = "يمكن أن يصل طول الاسم إلى %1$@ حرفًا على الأكثر.";
 "integrationsMcpNeedsSignIn" = "يحتاج إلى تسجيل الدخول مجددًا";
 "integrationsMcpOfferBody" = "يطلب %1$@ تسجيل الدخول، وتُجريه في متصفحك. بعدها تسألك أدواته في بطاقة حتى تختار «مسموح دائمًا».";

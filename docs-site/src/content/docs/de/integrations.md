@@ -1,5 +1,5 @@
 ---
-source: 3a3eced04291b562
+source: d4070bfe346d60a4
 title: Integrationen
 description: Verbinde GitHub, GitLab, Bitbucket, Google und MCP-Server, damit dein erster Offizier und deine Crew sie erreichen, und lege fest, was jede Integration ohne Rückfrage tun darf.
 ---
@@ -153,6 +153,9 @@ Um den Befehl eines lokalen Servers zu ändern, öffne seine Zeile, wähle **Bef
 Infinitary behält die gespeicherten Schlüssel, prüft die Aktionen des neuen Programms und widerruft frühere Freigaben erst, wenn das neue Programm antwortet.
 Kann das neue Programm keine Verbindung herstellen, bleibt der gespeicherte Befehl unverändert.
 Du kannst auch deinen ersten Offizier darum bitten; gib ihm den neuen Befehl ohne Schlüssel.
+
+Wird das Speichern unterbrochen, stellt Infinitary beim Neustart frühere Freigaben nur wieder her, wenn der ursprüngliche Befehl nachweislich noch gespeichert ist.
+Wenn du die Einstellungen in einer älteren gekoppelten App öffnest, aktualisiere sie, bevor du **Immer erlauben** für einen lokalen MCP-Befehl auswählst. Freigaben kannst du ohne Update entfernen.
 
 ### Ein Server, der eine Anmeldung verlangt {#a-server-that-asks-you-to-sign-in}
 

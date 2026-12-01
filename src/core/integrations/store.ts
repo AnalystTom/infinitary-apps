@@ -25,6 +25,7 @@ const SETTINGS_FILE = "settings.json";
 const REPAIRS_FILE = "name-repairs.json";
 const MORE_OFF_FILE = "actions-off.json";
 const CONNECTIONS_FILE = "connections.json";
+const COMMAND_RECOVERY_FILE = "command-recovery.json";
 const PLACES_FILE = "place-approvals.json";
 
 /** One saved place (`IntegrationPlaceGrant`); a forge's place keeps its typed facts for Settings' words. */
@@ -80,6 +81,16 @@ const connectionsSchema = z.record(
   z.strictObject({ ref: z.string().min(1).max(64), account: z.string().max(320).nullable() }),
 );
 export type IntegrationConnectionRefs = z.infer<typeof connectionsSchema>;
+
+const commandRecoverySchema = z.record(
+  idSchema,
+  z.strictObject({
+    before: z.string().regex(/^c-[0-9a-f-]{36}$/),
+    rotated: z.string().regex(/^c-[0-9a-f-]{36}$/),
+    revision: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+);
+type CommandRecovery = z.infer<typeof commandRecoverySchema>;
 
 export class IntegrationSettingsStore {
   constructor(readonly root: string) {}
@@ -176,6 +187,20 @@ export class IntegrationSettingsStore {
 
   writeConnections(refs: IntegrationConnectionRefs): void {
     this.writeFile(CONNECTIONS_FILE, refs);
+  }
+
+  commandRecovery(): CommandRecovery {
+    try {
+      return commandRecoverySchema.parse(
+        JSON.parse(readFileSync(join(this.root, COMMAND_RECOVERY_FILE), "utf8")),
+      );
+    } catch {
+      return {};
+    }
+  }
+
+  writeCommandRecovery(value: CommandRecovery): void {
+    this.writeFile(COMMAND_RECOVERY_FILE, value);
   }
 
   /** INF-950: connection-bound grants live beside the older strict settings file. */

@@ -1544,6 +1544,7 @@
 "integrationsMcpEditTooLong" = "La commande est trop longue après l’enregistrement de ses clés dans Secrets.";
 "integrationsMcpEditUnavailable" = "Seule la commande d’un serveur MCP local peut être modifiée ici.";
 "integrationsMcpGrantStale" = "Rouvrez l’onglet Intégrations et vérifiez la commande avant de l’autoriser à nouveau.";
+"integrationsMcpGrantUpdateView" = "Mettez à jour l’application qui affiche les réglages avant d’autoriser une commande MCP locale.";
 "integrationsMcpNameTooLong" = "Le nom peut contenir au plus %1$@ caractères.";
 "integrationsMcpNeedsSignIn" = "doit se reconnecter";
 "integrationsMcpOfferBody" = "%1$@ demande une connexion, que vous faites dans votre navigateur. Ses outils vous demandent ensuite sur une carte, jusqu’à ce que vous choisissiez « Toujours autorisée ».";

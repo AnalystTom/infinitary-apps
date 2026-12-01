@@ -1544,6 +1544,7 @@
 "integrationsMcpEditTooLong" = "キーをシークレットに保存すると、コマンドが長すぎます。";
 "integrationsMcpEditUnavailable" = "ここで編集できるのはローカル MCP サーバーのコマンドだけです。";
 "integrationsMcpGrantStale" = "連携タブを開き直し、コマンドを確認してから再度承認してください。";
+"integrationsMcpGrantUpdateView" = "ローカル MCP コマンドを承認する前に、設定を表示しているアプリを更新してください。";
 "integrationsMcpNameTooLong" = "名前は %1$@ 文字以内にしてください。";
 "integrationsMcpNeedsSignIn" = "もう一度サインインが必要";
 "integrationsMcpOfferBody" = "%1$@ はサインインを求めます。サインインはブラウザで行います。その後、ツールは「常に許可」を選ぶまでカードで確認します。";

@@ -964,8 +964,12 @@ describe("an MCP server's key", () => {
     expect((await service.sendAsk(task.taskId, ask.id)).outcome).toMatchObject({ kind: "refused" });
     const store = new IntegrationSettingsStore(root);
     const grants = store.approvals();
-    expect(() => service.setRule(id, "list_notes", true, queued.expected)).toThrow();
-    expect(() => service.setRule(id, "list_notes", true)).toThrow();
+    expect(() => service.setRule(id, "list_notes", true, queued.expected)).toThrow(
+      "Reopen the Integrations tab",
+    );
+    expect(() => service.setRule(id, "list_notes", true)).toThrow(
+      "Update the app showing Settings",
+    );
     expect(store.approvals()).toEqual(grants);
     service.setRule(
       id,
@@ -1100,6 +1104,55 @@ describe("an MCP server's key", () => {
     expect(
       (await service.call(task, "Notes", "list_notes", {}, "Read the original book.")).text,
     ).toContain(SAMPLE_NOTES[0]);
+  });
+
+  it("recovers approvals on restart only for the verified original MCP command", async () => {
+    const root = scratchDir("mcp-command-restart-");
+    const original = serviceIn(root);
+    opened.push(original);
+    const { runs } = await serve("modern", "stdio", root);
+    const { id } = await original.service.add("mcp", { name: "Notes", runs });
+    const revision = original.service.view().integrations[0]?.runsRevision;
+    original.service.setRule(id, "list_notes", true, revision);
+    const commandFile = join(root, "mcp.json");
+    const oldCommand = readFileSync(commandFile);
+    const store = new IntegrationSettingsStore(root);
+    const oldGrants = store.approvals();
+    const write = IntegrationSettingsStore.prototype.writeCommandRecovery;
+    let witness = store.commandRecovery();
+    const record = vi.spyOn(IntegrationSettingsStore.prototype, "writeCommandRecovery");
+    record.mockImplementation(function (this: IntegrationSettingsStore, value) {
+      write.call(this, value);
+      if (value[id]) witness = this.commandRecovery();
+    });
+    const nextFile = join(root, "installation-notes.json");
+    publishNotes(nextFile, { notes: ["Order the frames for the installation"] });
+    const replacement = `'${process.execPath}' '${STAND_IN}' stdio modern '${nextFile}'`;
+    try {
+      await original.service.editRuns(id, replacement, revision);
+    } finally {
+      record.mockRestore();
+    }
+    await original.service.dispose();
+    const rotated = store.connections();
+    const newCommand = readFileSync(commandFile);
+    // These snapshots model the two sides of the command file's atomic rename.
+    for (const [command, expectedRuns, rule] of [
+      [oldCommand, runs, "allow"],
+      [newCommand, replacement, "ask"],
+    ] as const) {
+      writeFileSync(commandFile, command);
+      store.writeConnections(rotated);
+      store.writeApprovals(oldGrants);
+      store.writeCommandRecovery(witness);
+      const restarted = serviceIn(root);
+      opened.push(restarted);
+      expect(restarted.service.view().integrations[0]).toMatchObject({
+        id,
+        runs: expectedRuns,
+        actions: expect.arrayContaining([expect.objectContaining({ name: "list_notes", rule })]),
+      });
+    }
   });
 
   // INF-3984's review: every value on a line moves, not only the first.

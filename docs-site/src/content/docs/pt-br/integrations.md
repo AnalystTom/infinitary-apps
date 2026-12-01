@@ -1,5 +1,5 @@
 ---
-source: 3a3eced04291b562
+source: d4070bfe346d60a4
 title: Integrações
 description: Conecte GitHub, GitLab, Bitbucket, Google e servidores MCP para que seu imediato e sua tripulação possam alcançá-los, e escolha o que cada um pode fazer sem perguntar a você.
 ---
@@ -153,6 +153,9 @@ Para mudar o comando de um servidor local, abra a linha dele, escolha **Editar c
 O Infinitary mantém as chaves salvas, verifica as ações do novo programa e só remove as aprovações anteriores quando ele responde.
 Se o novo programa não conseguir se conectar, o comando salvo permanece.
 Você também pode pedir ao imediato que faça a mudança; dê a ele o novo comando sem as chaves.
+
+Se o salvamento for interrompido, o Infinitary só restaura as aprovações anteriores ao reiniciar se puder verificar que o comando original continua salvo.
+Se você usa um app emparelhado antigo para abrir os Ajustes, atualize-o antes de escolher **Sempre permitir** para um comando MCP local. Você ainda pode remover aprovações sem atualizá-lo.
 
 ### Um servidor que pede login {#a-server-that-asks-you-to-sign-in}
 

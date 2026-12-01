@@ -273,8 +273,10 @@ A Settings draft and a queued first mate edit are tied to the saved command and 
 Event rules and holds cannot follow a replacement without permission.
 In Settings → Automation, open each affected rule or hold and save it with the event selected again to reconnect it.
 A server that cannot connect or list its actions leaves the saved command and permissions as they were.
-The app retires the authority reference before publishing the command, and restores the old reference if publication fails.
-An interruption between the two legacy-readable files, or a failure that also prevents restoring the reference, can require approval again for the original command; it cannot authorize the replacement.
+The app records a recovery witness and retires the authority reference before publishing the command, so a replacement cannot inherit approval even on an older build.
+It restores the old reference if publication fails. After an interruption, the current app restores it before pruning grants only if the saved command, including its key references, and the recorded reference rotation both match the original edit.
+If the replacement was published or the saved state cannot verify the original, the retired reference stays retired.
+An older paired Settings view must update before granting new Always allow approvals for local MCP commands; removing grants and approvals for other integrations do not require the update.
 An MCP connection at a web address does not offer this edit.
 The servers, what each runs, its held network class and the lists it answered live in `userData/integrations/mcp.json`, 0600 in the same folder; what a server runs is never shown to the first mate or a crewmate.
 

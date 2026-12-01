@@ -2,10 +2,35 @@ import { createHash, randomUUID } from "node:crypto";
 import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationConnection } from "./binding";
 import { IntegrationRefusal } from "./serviceTypes";
-import type { IntegrationSettingsStore } from "./store";
+import type { IntegrationConnectionRefs, IntegrationSettingsStore } from "./store";
 import { actionSignature } from "./yeses";
 
 type ConnectionRow = { connection: IntegrationConnection; ref: string };
+
+function recoverCommands(
+  store: IntegrationSettingsStore,
+  refs: IntegrationConnectionRefs,
+  rows: ConnectionRow[],
+): void {
+  const pending = Object.entries(store.commandRecovery());
+  if (pending.length === 0) return;
+  let restored = false;
+  for (const [id, record] of pending) {
+    const current = refs[id];
+    const row = rows.find((entry) => entry.connection.id === id);
+    if (
+      current?.ref === record.rotated &&
+      row?.connection.canEditRuns &&
+      commandRevision({ ...row, ref: record.before }) === record.revision
+    ) {
+      refs[id] = { ...current, ref: record.before };
+      restored = true;
+    }
+  }
+  // Clear the witness only after any restored reference is durable, and before grant pruning.
+  if (restored) store.writeConnections(refs);
+  store.writeCommandRecovery({});
+}
 
 /**
  * Which connection each id stands for (docs/integrations.md, "Which
@@ -20,6 +45,7 @@ export function reconcileConnectionRows(
   rows: ConnectionRow[],
 ): void {
   const refs = store.connections();
+  recoverCommands(store, refs, rows);
   let changed = false;
   for (const row of rows) {
     const { id, account } = row.connection;
@@ -63,11 +89,15 @@ export function replaceCommand(
   const { id } = row.connection;
   const refs = store.connections();
   const earlier = refs[id];
-  if (!earlier || earlier.ref !== row.ref)
+  const pending = store.commandRecovery();
+  if (!earlier || earlier.ref !== row.ref || pending[id])
     throw new IntegrationRefusal(m.integrationsMcpEditChanged());
-  // Older builds only fence grants by reference. Rotate it before publishing the
-  // new program, so an interruption between files can only lose authority.
+  // Older builds fence grants by reference alone, so publish the fence before the command.
   const ref = `c-${randomUUID()}`;
+  store.writeCommandRecovery({
+    ...pending,
+    [id]: { before: earlier.ref, rotated: ref, revision: commandRevision(row) },
+  });
   store.writeConnections({ ...refs, [id]: { ...earlier, ref } });
   try {
     save();

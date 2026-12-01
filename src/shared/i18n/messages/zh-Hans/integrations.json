@@ -118,6 +118,7 @@
   "integrationsMcpEditTooLong": "将密钥保存到密钥库后，命令过长。",
   "integrationsMcpEditUnavailable": "这里只能编辑本地 MCP 服务器的命令。",
   "integrationsMcpGrantStale": "重新打开“集成”选项卡，检查命令后再授予批准。",
+  "integrationsMcpGrantUpdateView": "请先更新显示“设置”的应用，再授予本地 MCP 命令的批准。",
   "integrationsMcpNameTooLong": "名称最多 {max} 个字符。",
   "integrationsMcpNeedsSignIn": "需要重新登录",
   "integrationsMcpOfferBody": "{name} 需要登录，你在浏览器中完成。之后它的工具会在卡片上询问你，直到你选择“始终允许”。",

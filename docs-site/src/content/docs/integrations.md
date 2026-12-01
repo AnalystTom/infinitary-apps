@@ -153,6 +153,9 @@ Infinitary keeps the saved keys, checks the new program’s actions, and clears 
 If the new program cannot connect, the saved command stays in place.
 You can also ask your first mate to make the change; give it the new command without the keys.
 
+If a save is interrupted, Infinitary restores the previous approvals on restart only when it can verify that the original command is still saved.
+If you use an older paired app to view Settings, update that app before granting **Always allow** for a local MCP command. You can still remove approvals without updating.
+
 ### A server that asks you to sign in
 
 Some servers at an address ask for a sign-in, not a key.

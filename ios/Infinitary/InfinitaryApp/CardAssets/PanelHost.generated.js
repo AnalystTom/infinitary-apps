@@ -51649,6 +51649,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Reopen the Integrations tab and review the command before granting approval again.`;
   }
+  function integrationsMcpGrantUpdateView() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `حدّث التطبيق الذي يعرض الإعدادات قبل منح الموافقة على أمر MCP محلي.`;
+      case "de":
+        return `Aktualisiere die App, die die Einstellungen anzeigt, bevor du einen lokalen MCP-Befehl freigibst.`;
+      case "es":
+        return `Actualiza la app que muestra los ajustes antes de conceder aprobación para un comando MCP local.`;
+      case "fr":
+        return `Mettez à jour l’application qui affiche les réglages avant d’autoriser une commande MCP locale.`;
+      case "ja":
+        return `ローカル MCP コマンドを承認する前に、設定を表示しているアプリを更新してください。`;
+      case "ko":
+        return `로컬 MCP 명령을 승인하기 전에 설정을 표시하는 앱을 업데이트하세요.`;
+      case "pt-BR":
+        return `Atualize o app que mostra os Ajustes antes de aprovar um comando MCP local.`;
+      case "zh-Hans":
+        return `请先更新显示“设置”的应用，再授予本地 MCP 命令的批准。`;
+      case "zh-Hant":
+        return `請先更新顯示「設定」的應用程式，再核准本機 MCP 指令。`;
+      case "en-XA":
+        return `[Ûþðáţé ţĥé áþþ šĥöŵîñĝ Šéţţîñĝš ƀéƒöŕé ĝŕáñţîñĝ áþþŕöṽáļ ƒöŕ á ļöçáļ ṀÇÞ çöɱɱáñð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Update the app showing Settings before granting approval for a local MCP command.‬`;
+    }
+    return `Update the app showing Settings before granting approval for a local MCP command.`;
+  }
   function integrationsMcpNameTooLong(input2) {
     const max = input2.max;
     switch (currentLanguage()) {
@@ -131307,6 +131334,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     integrationsMcpEditTooLong,
     integrationsMcpEditUnavailable,
     integrationsMcpGrantStale,
+    integrationsMcpGrantUpdateView,
     integrationsMcpNameTooLong,
     integrationsMcpNeedsSignIn,
     integrationsMcpOfferBody,
@@ -135491,6 +135519,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "integrationsMcpEditTooLong": [],
     "integrationsMcpEditUnavailable": [],
     "integrationsMcpGrantStale": [],
+    "integrationsMcpGrantUpdateView": [],
     "integrationsMcpNameTooLong": ["max"],
     "integrationsMcpNeedsSignIn": [],
     "integrationsMcpOfferBody": ["name"],

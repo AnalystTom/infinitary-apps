@@ -1,5 +1,5 @@
 ---
-source: 3a3eced04291b562
+source: d4070bfe346d60a4
 title: 整合
 description: 連結 GitHub、GitLab、Bitbucket、Google 和 MCP 伺服器，讓你的大副和船員能使用它們，並選擇每一個可以不經詢問就做哪些事。
 ---
@@ -153,6 +153,9 @@ Infinitary 會把金鑰移到 [機密](/zh-hant/secrets/)，那一行只留下�
 Infinitary 會保留已儲存的金鑰、檢查新程式的動作，並在新程式回應後才清除先前的核准。
 如果新程式無法連線，已儲存的命令維持不變。
 你也可以請大副變更命令，只需提供不含金鑰的新命令。
+
+如果儲存中斷，Infinitary 只有在能驗證原始指令仍已儲存時，才會在重新啟動後還原先前的核准。
+如果您在舊版配對應用程式中檢視設定，請先更新該應用程式，再為本機 MCP 指令選擇**一律允許**。撤銷核准不需要更新。
 
 ### 要求你登入的伺服器 {#a-server-that-asks-you-to-sign-in}
 

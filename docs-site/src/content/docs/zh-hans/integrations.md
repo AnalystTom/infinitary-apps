@@ -1,5 +1,5 @@
 ---
-source: 3a3eced04291b562
+source: d4070bfe346d60a4
 title: 集成
 description: 连接 GitHub、GitLab、Bitbucket、Google 和 MCP 服务器，让你的大副和船员能够访问它们，并选择每一项可以不经询问就做什么。
 ---
@@ -153,6 +153,9 @@ Infinitary 会把密钥移到[机密](/zh-hans/secrets/)中，这一行只保留
 Infinitary 会保留已保存的密钥，检查新程序的操作，并在新程序响应后才清除之前的批准。
 如果新程序无法连接，已保存的命令保持不变。
 你也可以请大副更改命令，只需给出不含密钥的新命令。
+
+如果保存中断，Infinitary 仅在能验证原命令仍然保留时，才会在重启后恢复先前的批准。
+如果您在较旧的配对应用中查看设置，请先更新该应用，再为本地 MCP 命令选择**始终允许**。撤销批准无需更新。
 
 ### 要求你登录的服务器 {#a-server-that-asks-you-to-sign-in}
 

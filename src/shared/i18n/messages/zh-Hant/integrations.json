@@ -118,6 +118,7 @@
   "integrationsMcpEditTooLong": "將金鑰儲存到密鑰庫後，命令過長。",
   "integrationsMcpEditUnavailable": "這裡只能編輯本機 MCP 伺服器的命令。",
   "integrationsMcpGrantStale": "重新開啟「整合」分頁，確認命令後再授予核准。",
+  "integrationsMcpGrantUpdateView": "請先更新顯示「設定」的應用程式，再核准本機 MCP 指令。",
   "integrationsMcpNameTooLong": "名稱最多 {max} 個字元。",
   "integrationsMcpNeedsSignIn": "需要重新登入",
   "integrationsMcpOfferBody": "{name} 需要登入，你在瀏覽器中完成。之後它的工具會在卡片上詢問你，直到你選擇「一律允許」。",

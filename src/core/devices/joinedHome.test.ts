@@ -188,6 +188,56 @@ it("refuses to save a 0% look it cannot mark, and saves another wash without the
   }
 });
 
+it("moves an older 0% look before marking it when a later 0% save stops before its look", () => {
+  const dir = scratchDir("joined-wash-look-full-");
+  const older = {
+    version: 1,
+    appearance: { theme: "dark", size: 100, washStrength: 0, showCrewModelNames: true },
+    layout: DEFAULT_LAYOUT,
+  };
+  writeFileSync(join(dir, "appearance.json"), JSON.stringify(older));
+
+  let lookWrites = 0;
+  disk.fails = (path) => path.endsWith("appearance.json") && ++lookWrites > 1;
+  try {
+    expect(() =>
+      new JoinedHome(dir).setLook({
+        appearance: { ...DEFAULT_APPEARANCE, washStrength: 0 },
+        layout: DEFAULT_LAYOUT,
+      }),
+    ).toThrow();
+  } finally {
+    disk.fails = null;
+  }
+
+  expect(new JoinedHome(dir).look()?.appearance.washStrength).toBe(40);
+});
+
+it("keeps an older 0% look unmarked when a later 0% save cannot move it", () => {
+  const dir = scratchDir("joined-wash-move-full-");
+  const older = {
+    version: 1,
+    appearance: { theme: "dark", size: 100, washStrength: 0, showCrewModelNames: true },
+    layout: DEFAULT_LAYOUT,
+  };
+  writeFileSync(join(dir, "appearance.json"), JSON.stringify(older));
+
+  disk.fails = (path) => path.endsWith("appearance.json");
+  try {
+    expect(() =>
+      new JoinedHome(dir).setLook({
+        appearance: { ...DEFAULT_APPEARANCE, washStrength: 0 },
+        layout: DEFAULT_LAYOUT,
+      }),
+    ).toThrow();
+    expect(existsSync(join(dir, "wash-default-forty.json"))).toBe(false);
+  } finally {
+    disk.fails = null;
+  }
+
+  expect(new JoinedHome(dir).look()?.appearance.washStrength).toBe(40);
+});
+
 it("keeps a 0% wash on a look this version seeded", () => {
   const dir = scratchDir("joined-wash-seeded-");
   new JoinedHome(dir).setLook({

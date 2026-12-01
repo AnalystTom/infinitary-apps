@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 import { PRODUCTION_CSP } from "../../src/shared/csp";
 import { parsePairingLink } from "../../src/shared/devices";
 import { type LaunchedApp, launchApp } from "./launch";
+import { expectOpaqueVoid } from "./opaqueVoid";
 
 let launched: LaunchedApp;
 
@@ -43,32 +44,9 @@ test("carries the exact section 4 CSP and enforces it against injected scripts",
 });
 
 // Intent: the 40% default wash tints only a shown Mac window's material; a
-// hidden window and every other platform keep painting the opaque void
-// (docs/translucent-window.md, "What stays opaque").
+// hidden window and every other platform keep painting the opaque void.
 test("paints the opaque void under the 40% default wash in a window not marked translucent", async () => {
-  const { page } = launched;
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        getComputedStyle(document.documentElement).getPropertyValue("--wash-strength").trim(),
-      ),
-    )
-    .toBe("40%");
-  const painted = await page.evaluate(() => {
-    const probe = document.createElement("div");
-    probe.style.background = "var(--bg-0)";
-    document.body.appendChild(probe);
-    const void0 = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return {
-      material: document.documentElement.dataset.windowMaterial ?? null,
-      body: getComputedStyle(document.body).backgroundColor,
-      void0,
-    };
-  });
-  expect(painted.material).not.toBe("translucent");
-  expect(painted.void0).toMatch(/^rgb\(/);
-  expect(painted.body).toBe(painted.void0);
+  await expectOpaqueVoid(launched.page);
 });
 
 test("keeps node globals out of the page and exposes a tamper-proof bridge", async () => {

@@ -421,8 +421,14 @@ export class JoinedHome {
     const { colorTheme, ownColorThemes, ...appearance } = look.appearance;
     // The marker goes first for a 0% look, and its failure fails the save:
     // a 0% saved unmarked would read as an older version's and move to 40%.
-    if (appearance.washStrength === 0 && !existsSync(join(this.dir, WASH_MOVED_FILE)))
+    // An older 0% still on disk moves before the marker does, so a save that
+    // stops after marking cannot leave that older 0% marked as chosen.
+    if (appearance.washStrength === 0 && !existsSync(join(this.dir, WASH_MOVED_FILE))) {
+      const older = this.savedLook();
+      if (older?.appearance.washStrength === 0)
+        this.write(LOOK_FILE, { ...older, appearance: { ...older.appearance, washStrength: 40 } });
       this.write(WASH_MOVED_FILE, { version: 1 });
+    }
     this.write(LOOK_FILE, { version: 1, ...look, appearance });
     this.markWashMoved();
     if (colorTheme === undefined) rmSync(join(this.dir, COLOR_THEME_FILE), { force: true });
@@ -431,6 +437,17 @@ export class JoinedHome {
     if (ownColorThemes === undefined) return;
     if (ownColorThemes.length === 0) rmSync(join(this.dir, OWN_THEMES_FILE), { force: true });
     else this.write(OWN_THEMES_FILE, { version: 1, themes: ownColorThemes });
+  }
+
+  /** The look file as saved, or null when there is none or it cannot be read. */
+  private savedLook(): z.infer<typeof lookSchema> | null {
+    const path = join(this.dir, LOOK_FILE);
+    if (!existsSync(path)) return null;
+    try {
+      return lookSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+    } catch {
+      return null;
+    }
   }
 
   /**

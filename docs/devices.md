@@ -589,7 +589,7 @@ The app raises one Attention card per computer that runs work, is connected on a
 A computer on a newer Infinitary, or out of reach, gets none; one that goes out of reach takes its card down without memory.
 The card is "Update Infinitary on Mac mini": both versions, what the gap costs only while it costs something (no new work, or "still takes work"), and how Update it reaches that computer.
 For a computer that takes the package install order, it says that Update it asks for the password of its account there in Devices, then installs the new package over this connection, with no Remote Login.
-For an older computer that keeps no copy of its own and whose Ubuntu package line is known, it also shows the one line that updates that package by hand (`packageLine`), as text; the Devices row holds the same line with Copy.
+For a computer that keeps no copy of its own, takes no package install order, and whose package's line is known, it also shows the one line that updates that package by hand (`packageLine`), as text; the Devices row holds the same line with Copy.
 For any other computer that keeps no copy of its own, it says that Devices updates Infinitary's Ubuntu package over Remote Login where that package runs on Ubuntu 24.04 or 26.04 with an Intel or AMD chip, which may ask for the password of its account there, and that otherwise Infinitary is updated there; for an older Linux computer that does not say, it names both the connection and that package route; for a Linux computer added by its address, it adds that installing Ubuntu's package may ask for the password of its account there.
 Those sentences, and the package refusal's lines, are saved facts each reader words in its own language (`docs/i18n.md`, "Saved facts"), on this card and on the first mate's offer for the same computer (`packageRouteSaid`).
 Its button is Update it, which opens Settings -> Devices with the update running (the `update` arrival), or Make the command for one too old to update from here.
@@ -1401,8 +1401,9 @@ Devices lists it with `packageOrder`, and its row says Match "asks for the passw
    `{ restarts: false }` says it was updated and starts again once started there.
 
 The password lives only in this call and in that computer's memory for the order: it is never in the journal, a log, the feed or a task.
-The order is a `secret` ask: its frame is made only at its turn to be written, never while it waits behind others, and the outbox zeroes its bytes once written or dropped (`Outbox.sendSecretOrder`); a refused order is logged by its error's kind alone.
-That computer zeroes its copy once written to sudo, before it fetches the deb.
+The order is a `secret` ask: its frame is made only at its turn to be written, once nothing waits in the outbox, and goes to the socket whole at once, never into the outbox's queue, even while its window is full; the socket's write zeroes its bytes, and a closed connection zeroes them unsent (`Outbox.sendSecretOrder`).
+A refused order is logged by its error's kind alone.
+That computer writes the password to sudo only when sudo's own prompt asks for it, never to root's step under an account sudo asks none of, and zeroes its copy once written or once root's step is ready without it.
 The order is never sent again with it: a connection that drops before the answer asks the password again once the computer is back on its old version, ends as updated once it is back on this Mac's version, or says the install may have run there when it does not come back.
 
 - **Wrong password**: the order answers `wrong`; nothing is installed, the feed says Remote Login's wrong-password lines, and the row asks again with them.
@@ -1411,9 +1412,9 @@ The order is never sent again with it: a connection that drops before the answer
 - **A deb that does not match**: `failed: "mismatch"`, refused as `build-unverified`; any other failure is `failed`.
 
 An older computer that does not list the change keeps the Remote Login route of "Updating" above where SSH reaches it.
-Where it does not, the address form in its row, and the card, show the line that updates Infinitary's Ubuntu package by hand for this Mac's version and that computer's chip (`linuxUpdateCommand`, `packageLine` on its row and `line` on the `package-address` question), with Copy in the row; the card's Update it opens that row.
-The line is looked up once per chip, and a card already up says it again once it is known (`DeviceUpdateNudge.listChanged`).
-Only the Ubuntu package has a published line: a computer whose hello names another package kind, or that names no chip, gets none.
+Where it does not, the address form in its row, and the card, show the line that updates its package by hand for this Mac's version and that computer's chip (`linuxUpdateCommand`, `packageLine` on its row and `line` on the `package-address` question), with Copy in the row; the card's Update it opens that row.
+A computer whose hello names another package kind, such as `rpm`, takes no order and gets that kind's line, from where this Mac's version publishes it (`FarBuilds.linuxPackageDownload`, the builds file's entry); an older one that names no kind gets the Ubuntu package's line, and one that lists the change but names no kind, or that names no chip, gets none.
+The line is looked up once per chip and kind, and a card already up says it again once it is known (`DeviceUpdateNudge.listChanged`).
 A view whose hello lacks `package-install-order` gets the list without `packageOrder` and `packageLine`, and the `package-address` question without `line`; Devices there sends no `connection` to a home that does not list the change.
 
 ### A copy that does not start

@@ -1,18 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import {
-  legFacts,
-  PURPOSES,
-  verdict,
-} from "../scripts/mac-placement-probe.mjs";
+import { legFacts, PURPOSES, verdict } from "../scripts/mac-placement-probe.mjs";
 import { NEVER_PLACED } from "../scripts/unplaced-jobs.mjs";
-import {
-  githubScript,
-  loadYamlFile,
-  root,
-  workflowValue,
-} from "./helpers/releaseWorkflows";
+import { githubScript, loadYamlFile, root, workflowValue } from "./helpers/releaseWorkflows";
 
 // The Mac placement probe asks GitHub for a hosted Mac outside any batch and
 // records what the run's later jobs see when GitHub never places a leg
@@ -39,10 +30,7 @@ type CheckRun = {
 };
 
 const batch91 = JSON.parse(
-  readFileSync(
-    new URL("./fixtures/unplaced-jobs/batch-pull-91.json", import.meta.url),
-    "utf8",
-  ),
+  readFileSync(new URL("./fixtures/unplaced-jobs/batch-pull-91.json", import.meta.url), "utf8"),
 ) as { jobs: Job[]; annotations: Record<string, string[]> };
 const UNPLACED_91 = 139100151348;
 const refused = batch91.jobs.find((job) => job.id === UNPLACED_91) as Job;
@@ -75,9 +63,7 @@ function job(
     run_attempt: 1,
     name: nameOf(key),
     conclusion: ended === "refused" ? "cancelled" : ended,
-    ...(ended === "skipped"
-      ? { runner_id: 0, runner_name: "", steps: [] }
-      : {}),
+    ...(ended === "skipped" ? { runner_id: 0, runner_name: "", steps: [] } : {}),
   };
 }
 
@@ -86,9 +72,7 @@ function gitHub(jobs: Job[], checkRuns: CheckRun[] = []) {
   const annotationsRead: number[] = [];
   const words = new Map(
     jobs
-      .filter(
-        (each) => each.conclusion === "cancelled" && each.steps.length === 0,
-      )
+      .filter((each) => each.conclusion === "cancelled" && each.steps.length === 0)
       .map((each) => [each.id, refusedWords]),
   );
   const github = {
@@ -102,15 +86,11 @@ function gitHub(jobs: Job[], checkRuns: CheckRun[] = []) {
           attempt_number: number;
         }) => ({
           data: jobs.filter(
-            (each) =>
-              each.run_id === run_id && each.run_attempt === attempt_number,
+            (each) => each.run_id === run_id && each.run_attempt === attempt_number,
           ),
         }),
         getWorkflowRun: async ({ run_id }: { run_id: number }) => ({
-          data:
-            run_id === RUN
-              ? { id: RUN, head_sha: SHA, check_suite_id: SUITE }
-              : undefined,
+          data: run_id === RUN ? { id: RUN, head_sha: SHA, check_suite_id: SUITE } : undefined,
         }),
       },
       checks: {
@@ -127,10 +107,8 @@ function gitHub(jobs: Job[], checkRuns: CheckRun[] = []) {
         }),
       },
     },
-    paginate: async <T>(
-      list: (params: T) => Promise<{ data: unknown[] }>,
-      params: T,
-    ) => (await list(params)).data,
+    paginate: async <T>(list: (params: T) => Promise<{ data: unknown[] }>, params: T) =>
+      (await list(params)).data,
   };
   return { github, annotationsRead };
 }
@@ -177,9 +155,8 @@ const leg = loadYamlFile(".github/workflows/mac-placement-probe-leg.yml") as {
 };
 const scriptOf = (key: string) =>
   String(
-    workflow.jobs[key]?.steps?.find((step) =>
-      step.uses?.startsWith("actions/github-script@"),
-    )?.with?.script,
+    workflow.jobs[key]?.steps?.find((step) => step.uses?.startsWith("actions/github-script@"))?.with
+      ?.script,
   );
 
 /** One of the workflow's github-script steps, run as GitHub runs it, with its `env` as GitHub sets it. */
@@ -190,13 +167,7 @@ async function runStep(
 ) {
   const reported = core();
   const context = { repo: project, runId: RUN };
-  await githubScript(scriptOf(key), [
-    "github",
-    "context",
-    "core",
-    "process",
-    "require",
-  ])(
+  await githubScript(scriptOf(key), ["github", "context", "core", "process", "require"])(
     api.github,
     context,
     reported,
@@ -244,15 +215,11 @@ describe("the Mac placement probe", () => {
       met: false,
       passed: true,
     });
-    expect(
-      verdict({ direct: never, called: ran }, { conclusion: "success" }),
-    ).toMatchObject({
+    expect(verdict({ direct: never, called: ran }, { conclusion: "success" })).toMatchObject({
       met: true,
       passed: true,
     });
-    expect(
-      verdict({ direct: never, called: never }, { conclusion: "cancelled" }),
-    ).toEqual({
+    expect(verdict({ direct: never, called: never }, { conclusion: "cancelled" })).toEqual({
       met: true,
       passed: false,
       why: "GitHub never placed a leg, and the retry ended cancelled",
@@ -261,27 +228,19 @@ describe("the Mac placement probe", () => {
       "GitHub never placed a leg, and the retry was not listed",
     );
     // A leg that ran and failed fails the legs, whatever the retry did.
-    expect(
-      verdict({ direct: never, called: broke }, { conclusion: "success" }),
-    ).toMatchObject({
+    expect(verdict({ direct: never, called: broke }, { conclusion: "success" })).toMatchObject({
       met: true,
       passed: false,
     });
   });
 
   it("asks for the retry only when GitHub never placed a leg, reading annotations of bare jobs alone", async () => {
-    const refusedApi = gitHub([
-      job("direct", 11, "refused"),
-      job("called", 12, "success"),
-    ]);
+    const refusedApi = gitHub([job("direct", 11, "refused"), job("called", 12, "success")]);
     const asked = await runStep("read", refusedApi, {});
     expect(asked.outputs.get("retry")).toBe("true");
     expect(refusedApi.annotationsRead).toEqual([11]);
 
-    const placedApi = gitHub([
-      job("direct", 11, "success"),
-      job("called", 12, "success"),
-    ]);
+    const placedApi = gitHub([job("direct", 11, "success"), job("called", 12, "success")]);
     const notAsked = await runStep("read", placedApi, {});
     expect(notAsked.outputs.get("retry")).toBe("false");
     expect(placedApi.annotationsRead).toEqual([]);
@@ -305,9 +264,7 @@ describe("the Mac placement probe", () => {
           ),
         ).toBe(runs);
     // Unset labels follow MAC_QUEUES' native kind; a label asked for by hand wins.
-    expect(workflowValue(retry["runs-on"] ?? "", { inputs: {}, vars })).toBe(
-      "macos-15",
-    );
+    expect(workflowValue(retry["runs-on"] ?? "", { inputs: {}, vars })).toBe("macos-15");
     expect(
       workflowValue(retry["runs-on"] ?? "", {
         inputs: { retry_label: "macos-14" },
@@ -326,7 +283,9 @@ describe("the Mac placement probe", () => {
         vars,
       }),
     ).toBe("macos-15");
-    expect(leg.jobs.leg?.["runs-on"]).toBe("${{ inputs.label }}");
+    expect(workflowValue(leg.jobs.leg?.["runs-on"] ?? "", { inputs: { label: "macos-15" } })).toBe(
+      "macos-15",
+    );
   });
 
   it("passes the legs after a refusal and a passing retry, and lists the cancelled leg the app's reading still holds on", async () => {
@@ -372,9 +331,7 @@ describe("the Mac placement probe", () => {
     expect(reported.failed).toEqual([]);
     const [text = ""] = reported.summary.text;
     expect(text).toContain("GitHub never placed at least one leg");
-    expect(text).toContain(
-      "| In this workflow | cancelled | none | 0 | yes | cancelled |",
-    );
+    expect(text).toContain("| In this workflow | cancelled | none | 0 | yes | cancelled |");
     expect(text).toContain("| `!cancelled()` | ran |");
     expect(text).toContain("| `cancelled()` | skipped |");
     expect(text).toContain("| retry on a hosted Mac | success |");
@@ -410,9 +367,7 @@ describe("the Mac placement probe", () => {
     expect(none.summary.text[0]).toContain(
       "GitHub placed both legs, so this attempt met no refusal",
     );
-    expect(none.summary.text[0]).toContain(
-      "| retry on a hosted Mac | not listed |",
-    );
+    expect(none.summary.text[0]).toContain("| retry on a hosted Mac | not listed |");
     expect(none.summary.text[0]).toContain("has no red check");
   });
 });

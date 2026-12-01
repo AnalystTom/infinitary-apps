@@ -1037,6 +1037,7 @@ public enum PhoneMessages {
     public static func `composerLines`(`count`: Int) -> String { PhoneWords.format("composerLines", [`count`]) }
     public static func `composerPicturesBudget`(`max`: String) -> String { PhoneWords.format("composerPicturesBudget", [`max`]) }
     public static func `composerReplacesLast`() -> String { PhoneWords.format("composerReplacesLast", []) }
+    public static func `composerTooLargeForHome`() -> String { PhoneWords.format("composerTooLargeForHome", []) }
     public static func `composerTooLongShorten`() -> String { PhoneWords.format("composerTooLongShorten", []) }
     public static func `composerWordsOnly`() -> String { PhoneWords.format("composerWordsOnly", []) }
     public static func `crewAPart`() -> String { PhoneWords.format("crewAPart", []) }
@@ -6468,6 +6469,7 @@ extension PhoneWords {
         "composerLines": ["count"],
         "composerPicturesBudget": ["max"],
         "composerReplacesLast": [],
+        "composerTooLargeForHome": [],
         "composerTooLongShorten": [],
         "composerWordsOnly": [],
         "crewAPart": [],

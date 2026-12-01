@@ -26,7 +26,9 @@ import {
 import { talkChannels } from "../../shared/channels/talk";
 import { keepImages } from "../attachments";
 import { EMIT_CARD_TOOL } from "../pi/cardTool";
+import { LOCAL_MACHINE_ID } from "../session/session";
 import { bindTool } from "../session/tools";
+import { seedTask } from "../tasks/seedTask";
 import type { CrewmateSpec } from "./crewSession";
 import { splitSteerPictures } from "./pictureHandover";
 
@@ -134,7 +136,7 @@ describe("a nine-picture line queued behind a working crewmate", () => {
 const MINI = "mini-device";
 
 /** A crewmate's card on a task placed on another computer, which takes hand-over files once `takes()`. */
-async function cardOnAnotherComputer(takes: () => boolean) {
+async function cardOnAnotherComputer(takes: () => boolean, answer = false) {
   const delivered: string[] = [];
   const sourceFile = vi.fn(async (_machine: string, taskId: string, file: string) => {
     delivered.push(file);
@@ -144,9 +146,15 @@ async function cardOnAnotherComputer(takes: () => boolean) {
   const h = setup(crewmate, {
     machines: workComputer(MINI, "Studio Mac mini", { sourceFile, takesHandover: takes }),
   });
+  // A read-only task is an answer task: a choice on its card closes it.
   const { taskId } = await h.supervisor.intake.commission({
     title: "Redesign the settings page",
-    intent: intentOf("redesign the settings page"),
+    intent: answer
+      ? {
+          ...intentOf("compare layouts for the settings page"),
+          constraints: [{ kind: "read-only" }],
+        }
+      : intentOf("redesign the settings page"),
   });
   await tick();
   const emitCard = bindTool(EMIT_CARD_TOOL, h.specs.at(-1) as CrewmateSpec);
@@ -170,6 +178,14 @@ async function cardOnAnotherComputer(takes: () => boolean) {
 }
 
 const fieldOfNine = (words: string) => ({ answers: withAnythingElse([], words), images: nine });
+const FINDING = {
+  title: "The settings page drops its search field",
+  body: "<p>The two-column layout hides search.</p>",
+  actions: [
+    { id: "fix", label: "Fix it", default: true },
+    { id: "leave", label: "Leave it" },
+  ],
+};
 const refusal =
   "Update Infinitary on the work computer before it can receive this message’s attachments.";
 
@@ -198,6 +214,60 @@ describe("a card send on a computer that cannot take the extra pictures", () => 
     expect(() =>
       h.supervisor.cardActions.replyToCard(h.decision.id, "Just these", nine.slice(0, 4)),
     ).not.toThrow();
+  });
+
+  // INF-8051's review: only the crewmate the pictures reach is checked.
+  it("lets a choice that closes an answer task carry them to the first mate", async () => {
+    const h = await cardOnAnotherComputer(() => false, true);
+    expect(h.tasks.get(h.taskId)?.shape).toMatchObject({ deliverable: "answer" });
+    h.supervisor.cardActions.act(h.decision.id, "two", "chrome", fieldOfNine("Match these"));
+    expect(h.cardStore.observations(h.decision.id)).toContainEqual(
+      expect.objectContaining({ kind: "action" }),
+    );
+    expect(h.delivered).toEqual([]);
+  });
+
+  it("checks a reviewer's finding card's choice against its builder alone", async () => {
+    const h = await cardOnAnotherComputer(() => false);
+    const review = (id: string, status: "idle" | "done") => {
+      seedTask(h.tasks, {
+        id,
+        title: "Review: Redesign the settings page",
+        status: "idle",
+        parentId: h.taskId,
+        shape: { kind: "review", kind_source: "host:review", basis: h.taskId },
+      });
+      const card = h.supervisor.cards.emitCrewmateCard(
+        id,
+        { ...FINDING, id: `finding-${id}` },
+        "m",
+      );
+      h.supervisor.cards.closeOut({ kind: "crewmate", taskId: id }, "turn-end");
+      if (status === "done")
+        h.tasks.close(id, { status: "done", reason: "finished", actor: "host" });
+      return card;
+    };
+    // The builder runs on the computer that cannot take them, so the choice is refused
+    // whether its reviewer still runs or has closed.
+    for (const status of ["idle", "done"] as const) {
+      const card = review(`review-${status}`, status);
+      expect(() =>
+        h.supervisor.cardActions.act(card, "fix", "chrome", fieldOfNine("Match these")),
+      ).toThrow(refusal);
+      expect(h.cardStore.observations(card)).not.toContainEqual(
+        expect.objectContaining({ kind: "action" }),
+      );
+    }
+    // A reviewer on that computer whose builder runs here takes them: the builder gets them.
+    h.tasks.placement.setDevice(h.taskId, LOCAL_MACHINE_ID);
+    const card = review("review-there", "idle");
+    h.tasks.placement.setDevice("review-there", MINI);
+    expect(() =>
+      h.supervisor.cardActions.act(card, "fix", "chrome", fieldOfNine("Match these")),
+    ).not.toThrow();
+    expect(h.cardStore.observations(card)).toContainEqual(
+      expect.objectContaining({ kind: "action" }),
+    );
   });
 
   it("delivers a card reply's other five once the computer takes files", async () => {

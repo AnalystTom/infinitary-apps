@@ -1715,7 +1715,7 @@ export class CrewSupervisor {
       return;
     }
     const card = this.cards.shown(cardId);
-    if (card) this.cardActions.refusePictureSet(card, words?.carried?.images?.length ?? 0);
+    if (card) this.cardActions.refuseNotePictures(card, words);
     // A note's words go after its press: a reply waiting under the note
     // would keep Done from closing its task.
     const pressed = card ? this.cards.pressNote(card, submission) : undefined;

@@ -34579,6 +34579,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Replaces your last message`;
   }
+  function composerTooLargeForHome() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `هذه الرسالة أطول من أن تُرسل إلى الحاسوب الآخر دفعة واحدة. أرسل معها صورًا أقل أو ملفات أقصر، أو حدّث Infinitary هناك.`;
+      case "de":
+        return `Diese Nachricht ist zu lang, um sie auf einmal an den anderen Computer zu senden. Sende weniger Bilder oder kürzere Dateien mit, oder aktualisiere Infinitary dort.`;
+      case "es":
+        return `Este mensaje es demasiado largo para enviarlo de una vez a la otra computadora. Envía menos imágenes o archivos más cortos con él, o actualiza Infinitary allí.`;
+      case "fr":
+        return `Ce message est trop long pour partir d’un coup vers l’autre ordinateur. Joignez-y moins d’images ou des fichiers plus courts, ou mettez à jour Infinitary là-bas.`;
+      case "ja":
+        return `このメッセージは長すぎて、別のコンピューターに一度に送れません。添える画像を減らすかファイルを短くするか、そちらの Infinitary を更新してください。`;
+      case "ko":
+        return `이 메시지는 너무 길어서 다른 컴퓨터에 한 번에 보낼 수 없어요. 함께 보내는 사진을 줄이거나 파일을 짧게 하거나, 그쪽의 Infinitary를 업데이트해 주세요.`;
+      case "pt-BR":
+        return `Esta mensagem é longa demais para ir de uma vez ao outro computador. Envie menos imagens ou arquivos mais curtos com ela, ou atualize o Infinitary lá.`;
+      case "zh-Hans":
+        return `这条消息太长，无法一次发送到另一台电脑。请少附一些图片或缩短文件，或者更新那边的 Infinitary。`;
+      case "zh-Hant":
+        return `這則訊息太長，無法一次傳送到另一台電腦。請少附一些圖片或縮短檔案，或者更新那邊的 Infinitary。`;
+      case "en-XA":
+        return `[Ţĥîš ɱéššáĝé îš ţöö ļöñĝ ţö šéñð ţö ţĥé öţĥéŕ çöɱþûţéŕ áţ öñçé. Šéñð ƒéŵéŕ þîçţûŕéš öŕ šĥöŕţéŕ ƒîļéš ŵîţĥ îţ, öŕ ûþðáţé Îñƒîñîţáŕý ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This message is too long to send to the other computer at once. Send fewer pictures or shorter files with it, or update Infinitary there.‬`;
+    }
+    return `This message is too long to send to the other computer at once. Send fewer pictures or shorter files with it, or update Infinitary there.`;
+  }
   function composerTooLongShorten() {
     switch (currentLanguage()) {
       case "ar":
@@ -131889,6 +131916,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     composerLines,
     composerPicturesBudget,
     composerReplacesLast,
+    composerTooLargeForHome,
     composerTooLongShorten,
     composerWordsOnly,
     crewAPart,
@@ -136115,6 +136143,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "composerLines": ["count"],
     "composerPicturesBudget": ["max"],
     "composerReplacesLast": [],
+    "composerTooLargeForHome": [],
     "composerTooLongShorten": [],
     "composerWordsOnly": [],
     "crewAPart": [],
@@ -152627,7 +152656,12 @@ ${FRAME_KEYBOARD_SCRIPT}
     t: literal("invoke"),
     id: requestIdSchema,
     channel: string().min(1).max(128),
-    args: unknown()
+    args: unknown(),
+    /**
+     * A view's request sent in parts (docs/connection.md, "A request longer than a frame"): its
+     * long strings came first in `stage` frames naming its id. Absent, the request is read as it came.
+     */
+    staged: literal(true).optional()
   });
   const resultFrameSchemas = [
     object({
@@ -152726,7 +152760,16 @@ ${FRAME_KEYBOARD_SCRIPT}
        * its own clock. Sent once per connection.
        */
       object({ t: literal("shown"), ms: number().int().nonnegative() }),
-      object({ t: literal("stage"), key: string().min(1).max(64), text: string() })
+      /**
+       * A view's long string sent ahead of request `id`, which is marked `staged` and names it
+       * by `key` (docs/connection.md, "A request longer than a frame").
+       */
+      object({
+        t: literal("stage"),
+        id: requestIdSchema,
+        key: string().min(1).max(64),
+        text: string()
+      })
     ]),
     ...resultFrameSchemas
   ]);

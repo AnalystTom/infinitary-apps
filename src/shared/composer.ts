@@ -29,7 +29,8 @@ export type ComposerNotice =
   | "file-not-local"
   | "file-other-mac"
   | "files-preparing"
-  | "words-only";
+  | "words-only"
+  | "too-large-for-home";
 
 export const COMPOSER_NOTICE_WORDS: Record<ComposerNotice, string> = {
   "files-max": "Up to 4 files per message.",
@@ -67,6 +68,10 @@ export const COMPOSER_NOTICE_WORDS: Record<ComposerNotice, string> = {
   "picture-too-big": `That picture is over ${TURN_IMAGE_MAX_BYTES / (1024 * 1024)} MB.`,
   "too-long": "Too long to send. Trim it, or paste the long part so it goes as a file.",
   "not-sent": "That message did not send.",
+  // A view's message past one frame, to a home that takes no message in parts (docs/connection.md).
+  get "too-large-for-home"() {
+    return m.composerTooLargeForHome();
+  },
   // An app controlling Firstmate on another Mac that is out of reach
   // (docs/view.md): the window names that Mac when it knows it.
   away: `Not sent. Your words stay here until the other ${COMPUTER.one} is back.`,

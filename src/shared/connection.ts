@@ -345,6 +345,11 @@ const invokeFrameSchema = z.object({
   id: requestIdSchema,
   channel: z.string().min(1).max(128),
   args: z.unknown(),
+  /**
+   * A view's request sent in parts (docs/connection.md, "A request longer than a frame"): its
+   * long strings came first in `stage` frames naming its id. Absent, the request is read as it came.
+   */
+  staged: z.literal(true).optional(),
 });
 
 /**
@@ -473,7 +478,16 @@ export const clientFrameSchema = z.union([
      * its own clock. Sent once per connection.
      */
     z.object({ t: z.literal("shown"), ms: z.number().int().nonnegative() }),
-    z.object({ t: z.literal("stage"), key: z.string().min(1).max(64), text: z.string() }),
+    /**
+     * A view's long string sent ahead of request `id`, which is marked `staged` and names it
+     * by `key` (docs/connection.md, "A request longer than a frame").
+     */
+    z.object({
+      t: z.literal("stage"),
+      id: requestIdSchema,
+      key: z.string().min(1).max(64),
+      text: z.string(),
+    }),
   ]),
   ...resultFrameSchemas,
 ]);

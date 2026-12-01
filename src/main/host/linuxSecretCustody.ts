@@ -507,9 +507,9 @@ function bindLibsecret(): LibsecretService {
   // it held a libuv worker that the process's exit waits on, so Quit hung.
   // This call runs on the main thread and completes on the default GLib main
   // context, which Electron's main thread runs; nothing waits on it.
-  const asyncReady = koffi.proto(
-    "void InfinitarySecretsAsyncReady(void *source, void *result, void *data)",
-  );
+  // i18n-exempt: a C function type, GIO's GAsyncReadyCallback
+  const asyncReadyType = "void InfinitarySecretsAsyncReady(void *source, void *result, void *data)";
+  const asyncReady = koffi.proto(asyncReadyType);
   const createCollection = secret.func("secret_collection_create", "void", [
     "void *",
     C_STRING,

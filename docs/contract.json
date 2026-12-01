@@ -9938,6 +9938,11 @@
               "connection": {
                 "type": "boolean",
                 "const": true
+              },
+              "continues": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
               }
             },
             "required": [
@@ -10047,6 +10052,11 @@
               "connection": {
                 "type": "boolean",
                 "const": true
+              },
+              "continues": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
               }
             },
             "required": [
@@ -10469,6 +10479,11 @@
               "now": {
                 "type": "boolean",
                 "const": true
+              },
+              "continues": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
               }
             },
             "additionalProperties": false
@@ -10990,6 +11005,11 @@
               "connection": {
                 "type": "boolean",
                 "const": true
+              },
+              "continues": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
               }
             },
             "required": [
@@ -20137,6 +20157,11 @@
               "connection": {
                 "type": "boolean",
                 "const": true
+              },
+              "continues": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
               }
             },
             "required": [

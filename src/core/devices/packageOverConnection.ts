@@ -62,8 +62,11 @@ export type PackageRouteHost = {
   /** Its crew's work saved first; anything but saved once Update later or its limit let it go. */
   saveWork: (lost: () => never) => Promise<WorkSave>;
   sayLetGo: (why: Exclude<WorkSave, "saved">) => void;
-  /** The password is asked again past the save: Update now's cut stands for its answer (`ComputerWorkSaves.askAgain`). */
-  askAgain: () => void;
+  /**
+   * The password is asked again past the save: Update now's cut stands for
+   * that question's own answer, which sends back what this names (`ComputerWorkSaves.askAgain`).
+   */
+  askAgain: () => string | undefined;
   /** Ends what `begin` started, and carries its crew on once it was paused. */
   end: (paused: boolean) => void;
   /** Its return on this Mac's version, or false once it came back unchanged or the wait ran out. */
@@ -102,13 +105,14 @@ export async function installPackageOverConnection(
       tone,
       ...extra,
     });
-  const question = (wrong = false): RemoteLoginPasswordQuestion => ({
+  const question = (wrong = false, continues?: string): RemoteLoginPasswordQuestion => ({
     asks: "password",
     address: label,
     for: "update",
     deviceId: device.id,
     connection: true,
     ...(wrong ? { wrong: true } : {}),
+    ...(continues ? { continues } : {}),
   });
   const refuse = (refusal: RemoteLoginRefusal, uncertain = false): never =>
     host.refused(
@@ -179,8 +183,7 @@ export async function installPackageOverConnection(
       // version, the password is asked again; never back, it may have installed.
       if (await back.came()) return host.ranThisVersion();
       if (work.version(device.id)) {
-        host.askAgain();
-        return question();
+        return question(false, host.askAgain());
       }
       return host.refused("failed", remoteLoginWords.uncertain(label), undefined, true);
     }
@@ -194,8 +197,7 @@ export async function installPackageOverConnection(
         doing: "update",
       }))
         say("refused", line, "warn");
-      host.askAgain();
-      return question(true);
+      return question(true, host.askAgain());
     }
     if ("refused" in answer) {
       const line = device.chip

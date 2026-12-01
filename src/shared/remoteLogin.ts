@@ -346,6 +346,11 @@ export const remoteLoginPasswordQuestionSchema = z.strictObject({
    * name, which the question's words name.
    */
   connection: z.literal(true).optional(),
+  /**
+   * A password asked again past a save Update now cut: its answer sends this
+   * back (`continues`), and only that answer cuts again with no wait.
+   */
+  continues: z.string().min(1).max(64).optional(),
 });
 
 /**
@@ -427,6 +432,8 @@ export const remoteLoginUpdateOptionsSchema = z.strictObject({
    * own work, instead of waiting for them.
    */
   now: z.literal(true).optional(),
+  /** The answer to the password question asked again that named it (`continues` on that question). */
+  continues: z.string().min(1).max(64).optional(),
 });
 export type RemoteLoginUpdateOptions = z.infer<typeof remoteLoginUpdateOptionsSchema>;
 

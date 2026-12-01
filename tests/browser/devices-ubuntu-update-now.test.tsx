@@ -34,10 +34,13 @@ test("an Ubuntu computer's Update now from its row keeps its no-wait cut through
     user: null,
     macs: [],
   }));
-  bridge.answer(
-    "inf:devices:update",
-    (...args) => commands.ubuntuNowTrace("update", ...args) as never,
-  );
+  // Each question the home answered, so a reply can be read against the one it answers.
+  const questions: { continues?: string }[] = [];
+  bridge.answer("inf:devices:update", async (...args) => {
+    const answered = (await commands.ubuntuNowTrace("update", ...args)) as { continues?: string };
+    questions.push(answered);
+    return answered as never;
+  });
   // The home pushes its list as each step changes it, as `Computers.emit` does.
   const pushList = async () => bridge.push("inf:devices", await commands.ubuntuNowTrace("devices"));
   const observed = () => commands.ubuntuNowTrace("observed");
@@ -88,8 +91,10 @@ test("an Ubuntu computer's Update now from its row keeps its no-wait cut through
   });
 
   // Answered again, the install there is held, and the connection drops under it.
+  const reasked = questions.at(-1)?.continues;
+  expect(reasked).toEqual(expect.any(String));
   await answer(password);
-  expect(lastAsked()).toEqual([deviceId, { ...asked, password, now: true }]);
+  expect(lastAsked()).toEqual([deviceId, { ...asked, password, now: true, continues: reasked }]);
   // Read once its install is sent there, or its save asked there instead, so a lost cut fails on its mode.
   await expect
     .poll(
@@ -112,8 +117,11 @@ test("an Ubuntu computer's Update now from its row keeps its no-wait cut through
   });
 
   // Answered a third time, it installs with no wait and comes back on this Mac's version.
+  const dropped = questions.at(-1)?.continues;
+  expect(dropped).toEqual(expect.any(String));
+  expect(dropped).not.toBe(reasked);
   await answer(password);
-  expect(lastAsked()).toEqual([deviceId, { ...asked, password, now: true }]);
+  expect(lastAsked()).toEqual([deviceId, { ...asked, password, now: true, continues: dropped }]);
   await expect
     .poll(
       async () => {
@@ -136,14 +144,15 @@ test("an Ubuntu computer's Update now from its row keeps its no-wait cut through
     carriedOn: true,
     holding: true,
   });
-  // Update, then Update now and each of its three password answers, every one with no wait.
+  // Update, then Update now and each of its three password answers, every one
+  // with no wait, and each answer to a question asked again naming that question.
   expect(bridge.requests("inf:devices:update")).toEqual([
     [deviceId, asked],
     [deviceId, { ...asked, password }],
     [deviceId, { ...asked, now: true }],
     [deviceId, { ...asked, password: "not the password", now: true }],
-    [deviceId, { ...asked, password, now: true }],
-    [deviceId, { ...asked, password, now: true }],
+    [deviceId, { ...asked, password, now: true, continues: reasked }],
+    [deviceId, { ...asked, password, now: true, continues: dropped }],
   ]);
   expect(unansweredOf(bridge)).toEqual([]);
 }, 30_000);

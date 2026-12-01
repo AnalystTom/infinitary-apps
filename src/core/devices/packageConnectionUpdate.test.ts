@@ -248,14 +248,20 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     const sent = vi.spyOn(at.work, "ask");
     const orders = () =>
       sent.mock.calls.filter(([, order]) => order === "inf:package:install").length;
-    // What Devices sends for each answer to this route's password question (DevicesTab's onPassword).
-    const answer = (password: string, now?: true) =>
-      at.computers.update(at.deviceId, {
+    // What Devices sends for each answer to this route's password question
+    // (DevicesTab's onPassword), with what the question it answers named.
+    let continues: string | undefined;
+    const answer = async (password: string, now?: true) => {
+      const answered = await at.computers.update(at.deviceId, {
         password,
         packageFallback: true,
         connection: true,
         ...(now ? { now } : {}),
+        ...(continues ? { continues } : {}),
       });
+      continues = (answered as RemoteLoginPasswordQuestion).continues;
+      return answered;
+    };
 
     const first = answer(PASSWORD);
     await expect.poll(() => limits.length).toBe(1);
@@ -320,13 +326,18 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
         });
       },
     });
-    const answer = (password: string, now?: true) =>
-      at.computers.update(at.deviceId, {
+    let continues: string | undefined;
+    const answer = async (password: string, now?: true) => {
+      const answered = await at.computers.update(at.deviceId, {
         password,
         packageFallback: true,
         connection: true,
         ...(now ? { now } : {}),
+        ...(continues ? { continues } : {}),
       });
+      continues = (answered as RemoteLoginPasswordQuestion).continues;
+      return answered;
+    };
     const first = answer(PASSWORD);
     await expect.poll(() => limits.length).toBe(1);
     limits[0]?.();
@@ -353,6 +364,65 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     await expect(answer(PASSWORD, true)).resolves.toMatchObject({ id: at.deviceId });
     expect(saves).toEqual([undefined, true, undefined, undefined]);
     expect(there.installed()).not.toBeNull();
+  });
+
+  // Review INF-8139: the kept cut is redeemed only by the answer to the
+  // question that kept it - not by another window's answer to a question
+  // asked before, nor by an answer to a question that save dropped.
+  it("keeps a password question's cut from another answer by the same route", async () => {
+    const limits: (() => void)[] = [];
+    const saves: (boolean | undefined)[] = [];
+    const { at } = await ubuntuComputer("password", {
+      schedule: (ms, fire) => {
+        if (ms !== UPDATE_SAVE_LIMIT_MS) {
+          const timer = setTimeout(fire, ms);
+          return () => clearTimeout(timer);
+        }
+        limits.push(fire);
+        return () => {};
+      },
+      pauseTasks: async (_deviceId, { signal, waiting, now }) => {
+        saves.push(now);
+        if (saves.length > 1) return "saved";
+        return new Promise((resolve) => {
+          waiting(["Fix the footer"]);
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    const answer = async (continues?: string) =>
+      (await at.computers.update(at.deviceId, {
+        password: "not the password",
+        packageFallback: true,
+        connection: true,
+        now: true,
+        ...(continues ? { continues } : {}),
+      })) as RemoteLoginPasswordQuestion;
+    const first = at.computers.update(at.deviceId, {
+      password: PASSWORD,
+      packageFallback: true,
+      connection: true,
+    });
+    await expect.poll(() => limits.length).toBe(1);
+    limits[0]?.();
+    await expect(first).resolves.toMatchObject({ id: at.deviceId });
+
+    const asked = await answer();
+    expect(asked).toMatchObject({ wrong: true, continues: expect.any(String) });
+    const again = await answer(asked.continues);
+    expect(saves).toEqual([undefined, true, true]);
+    expect(again.continues).toEqual(expect.any(String));
+    expect(again.continues).not.toBe(asked.continues);
+
+    // Another window answers the question it was asked before the cut.
+    const other = await answer();
+    expect(saves).toEqual([undefined, true, true, undefined]);
+    expect(other).toMatchObject({ wrong: true });
+    expect(other.continues).toBeUndefined();
+
+    // The question that other answer's save dropped no longer cuts either.
+    await answer(again.continues);
+    expect(saves).toEqual([undefined, true, true, undefined, undefined]);
   });
 
   it("asks the password again when sudo did not take it, and installs nothing", async () => {

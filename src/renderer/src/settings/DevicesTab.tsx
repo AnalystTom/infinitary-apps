@@ -965,7 +965,12 @@ function HomeDevicesTab() {
         if (packageUpdate && question === workerPasswording && question.connection)
           void update(
             packageUpdate.id,
-            { password, packageFallback: true, connection: true },
+            {
+              password,
+              packageFallback: true,
+              connection: true,
+              ...(question.continues ? { continues: question.continues } : {}),
+            },
             packageUpdate,
           );
         else if (packageUpdate && question === workerPasswording)

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { type DeviceView, deviceLabel } from "@shared/devices";
 import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
@@ -63,7 +64,10 @@ export class ComputerWorkSaves {
    * any other update's save there drops it.
    */
   private readonly cut = new Map<string, { tasks: string[]; target: string | undefined }>();
-  private readonly asked = new Map<string, { tasks: string[]; target: string | undefined }>();
+  private readonly asked = new Map<
+    string,
+    { id: string; offer: { tasks: string[]; target: string | undefined } }
+  >();
 
   constructor(private readonly host: WorkSavesHost) {}
 
@@ -96,8 +100,8 @@ export class ComputerWorkSaves {
       caughtUp?: () => boolean;
       /** What this update brings the computer to: a let-go offers Update now for it alone. */
       target?: string | undefined;
-      /** The answer to the question its update asked again (`askAgain`): it alone takes that kept cut. */
-      answering?: boolean;
+      /** The id the question its update asked again named (`askAgain`): only its answer takes that kept cut. */
+      answering?: string | undefined;
     } = {},
   ): Promise<WorkSave> {
     const pause = this.host.pauseTasks;
@@ -106,7 +110,9 @@ export class ComputerWorkSaves {
     let offer: { tasks: string[]; target: string | undefined } | undefined;
     if (how.atLimit !== "go-on") {
       const asked = this.asked.get(device.id);
-      offer = this.letGo.get(device.id) ?? (how.answering ? asked : undefined);
+      offer =
+        this.letGo.get(device.id) ??
+        (asked && how.answering === asked.id ? asked.offer : undefined);
       this.asked.delete(device.id);
       this.cut.delete(device.id);
       if (this.letGo.delete(device.id)) this.host.changed();
@@ -183,12 +189,16 @@ export class ComputerWorkSaves {
   /**
    * Its update asks a question again past a save that cut (a password sudo
    * did not take, or a drop that left the computer on its old version): the
-   * answer's save (`answering`) cuts for that same let-go too, with no wait, as
-   * the first did; no other save takes it.
+   * answer's save, naming the id this returns (`answering`), cuts for that
+   * same let-go too, with no wait, as the first did; no other save takes it,
+   * not even another window's answer to a question asked before.
    */
-  askAgain(deviceId: string): void {
-    const cut = this.cut.get(deviceId);
-    if (cut) this.asked.set(deviceId, cut);
+  askAgain(deviceId: string): string | undefined {
+    const offer = this.cut.get(deviceId);
+    if (!offer) return undefined;
+    const id = randomUUID();
+    this.asked.set(deviceId, { id, offer });
+    return id;
   }
 
   /**

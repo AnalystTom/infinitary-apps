@@ -480,7 +480,7 @@ export class Computers {
     // here first, then installs over its connection (docs/devices.md,
     // "Updating a package over the connection").
     if (options?.connection && takesPackageOrder(device, this.options.work.version(deviceId)))
-      return this.packageOverConnection(device, options.password, now);
+      return this.packageOverConnection(device, options.password, now, options.continues);
     const packageWorker = mayKeepNoCopy(device, this.options.work.version(deviceId));
     const fallback = options?.packageFallback === true && packageWorker;
     const answer = await this.updateOverConnection(device, { fallback, packageWorker, now });
@@ -512,7 +512,12 @@ export class Computers {
   }
 
   /** The package route over the connection, on this list's own steps (`installPackageOverConnection`). */
-  private packageOverConnection(device: DeviceView, password: string | undefined, now: boolean) {
+  private packageOverConnection(
+    device: DeviceView,
+    password: string | undefined,
+    now: boolean,
+    continues: string | undefined,
+  ) {
     const current = () => this.runsThisVersion(device);
     return installPackageOverConnection(
       {
@@ -540,7 +545,7 @@ export class Computers {
             caughtUp: current,
             now,
             target: this.homeTarget(),
-            answering: true,
+            answering: continues,
           }),
         sayLetGo: (why) => this.workSaves.sayLetGo(device, why),
         askAgain: () => this.workSaves.askAgain(device.id),

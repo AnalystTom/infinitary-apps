@@ -1226,9 +1226,11 @@ The step is dispatched from main with the version twice and one mode, and each d
 Every mode first opens or resumes the submission's journal, a public issue the tool keeps, so a stopped run resumes where it stopped.
 Both jobs run in the `ios-release` environment, which only main reaches.
 Each tool checkout uses `APP_REVIEW_SUBMIT_DEPLOY_KEY`, a read-only key of the tool's repository, without keeping checkout credentials.
+Without the key, the workflow stops by name before the checkout can try HTTPS with the built-in token.
 The step that runs the tool with Apple uses the Infinitary Labs team key TestFlight uses, and `APP_STORE_VARIABLE_TOKEN`, which lets the tool arm the watch.
 Before running the tool, `node scripts/app-store.ts contact` reads the four review contact fields from TestFlight into the run's temporary settings copy, as in "The preflight" below.
-It stops before the tool can write if a contact field is missing; the step removes the settings copy on exit.
+A missing contact field stops the Apple step before it creates the watch variable or writes to Apple. The earlier journal step is unchanged.
+The contact command receives no GitHub token, the watch-variable command receives no Apple key, and the step removes the settings copy on exit.
 Neither the Apple key nor the variable token reaches the evidence or verify, which `tests/app-store.test.ts` holds.
 
 Every mode but create-version needs fresh evidence, which `node scripts/app-store.ts evidence` gathers in the same job and the tool refuses after six hours:

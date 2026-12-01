@@ -581,6 +581,7 @@ describe("the App Store workflows", () => {
         .map((each) => [each.name ?? each.uses, secrets(each)] as const)
         .filter(([, names]) => names.length);
       expect(Object.fromEntries(held)).toEqual({
+        "Check the release environment holds the deploy key": ["APP_REVIEW_SUBMIT_DEPLOY_KEY"],
         "actions/checkout@11d5960a326750d5838078e36cf38b85af677262": [
           "APP_REVIEW_SUBMIT_DEPLOY_KEY",
         ],

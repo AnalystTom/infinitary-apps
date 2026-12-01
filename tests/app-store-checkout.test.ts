@@ -66,7 +66,8 @@ describe("the App Store step's checkout", () => {
 });
 
 // The proof run on INF-7413 found the shared tool finishes a first submission only when the watch's variable exists, so
-// the Apple step creates it before the tool submits, and only then. INF-8006 requires contact settings before any write.
+// the Apple step creates it before the tool submits, and only then. INF-8006 requires contact settings before the
+// Apple step creates that variable or runs the tool. The earlier prepare job can still open the journal.
 // This runs the step's own script, substituting the processes that would reach GitHub or Apple.
 describe("the App Store step's run with Apple", () => {
   const apple = workflow.jobs.apple?.steps.find(
@@ -84,11 +85,17 @@ if [ "$1" = scripts/app-store.ts ]; then
   if [ "$2" = contact ]; then
     [ "$3" = --out ] && [ "$4" = "$APP_REVIEW_CONFIG" ] || exit 2
     [ "$APP_STORE_CONNECT_KEY_ID:$APP_STORE_CONNECT_ISSUER_ID:$APP_STORE_CONNECT_API_KEY" = "test-key-id:test-issuer:dGVzdA==" ] || exit 3
+    [ "\${GITHUB_TOKEN+x}\${APP_STORE_VARIABLE_TOKEN+x}" = "" ] || exit 4
     printf '%s\n' '{}' > "$4"
+  elif [ "$2" = watch-variable ]; then
+    [ "\${GITHUB_TOKEN+x}\${APP_STORE_CONNECT_KEY_ID+x}\${APP_STORE_CONNECT_ISSUER_ID+x}\${APP_STORE_CONNECT_API_KEY+x}" = "" ] || exit 5
+    [ "$APP_STORE_VARIABLE_TOKEN" = "test-variable-token" ] || exit 6
   fi
 else
   printf '%s\n' "$1 $2" >> "$RUNNER_TEMP/calls"
-  test -f "$APP_REVIEW_CONFIG"
+  test -f "$APP_REVIEW_CONFIG" &&
+    [ "$GITHUB_TOKEN:$APP_STORE_VARIABLE_TOKEN" = "test-github-token:test-variable-token" ] &&
+    [ "$APP_STORE_CONNECT_KEY_ID:$APP_STORE_CONNECT_ISSUER_ID:$APP_STORE_CONNECT_API_KEY" = "test-key-id:test-issuer:dGVzdA==" ]
 fi
 `,
     );
@@ -99,9 +106,10 @@ fi
         name,
         workflowString(value, {
           runner: { temp: folder },
-          github: { token: "unused" },
+          github: { token: "test-github-token" },
           inputs: { mode, version: "1.0.0", confirm: "1.0.0" },
           secrets: {
+            APP_STORE_VARIABLE_TOKEN: "test-variable-token",
             COMPANY_APP_STORE_CONNECT_KEY_ID: "test-key-id",
             COMPANY_APP_STORE_CONNECT_ISSUER_ID: "test-issuer",
             COMPANY_APP_STORE_CONNECT_API_KEY: "dGVz\ndA==",
@@ -163,6 +171,40 @@ fi
       calls: ["contact"],
       settingsKept: false,
     });
+  });
+});
+
+// INF-8006: production uses only SSH, so an absent deploy key must stop before checkout can try HTTPS.
+describe("the production App Store tool checkout", () => {
+  const watch = loadYamlFile(".github/workflows/app-store-watch.yml") as Workflow;
+  it.each([
+    ["prepare", workflow.jobs.prepare],
+    ["apple", workflow.jobs.apple],
+    ["watch", watch.jobs.watch],
+  ] as const)("stops %s before checkout when the deploy key is missing", (_name, job) => {
+    const steps = job?.steps ?? [];
+    const checkout = steps.findIndex(
+      (each) => each.with?.repository === "kunchenguid/app-review-submit",
+    );
+    expect(checkout).toBeGreaterThan(0);
+    const guard = steps[checkout - 1];
+    expect(guard?.name).toBe("Check the release environment holds the deploy key");
+    const work = scratchDir("app-store-deploy-key-");
+    const run = (key: string) =>
+      spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", guard?.run ?? ""], {
+        cwd: work,
+        encoding: "utf8",
+        env: {
+          ...gitEnv,
+          DEPLOY_KEY_SET: workflowString(guard?.env?.DEPLOY_KEY_SET ?? "", {
+            secrets: { APP_REVIEW_SUBMIT_DEPLOY_KEY: key },
+          }),
+        },
+      });
+    expect(run("present").status).toBe(0);
+    const missing = run("");
+    expect(missing.status).toBe(1);
+    expect(missing.stdout).toContain("::error::Add APP_REVIEW_SUBMIT_DEPLOY_KEY");
   });
 });
 

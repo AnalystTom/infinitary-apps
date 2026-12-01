@@ -61,7 +61,7 @@ struct CardMediaView: View {
                                      // when pages join before it.
                                      close: { dismiss() }).id(pictures[at]["key"].text ?? String(at))
                     Text(pictures[at]["alt"].text ?? "").font(PhoneFont.caption)
-                    if pictures.count > 1 {
+                    if pictures.count > 1 || selected != nil {
                         HStack {
                             Button(PhoneMessages.phoneMediaPreviousPicture()) { page(to: at - 1) }.disabled(at == 0)
                             Text(PhoneMessages.phoneMediaPicturePosition(count: pictures.count, position: String(at + 1)))
@@ -69,6 +69,11 @@ struct CardMediaView: View {
                             if let place = pictures[at]["where"].text { Text(place).font(PhoneFont.caption) }
                             Button(PhoneMessages.phoneMediaNextPicture()) { page(to: at + 1) }.disabled(at == pictures.count - 1)
                         }.padding()
+                        // A list that grows keeps this row's room while it holds one picture: the row arriving with a
+                        // second page would shrink the picture's view, and a resized view starts fitted again
+                        // (FittingWebView), losing the zoom of the picture shown.
+                        .opacity(pictures.count < 2 ? 0 : 1).accessibilityHidden(pictures.count < 2)
+                        .allowsHitTesting(pictures.count > 1)
                     }
                 }
             }.background(PhoneTheme.background)

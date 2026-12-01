@@ -4,7 +4,9 @@ import {
   CARD_ANSWER_TEXT_MAX,
   CARD_ANSWERS_TOO_LONG,
   type ShellEffect,
+  type TurnImage,
 } from "@shared/cards";
+import { COMPOSER_NOTICE_WORDS } from "@shared/composer";
 import { ENDED_CLOSE, ENDED_CORNER, endedLineWords } from "@shared/endedCard";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImageAttachment } from "../design";
@@ -17,6 +19,17 @@ import { card, DECIDE, gesture, resetShell } from "./storeTestKit";
 vi.mock("../plugins/reads/appExecutor", () =>
   import("./projectFocusTestKit").then((kit) => kit.appExecutorStandIn()),
 );
+
+/** What drawing a field's marked pictures gives, when a case sets it; else the real drawing. */
+const drawing = vi.hoisted(() => ({ pictures: undefined as TurnImage[] | undefined }));
+vi.mock("../cards/markedPictures", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../cards/markedPictures")>();
+  return {
+    ...real,
+    markedPictures: (owner: string, notes: readonly CardNote[]) =>
+      drawing.pictures ? Promise.resolve(drawing.pictures) : real.markedPictures(owner, notes),
+  };
+});
 
 /** A note queued in a card's field, as point-at makes one. */
 const NOTE: CardNote = {
@@ -594,6 +607,47 @@ describe("card action receipts", () => {
     expect(useShellStore.getState().replyNotes.choice).toBeUndefined();
     expect(useShellStore.getState().replyImages.choice).toBeUndefined();
     useShellStore.setState({ records: [] });
+  });
+
+  // INF-8051's review of the change that takes whole sets of pictures: a marked picture weighs
+  // what it is drawn to, so a press whose drawn marks take its pictures past 25 MB is refused
+  // in the shared words before it goes (docs/composer.md, "Paste and limits").
+  it("refuses a choice and a note's press whose drawn marks take the pictures past 25 MB, keeping the field", async () => {
+    const ipc = request();
+    const noteDone = vi.fn(async () => undefined);
+    vi.stubGlobal("window", { infinitary: { cards: { act: ipc.act, noteDone } } });
+    // Five pasted pictures of 4.5 MB (22.5 MB), and one marked picture drawn to 4.5 MB more.
+    const large = Buffer.alloc(4.5 * 1024 * 1024).toString("base64");
+    const pasted = Array.from({ length: 5 }, (_, i) => ({
+      ...PICTURE,
+      id: `picture-${i}`,
+      name: `screen-${i}.png`,
+      data: large,
+    }));
+    drawing.pictures = [{ mimeType: "image/png", data: large, name: "marked-1" }];
+    const note = card({ id: "note", status: "ready", body: "Drawn.", actions: [] });
+    useShellStore.setState({
+      cards: [useShellStore.getState().cards[0] as never, note],
+      replyNotes: { choice: [NOTE], note: [NOTE] },
+      replyImages: { choice: pasted, note: pasted },
+    });
+    try {
+      await useShellStore
+        .getState()
+        .actOnCard("choice", "land", "chrome", undefined, async () => undefined);
+      await useShellStore.getState().pressNote("note");
+    } finally {
+      drawing.pictures = undefined;
+    }
+    expect(ipc.act).not.toHaveBeenCalled();
+    expect(noteDone).not.toHaveBeenCalled();
+    for (const id of ["choice", "note"]) {
+      expect(useShellStore.getState().cardActionErrors[id]).toBe(
+        COMPOSER_NOTICE_WORDS["pictures-budget"],
+      );
+      expect(useShellStore.getState().replyImages[id]).toEqual(pasted);
+      expect(useShellStore.getState().replyNotes[id]).toEqual([NOTE]);
+    }
   });
 
   it("keeps an unaccepted card with an honest error and enables a fresh attempt", async () => {

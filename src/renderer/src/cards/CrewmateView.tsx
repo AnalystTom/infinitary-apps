@@ -9,12 +9,13 @@ import {
 } from "@shared/crewTranscript";
 import * as m from "@shared/i18n/messages.generated";
 import { isSafeCardHref } from "@shared/linkify";
-import { picturesFit } from "@shared/pictureSets";
+import { messagePicturesGo, picturesBytes } from "@shared/pictureSets";
 import { browserDriverOf } from "@shared/taskBrowser";
 import { taskFactsOf } from "@shared/taskFacts";
 import type { TaskDetail } from "@shared/tasks";
 import type React from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { picturesRefusal, takesPictureSets } from "../app/composer";
 import { useDictationField } from "../app/dictationField";
 import { useCommandKeys } from "../app/keyHints";
 import { useShellStore } from "../app/store";
@@ -269,9 +270,10 @@ function Composer({
       const more = queued.length
         ? { notes: queued, images: await markedPictures(pageNotes, queued) }
         : undefined;
-      // A mark is weighed once drawn: past the budget the line and its notes stay, and it says why.
-      if (more && !picturesFit(more.images)) {
-        setRefusal(COMPOSER_NOTICE_WORDS["pictures-budget"]);
+      // A mark is weighed once drawn: past what the home takes the line and its notes stay, and it says why.
+      const sets = takesPictureSets(useShellStore.getState());
+      if (more && !messagePicturesGo(more.images.length, picturesBytes(more.images), sets)) {
+        setRefusal(COMPOSER_NOTICE_WORDS[picturesRefusal(sets)]);
         return;
       }
       const result = await window.infinitary.task.steer(taskId, text, more);

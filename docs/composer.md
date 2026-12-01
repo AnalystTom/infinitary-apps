@@ -242,7 +242,8 @@ A round is one thing the captain did and what came back: a message and the reply
   The first four (`TURN_IMAGES_MAX`, the most one model request carries) ride with the words; a crewmate gets the rest as copies in its task's hand-over folder, named by path, and the first mate a line saying how many more came and that starting or steering a crewmate from the message gives it every picture (`docs/task-capture.md`, "Pictures stay with the task").
   The same budget holds for the main message, a card reply, a card choice's field, an overlay draft and a Crewmate tab line, in each one's schema and in the window; a marked picture counts against it once it is drawn, at the send.
   A picture that does not fit is refused out loud, naming 25 MB, and those already held stay.
-  A view hands its home more than four only once the home lists `message-picture-sets` (`src/shared/contract-changes/message-picture-sets.md`); before that a view keeps the count of four and says so.
+  A view hands its home more than four only while the home's welcome lists `message-picture-sets` (`src/shared/contract-changes/message-picture-sets.md`), which the view's backend reads into `thisMac.pictureSets`; before that a view keeps the count of four and says so, and every send checks its whole set again against the home it reaches then, keeping the draft when it does not fit.
+  A message whose pictures and files together run past one connection frame still goes behind one Send (`docs/connection.md`, "A request longer than a frame").
   Every text paste over 20 lines or 2,000 characters becomes a remove-only file chip (`file · N lines · N KB`), not inline text.
   Short pastes remain inline with normalized line endings.
 - Files hold the exact clipboard text, including line endings, in memory until send.

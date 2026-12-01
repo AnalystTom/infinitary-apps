@@ -49,7 +49,12 @@ import {
   withoutOriginReadLine,
 } from "./intentBrief";
 import { lostComputer, SourceOutOfReach } from "./lostStarts";
-import { HANDOVER_UPDATE_REFUSAL } from "./pictureHandover";
+import {
+  copyIntact,
+  HANDOVER_UPDATE_REFUSAL,
+  handOverPicture,
+  handoverHost,
+} from "./pictureHandover";
 import { renderSideEffectSection } from "./sideEffectBrief";
 import {
   basisFacts,
@@ -170,32 +175,35 @@ export class CrewBrief {
     const sources = briefSources(tasks, taskId, basis);
     const refs = briefPictureRefs(tasks, sources, extra);
     const files = [...sources.flatMap((id) => tasks.capture.messageFiles(id)), ...extraFiles];
-    const here = this.host.machineOf(taskId) === LOCAL_MACHINE_ID;
-    const machines = this.options.machines;
-    if (
-      !here &&
-      (refs.length || files.length) &&
-      (!machines?.sourceFile || !machines.takesHandover?.(this.host.machineOf(taskId)))
-    )
-      throw new Error(HANDOVER_UPDATE_REFUSAL);
-    const deliver = async (path: string, name: string, sha256: string) =>
-      (await this.host.deliverHandover(taskId, path, name, sha256)).path;
+    const host = handoverHost(
+      this.host.machineOf(taskId),
+      this.options.machines,
+      (path, name, sha256) =>
+        this.host.deliverHandover(taskId, path, name, sha256).then((delivered) => delivered.path),
+    );
+    if (!host.receives && (refs.length || files.length)) throw new Error(HANDOVER_UPDATE_REFUSAL);
+    const deliver = host.deliver;
     const facts: BriefPictures = { riding: [], more: [], missing: 0 };
     const riding: AttachmentRef[] = [];
     const images: TurnImage[] = [];
+    // The first readable pictures ride, as a steer's do (`splitSteerPictures`); each one past
+    // them is only delivered, its copy checked against its digest, never read as an image.
     for (const ref of refs) {
       let image: TurnImage | undefined;
-      try {
-        [image] = loadImages([ref]);
-      } catch {
+      if (riding.length < TURN_IMAGES_MAX) {
+        try {
+          [image] = loadImages([ref]);
+        } catch {
+          facts.missing += 1;
+          continue;
+        }
+      }
+      if (!image && !(await copyIntact(ref))) {
         facts.missing += 1;
         continue;
       }
-      const named = {
-        name: ref.name,
-        path: await deliver(attachmentPath(ref), ref.name, ref.sha256),
-      };
-      if (image && riding.length < TURN_IMAGES_MAX) {
+      const named = await handOverPicture(host, ref);
+      if (image) {
         riding.push(ref);
         images.push(image);
         facts.riding.push(named);

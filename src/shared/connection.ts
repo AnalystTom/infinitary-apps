@@ -385,7 +385,10 @@ const resultFrameSchemas = [
  * `removal-notice` (docs/devices.md, "Leave"). A
  * computer that runs work also answers what the home asks it, with one
  * `result` per request id (src/shared/work.ts). A phone whose home lists
- * `CATCH_UP_SHOWN` sends one `shown` once its catch-up shows.
+ * `CATCH_UP_SHOWN` sends one `shown` once its catch-up shows. A view whose
+ * home lists `message-picture-sets` sends a request longer than a frame as
+ * `stage` frames, one per long string, then the request naming each by its
+ * key (docs/connection.md, "A request longer than a frame").
  */
 export const clientFrameSchema = z.union([
   z.discriminatedUnion("t", [
@@ -470,6 +473,7 @@ export const clientFrameSchema = z.union([
      * its own clock. Sent once per connection.
      */
     z.object({ t: z.literal("shown"), ms: z.number().int().nonnegative() }),
+    z.object({ t: z.literal("stage"), key: z.string().min(1).max(64), text: z.string() }),
   ]),
   ...resultFrameSchemas,
 ]);

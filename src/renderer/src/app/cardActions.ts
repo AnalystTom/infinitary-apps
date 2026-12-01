@@ -246,6 +246,14 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       replyPastes: { ...s.replyPastes, [cardId]: held.pastes },
       replyImages: { ...s.replyImages, [cardId]: held.images },
     }));
+  /**
+   * A marked picture weighs what it is drawn to, known only once drawn: past the budget the
+   * send is refused in the shared words, and the field gets everything back as on any refusal.
+   */
+  const drawnFit = (images: readonly TurnImage[]): void => {
+    if (takesPictureSets(get()) && !picturesFit(images))
+      throw new Error(COMPOSER_NOTICE_WORDS["pictures-budget"]);
+  };
   /** The value's part beside the answers: marked pictures drawn now, before the queue clears. */
   const carriedOf = async (marked: Promise<TurnImage[]>, held: FieldHeld) => {
     const drawn = await marked;
@@ -257,6 +265,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       })),
       ...drawn,
     ];
+    drawnFit(images);
     const files = held.pastes.map(({ text, name }) => ({ text, ...(name ? { name } : {}) }));
     return {
       ...(held.notes.length ? { notes: held.notes } : {}),
@@ -789,10 +798,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
           throw new Error(CARD_ANSWERS_TOO_LONG);
         }
         const drawn = await marked;
-        // A marked picture weighs what it is drawn to, known only now: past the budget the
-        // field gets everything back, as on any refusal, and says why.
-        if (sets && !picturesFit([...images, ...drawn]))
-          throw new Error(COMPOSER_NOTICE_WORDS["pictures-budget"]);
+        drawnFit([...images, ...drawn]);
         // The window's project filter rides a reply too: the first mate hears
         // it under its own card, a crewmate's ignores it (docs/project-focus.md).
         const filter = messageProjectFilter();

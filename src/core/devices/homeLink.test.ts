@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cardSchema } from "@shared/cards";
@@ -66,6 +67,16 @@ function standInCore() {
     if (channel === "inf:accounts:add" || channel === "inf:task:run")
       return { added: parseInvokeRequest(channel, args) };
     if (channel === "inf:work:progress") return held.then(() => ({ text: "Noted." }));
+    // A message the home reads against its real contract, answered by what it read.
+    if (channel === "inf:converse") {
+      const [said] = parseInvokeRequest(channel, args) as [
+        { files?: { text: string }[]; images?: { data: string }[] },
+      ];
+      return {
+        files: (said.files ?? []).map((file) => digest(file.text)),
+        images: (said.images ?? []).map((image) => digest(image.data)),
+      };
+    }
     throw new Error(`Rejected ${channel}: malformed request`);
   }) as CoreDispatch;
   let answer: () => void = () => {};
@@ -84,6 +95,8 @@ function standInCore() {
     },
   };
 }
+
+const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
 const stops: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -453,6 +466,55 @@ describe("the device's side of the connection", () => {
     expect(older.pushes[0]).toEqual({ channel: "inf:cards", payload: [card] });
     expect(channelsOf(older.wire.heardInParts, "push")).toEqual([]);
   });
+
+  // A message's whole set of pictures and four pasted files behind one Send
+  // (docs/connection.md, "A request longer than a frame"; the captain's pick on
+  // the review of the change that takes whole sets of pictures): 25 MB of
+  // pictures are about 33 MB as base64, and four 5 MB files of quotes and
+  // backslashes about 40 MB as JSON, together past the 64 MB a frame takes.
+  it("sends a message longer than a frame in several to a home that reads them, and refuses it whole to one that does not", async () => {
+    const pictures = Array.from({ length: 5 }, () => ({
+      mimeType: "image/png" as const,
+      data: Buffer.concat([
+        Buffer.from("89504e470d0a1a0a", "hex"),
+        randomBytes(5 * 1024 * 1024 - 8),
+      ]).toString("base64"),
+    }));
+    // A Windows build's log whose lines quote the JSON a tool printed, which
+    // quoted its own: every path and quote in it escaped twice over.
+    const entry = { path: "C:\\agent\\_work\\out\\app.log", said: '"done"' };
+    const line = `${JSON.stringify(JSON.stringify(JSON.stringify(entry)))}\n`;
+    const files = Array.from({ length: 4 }, (_, i) => ({
+      name: `build-${i + 1}.log`,
+      text: line.repeat(Math.floor((5 * 1024 * 1024) / line.length)),
+    }));
+    const message = { text: "Every screen and log from the failed build", images: pictures, files };
+    expect(Buffer.byteLength(JSON.stringify(message))).toBeGreaterThan(64 * 1024 * 1024);
+
+    const at = await home();
+    const air = follow(await at.join());
+    air.link.start();
+    await air.until(() => air.link.state().contact === "in-reach");
+    await expect(air.link.invoke("inf:converse", [message])).resolves.toEqual({
+      files: files.map((file) => digest(file.text)),
+      images: pictures.map((picture) => digest(picture.data)),
+    });
+    expect(air.wire.sent.filter((frame) => frame.t === "stage")).toHaveLength(9);
+    expect(air.link.state().contact).toBe("in-reach");
+
+    // A home from before the change takes one frame: the view refuses the
+    // message before sending it, and the connection and the home stay as they were.
+    const older = await home({ changes: [] });
+    const view = follow(await older.join());
+    view.link.start();
+    await view.until(() => view.link.state().contact === "in-reach");
+    await expect(view.link.invoke("inf:converse", [message])).rejects.toThrow(
+      "This message is too long to send to the other computer at once, so nothing was sent.",
+    );
+    expect(older.asked.map((asked) => asked.channel)).not.toContain("inf:converse");
+    await expect(view.link.invoke("inf:app:healthcheck", [])).resolves.toMatchObject({ ok: true });
+    expect(view.sockets).toHaveLength(1);
+  }, 60_000);
 
   // A home on major 15 that does not name `every-view-asks` still says a command started it, and a view reads on.
   it("reads the welcome of an older home that still says a command started it", async () => {

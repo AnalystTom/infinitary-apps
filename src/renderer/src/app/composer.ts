@@ -6,7 +6,7 @@ import {
   pasteRefusal,
 } from "@shared/composer";
 import * as m from "@shared/i18n/messages.generated";
-import { takeWithinBudget } from "@shared/pictureSets";
+import { messagePicturesGo, picturesBytes, takeWithinBudget } from "@shared/pictureSets";
 import { isPreparing, MAIN_FILES_KEY, whenPrepared } from "../attachments/intake";
 import type { ImageAttachment } from "../design";
 import { changesOff, isView, messagesWhileReading } from "../devices/viewWords";
@@ -161,8 +161,8 @@ export function recordingIntoMain(s: Pick<ShellState, "recording" | "voiceField"
  * Whether this window's messages take a whole set of pictures: always where
  * the first mate lives, and from a view once its home lists the change.
  */
-export function takesPictureSets(s: Pick<ShellState, "thisMac" | "homePictureSets">): boolean {
-  return !isView(s.thisMac) || s.homePictureSets;
+export function takesPictureSets(s: Pick<ShellState, "thisMac">): boolean {
+  return !isView(s.thisMac) || s.thisMac.pictureSets === true;
 }
 
 /** The refusal a picture that does not fit gets: the budget with sets, else the count. */
@@ -348,6 +348,12 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
         if (!text && !imgs && !pastes.length) return undefined;
         if (isPreparing(MAIN_FILES_KEY)) {
           set({ inputText: draft, composerNotice: "files-preparing" });
+          return undefined;
+        }
+        // The home a view sends to may have changed since the pictures were taken.
+        const sets = takesPictureSets(get());
+        if (!messagePicturesGo(attachments.length, picturesBytes(attachments), sets)) {
+          set({ inputText: draft, composerNotice: picturesRefusal(sets) });
           return undefined;
         }
         if (text.length > CONVERSE_TEXT_MAX_CHARS) {

@@ -619,7 +619,8 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
         if (!job.steps?.some((step) => step.run?.startsWith("pnpm install"))) continue;
         const setup = job.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
         const cache = setup?.with?.cache;
-        // A literal cache belongs to a Mac job, which runs on its own rules.
+        // This scan covers cache expressions on the first Node setup only.
+        // The browser job's separate cache step has its own cases above.
         if (typeof cache !== "string" || !cache.includes("${{")) continue;
         installs.push(`${file}:${id}`);
         const contexts = { vars, runner: { environment }, matrix: { lane: "linux-checks" } };

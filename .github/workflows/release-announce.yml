@@ -117,7 +117,7 @@ jobs:
           node-version: 24
       - uses: ./.github/actions/pnpm
       - name: Install the release text parser
-        run: pnpm --filter @infinitary/x-release-text install --prod --frozen-lockfile --ignore-scripts
+        run: pnpm --dir scripts/x-release-text install --ignore-workspace --prod --frozen-lockfile --ignore-scripts
       - name: Announce the stable on X
         env:
           GH_TOKEN: ${{ github.token }}

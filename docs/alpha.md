@@ -180,6 +180,7 @@ The Mac updater asks once the download is done and before native installation; t
   An idle task held by the save gets its turn once the update is let go.
 - **Update now.**
   Update now in the update panel or in command search (`updates.now`, `inf:update:install` with `{ now: true }`) installs with no wait: the save cuts each running turn where it stands rather than stopping it safely, its `turn-resumed` row is written as for a safe stop, and the turn carries on after the restart.
+  The save waits for the cut turns as a quit does, at most `QUIT_SETTLE_MS`, even for a call that outlives its abort, and then counts as saved with their rows kept.
   It is offered only once the save's limit let that same version go (`UpdateSaving.letGo`, keyed by the version): a press before then, or for a newer version, saves as any update does and cuts nothing.
   An install held by the window (`inf:update:hold`) and the first mate's computer's update asked from another Mac (`inf:home-update:install`) carry the same `now`.
 - **What it records.**
@@ -199,6 +200,7 @@ The Mac updater asks once the download is done and before native installation; t
   On Windows the command hands the installer over after the same save and ends with 75; the installer opens the new copy's window, which starts the command again.
   On a Mac only a program in the person's own session can install the update, so the window opened beside the command installs it for that first mate, while the first mate holds the crew's work saved (`createUpdateHold`, `src/core/update/updateHold.ts`; `inf:update:hold`, asked only by this computer's window).
   The window asks `save` where a window with its own first mate asks the crew's work, `later` for Update later, `release` when nothing replaced the copy, and `replaced` once it did, which ends the first mate with its work still saved for the new copy to resume (`crewWorkHeldThere`).
+  The first mate counts the save's limit, and the window's panel names the deadline that first mate gives with each `status`, and none while it gives none, as a first mate without the `update-save-limit` change does.
   The hold belongs to the window's connection: a window that closes or drops mid-save lets the save go and the work carries on, so a closed window never leaves the crew waiting.
   A `replaced` with no work saved is refused, and nothing ends.
   Once `replaced` answers, the window lets go of the agent it started the command with (`BesideWindow.replacing`, `src/main/besideWindow.ts`): that agent starts the command again after an update's exit, which would start the old copy before the installer replaced it, and macOS's installer refuses to replace a copy that runs (INF-4113 found it giving up with no window back).

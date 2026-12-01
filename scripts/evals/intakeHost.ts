@@ -1,9 +1,10 @@
+import { join } from "node:path";
 import { Scheduler } from "../../src/core/orchestrator/scheduler.ts";
 import { GITHUB_READ_TOOL, GITHUB_WRITE_TOOL } from "../../src/core/pi/forgeTools.ts";
 import { bindTool, type CrewmateToolDelegate } from "../../src/core/session/tools.ts";
 import { TaskGraph } from "../../src/core/tasks/taskGraph.ts";
 import type { ApprovalCase } from "./approvalHandoff.ts";
-import { volatile } from "./firstmateSignOff.ts";
+import { NUMBER_LIKE_ID, volatile } from "./firstmateSignOff.ts";
 import { approvalHost } from "./host.ts";
 import {
   INTAKE_DIRECTION,
@@ -77,6 +78,21 @@ async function waitServed(served: string[], before: number, what: string): Promi
 }
 
 export const intakeHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
+  let host = await intakeAttempt(test, join(dir, "attempt-1"), model, protectedDirs);
+  // The served frame quotes an id that reads as a number, which changes the turn's text and so
+  // the run sheet's fingerprint between the dry run and the live run. Fresh ids each attempt.
+  for (let attempt = 2; NUMBER_LIKE_ID.test(host.prompt) && attempt <= 5; attempt++) {
+    await host.close();
+    host = await intakeAttempt(test, join(dir, `attempt-${attempt}`), model, protectedDirs);
+  }
+  if (NUMBER_LIKE_ID.test(host.prompt)) {
+    await host.close();
+    throw new Error("Every attempt drew an id that reads as a number");
+  }
+  return host;
+};
+
+const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDirs) => {
   const step = test as IntakeCase;
   const sender = step.turn.kind === "sender" ? step.turn : undefined;
   const host = await withIsolatedGit(() =>

@@ -898,7 +898,7 @@
   {"said":{"m":"commandCrewGroupingToggleWords"},"words":"crew, animation, orbit, project, computer, group"},
   {"said":{"m":"commandDevicesTryAgain"},"words":"Try again to reach your computers"},
   {"said":{"m":"commandDevicesTryAgainWords"},"words":"devices, ssh, reconnect, connect, macs"},
-  {"said":{"m":"commandDevicesUpdateNow"},"words":"Update your computers now"},
+  {"said":{"m":"commandDevicesUpdateNow"},"words":"Update a let-go computer now"},
   {"said":{"m":"commandDevicesUpdateNowWords"},"words":"devices, update, now, let go, computers"},
   {"said":{"m":"commandFeedbackStart"},"words":"Send feedback"},
   {"said":{"m":"commandFeedbackStartWords"},"words":"feedback, report, problem, bug, idea, suggestion, issue"},

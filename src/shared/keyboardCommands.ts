@@ -1301,12 +1301,9 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandAllowanceRecheckWords());
     },
   },
-  // This Mac's own SSH connections to the Macs it added by their address,
-  // each it stopped trying tried once more (docs/devices.md, "Through the
-  // home's SSH"); chosen by name, and only where Devices shows.
-  // Update now for each computer whose update's save passed its limit and
-  // let it go (docs/devices.md, "Saving work before an update"); chosen by
-  // name, and only where Devices shows.
+  // Devices, focused on Update now of the first computer whose update's save
+  // passed its limit and let it go (docs/devices.md, "Saving work before an
+  // update"); chosen by name, and only where Devices shows.
   "devices.update-now": {
     get label() {
       return m.commandDevicesUpdateNow();
@@ -1321,6 +1318,9 @@ export const KEYBOARD_COMMANDS = {
     },
     section: "devices",
   },
+  // This Mac's own SSH connections to the Macs it added by their address,
+  // each it stopped trying tried once more (docs/devices.md, "Through the
+  // home's SSH"); chosen by name, and only where Devices shows.
   "devices.try-again": {
     get label() {
       return m.commandDevicesTryAgain();

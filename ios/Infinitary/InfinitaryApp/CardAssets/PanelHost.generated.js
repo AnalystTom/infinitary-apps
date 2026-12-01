@@ -30758,29 +30758,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function commandDevicesUpdateNow() {
     switch (currentLanguage()) {
       case "ar":
-        return `تحديث حواسيبك الآن`;
+        return `تحديث حاسوب تُرك تحديثه الآن`;
       case "de":
-        return `Deine Computer jetzt aktualisieren`;
+        return `Einen zurückgestellten Computer jetzt aktualisieren`;
       case "es":
-        return `Actualizar tus computadoras ahora`;
+        return `Actualizar ahora una computadora con la actualización dejada`;
       case "fr":
-        return `Mettre à jour vos ordinateurs maintenant`;
+        return `Mettre à jour maintenant un ordinateur dont la mise à jour a été laissée`;
       case "ja":
-        return `コンピューターを今すぐアップデート`;
+        return `見送られたコンピューターを今すぐアップデート`;
       case "ko":
-        return `컴퓨터 지금 업데이트`;
+        return `미룬 컴퓨터 지금 업데이트`;
       case "pt-BR":
-        return `Atualizar seus computadores agora`;
+        return `Atualizar agora um computador com a atualização deixada`;
       case "zh-Hans":
-        return `立即更新你的电脑`;
+        return `立即更新一台已放弃更新的电脑`;
       case "zh-Hant":
-        return `立即更新你的電腦`;
+        return `立即更新一台已放棄更新的電腦`;
       case "en-XA":
-        return `[Ûþðáţé ýöûŕ çöɱþûţéŕš ñöŵ ~~~~~~~~~]`;
+        return `[Ûþðáţé á ļéţ-ĝö çöɱþûţéŕ ñöŵ ~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Update your computers now‬`;
+        return `‮Update a let-go computer now‬`;
     }
-    return `Update your computers now`;
+    return `Update a let-go computer now`;
   }
   function commandDevicesUpdateNowWords() {
     switch (currentLanguage()) {
@@ -128345,6 +128345,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Running work finishes first, then carries on after the restart: ${tasks}.`;
   }
+  function viewHomeUpdateConfirmTasksNow(input2) {
+    const tasks = input2.tasks;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يتوقف العمل الجاري الآن، ثم يستمر بعد إعادة التشغيل: ${tasks}.`;
+      case "de":
+        return `Laufende Arbeit wird jetzt angehalten und nach dem Neustart fortgesetzt: ${tasks}.`;
+      case "es":
+        return `El trabajo en curso se detiene ahora y sigue después del reinicio: ${tasks}.`;
+      case "fr":
+        return `Le travail en cours s’arrête maintenant, puis reprend après le redémarrage : ${tasks}.`;
+      case "ja":
+        return `実行中の作業はいま止まり、再起動後に続きから再開します：${tasks}。`;
+      case "ko":
+        return `실행 중인 작업이 지금 멈추고, 다시 시작한 뒤 이어서 진행돼요: ${tasks}.`;
+      case "pt-BR":
+        return `O trabalho em andamento para agora e continua depois do reinício: ${tasks}.`;
+      case "zh-Hans":
+        return `正在运行的工作会立即停下，并在重启后继续：${tasks}。`;
+      case "zh-Hant":
+        return `正在執行的工作會立即停下，並在重新啟動後繼續：${tasks}。`;
+      case "en-XA":
+        return `[Ŕûññîñĝ ŵöŕķ šţöþš ñöŵ, ţĥéñ çáŕŕîéš öñ áƒţéŕ ţĥé ŕéšţáŕţ: ${tasks}. ~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Running work stops now, then carries on after the restart: ‬${tasks}‮.‬`;
+    }
+    return `Running work stops now, then carries on after the restart: ${tasks}.`;
+  }
   function viewHomeUpdateConfirmTitle(input2) {
     const name = input2.name;
     const version2 = input2.version;
@@ -134130,6 +134158,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     viewHomeUpdateConfirmNoTasks,
     viewHomeUpdateConfirmNoUndo,
     viewHomeUpdateConfirmTasks,
+    viewHomeUpdateConfirmTasksNow,
     viewHomeUpdateConfirmTitle,
     viewHomeUpdateCurrent,
     viewHomeUpdateDownloading,
@@ -138321,6 +138350,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "viewHomeUpdateConfirmNoTasks": [],
     "viewHomeUpdateConfirmNoUndo": ["name"],
     "viewHomeUpdateConfirmTasks": ["tasks"],
+    "viewHomeUpdateConfirmTasksNow": ["tasks"],
     "viewHomeUpdateConfirmTitle": ["name", "version"],
     "viewHomeUpdateCurrent": ["version"],
     "viewHomeUpdateDownloading": ["name", "version"],
@@ -139582,12 +139612,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return searchWords(commandAllowanceRecheckWords());
       }
     },
-    // This Mac's own SSH connections to the Macs it added by their address,
-    // each it stopped trying tried once more (docs/devices.md, "Through the
-    // home's SSH"); chosen by name, and only where Devices shows.
-    // Update now for each computer whose update's save passed its limit and
-    // let it go (docs/devices.md, "Saving work before an update"); chosen by
-    // name, and only where Devices shows.
+    // Devices, focused on Update now of the first computer whose update's save
+    // passed its limit and let it go (docs/devices.md, "Saving work before an
+    // update"); chosen by name, and only where Devices shows.
     "devices.update-now": {
       get label() {
         return commandDevicesUpdateNow();
@@ -139602,6 +139629,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       },
       section: "devices"
     },
+    // This Mac's own SSH connections to the Macs it added by their address,
+    // each it stopped trying tried once more (docs/devices.md, "Through the
+    // home's SSH"); chosen by name, and only where Devices shows.
     "devices.try-again": {
       get label() {
         return commandDevicesTryAgain();

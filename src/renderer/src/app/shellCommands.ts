@@ -452,20 +452,11 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
   "allowance.recheck": () => {
     void window.infinitary.quota.refresh().catch(() => {});
   },
+  // Settings → Devices with focus on the first let-go computer's Update now:
+  // the person's own press updates that one computer with no wait.
+  "devices.update-now": () => openSettingsAt("devices", "[data-device-update-now]"),
   // Settings → Devices, where each Mac this Mac stopped trying over its own
   // SSH is tried once more and says how it went.
-  // Settings → Devices, where each computer whose update was let go is updated with no wait.
-  "devices.update-now": () => {
-    useShellStore.setState({ view: "settings", settingsSection: "devices" });
-    void window.infinitary.devices.list().then(
-      (devices) => {
-        for (const device of devices)
-          if (device.updateLetGo)
-            void window.infinitary.devices.update(device.id, { now: true }).catch(() => {});
-      },
-      () => {},
-    );
-  },
   "devices.try-again": () => {
     useShellStore.setState({ view: "settings", settingsSection: "devices" });
     void window.infinitary.devices.tryAgain().catch(() => {});

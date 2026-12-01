@@ -75,7 +75,7 @@
   "commandCrewGroupingToggleWords": "乗組員, アニメーション, 軌道, プロジェクト, コンピューター, グループ",
   "commandDevicesTryAgain": "コンピューターへの接続を再試行",
   "commandDevicesTryAgainWords": "デバイス, 再接続, 接続, マック",
-  "commandDevicesUpdateNow": "コンピューターを今すぐアップデート",
+  "commandDevicesUpdateNow": "見送られたコンピューターを今すぐアップデート",
   "commandDevicesUpdateNowWords": "デバイス, アップデート, 今すぐ, コンピューター",
   "commandFeedbackStart": "フィードバックを送信",
   "commandFeedbackStartWords": "フィードバック, 報告, 問題, バグ, アイデア, 提案, Issue",

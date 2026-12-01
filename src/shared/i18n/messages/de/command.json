@@ -75,7 +75,7 @@
   "commandCrewGroupingToggleWords": "Crew, Animation, Umlaufbahn, Projekt, Computer, Gruppe",
   "commandDevicesTryAgain": "Erneut versuchen, deine Computer zu erreichen",
   "commandDevicesTryAgainWords": "Geräte, SSH, erneut verbinden, verbinden, Computer",
-  "commandDevicesUpdateNow": "Deine Computer jetzt aktualisieren",
+  "commandDevicesUpdateNow": "Einen zurückgestellten Computer jetzt aktualisieren",
   "commandDevicesUpdateNowWords": "Geräte, Update, jetzt, Computer",
   "commandFeedbackStart": "Feedback senden",
   "commandFeedbackStartWords": "Feedback, melden, Problem, Fehler, Idee, Vorschlag, Issue",

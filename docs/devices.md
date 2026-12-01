@@ -1322,7 +1322,7 @@ Every route of `Computers.update` - over Remote Login, over the connection and M
   An update this Mac starts by itself (below, "Updating by itself") is let go the same way and never cuts; the computer's card then says why and offers Update now (`DeviceUpdateNudge`).
   A restart's minute (`RESTART_SAVE_MS`) goes on at its limit instead.
 - **Update now.**
-  Update now on the row, on that card, or `devices.update-now` in command search updates with no wait (`inf:devices:update` with `now: true`): this Mac stops the turns there from here, as for a computer without `work-update-saving`, and they carry on after as below.
+  Update now on the row (which `devices.update-now` in command search focuses) or on that card updates that one computer with no wait (`inf:devices:update` with `now: true`): this Mac stops the turns there from here, as for a computer without `work-update-saving`, and they carry on after as below.
 - **What saving does here.**
   Each task with a turn running there gets one `turn-resumed` row on its lane, which says its last turn stopped part way while Infinitary there was updated and asks it to check what already took effect before it repeats a step.
   A later turn its crewmate carries on by itself there meanwhile is held the same way, and the same row carries both on.

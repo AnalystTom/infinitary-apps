@@ -75,7 +75,7 @@
   "commandCrewGroupingToggleWords": "équipage, animation, orbite, projet, ordinateur, grouper",
   "commandDevicesTryAgain": "Réessayer de joindre vos ordinateurs",
   "commandDevicesTryAgainWords": "appareils, ssh, reconnecter, connecter, ordinateurs",
-  "commandDevicesUpdateNow": "Mettre à jour vos ordinateurs maintenant",
+  "commandDevicesUpdateNow": "Mettre à jour maintenant un ordinateur dont la mise à jour a été laissée",
   "commandDevicesUpdateNowWords": "appareils, mise à jour, maintenant, ordinateurs",
   "commandFeedbackStart": "Envoyer un avis",
   "commandFeedbackStartWords": "avis, signaler, problème, bug, idée, suggestion, ticket",

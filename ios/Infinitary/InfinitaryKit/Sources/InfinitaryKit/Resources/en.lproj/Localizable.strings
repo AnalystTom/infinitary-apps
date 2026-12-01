@@ -843,7 +843,7 @@
 "commandCrewGroupingToggleWords" = "crew, animation, orbit, project, computer, group";
 "commandDevicesTryAgain" = "Try again to reach your computers";
 "commandDevicesTryAgainWords" = "devices, ssh, reconnect, connect, macs";
-"commandDevicesUpdateNow" = "Update your computers now";
+"commandDevicesUpdateNow" = "Update a let-go computer now";
 "commandDevicesUpdateNowWords" = "devices, update, now, let go, computers";
 "commandFeedbackStart" = "Send feedback";
 "commandFeedbackStartWords" = "feedback, report, problem, bug, idea, suggestion, issue";

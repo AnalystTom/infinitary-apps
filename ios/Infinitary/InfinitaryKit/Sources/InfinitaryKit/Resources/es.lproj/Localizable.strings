@@ -843,7 +843,7 @@
 "commandCrewGroupingToggleWords" = "tripulación, animación, órbita, proyecto, computadora, agrupar";
 "commandDevicesTryAgain" = "Volver a intentar llegar a tus computadoras";
 "commandDevicesTryAgainWords" = "dispositivos, reconectar, conectar, computadoras";
-"commandDevicesUpdateNow" = "Actualizar tus computadoras ahora";
+"commandDevicesUpdateNow" = "Actualizar ahora una computadora con la actualización dejada";
 "commandDevicesUpdateNowWords" = "dispositivos, actualizar, ahora, computadoras";
 "commandFeedbackStart" = "Enviar comentarios";
 "commandFeedbackStartWords" = "comentarios, informe, problema, error, idea, sugerencia, incidencia";

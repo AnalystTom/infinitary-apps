@@ -75,7 +75,7 @@
   "commandCrewGroupingToggleWords": "船员, 动画, 轨道, 项目, 电脑, 分组",
   "commandDevicesTryAgain": "再次尝试连接你的电脑",
   "commandDevicesTryAgainWords": "设备, 重新连接, 连接, 电脑",
-  "commandDevicesUpdateNow": "立即更新你的电脑",
+  "commandDevicesUpdateNow": "立即更新一台已放弃更新的电脑",
   "commandDevicesUpdateNowWords": "设备, 更新, 立即, 电脑",
   "commandFeedbackStart": "发送反馈",
   "commandFeedbackStartWords": "反馈, 报告, 问题, 错误, 想法, 建议, 议题",

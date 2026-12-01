@@ -142,7 +142,7 @@ Every reader takes the installed map ("The installed map"), never the catalog's 
 | `crew-grouping.toggle`, Group crew animation by project or by computer | window, run by the shell page | none |
 | `usage.unit`, Switch Usage units | window, run by the shell page | none: chosen by name (tokens, cost, dollars and estimate find it too) |
 | `allowance.recheck`, Recheck allowance | window, run by the shell page | none: chosen by name (quota, refresh, usage, limit, account and switch find it too) |
-| `devices.update-now`, Update your computers now | window, run by the shell page | none: chosen by name (devices, update, now, let go and computers find it too), only where Devices shows |
+| `devices.update-now`, Update a let-go computer now | window, run by the shell page | none: chosen by name (devices, update, now, let go and computers find it too), only where Devices shows |
 | `devices.try-again`, Try again to reach your computers | window, run by the shell page | none: chosen by name (devices, ssh, reconnect and connect find it too), only where Devices shows |
 | `project-focus.open`, Focus on a project | window, run by the shell page | ⇧⌘P (filter, project and pill find it too) |
 | `project-focus.clear`, Show all projects | window, run by the shell page | none: chosen by name (filter, focus, project and clear find it too) |
@@ -353,7 +353,7 @@ The main process's own commands, the size keys, are never refused by the page.
   It refuses unless an update is saving work ("No update is saving work now"); once the copy is being replaced it cannot wait.
 - `updates.now`, Update now, is the update panel's Update now: offered once the save's limit let that version go, it opens the panel and installs it with no wait, stopping the crew's running turns where they stand; each carries on after the restart (`docs/alpha.md`, "Saving work before an update").
   It refuses unless an update's save passed its limit and let it go, or an update is saving work ("No update was let go").
-- `devices.update-now`, Update your computers now, opens Settings at Devices and does Update now for each computer whose update's save passed its limit and let it go (`docs/devices.md`, "Saving work before an update"); it refuses where Devices does not show.
+- `devices.update-now`, Update a let-go computer now, opens Settings at Devices with focus on Update now of the first computer whose update's save passed its limit and let it go, so Enter updates that one computer alone (`docs/devices.md`, "Saving work before an update"); it refuses where Devices does not show.
 - `updates.check`, Check for updates, opens Settings at General with focus on the Version row's next step and presses Check for updates, reading the release source now (`docs/alpha.md`, "Update channels"); it works from Settings too.
   It refuses on a copy whose installation the app could not confirm, which has no button.
 - `updates.home`, Update the first mate's computer, opens Settings at General with focus on the row for the first mate's computer's update, on a Mac that controls another (`docs/view.md`, "Updating the first mate's computer"); it works from Settings too.

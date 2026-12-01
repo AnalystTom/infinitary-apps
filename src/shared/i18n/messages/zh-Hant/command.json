@@ -75,7 +75,7 @@
   "commandCrewGroupingToggleWords": "船員, 動畫, 軌道, 專案, 電腦, 分組",
   "commandDevicesTryAgain": "再次嘗試連絡你的電腦",
   "commandDevicesTryAgainWords": "裝置, 重新連線, 連線, 電腦",
-  "commandDevicesUpdateNow": "立即更新你的電腦",
+  "commandDevicesUpdateNow": "立即更新一台已放棄更新的電腦",
   "commandDevicesUpdateNowWords": "裝置, 更新, 立即, 電腦",
   "commandFeedbackStart": "傳送意見回饋",
   "commandFeedbackStartWords": "意見回饋, 回報, 問題, 錯誤, 想法, 建議, 議題",

@@ -555,8 +555,15 @@ function HomeDevicesTab() {
     };
   }, [reveal, revealUnderWay, outcome]);
 
+  /**
+   * Computers whose update the person started with Update now: each reply
+   * that update asks for - an address, this computer's key, a password -
+   * carries `now` too, until it ends.
+   */
+  const updatingNow = useRef(new Set<string>());
   const update = useCallback(
-    async (deviceId: string, options: RemoteLoginUpdateOptions = {}, worker?: DeviceView) => {
+    async (deviceId: string, asked: RemoteLoginUpdateOptions = {}, worker?: DeviceView) => {
+      const options = updatingNow.current.has(deviceId) ? { ...asked, now: true as const } : asked;
       setProblem(null);
       // Only the worker's package flow carries an address or a worker; an
       // ordinary update keeps its question in the aside.
@@ -578,6 +585,7 @@ function HomeDevicesTab() {
       setups.updateFrom(deviceId);
       try {
         const answer = await window.infinitary.devices.update(deviceId, options);
+        if (!("asks" in answer)) updatingNow.current.delete(deviceId);
         if (mine !== undefined && mine !== workerTry.current) return;
         if ("refused" in answer) {
           // An install or restart that may already have run keeps its warning,
@@ -632,6 +640,7 @@ function HomeDevicesTab() {
         }
         if (options.address || worker) setPackageUpdate(null);
       } catch (caught) {
+        updatingNow.current.delete(deviceId);
         if (mine !== undefined && mine !== workerTry.current) return;
         const words = caught instanceof Error ? caught.message : m.settingsDevicesUpdateFailed();
         if (options.address) {
@@ -770,8 +779,11 @@ function HomeDevicesTab() {
     [refresh],
   );
 
+  // Update and Update now take the same way to the computer; Update now's `now` rides each reply.
   const beginUpdate = useCallback(
-    (device: DeviceView) => {
+    (device: DeviceView, now?: true) => {
+      if (now) updatingNow.current.add(device.id);
+      else updatingNow.current.delete(device.id);
       // Another user here already runs this computer’s installed app.
       const runsThisApp = device.onThisMac === true && device.user !== undefined;
       if (device.otherVersion?.updateBy === "command")
@@ -821,23 +833,20 @@ function HomeDevicesTab() {
       if (takeArrival()) openAddressForm();
       return;
     }
-    if ("update" in arrival && arrival.now) {
-      if (!takeArrival()) return;
-      setSelected(arrival.update);
-      void update(arrival.update, { now: true });
-    } else if ("update" in arrival) {
+    if ("update" in arrival) {
+      const now = arrival.now ? (true as const) : undefined;
       void window.infinitary.devices.list().then(
         (listed) => {
           if (!takeArrival()) return;
           setSelected(arrival.update);
           const worker = listed.find((device) => device.id === arrival.update);
-          if (worker) beginUpdate(worker);
-          else void update(arrival.update);
+          if (worker) beginUpdate(worker, now);
+          else void update(arrival.update, now ? { now } : {});
         },
         () => {
           if (!takeArrival()) return;
           setSelected(arrival.update);
-          void update(arrival.update);
+          void update(arrival.update, now ? { now } : {});
         },
       );
     } else {
@@ -986,7 +995,10 @@ function HomeDevicesTab() {
       onFixWork={(id) => void fixWork(id)}
       onUpdateApp={(id) => void updateApp(id)}
       onUpdateLater={(id) => void updateLater(id)}
-      onUpdateNow={(id) => void update(id, { now: true })}
+      onUpdateNow={(id) => {
+        const device = devices.find((entry) => entry.id === id);
+        if (device) beginUpdate(device, true);
+      }}
       onRestart={(id) => void restart(id)}
       onAskChangeAddress={setChanging}
       onChangeAddress={(id, address) => void changeAddress(id, address)}

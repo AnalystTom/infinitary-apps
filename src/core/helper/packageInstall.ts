@@ -84,7 +84,7 @@ export function packageKindHere(resourcesDir: string | undefined): SystemPackage
 
 /**
  * Gets the home's deb and installs it here under sudo, the password on
- * sudo's input once and zeroed. sudo checks the typed password for root's
+ * sudo's input once, only when sudo's prompt asks for it, and zeroed. sudo checks the typed password for root's
  * step itself (`-k`), never a ticket an earlier command left, and judges
  * this account's right to run that step, not some other command. Answers `installed` once the installer
  * finished, or why nothing was installed: `wrong` when sudo refused the
@@ -110,6 +110,7 @@ export async function installPackageHere(
     const received = heard();
     let wrong = false;
     let mayNot = false;
+    let typed = false;
     let out = "";
     let err = "";
     child.stdout.setEncoding("utf8");
@@ -134,6 +135,16 @@ export async function installPackageHere(
         wrong = true;
         ready.hear(false);
         stop();
+        return;
+      }
+      // The password goes only to sudo's own prompt: an account sudo lets run
+      // root's step with none never has it on root's input.
+      if (!typed && err.includes(SUDO_PROMPT)) {
+        typed = true;
+        void writeSecret(password, child.stdin)
+          // A step that ended before reading it says why by its exit.
+          .catch(() => {})
+          .finally(() => password.fill(0));
       }
     });
     // A broken input is the step's own end, which its exit says.
@@ -149,16 +160,9 @@ export async function installPackageHere(
     let fetched = true;
     let installing = false;
     try {
-      // An account sudo lets run root's step with no password still gets
-      // the line, which the step skips up to the deb's.
-      try {
-        await writeSecret(password, child.stdin);
-      } catch {
-        // A step that ended before reading it says why by its exit.
-      } finally {
-        password.fill(0);
-      }
-      if (await ready.said) {
+      const said = await ready.said;
+      if (!typed) password.fill(0);
+      if (said) {
         child.stdin.write(`${STAGE_DEB_LINE}\n`);
         try {
           const sent = await fetchDeb(options, child.stdin);

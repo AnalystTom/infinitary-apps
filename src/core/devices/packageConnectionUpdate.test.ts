@@ -63,8 +63,9 @@ function debFile(at: string): Buffer {
 
 /**
  * A stand-in `sudo` for an account that is asked its password (`password`),
- * that sudo lets install nothing once it typed it (`not-a-sudoer`), or
- * whose root step waits until the test lets it go (`held`). It
+ * that sudo lets install nothing once it typed it (`not-a-sudoer`), whose
+ * root step waits until the test lets it go (`held`), or that sudo lets run
+ * root's step with no password (`no-password`). It
  * reads the password as `sudo -S` does, then runs root's step with
  * stand-in `apt-get`, `loginctl`, `mktemp` and, on a Mac, `sha256sum`.
  */
@@ -95,6 +96,10 @@ function standInSudo(account: Account) {
       `printf '%s\\n' "$*" >> ${q(join(at, "asked"))}`,
       '[ "$1 $2" = "-k -S" ] || exit 1',
       "shift 5",
+      // sudo asks nothing of an account let run root's step with no password.
+      ...(account === "no-password"
+        ? [`tee ${q(join(at, "input"))} | SUDO_USER=sam "$@"`, "exit $?"]
+        : []),
       'printf "%s" "infinitary%password:" >&2',
       "IFS= read -r typed || exit 1",
       `if [ "$typed" != ${q(PASSWORD)} ]; then echo "Sorry, try again." >&2; exit 1; fi`,
@@ -115,13 +120,15 @@ function standInSudo(account: Account) {
     release: () => writeFileSync(join(at, "go"), ""),
     installed: () =>
       existsSync(join(at, "installed.deb")) ? readFileSync(join(at, "installed.deb")) : null,
+    /** Everything root's step was given on its input, for an account sudo asks no password of. */
+    input: () => (existsSync(join(at, "input")) ? readFileSync(join(at, "input")) : null),
     /** Each root step sudo was asked to run, as its arguments. */
     asked: () =>
       existsSync(join(at, "asked")) ? readFileSync(join(at, "asked"), "utf8").trim() : "",
   };
 }
 
-type Account = "password" | "not-a-sudoer" | "held";
+type Account = "password" | "not-a-sudoer" | "held" | "no-password";
 
 /** The user's own systemd, which starts the work's service again once its run ends. */
 function userSystemd(dataDir: string, homeDir: string): BackgroundContext {
@@ -268,6 +275,22 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(orders).toHaveLength(1);
     expect(there.installed()).toBeNull();
     expect(at.work.version(at.deviceId)?.app).toBe(OLD);
+  });
+
+  // The review of the package install order: under an account sudo asks no
+  // password of, the password must never reach root's step's input.
+  it("never writes the password to root's step when sudo asks none, and still installs", async () => {
+    const { at, there, bytes, run, runOn } = await ubuntuComputer("no-password");
+    void run.ended.then(() => runOn(HOME_APP));
+    const answer = at.computers.update(at.deviceId, {
+      password: PASSWORD,
+      packageFallback: true,
+      connection: true,
+    });
+    await expect(answer).resolves.toMatchObject({ id: at.deviceId });
+    expect(there.installed()).toEqual(bytes);
+    expect(there.input()?.includes(bytes)).toBe(true);
+    expect(there.input()?.includes(PASSWORD)).toBe(false);
   });
 
   it("refuses an account that cannot install software with the line for someone who can", async () => {

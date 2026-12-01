@@ -8737,6 +8737,10 @@
               "minLength": 1,
               "maxLength": 2048
             },
+            "packageLineUbuntu": {
+              "type": "boolean",
+              "const": true
+            },
             "addressChanged": {
               "type": "boolean"
             },
@@ -9269,6 +9273,10 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 2048
+              },
+              "packageLineUbuntu": {
+                "type": "boolean",
+                "const": true
               },
               "addressChanged": {
                 "type": "boolean"
@@ -10284,6 +10292,10 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 2048
+              },
+              "packageLineUbuntu": {
+                "type": "boolean",
+                "const": true
               },
               "addressChanged": {
                 "type": "boolean"
@@ -11546,6 +11558,10 @@
             "minLength": 1,
             "maxLength": 2048
           },
+          "packageLineUbuntu": {
+            "type": "boolean",
+            "const": true
+          },
           "addressChanged": {
             "type": "boolean"
           },
@@ -12043,6 +12059,10 @@
             "minLength": 1,
             "maxLength": 2048
           },
+          "packageLineUbuntu": {
+            "type": "boolean",
+            "const": true
+          },
           "addressChanged": {
             "type": "boolean"
           },
@@ -12498,6 +12518,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2048
+          },
+          "packageLineUbuntu": {
+            "type": "boolean",
+            "const": true
           },
           "addressChanged": {
             "type": "boolean"
@@ -13306,6 +13330,10 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 2048
+              },
+              "packageLineUbuntu": {
+                "type": "boolean",
+                "const": true
               },
               "addressChanged": {
                 "type": "boolean"
@@ -123368,6 +123396,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 2048
+            },
+            "packageLineUbuntu": {
+              "type": "boolean",
+              "const": true
             },
             "addressChanged": {
               "type": "boolean"

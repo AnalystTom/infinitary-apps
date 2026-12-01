@@ -37,8 +37,8 @@
   "crewmatePictureSmaller": "Show smaller",
   "crewmatePicturesMissing": {
     "plural": "count",
-    "one": "{crewmate} got the message, but {count} picture past the first four did not reach its folder. Send it again if it is needed.",
-    "other": "{crewmate} got the message, but {count} pictures past the first four did not reach its folder. Send them again if they are needed."
+    "one": "The message to {crewmate} is kept, but {count} picture past the first four did not reach its folder. Send it again if it is needed.",
+    "other": "The message to {crewmate} is kept, but {count} pictures past the first four did not reach its folder. Send them again if they are needed."
   },
   "crewmatePlaceholderIdle": "Tell the crewmate what to do next",
   "crewmatePlaceholderWorking": "Tell the crewmate something; it hears it at its next step",

@@ -280,6 +280,12 @@ export type TaskRuntime = {
    */
   queuedSteers: QueuedSteer[];
   /**
+   * The lane rows a send let through (`deliverPendingToTask`'s `sent`) did not fit one model
+   * request (`oneRequestOfRows`): the turns after it serve the rest as that send would have,
+   * even in the backlog, until none is left.
+   */
+  sentRest?: boolean;
+  /**
    * When the turn's newest model request began, while no tool call of it is
    * open: a quiet turn with no open call waits on the model's reply.
    */

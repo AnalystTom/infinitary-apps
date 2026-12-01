@@ -1501,13 +1501,14 @@ export class CrewTurns {
     // A runtime let go as its turn ended takes no more turns.
     if (this.core.tasks.get(task.id) !== task) return;
     if (task.turn.closing || !task.session || task.turn.busy) return;
-    if (task.turn.stage === "stopped" && !options.sent) return;
+    const sent = options.sent === true || task.sentRest === true;
+    if (task.turn.stage === "stopped" && !sent) return;
     if (this.core.facts.laneHeld(task.id)) return;
-    // A started task in the backlog (INF-2062) takes a turn only for words
-    // the captain or the first mate sent, told it stays there.
+    // A started task in the backlog (INF-2062) takes a turn only for words sent to it, told so.
     const backlog = this.core.facts.inBacklog(task.id);
-    if (backlog && !options.sent) return;
+    if (backlog && !sent) return;
     const rows = this.core.facts.deliverableRows(task.id, this.core.now());
+    if (rows.length === 0) task.sentRest = false;
     if (rows.length === 0) return;
     const pictures = this.core.facts.rowPictures(task.id, rows);
     if (pictures.blocked) return;
@@ -1518,10 +1519,11 @@ export class CrewTurns {
     // goes there as its first turn.
     if (task.contextSpent) {
       if (announce) this.noteQueuedGuidance(task.id, true, []);
-      void this.recoverContext(task, { sent: options.sent });
+      void this.recoverContext(task, { sent });
       return;
     }
     const ids = this.deliverRows(task.id, rows);
+    task.sentRest = sent && this.core.facts.deliverableRows(task.id, this.core.now()).length > 0;
     const text = laneTurnText(rows);
     void this.runTurn(
       task,

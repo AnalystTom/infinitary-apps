@@ -714,7 +714,7 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>other</key>
-      <string>%2$@이(가) 메시지를 받았지만, 처음 4장 이후의 그림 중 %1$ld장이 폴더에 도착하지 않았어요. 필요하면 다시 보내세요.</string>
+      <string>%2$@에게 보낸 메시지는 저장됐지만, 처음 4장 이후의 그림 중 %1$ld장이 폴더에 도착하지 않았어요. 필요하면 다시 보내세요.</string>
     </dict>
   </dict>
   <key>devicesCarryStayed</key>

@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Card, withAnythingElse } from "@shared/cards";
+import { placedTaskFolders } from "@shared/work";
 import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -145,6 +146,7 @@ async function cardOnAnotherComputer(
   takes: () => boolean,
   answer = false,
   copy?: (machine: string, taskId: string, file: string) => Promise<string>,
+  ready: () => boolean = () => true,
 ) {
   const delivered: string[] = [];
   const sourceFile = vi.fn(async (machine: string, taskId: string, file: string) => {
@@ -153,7 +155,12 @@ async function cardOnAnotherComputer(
   });
   const crewmate = fakeCrewmate();
   const h = setup(crewmate, {
-    machines: workComputer(MINI, "Studio Mac mini", { sourceFile, takesHandover: takes }),
+    machines: workComputer(MINI, "Studio Mac mini", {
+      sourceFile,
+      takesHandover: takes,
+      ready,
+      folders: (_machine: string, taskId: string) => placedTaskFolders("/mini/tasks", taskId),
+    }),
   });
   // A read-only task is an answer task: a choice on its card closes it.
   const { taskId } = await h.supervisor.intake.commission({
@@ -418,6 +425,8 @@ describe("a task on a computer that cannot take the extra pictures", () => {
 describe("a line whose other pictures partly fail to cross", () => {
   it("still sends, names the copies that arrived and says how many did not", async () => {
     const failing = ["screen-6.png", "screen-8.png"];
+    // The task's computer is out of reach, so the lane holds the line after its copies cross.
+    let reachable = false;
     const h = await cardOnAnotherComputer(
       () => true,
       false,
@@ -425,12 +434,29 @@ describe("a line whose other pictures partly fail to cross", () => {
         if (failing.some((name) => file.endsWith(name))) throw new Error("the link dropped");
         return `/mini/temp/${taskId}/${file}`;
       },
+      () => reachable,
     );
     const before = h.crewmate.promptCalls.length;
     const sent = await h.supervisor.steer.steerFromCrewmateTab(h.taskId, "Match all of these", {
       images: nine,
     });
     expect(sent).toEqual({ ok: true });
+    // The feed says once that the message is kept and two pictures did not arrive, before the
+    // crewmate has read anything.
+    const notices = h.events.filter(
+      (event) =>
+        event.type === "firstmate_note" &&
+        event.taskId === h.taskId &&
+        event.text.includes("did not reach its folder"),
+    );
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.type === "firstmate_note" && notices[0].text).toMatch(
+      /^The message to .+ is kept, but 2 pictures past the first four did not reach its folder\. Send them again if they are needed\.$/,
+    );
+    expect(h.crewmate.promptCalls.length).toBe(before);
+
+    reachable = true;
+    h.supervisor.watch.deliverLane(h.taskId);
     await vi.waitFor(() =>
       expect(h.crewmate.promptCalls.slice(before).join("\n")).toContain("Match all of these"),
     );
@@ -440,13 +466,6 @@ describe("a line whose other pictures partly fail to cross", () => {
       expect(read).toMatch(new RegExp(`- ${name.replace(".", "\\.")}: /mini/temp/`));
     for (const name of failing) expect(read).not.toContain(`- ${name}:`);
     expect(read).toContain("2 more of its pictures did not reach your hand-over folder.");
-    expect(h.events).toContainEqual(
-      expect.objectContaining({
-        type: "firstmate_note",
-        taskId: h.taskId,
-        text: expect.stringContaining("2 pictures past the first four did not reach its folder"),
-      }),
-    );
   });
 });
 
@@ -484,6 +503,9 @@ describe("picture-bearing lines released together after a crossing", () => {
         .map((text, i) => ({ text, images: crewmate.promptImageCalls[before + i] ?? [] })),
       ...crewmate.steer.mock.calls.map(([text, images]) => ({ text, images: images ?? [] })),
     ];
+    await vi.waitFor(() => expect(requests()).toHaveLength(1));
+    // A line sent now, while the first turn runs and the rest still wait, goes behind them.
+    await h.supervisor.steer.steerFromCrewmateTab(taskId, "And one more thing");
     // The rest wait on the lane while the first turn runs, and the lane's sweep steers them into
     // it one request at a time.
     for (let sweep = 0; sweep < 3; sweep++)
@@ -506,6 +528,49 @@ describe("picture-bearing lines released together after a crossing", () => {
       expect(rest[reply]?.text.indexOf("And these four")).toBeLessThan(
         rest[reply]?.text.indexOf("Then keep the header") ?? -1,
       );
+    const heard = rest.map(({ text }) => text).join("\n");
+    expect(heard.indexOf("And these four")).toBeLessThan(heard.indexOf("And one more thing"));
+    expect(heard.indexOf("Then keep the header")).toBeLessThan(heard.indexOf("And one more thing"));
+  });
+
+  // INF-8051's review: a send lets a task in the backlog read what it was sent, and the rest the
+  // picture bound leaves goes on the turns after it, the task staying in the backlog.
+  it("serves the rest to a task in the backlog on the turns after the first", async () => {
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const h = await cardOnAnotherComputer(
+      () => true,
+      false,
+      async (_machine, taskId, file) => {
+        await arrived;
+        return `/mini/temp/${taskId}/${file}`;
+      },
+    );
+    const { taskId, crewmate } = h;
+    h.supervisor.hostOps.moveToBacklog(taskId, { actor: "firstmate", via: "tool", decision: null });
+    await tick();
+    const before = crewmate.promptCalls.length;
+    const first = h.supervisor.steer.steerFromCrewmateTab(taskId, "Match all of these", {
+      images: nine,
+    });
+    await vi.waitFor(() => expect(h.delivered.length).toBeGreaterThan(0));
+    h.supervisor.cardActions.replyToCard(h.decision.id, "And these four", nine.slice(5));
+    arrive();
+    expect(await first).toEqual({ ok: true });
+    await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 1));
+    expect(crewmate.promptCalls[before]).toContain("Match all of these");
+    expect(crewmate.promptCalls[before]).not.toContain("And these four");
+
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 2));
+    expect(crewmate.promptCalls[before + 1]).toContain("And these four");
+    expect(crewmate.promptImageCalls[before + 1]?.map((image) => image.data)).toEqual(
+      nine.slice(5).map((p) => p.data),
+    );
+    expect(h.tasks.get(taskId)?.backlogSince).not.toBeNull();
   });
 });
 

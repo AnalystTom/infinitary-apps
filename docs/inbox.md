@@ -185,7 +185,7 @@ Once they arrive, the line is revised to say where they are (`InboxStore.revise`
 A failed hand-over leaves the line as it is and wakes the first mate once (`handover-failed`).
 
 A steer whose message carried more pictures than ride with it crosses the same way (`CrewSteer.steerInternal`): it is recorded when it is accepted, with its place on the lane and any mark that holds the captain's kept merge, saying its other pictures did not reach the hand-over folder, and it holds the lane while their copies cross.
-Once they cross, its row is revised to name each copy that arrived by its path and to count those that did not (`withHandedNamed`); the send stays accepted, and the feed says once how many did not arrive.
+Once they cross, its row is revised to name each copy that arrived by its path and to count those that did not (`withHandedNamed`); the send stays accepted, and the feed says once that the message is kept and how many did not arrive.
 While any hand-over holds the lane, every steer to the task is recorded behind it and read after it, whoever sent it.
 
 ## A lane on a withheld account
@@ -374,6 +374,7 @@ When the row is served - a prompt, a steer, a resumed task, a drained parked tur
 A crewmate's brief row keeps the captain's pictures its task came with the same way (`docs/task-capture.md`, "Pictures stay with the task").
 A row rides at most `TURN_IMAGES_MAX` pictures; a steer's pictures past them are delivered into the task's hand-over folder while the row holds the lane, and named on it by path once they arrive, so a queued or retried row carries them as words.
 One turn or steer serves the lane's due rows in order only as far as their pictures fit one model request (`oneRequestOfRows`, read by `CrewFacts.deliverableRows`); the rest wait, in order, for the next turn or the lane's sweep.
+What a send let through and the bound left goes on the turns after it as that send would have, a task in the backlog included (`TaskRuntime.sentRest`), and a new steer to a running turn waits behind due rows still on the lane rather than passing them.
 A copy that is missing or changed does not become words alone: the row stays on its lane, the feed says once that the message is waiting and which picture is unavailable, and it is served when the copy is back.
 Delivery is at least once per app message (the row is the one message; a retry never makes a second), with no promise of exactly-once provider inference.
 A model that says it takes no pictures refuses them by name (`refuseUnreadablePictures`), keeping the words and the row.

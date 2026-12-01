@@ -35981,92 +35981,92 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       case "ar":
         switch (pluralCategory(input2.count)) {
           case "zero":
-            return `تلقّى ${crewmate} الرسالة، لكن ${count} صورة بعد الصور الأربع الأولى لم تصل إلى مجلده. أعد إرسالها إن احتاج إليها.`;
+            return `الرسالة إلى ${crewmate} محفوظة، لكن ${count} صورة بعد الصور الأربع الأولى لم تصل إلى مجلده. أعد إرسالها إن احتاج إليها.`;
           case "one":
-            return `تلقّى ${crewmate} الرسالة، لكن ${count} صورة بعد الصور الأربع الأولى لم تصل إلى مجلده. أعد إرسالها إن احتاج إليها.`;
+            return `الرسالة إلى ${crewmate} محفوظة، لكن ${count} صورة بعد الصور الأربع الأولى لم تصل إلى مجلده. أعد إرسالها إن احتاج إليها.`;
           case "two":
-            return `تلقّى ${crewmate} الرسالة، لكن ${count} صورتين بعد الصور الأربع الأولى لم تصلا إلى مجلده. أعد إرسالهما إن احتاج إليهما.`;
+            return `الرسالة إلى ${crewmate} محفوظة، لكن ${count} صورتين بعد الصور الأربع الأولى لم تصلا إلى مجلده. أعد إرسالهما إن احتاج إليهما.`;
           case "few":
-            return `تلقّى ${crewmate} الرسالة، لكن ${count} صور بعد الصور الأربع الأولى لم تصل إلى مجلده. أعد إرسالها إن احتاج إليها.`;
+            return `الرسالة إلى ${crewmate} محفوظة، لكن ${count} صور بعد الصور الأربع الأولى لم تصل إلى مجلده. أعد إرسالها إن احتاج إليها.`;
           case "many":
-            return `تلقّى ${crewmate} الرسالة، لكن ${count} صورة بعد الصور الأربع الأولى لم تصل إلى مجلده. أعد إرسالها إن احتاج إليها.`;
+            return `الرسالة إلى ${crewmate} محفوظة، لكن ${count} صورة بعد الصور الأربع الأولى لم تصل إلى مجلده. أعد إرسالها إن احتاج إليها.`;
           default:
-            return `تلقّى ${crewmate} الرسالة، لكن ${count} صورة بعد الصور الأربع الأولى لم تصل إلى مجلده. أعد إرسالها إن احتاج إليها.`;
+            return `الرسالة إلى ${crewmate} محفوظة، لكن ${count} صورة بعد الصور الأربع الأولى لم تصل إلى مجلده. أعد إرسالها إن احتاج إليها.`;
         }
       case "de":
         switch (pluralCategory(input2.count)) {
           case "one":
-            return `${crewmate} hat die Nachricht erhalten, aber ${count} Bild nach den ersten vier hat seinen Ordner nicht erreicht. Sende es erneut, falls es gebraucht wird.`;
+            return `Die Nachricht an ${crewmate} ist gespeichert, aber ${count} Bild nach den ersten vier hat seinen Ordner nicht erreicht. Sende es erneut, falls es gebraucht wird.`;
           default:
-            return `${crewmate} hat die Nachricht erhalten, aber ${count} Bilder nach den ersten vier haben seinen Ordner nicht erreicht. Sende sie erneut, falls sie gebraucht werden.`;
+            return `Die Nachricht an ${crewmate} ist gespeichert, aber ${count} Bilder nach den ersten vier haben seinen Ordner nicht erreicht. Sende sie erneut, falls sie gebraucht werden.`;
         }
       case "es":
         switch (pluralCategory(input2.count)) {
           case "one":
-            return `${crewmate} recibió el mensaje, pero ${count} imagen después de las cuatro primeras no llegó a su carpeta. Vuelve a enviarla si hace falta.`;
+            return `El mensaje para ${crewmate} está guardado, pero ${count} imagen después de las cuatro primeras no llegó a su carpeta. Vuelve a enviarla si hace falta.`;
           case "many":
-            return `${crewmate} recibió el mensaje, pero ${count} de imágenes después de las cuatro primeras no llegaron a su carpeta. Vuelve a enviarlas si hacen falta.`;
+            return `El mensaje para ${crewmate} está guardado, pero ${count} de imágenes después de las cuatro primeras no llegaron a su carpeta. Vuelve a enviarlas si hacen falta.`;
           default:
-            return `${crewmate} recibió el mensaje, pero ${count} imágenes después de las cuatro primeras no llegaron a su carpeta. Vuelve a enviarlas si hacen falta.`;
+            return `El mensaje para ${crewmate} está guardado, pero ${count} imágenes después de las cuatro primeras no llegaron a su carpeta. Vuelve a enviarlas si hacen falta.`;
         }
       case "fr":
         switch (pluralCategory(input2.count)) {
           case "one":
-            return `${crewmate} a reçu le message, mais ${count} image après les quatre premières n’a pas atteint son dossier. Renvoyez-la si elle est utile.`;
+            return `Le message pour ${crewmate} est conservé, mais ${count} image après les quatre premières n’a pas atteint son dossier. Renvoyez-la si elle est utile.`;
           case "many":
-            return `${crewmate} a reçu le message, mais ${count} d’images après les quatre premières n’ont pas atteint son dossier. Renvoyez-les si elles sont utiles.`;
+            return `Le message pour ${crewmate} est conservé, mais ${count} d’images après les quatre premières n’ont pas atteint son dossier. Renvoyez-les si elles sont utiles.`;
           default:
-            return `${crewmate} a reçu le message, mais ${count} images après les quatre premières n’ont pas atteint son dossier. Renvoyez-les si elles sont utiles.`;
+            return `Le message pour ${crewmate} est conservé, mais ${count} images après les quatre premières n’ont pas atteint son dossier. Renvoyez-les si elles sont utiles.`;
         }
       case "ja":
         switch (pluralCategory(input2.count)) {
           default:
-            return `${crewmate} はメッセージを受け取りましたが、最初の4枚より後の画像のうち ${count} 枚がフォルダに届きませんでした。必要なら送り直してください。`;
+            return `${crewmate} へのメッセージは保存されましたが、最初の4枚より後の画像のうち ${count} 枚がフォルダに届きませんでした。必要なら送り直してください。`;
         }
       case "ko":
         switch (pluralCategory(input2.count)) {
           default:
-            return `${crewmate}이(가) 메시지를 받았지만, 처음 4장 이후의 그림 중 ${count}장이 폴더에 도착하지 않았어요. 필요하면 다시 보내세요.`;
+            return `${crewmate}에게 보낸 메시지는 저장됐지만, 처음 4장 이후의 그림 중 ${count}장이 폴더에 도착하지 않았어요. 필요하면 다시 보내세요.`;
         }
       case "pt-BR":
         switch (pluralCategory(input2.count)) {
           case "one":
-            return `${crewmate} recebeu a mensagem, mas ${count} imagem depois das quatro primeiras não chegou à sua pasta. Envie-a de novo se for necessária.`;
+            return `A mensagem para ${crewmate} foi guardada, mas ${count} imagem depois das quatro primeiras não chegou à sua pasta. Envie-a de novo se for necessária.`;
           case "many":
-            return `${crewmate} recebeu a mensagem, mas ${count} de imagens depois das quatro primeiras não chegaram à sua pasta. Envie-as de novo se forem necessárias.`;
+            return `A mensagem para ${crewmate} foi guardada, mas ${count} de imagens depois das quatro primeiras não chegaram à sua pasta. Envie-as de novo se forem necessárias.`;
           default:
-            return `${crewmate} recebeu a mensagem, mas ${count} imagens depois das quatro primeiras não chegaram à sua pasta. Envie-as de novo se forem necessárias.`;
+            return `A mensagem para ${crewmate} foi guardada, mas ${count} imagens depois das quatro primeiras não chegaram à sua pasta. Envie-as de novo se forem necessárias.`;
         }
       case "zh-Hans":
         switch (pluralCategory(input2.count)) {
           default:
-            return `${crewmate} 收到了消息，但前四张之后有 ${count} 张图片没有到达它的文件夹。如有需要，请重新发送。`;
+            return `发给 ${crewmate} 的消息已保存，但前四张之后有 ${count} 张图片没有到达它的文件夹。如有需要，请重新发送。`;
         }
       case "zh-Hant":
         switch (pluralCategory(input2.count)) {
           default:
-            return `${crewmate} 收到了訊息，但前四張之後有 ${count} 張圖片沒有送達它的資料夾。如有需要，請重新傳送。`;
+            return `傳給 ${crewmate} 的訊息已保存，但前四張之後有 ${count} 張圖片沒有送達它的資料夾。如有需要，請重新傳送。`;
         }
       case "en-XA":
         switch (pluralCategory(input2.count, "en")) {
           case "one":
-            return `[${crewmate} ĝöţ ţĥé ɱéššáĝé, ƀûţ ${count} þîçţûŕé þášţ ţĥé ƒîŕšţ ƒöûŕ ðîð ñöţ ŕéáçĥ îţš ƒöļðéŕ. Šéñð îţ áĝáîñ îƒ îţ îš ñééðéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+            return `[Ţĥé ɱéššáĝé ţö ${crewmate} îš ķéþţ, ƀûţ ${count} þîçţûŕé þášţ ţĥé ƒîŕšţ ƒöûŕ ðîð ñöţ ŕéáçĥ îţš ƒöļðéŕ. Šéñð îţ áĝáîñ îƒ îţ îš ñééðéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
           default:
-            return `[${crewmate} ĝöţ ţĥé ɱéššáĝé, ƀûţ ${count} þîçţûŕéš þášţ ţĥé ƒîŕšţ ƒöûŕ ðîð ñöţ ŕéáçĥ îţš ƒöļðéŕ. Šéñð ţĥéɱ áĝáîñ îƒ ţĥéý áŕé ñééðéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+            return `[Ţĥé ɱéššáĝé ţö ${crewmate} îš ķéþţ, ƀûţ ${count} þîçţûŕéš þášţ ţĥé ƒîŕšţ ƒöûŕ ðîð ñöţ ŕéáçĥ îţš ƒöļðéŕ. Šéñð ţĥéɱ áĝáîñ îƒ ţĥéý áŕé ñééðéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
         }
       case "ar-XB":
         switch (pluralCategory(input2.count, "en")) {
           case "one":
-            return `${crewmate}‮ got the message, but ‬${count}‮ picture past the first four did not reach its folder. Send it again if it is needed.‬`;
+            return `‮The message to ‬${crewmate}‮ is kept, but ‬${count}‮ picture past the first four did not reach its folder. Send it again if it is needed.‬`;
           default:
-            return `${crewmate}‮ got the message, but ‬${count}‮ pictures past the first four did not reach its folder. Send them again if they are needed.‬`;
+            return `‮The message to ‬${crewmate}‮ is kept, but ‬${count}‮ pictures past the first four did not reach its folder. Send them again if they are needed.‬`;
         }
     }
     switch (pluralCategory(input2.count)) {
       case "one":
-        return `${crewmate} got the message, but ${count} picture past the first four did not reach its folder. Send it again if it is needed.`;
+        return `The message to ${crewmate} is kept, but ${count} picture past the first four did not reach its folder. Send it again if it is needed.`;
       default:
-        return `${crewmate} got the message, but ${count} pictures past the first four did not reach its folder. Send them again if they are needed.`;
+        return `The message to ${crewmate} is kept, but ${count} pictures past the first four did not reach its folder. Send them again if they are needed.`;
     }
   }
   function crewmatePlaceholderIdle() {

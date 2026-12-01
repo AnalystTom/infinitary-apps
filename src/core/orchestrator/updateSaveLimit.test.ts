@@ -138,6 +138,24 @@ describe("an update whose save waits on a call that never ends", () => {
     await h.supervisor.disposeAll();
   });
 
+  it("waits on Update now for a version its save never let go, and cuts nothing", async () => {
+    const { h, watcher, saving } = await watcherAndIdleTask();
+    void saving.save({ target: "1.2" });
+    await tick();
+    await vi.advanceTimersByTimeAsync(30 * MINUTE);
+    await tick();
+    expect(saving.letGo("1.2")).toEqual({ tasks: [WATCHER] });
+
+    // A newer version came out after the let-go: Update now for it saves as Update does.
+    void saving.save({ now: true, target: "1.3" });
+    await tick();
+    expect(saving.status()?.tasks).toEqual([WATCHER]);
+    expect(watcher.aborts).toEqual([]);
+    saving.later();
+    await tick();
+    await h.supervisor.disposeAll();
+  });
+
   it("counts the limit the update panel names from the save's start", async () => {
     const { h, saving } = await watcherAndIdleTask();
     const started = Date.now();

@@ -117,6 +117,7 @@ It works from the bus's own facts (`NameHasOwner`, `ListActivatableNames`, `Read
 The Linux Unlock gesture makes a missing keyring with libsecret's `secret_collection_create_sync` under the alias `default`, which runs the store's own prompt to choose the new keyring's password on the Linux computer itself.
 It names the keyring login, the exact id GNOME Keyring's login unlock looks for, so it opens at each login when the person chooses their login password, as the words suggest.
 It answers unlocked only when the alias then names an unlocked keyring; a dismissed prompt leaves it missing.
+The prompt runs outside the custody's queue, and Unlock stops waiting for it after `KEYRING_PROMPT_LIMIT_MS` (three minutes), because KWallet never answers a cancelled new-wallet prompt; the card then still offers Set up keyring.
 With no store it runs nothing and answers no.
 The ask card ("Asking to keep a secret") and Settings then hold Set up keyring, or Check again with words naming what to install (GNOME Keyring, or the Secret Service of KWallet or KeePassXC), in Save's or Unlock's place.
 Check again only reads the store again, so a store installed since it was raised is found without a prompt.

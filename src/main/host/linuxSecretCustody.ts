@@ -270,10 +270,29 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
             : undefined;
         }
       }),
-    unlock: (store) =>
-      run(async () => {
+    unlock: async (store) => {
+      const lacking = await run(async () => {
         try {
-          if ((await service.presence()) === "absent") return false;
+          if ((await service.presence()) === "absent") return "no-store";
+          // Only a store holding none of this store's items needs a keyring made.
+          for (const slot of SLOTS) {
+            const found = await service.search(store, slot);
+            if (found.locked.length || found.unlocked.length) return undefined;
+          }
+          return (await service.collection()) ? undefined : "no-keyring";
+        } catch {
+          return "no-store";
+        }
+      });
+      if (lacking === "no-store") return false;
+      // The person's own gesture: the store's prompt asks them for the new
+      // keyring's password, and a dismissed prompt leaves no keyring. It runs
+      // outside the queue, and Unlock stops waiting at the limit, because
+      // KWallet never answers a cancelled new-wallet prompt: a wait in the
+      // queue would hold every later read until the app restarts.
+      if (lacking === "no-keyring") await promptWithin(service.createDefault());
+      return run(async () => {
+        try {
           const paths = new Set<string>();
           let needsCollection = false;
           for (const slot of SLOTS) {
@@ -281,13 +300,7 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
             for (const path of found.locked) paths.add(path);
             if (!found.locked.length && !found.unlocked.length) needsCollection = true;
           }
-          let collection = needsCollection ? await service.collection() : undefined;
-          if (needsCollection && !collection) {
-            // The person's own gesture: the store's prompt asks them for the
-            // new keyring's password. A dismissed prompt leaves no keyring.
-            await service.createDefault().catch(() => {});
-            collection = await service.collection();
-          }
+          const collection = needsCollection ? await service.collection() : undefined;
           if (needsCollection && !collection) return false;
           if (collection?.locked) paths.add(collection.path);
           if (paths.size) await service.unlock([...paths]);
@@ -300,8 +313,24 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
         } catch {
           return false;
         }
-      }),
+      });
+    },
   };
+}
+
+/**
+ * How long Unlock waits on the store's new-keyring prompt before it reads the
+ * store again: a person answers in well under this, and KWallet never answers
+ * a cancelled one. The native call it stops waiting for is left to the store.
+ */
+export const KEYRING_PROMPT_LIMIT_MS = 3 * 60_000;
+
+function promptWithin(prompt: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, KEYRING_PROMPT_LIMIT_MS);
+  });
+  return Promise.race([prompt.catch(() => {}), limit]).finally(() => clearTimeout(timer));
 }
 
 /** Koffi dispatches this call on a native worker; no synchronous store call is made here. */

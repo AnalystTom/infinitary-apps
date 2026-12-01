@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CustodySlot } from "../../core/secrets/custody";
 import {
   createLinuxSecretCustody,
+  KEYRING_PROMPT_LIMIT_MS,
   LibsecretFailure,
   type LibsecretService,
   libsecretFromService,
@@ -30,8 +31,9 @@ function fixture() {
   let collectionExists = true;
   let acceptUnlock = true;
   let presence: "running" | "startable" | "absent" = "running";
-  // The store's new-keyring prompt: answered with a password, or dismissed.
-  let prompt: "accept" | "dismiss" = "dismiss";
+  // The store's new-keyring prompt: answered with a password, dismissed, or
+  // never answered, as KWallet leaves a cancelled new-wallet prompt.
+  let prompt: "accept" | "dismiss" | "never" = "dismiss";
   const add = (slot: CustodySlot, value = ROOT, store = STORE) => {
     const path = `${COLLECTION}/${items.size + 1}`;
     items.set(path, {
@@ -100,6 +102,7 @@ function fixture() {
     presence: vi.fn(async () => presence),
     createDefault: vi.fn(async () => {
       if (presence === "absent") throw new LibsecretFailure(false);
+      if (prompt === "never") await new Promise(() => {});
       if (prompt === "accept") {
         collectionExists = true;
         collectionLocked = false;
@@ -136,6 +139,9 @@ function fixture() {
     },
     answerPrompt() {
       prompt = "accept";
+    },
+    neverAnswerPrompt() {
+      prompt = "never";
     },
   };
 }
@@ -395,6 +401,31 @@ describe("a Linux store that lacks what a first key needs", () => {
     expect(f.service.createDefault).toHaveBeenCalledTimes(1);
     expect(await f.custody.setup?.()).toBe("no-keyring");
     expect(await f.custody.write("root", ROOT)).toBe("unavailable");
+  });
+
+  // Intent: the lab run on KWallet 6, whose cancelled new-wallet prompt never
+  // answers; Unlock must not hold every later read behind it.
+  it("stops waiting on a prompt the store never answers, and reads meanwhile", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = fixture();
+      f.noCollection();
+      f.neverAnswerPrompt();
+      let answered: boolean | undefined;
+      void f.custody.unlock().then((value) => {
+        answered = value;
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.service.createDefault).toHaveBeenCalledTimes(1);
+      expect(await f.custody.setup?.()).toBe("no-keyring");
+      expect(await f.custody.read("root")).toEqual({ kind: "absent" });
+      await vi.advanceTimersByTimeAsync(KEYRING_PROMPT_LIMIT_MS - 1);
+      expect(answered).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(answered).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("makes the keyring when the person answers the prompt, and then keeps the first key", async () => {

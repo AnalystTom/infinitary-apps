@@ -147,3 +147,30 @@ function restoreStaged(args: unknown, held: Map<string, string>): unknown {
   };
   return walk(args);
 }
+
+/** Each view connection's strings sent ahead, kept by its connection so they go with it. */
+const byConnection = new WeakMap<object, StagedTexts>();
+
+/** Keeps a string `connection` sent ahead; only a view sends a message in parts, so another's is dropped. */
+export function holdStaged(connection: object, isView: boolean, frame: StageFrame): void {
+  if (!isView) return;
+  const staged = byConnection.get(connection) ?? new StagedTexts();
+  byConnection.set(connection, staged);
+  staged.hold(frame);
+}
+
+/**
+ * Request `asked` read on `channel` with the strings `connection` sent ahead of it back in
+ * place, or with the refusal it is answered with when one never arrived.
+ */
+export function readRequest<
+  A extends { id: number | string; args: unknown; staged?: true },
+  C extends string,
+>(connection: object, asked: A, channel: C): { frame: A & { channel: C }; missing?: string } {
+  const ahead = byConnection.get(connection)?.take(asked.id);
+  try {
+    return { frame: { ...asked, channel, args: readStaged(asked, channel, ahead) } };
+  } catch (error) {
+    return { frame: { ...asked, channel }, missing: (error as Error).message };
+  }
+}

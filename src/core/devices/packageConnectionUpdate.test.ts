@@ -300,9 +300,10 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(there.input()?.includes(PASSWORD)).toBe(false);
   });
 
-  // The review of the package install order: the home's answer can end
-  // while root's step has not yet read all of it, and the deb is still whole.
-  it("installs a deb root's step reads more slowly than this Mac sends it", async () => {
+  // The review of the package install order: root's step that reads the
+  // deb more slowly than the home sends it holds the transfer back, and
+  // still receives the deb whole.
+  it("installs the deb whole when root's step reads it more slowly than this Mac sends it", async () => {
     const { at, there, bytes, run, runOn } = await ubuntuComputer("slow-reader", {
       extra: 4 * 1024 * 1024,
     });

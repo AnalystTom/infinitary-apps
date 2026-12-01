@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { DeviceChip } from "@shared/devices";
+import type { SystemPackageKind } from "@shared/workUpdate";
 import { BUILDS_FILE, BUILDS_URL, parseBuilds } from "../update/releaseBuilds";
 import { PUBLIC_RELEASE_NAMES, publicBuildsUrl } from "../update/releaseSource";
 import { buildDownloadUrl, INFINITARY_TAP, publicTagFor, TAP_REPO } from "../update/updateChannels";
@@ -35,10 +36,17 @@ import { LINUX_APP_FILE } from "./farSystems";
  * tap a test names (`standInTapFetch`), or nothing, so it keeps link pairing.
  */
 
-/** A Linux system package other than the deb is published only in the builds file, with no file here. */
-export type PublishedKind = "zip" | "appimage" | "deb" | "rpm" | "arch" | "nix";
+export type PublishedKind = "zip" | "appimage" | "deb";
 
-export type PublishedWant = { system: "macos" | "linux"; chip: DeviceChip; kind: PublishedKind };
+/**
+ * What is looked up: a kind kept here, or a Linux system package whose
+ * download only the builds file names (`downloadFor`), with no file of its own here.
+ */
+export type PublishedWant = {
+  system: "macos" | "linux";
+  chip: DeviceChip;
+  kind: PublishedKind | SystemPackageKind;
+};
 
 /** A published build kept here, its bytes checked against `sha256`. */
 export type PublishedBuild = { path: string; sha256: string };

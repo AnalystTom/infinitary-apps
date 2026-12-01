@@ -1410,6 +1410,8 @@ Devices lists it with `packageOrder`, and its row says Match "asks for the passw
    The update by itself never sends `connection`, so it never asks a password: it raises the card.
 2. The password typed comes back with `connection`.
    Its crew's work is saved, this Mac gets its Ubuntu package for that computer's chip (`packageDeb`, the published deb, checked), and asks the order with the password and the deb's size and SHA-256.
+   The save is let go at its limit and offers Update now as on every route ("Saving work before an update"); Devices sends `now` with each password Update now's update asks for.
+   A password asked again past a save that cut - one sudo did not take, or one asked after a drop left that computer on its old version - keeps that cut for its answer, whose save cuts again with no wait (`ComputerWorkSaves.askAgain`).
 3. That computer gets the deb from this Mac at `/firstmate` with its own key (`package: "deb"`), counted as "Sending Infinitary to Mac mini…", and installs it under `sudo -S` with root's staging and install steps (`docs/helper.md`, "Installing its package").
 4. It answers `{ restarts: true }` and its run ends, so its user service starts the new program; the home waits for it back on this Mac's version, as above.
    `{ restarts: false }` says it was updated and starts again once started there.

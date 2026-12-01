@@ -62,6 +62,8 @@ export type PackageRouteHost = {
   /** Its crew's work saved first; anything but saved once Update later or its limit let it go. */
   saveWork: (lost: () => never) => Promise<WorkSave>;
   sayLetGo: (why: Exclude<WorkSave, "saved">) => void;
+  /** The password is asked again past the save: Update now's cut stands for its answer (`ComputerWorkSaves.askAgain`). */
+  askAgain: () => void;
   /** Ends what `begin` started, and carries its crew on once it was paused. */
   end: (paused: boolean) => void;
   /** Its return on this Mac's version, or false once it came back unchanged or the wait ran out. */
@@ -176,7 +178,10 @@ export async function installPackageOverConnection(
       // The order is never sent again with this password: back on its old
       // version, the password is asked again; never back, it may have installed.
       if (await back.came()) return host.ranThisVersion();
-      if (work.version(device.id)) return question();
+      if (work.version(device.id)) {
+        host.askAgain();
+        return question();
+      }
       return host.refused("failed", remoteLoginWords.uncertain(label), undefined, true);
     }
     stopCounting();
@@ -189,6 +194,7 @@ export async function installPackageOverConnection(
         doing: "update",
       }))
         say("refused", line, "warn");
+      host.askAgain();
       return question(true);
     }
     if ("refused" in answer) {

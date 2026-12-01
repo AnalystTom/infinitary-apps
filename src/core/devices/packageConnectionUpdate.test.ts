@@ -11,6 +11,7 @@ import {
   type SystemPackageKind,
   UPDATE_SAVE_LIMIT_MS,
   WORK_PACKAGE_ORDER,
+  WORK_PROGRESS_ORDER,
 } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
@@ -114,9 +115,11 @@ function standInSudo(account: Account) {
       'printf "%s" "infinitary%password:" >&2',
       "IFS= read -r typed || exit 1",
       `if [ "$typed" != ${q(PASSWORD)} ]; then echo "Sorry, try again." >&2; exit 1; fi`,
+      // Held: the first run past the password waits for `release`, then fails; later runs install.
       ...(account === "held"
         ? [
-            `n=0; while [ ! -f ${q(join(at, "go"))} ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n+1)); done; exit 1`,
+            `if [ ! -f ${q(join(at, "held"))} ]; then : > ${q(join(at, "held"))}`,
+            `n=0; while [ ! -f ${q(join(at, "go"))} ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n+1)); done; exit 1; fi`,
           ]
         : []),
       account === "not-a-sudoer"
@@ -131,6 +134,8 @@ function standInSudo(account: Account) {
   return {
     sudo,
     release: () => writeFileSync(join(at, "go"), ""),
+    /** Whether a held account's first run past the password is waiting for `release`. */
+    holding: () => existsSync(join(at, "held")),
     installed: () =>
       existsSync(join(at, "installed.deb")) ? readFileSync(join(at, "installed.deb")) : null,
     /** Everything root's step was given on its input, for an account sudo asks no password of. */
@@ -323,6 +328,82 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(there.installed()).toEqual(bytes);
     expect(at.work.version(at.deviceId)?.app).toBe(HOME_APP);
     expect(at.view()?.updateLetGo).toBeUndefined();
+  });
+
+  // Review INF-8139: Update now stays a cut with no wait through the password
+  // Devices asks again - one sudo did not take, then one asked after a drop
+  // left the computer on its old version - as Devices answers each with `now`.
+  it("keeps Update now's cut with no wait through a password sudo did not take and one asked after a drop, then installs", async () => {
+    const limits: (() => void)[] = [];
+    const saves: (boolean | undefined)[] = [];
+    const { at, there, bytes, run, runOn } = await ubuntuComputer("held", {
+      schedule: (ms, fire) => {
+        if (ms !== UPDATE_SAVE_LIMIT_MS) {
+          const timer = setTimeout(fire, ms);
+          return () => clearTimeout(timer);
+        }
+        limits.push(fire);
+        return () => {};
+      },
+      pauseTasks: async (_deviceId, { signal, waiting, now }) => {
+        saves.push(now);
+        if (now) return "saved";
+        if (saves.length > 1) throw new Error("Update now asked the crew to save with a wait");
+        return new Promise((resolve) => {
+          waiting(["Fix the footer"]);
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    const sent = vi.spyOn(at.work, "ask");
+    const orders = () =>
+      sent.mock.calls.filter(([, order]) => order === "inf:package:install").length;
+    // What Devices sends for each answer to this route's password question (DevicesTab's onPassword).
+    const answer = (password: string, now?: true) =>
+      at.computers.update(at.deviceId, {
+        password,
+        packageFallback: true,
+        connection: true,
+        ...(now ? { now } : {}),
+      });
+
+    const first = answer(PASSWORD);
+    await expect.poll(() => limits.length).toBe(1);
+    limits[0]?.();
+    await expect(first).resolves.toMatchObject({ id: at.deviceId });
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+    expect(orders()).toBe(0);
+
+    await expect(answer("not the password", true)).resolves.toMatchObject({
+      asks: "password",
+      wrong: true,
+    });
+    expect(saves).toEqual([undefined, true]);
+
+    const held = answer(PASSWORD, true);
+    await expect.poll(() => saves.length).toBe(3);
+    expect(saves).toEqual([undefined, true, true]);
+    await expect.poll(() => there.holding()).toBe(true);
+    await at.drop();
+    await expect(held).resolves.toMatchObject({ asks: "password", connection: true });
+    there.release();
+    expect(there.installed()).toBeNull();
+    // Answered while the held install still runs there, the computer would say it is updating.
+    await expect
+      .poll(async () => {
+        const progress = await at.work.ask(at.deviceId, WORK_PROGRESS_ORDER, [], {
+          anyVersion: true,
+        });
+        return (progress as { state: string }).state;
+      })
+      .toBe("idle");
+
+    void run.ended.then(() => runOn(HOME_APP));
+    await expect(answer(PASSWORD, true)).resolves.toMatchObject({ id: at.deviceId });
+    expect(saves).toEqual([undefined, true, true, true]);
+    expect(orders()).toBe(3);
+    expect(there.installed()).toEqual(bytes);
+    expect(at.work.version(at.deviceId)?.app).toBe(HOME_APP);
   });
 
   it("asks the password again when sudo did not take it, and installs nothing", async () => {

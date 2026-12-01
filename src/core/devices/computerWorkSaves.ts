@@ -56,6 +56,13 @@ export class ComputerWorkSaves {
    * that computer's next update's save starts, or it no longer needs that update.
    */
   private readonly letGo = new Map<string, { tasks: string[]; target: string | undefined }>();
+  /**
+   * The let-go each computer's last save cut for (`cut`), and the one its
+   * update's next question carries to the answer's save (`asked`): Update now
+   * cuts again only for that same answer, never shown as an offer of its own.
+   */
+  private readonly cut = new Map<string, { tasks: string[]; target: string | undefined }>();
+  private readonly asked = new Map<string, { tasks: string[]; target: string | undefined }>();
 
   constructor(private readonly host: WorkSavesHost) {}
 
@@ -92,14 +99,17 @@ export class ComputerWorkSaves {
   ): Promise<WorkSave> {
     const pause = this.host.pauseTasks;
     if (!pause) return "saved";
-    const offer = how.atLimit === "go-on" ? undefined : this.letGo.get(device.id);
-    if (offer) {
-      this.letGo.delete(device.id);
-      this.host.changed();
-    }
+    const offer =
+      how.atLimit === "go-on"
+        ? undefined
+        : (this.letGo.get(device.id) ?? this.asked.get(device.id));
+    this.asked.delete(device.id);
+    this.cut.delete(device.id);
+    if (this.letGo.delete(device.id)) this.host.changed();
     // A computer that caught up meanwhile (`caughtUp`) needs no update: its turns are never cut.
     const cut =
       how.now === true && offer !== undefined && offer.target === how.target && !how.caughtUp?.();
+    if (cut) this.cut.set(device.id, offer);
     const limitMs = how.limitMs ?? UPDATE_SAVE_LIMIT_MS;
     const own = {
       controller: new AbortController(),
@@ -161,6 +171,16 @@ export class ComputerWorkSaves {
     this.saving.delete(deviceId);
     this.host.changed();
     return true;
+  }
+
+  /**
+   * Its update asks a question again past a save that cut (a password sudo
+   * did not take, or a drop that left the computer on its old version): the
+   * answer's save cuts for that same let-go too, with no wait, as the first did.
+   */
+  askAgain(deviceId: string): void {
+    const cut = this.cut.get(deviceId);
+    if (cut) this.asked.set(deviceId, cut);
   }
 
   /**

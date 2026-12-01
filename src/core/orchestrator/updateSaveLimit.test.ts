@@ -15,6 +15,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { createUpdateSaving } from "../update/updateWork";
+import { QUIT_SETTLE_MS } from "./crewRuntime";
 
 fakeCrewTimersEachTest();
 
@@ -23,9 +24,10 @@ const MINUTE = 60_000;
 
 /**
  * A crewmate whose running call never finishes, stopping safely as Pi's and
- * Claude's sessions do; a cut (`abort`) ends its turn, as a quit does.
+ * Claude's sessions do; a cut (`abort`) ends its turn, as a quit does, unless
+ * its call outlives the abort (`outlivesAbort`), as a tool that takes none does.
  */
-function watchingCrewmate() {
+function watchingCrewmate(outlivesAbort = false) {
   const crewmate = fakeCrewmate();
   let cut = () => {};
   crewmate.stopSafely = (stop) =>
@@ -44,13 +46,13 @@ function watchingCrewmate() {
   const abort = crewmate.abort;
   crewmate.abort = async (failure?: string) => {
     await abort(failure);
-    cut();
+    if (!outlivesAbort) cut();
   };
   return crewmate;
 }
 
-async function watcherAndIdleTask() {
-  const watcher = watchingCrewmate();
+async function watcherAndIdleTask(outlivesAbort = false) {
+  const watcher = watchingCrewmate(outlivesAbort);
   const notes = fakeCrewmate();
   const h = setup(watcher, { crewmates: [notes] });
   const watching = await h.supervisor.intake.commission({
@@ -153,6 +155,29 @@ describe("an update whose save waits on a call that never ends", () => {
     expect(watcher.aborts).toEqual([]);
     saving.later();
     await tick();
+    await h.supervisor.disposeAll();
+  });
+
+  // Review INF-8024: Update now waits for a cut call only as a quit does
+  // (`QUIT_SETTLE_MS`), even one that outlives its abort, and keeps its row.
+  it("updates on Update now within the quit's settle time when the cut call outlives its abort", async () => {
+    const { h, watcher, saving, resumedRows } = await watcherAndIdleTask(true);
+    void saving.save({ target: "1.2" });
+    await tick();
+    await vi.advanceTimersByTimeAsync(30 * MINUTE);
+    await tick();
+    expect(saving.letGo("1.2")).toEqual({ tasks: [WATCHER] });
+
+    let settled: boolean | undefined;
+    void saving.save({ now: true, target: "1.2" }).then((saved) => {
+      settled = saved;
+    });
+    await tick();
+    expect(watcher.aborts).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(QUIT_SETTLE_MS);
+    await tick();
+    expect(settled).toBe(true);
+    expect(resumedRows()).toEqual([{ kind: "turn-resumed", stopped: "update" }]);
     await h.supervisor.disposeAll();
   });
 

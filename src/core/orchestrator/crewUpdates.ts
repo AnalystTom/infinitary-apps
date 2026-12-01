@@ -518,10 +518,11 @@ export class CrewUpdates {
    * `signal` lets the update go (`releaseUpdate`) and resolves `withdrawn`;
    * a save still waiting `limitMs` after it began lets the update go the
    * same way and resolves `let-go`. With `now` (Update now, offered once a
-   * save let its update go) each turn it stops is cut at once instead. A
-   * second ask joins the first. Turns
-   * on other computers go on there, and an idle or paused task is left as
-   * it is.
+   * save let its update go) each turn it stops is cut at once instead, and
+   * the save waits at most `QUIT_SETTLE_MS` for them to end, as a quit does,
+   * then resolves `saved` with their rows kept. A second ask joins the
+   * first. Turns on other computers go on there, and an idle or paused task
+   * is left as it is.
    */
   saveForUpdate(
     options: {
@@ -549,7 +550,10 @@ export class CrewUpdates {
     this.localUpdate = update;
     for (const task of [...this.host.runtimes()])
       if (task.turn.running && this.heldForUpdate(task.id)) this.stopForUpdate(task, update);
-    update.saving = this.saveTurns(update, options.signal, options.limitMs ?? UPDATE_SAVE_LIMIT_MS);
+    // Update now waits only as a quit does, for a cut call that outlives its abort.
+    update.saving = update.now
+      ? this.saveTurns(update, options.signal, QUIT_SETTLE_MS, "saved")
+      : this.saveTurns(update, options.signal, options.limitMs ?? UPDATE_SAVE_LIMIT_MS, "let-go");
     return update.saving;
   }
 
@@ -558,20 +562,23 @@ export class CrewUpdates {
    * meanwhile, for at most `limitMs` from now: a command that waits on
    * something that never comes, such as checks a conflicted branch never
    * runs, would otherwise hold the update, and every task here behind it.
+   * `atLimit` is how the save ends then: `let-go`, or `saved` for Update now,
+   * whose cut turns keep their lane rows.
    */
   private async saveTurns(
     update: LocalUpdate,
     signal: AbortSignal | undefined,
     limitMs: number,
+    atLimit: "let-go" | "saved",
   ): Promise<UpdateSaveOutcome> {
-    let letGo = (_outcome: "withdrawn" | "let-go") => {};
-    const lettingGo = new Promise<"withdrawn" | "let-go">((resolve) => {
+    let letGo = (_outcome: UpdateSaveOutcome) => {};
+    const lettingGo = new Promise<UpdateSaveOutcome>((resolve) => {
       letGo = resolve;
     });
     const later = () => letGo("withdrawn");
     if (signal?.aborted) later();
     else signal?.addEventListener("abort", later, { once: true });
-    const limit = setTimeout(() => letGo("let-go"), limitMs);
+    const limit = setTimeout(() => letGo(atLimit), limitMs);
     limit.unref?.();
     try {
       for (let asked = -1; asked !== update.asked; ) {

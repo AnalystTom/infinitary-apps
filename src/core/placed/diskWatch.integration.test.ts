@@ -139,7 +139,26 @@ it.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
       processes,
     );
     const reused = { ...after, volumes: [{ ...second, device: first.device }] };
-    const reconnect = watch.observe(reused, [], 30_000, 2, processes);
+    const mixed = watch.observe(
+      { ...before, volumes: [{ ...first, freeBytes: 10 * 1024 ** 3 }, ...reused.volumes] },
+      [],
+      30_000,
+      2,
+      processes,
+    );
+    expect(mixed).toMatchObject({
+      incomplete: true,
+      volumes: [
+        {
+          id: 1,
+          state: "unknown",
+          growth: [],
+          volumeIdentity: first.volumeIdentity,
+          qualifying: { state: "low" },
+        },
+      ],
+    });
+    const reconnect = watch.observe(reused, [], 32_000, 3, processes);
     expect(reconnect.volumes).toMatchObject([
       { id: 2, volumeIdentity: second.volumeIdentity, location: next.location },
       {
@@ -149,8 +168,8 @@ it.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
         qualifying: { state: "low" },
       },
     ]);
-    watch.acknowledge({ epoch: "d46b67d1-a5e2-41a2-aec4-4373fbc33d9e", through: 2, volumes: [2] });
-    expect(watch.observe(reused, [], 32_000, 3, processes).volumes.map(({ id }) => id)).toEqual([
+    watch.acknowledge({ epoch: "d46b67d1-a5e2-41a2-aec4-4373fbc33d9e", through: 3, volumes: [2] });
+    expect(watch.observe(reused, [], 34_000, 4, processes).volumes.map(({ id }) => id)).toEqual([
       2, 1,
     ]);
   },

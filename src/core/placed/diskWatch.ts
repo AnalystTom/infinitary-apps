@@ -69,16 +69,27 @@ export class DiskWatch {
     processes: DiskProcesses,
   ): DiskResources {
     const falling = new Map<bigint, number>();
-    const present = new Set(space.volumes.map(({ mountIdentity }) => mountIdentity));
+    const deviceMounts = new Map<bigint, string>();
+    const conflicting = new Set<bigint>();
+    for (const { device, mountIdentity } of space.volumes) {
+      const previous = deviceMounts.get(device);
+      if (previous !== undefined && previous !== mountIdentity) conflicting.add(device);
+      deviceMounts.set(device, mountIdentity);
+    }
+    // A probe round can straddle a remount, but writer facts have only a device number.
+    for (const device of conflicting) this.diagnosis.forget(device);
+    const fresh = space.volumes.filter(({ device }) => !conflicting.has(device));
+    const incomplete = space.incomplete || conflicting.size > 0;
+    const present = new Set(fresh.map(({ mountIdentity }) => mountIdentity));
     for (const identity of this.volumes.keys()) {
       const episode = this.qualifying.get(identity);
-      if (!present.has(identity) && !space.incomplete && (!episode || episode.delivered)) {
+      if (!present.has(identity) && !incomplete && (!episode || episode.delivered)) {
         this.volumes.delete(identity);
         this.qualifying.delete(identity);
       }
     }
-    const mounted = space.incomplete ? new Map(this.mountedByDevice) : new Map<bigint, string>();
-    const reading = space.volumes.map((space) => {
+    const mounted = incomplete ? new Map(this.mountedByDevice) : new Map<bigint, string>();
+    const reading = fresh.map((space) => {
       const { device, freeBytes, totalBytes, location, mountIdentity, volumeIdentity } = space;
       if (this.mountedByDevice.get(device) !== mountIdentity) this.diagnosis.forget(device);
       mounted.set(device, mountIdentity);
@@ -135,7 +146,7 @@ export class DiskWatch {
     this.mountedByDevice = mounted;
     this.diagnosis.sample(at, falling, tasks, processes);
     return {
-      incomplete: space.incomplete,
+      incomplete,
       volumes: reading.map(({ device, needsBaseline, present, episode, ...volume }) => {
         const { ready, growth } = present
           ? this.diagnosis.read(device, at)

@@ -34,14 +34,15 @@
 #
 # A clean Ubuntu image fetches from Ubuntu's main archive, which a hosted
 # runner reaches across the internet and which can slow to a few hundred
-# kB/s or stop answering while the mirror beside the runner serves the same
-# packages at more than 10 MB/s. Each Ubuntu case downloads nearly 200 MB, so
-# the Ubuntu containers fetch from the runner's own plain-HTTP mirrors first
-# and from their image's archive only after them (NEAR_MIRRORS,
-# scripts/linux-store-case.sh). GitHub's hosted images list those mirrors in
-# /etc/apt/apt-mirrors.txt; a runner without that list leaves the images' own
-# archive alone. HTTPS mirrors are left out, as a clean image has no
-# certificates to check them; apt checks every list's signature either way.
+# kB/s or stop answering while a mirror in the runner's own cloud serves the
+# same packages at more than 10 MB/s. Each Ubuntu case downloads nearly
+# 200 MB, so the Ubuntu containers try mirrors in order (UBUNTU_MIRRORS,
+# scripts/linux-store-case.sh): the runner's own, which GitHub's hosted images
+# list in /etc/apt/apt-mirrors.txt, Azure's on most runners and a regional
+# EC2 mirror on some; then Azure's, so a runner whose own mirror fails with
+# the archive, as an EC2 mirror can, still has one in another cloud; and the
+# image's own archive last. HTTPS mirrors are left out, as a clean image has
+# no certificates to check them; apt checks every list's signature either way.
 # Environment: IMAGE, NIXPKGS, VERSION (the version the app must report),
 # DISPLAY.
 set -euo pipefail
@@ -67,9 +68,9 @@ one() {
 
 mkdir -p "$EVIDENCE"
 DEB="$(one '*.deb')"
-NEAR_MIRRORS=""
+UBUNTU_MIRRORS=http://azure.archive.ubuntu.com/ubuntu/
 if [[ -f /etc/apt/apt-mirrors.txt ]]; then
-  NEAR_MIRRORS="$(awk '$1 ~ /^http:\/\// { print $1 }' /etc/apt/apt-mirrors.txt | xargs)"
+  UBUNTU_MIRRORS="$(awk '$1 ~ /^http:\/\// { print $1 }' /etc/apt/apt-mirrors.txt | xargs) $UBUNTU_MIRRORS"
 fi
 NODE="$(command -v node)"
 NODE_DIR="$(dirname "$(dirname "$NODE")")"
@@ -143,7 +144,7 @@ judge_store_case() {
 
 store_case() {
   local package="$1" case="$2"
-  docker run --rm -e "NEAR_MIRRORS=$NEAR_MIRRORS" -v "$WORKSPACE:$WORKSPACE:ro" -v "$PACKAGES:$PACKAGES:ro" "$IMAGE" \
+  docker run --rm -e "UBUNTU_MIRRORS=$UBUNTU_MIRRORS" -v "$WORKSPACE:$WORKSPACE:ro" -v "$PACKAGES:$PACKAGES:ro" "$IMAGE" \
     "$WORKSPACE/scripts/linux-store-case.sh" "$package" "$case" | tee "$EVIDENCE/store-$case.txt"
 }
 
@@ -158,7 +159,7 @@ journey_in_box() {
 
 start_box() {
   sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true
-  docker run -d --name "$NAME" --privileged --network host --ipc host -e "NEAR_MIRRORS=$NEAR_MIRRORS" \
+  docker run -d --name "$NAME" --privileged --network host --ipc host -e "UBUNTU_MIRRORS=$UBUNTU_MIRRORS" \
     -v /tmp/.X11-unix:/tmp/.X11-unix \
     -v "$WORKSPACE:$WORKSPACE" -v "$PACKAGES:$PACKAGES:ro" -v "$EVIDENCE:$EVIDENCE" \
     -v "$NODE_DIR:$NODE_DIR:ro" \

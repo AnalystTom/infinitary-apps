@@ -175,9 +175,9 @@ A rehearsal or an unset release variable keeps every job on GitHub's hosted Ubun
 The runner itself needs only Xvfb for the virtual screen, which GitHub's hosted Ubuntu images hold, so on them no check downloads anything from the runner's own mirrors for it (`docs/testing.md`, "The runner's automatic updates").
 
 A container stands in for a clean copy of its system.
-A clean Ubuntu image fetches from Ubuntu's main archive, which a hosted runner reaches across the internet and which can slow to a few hundred kB/s or stop answering while the mirror beside the runner serves the same packages at more than 10 MB/s.
-Each Ubuntu case downloads nearly 200 MB, so the Ubuntu containers fetch from the runner's own plain-HTTP mirrors first, the ones GitHub's hosted images list in `/etc/apt/apt-mirrors.txt`, and from the image's own archive only after them, through apt's mirror list.
-A runner without that list leaves the image's archive alone, and HTTPS mirrors are left out, since a clean image has no certificates to check them.
+A clean Ubuntu image fetches from Ubuntu's main archive, which a hosted runner reaches across the internet and which can slow to a few hundred kB/s or stop answering while a mirror in the runner's own cloud serves the same packages at more than 10 MB/s.
+Each Ubuntu case downloads nearly 200 MB, so the Ubuntu containers try mirrors in order through apt's mirror list: the runner's own, which GitHub's hosted images list in `/etc/apt/apt-mirrors.txt` (Azure's on most runners, a regional EC2 mirror on some); then Azure's, so a runner whose own mirror fails with the archive, as an EC2 mirror can, still has one in another cloud; and the image's own archive last.
+HTTPS mirrors are left out, since a clean image has no certificates to check them, and apt checks every list's signature either way.
 It runs privileged so Chromium can make its sandbox's namespaces, and the runner lifts Ubuntu's restriction on user namespaces for it, as Fedora, Arch and NixOS have none; the Ubuntu machine jobs keep the restriction and the package's own profile.
 It shares the runner's shared memory (`--ipc host`), as an app shares its computer's: Chromium keeps the window's frames and pictures in `/dev/shm`, and the journey needs nearly 58 MiB there, within a few MiB of Docker's own 64 MiB, where a copy that finds no room makes the browser stop the GPU process and the window's screenshot fail.
 

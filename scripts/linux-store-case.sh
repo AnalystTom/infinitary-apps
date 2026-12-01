@@ -17,11 +17,11 @@
 # dependencies are on for the package, as a person's system has them, and
 # off for the store put there first, so the store is the only one before.
 #
-# NEAR_MIRRORS names the runner's own Ubuntu mirrors, space-separated, which
-# apt then tries in that order before the image's own archive
-# (scripts/check-linux-package.sh says why). A package list that cannot be
-# downloaded fails the refresh, so an archive that does not answer is never
-# read as a store this system does not package.
+# UBUNTU_MIRRORS names Ubuntu mirrors, space-separated, which apt then tries
+# in that order before the image's own archive (scripts/check-linux-package.sh
+# says which and why). A package list that cannot be downloaded fails the
+# refresh, so an archive that does not answer is never read as a store this
+# system does not package.
 set -euo pipefail
 
 PACKAGE="$1"
@@ -31,12 +31,12 @@ STORES="gnome-keyring kwallet6 libkf5wallet-bin kf6-kwallet keepassxc keepassxc-
 if command -v apt-get >/dev/null; then
   export DEBIAN_FRONTEND=noninteractive
   sources=/etc/apt/sources.list.d/ubuntu.sources
-  if [[ -n "${NEAR_MIRRORS:-}" && -f "$sources" ]]; then
-    read -ra near <<<"$NEAR_MIRRORS"
+  if [[ -n "${UBUNTU_MIRRORS:-}" && -f "$sources" ]]; then
+    read -ra mirrors <<<"$UBUNTU_MIRRORS"
     read -ra own <<<"$(sed -n 's/^URIs: *//p' "$sources" | xargs)"
     # apt's mirror method tries mirrors of equal priority in a random order,
     # so each line takes its own.
-    printf '%s\n' "${near[@]}" "${own[@]}" \
+    printf '%s\n' "${mirrors[@]}" "${own[@]}" \
       | awk '!seen[$0]++ { printf "%s\tpriority:%d\n", $0, ++n }' > /etc/apt/mirrors.txt
     sed -i 's|^URIs: .*|URIs: mirror+file:/etc/apt/mirrors.txt|' "$sources"
   fi

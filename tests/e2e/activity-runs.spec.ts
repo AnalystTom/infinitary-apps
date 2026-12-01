@@ -88,9 +88,9 @@ test("a drag of the window wash is one Activity line and one change, also after 
   try {
     const { page } = launched;
     await expect(feedLine(page, captainWash(START, 50))).toBeVisible();
-    expect((await activityLines(page)).filter((line) => line === captainWash(START, 50))).toHaveLength(
-      1,
-    );
+    expect(
+      (await activityLines(page)).filter((line) => line === captainWash(START, 50)),
+    ).toHaveLength(1);
     const kept = await operations(page);
     expect(
       kept.filter((title) => title === wash.settled?.({ strength: START }, { strength: 50 })),

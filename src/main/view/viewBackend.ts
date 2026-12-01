@@ -105,8 +105,8 @@ function timesSent(channel: string, args: readonly unknown[]): boolean {
  *   every window here: the other Mac sends this connection its pictures, and
  *   each goes to the windows that watch that task (docs/view.md, "A task's
  *   browser on a view").
- * - Everything else stays on the other Mac - its Secrets, voice, panels and
- *   Observe - and is refused here without being sent.
+ * - Everything else stays on the other Mac - a Secrets use's rehearsal,
+ *   voice, panels and Observe - and is refused here without being sent.
  *
  * Only the pushes a view shows reach the window; the other Mac's own look
  * is never one of them. A change asked while that Mac is out of reach is
@@ -144,6 +144,8 @@ export const VIEW_PUSHES: ReadonlySet<PushChannel> = new Set<PushChannel>([
   "inf:devices:sign-in",
   "inf:computers:presence",
   "inf:computers:resources",
+  // Settings -> Secrets follows the first mate's Secrets (`secrets-from-a-view`); the push carries no secret.
+  "inf:secrets:changed",
   // The captain's panels, drawn here from the first mate's own files.
   "inf:plugins:personal",
   "inf:plugins:db",

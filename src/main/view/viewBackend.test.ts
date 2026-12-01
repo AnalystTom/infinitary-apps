@@ -938,6 +938,57 @@ it("tells the first mate there whether someone is at this Mac, again at each wel
   expect(said()).toEqual([[true], [false], [false]]);
 });
 
+// INF-7970's plan, part 1 (docs/secrets.md, "From a window on another computer"): Settings ->
+// Secrets on a window follows a change made at the first mate's computer or in another window.
+it("hands a Secrets change the first mate pushed to this Mac's windows", () => {
+  const sent: string[] = [];
+  let pushed: HomeLinkOptions["onPush"] | undefined;
+  const view = new ViewBackend({
+    joined: new JoinedHome(scratchDir("view-secrets-changed-")),
+    record: {
+      version: 1,
+      grant: {
+        at: "127.0.0.1:1",
+        homeKey: "unused",
+        deviceId: "view",
+        kind: "view",
+        key: "unused",
+        cert: "unused",
+      },
+      name: null,
+      joinedAt: 1,
+    },
+    broadcast: (channel) => sent.push(channel),
+    notifications: { supported: () => false, focused: () => true, show: () => {} },
+    onThisMac: () => {},
+    onRemoved: () => {},
+    updates: unusedUpdates,
+    link: (options) => {
+      pushed = options.onPush;
+      return {
+        start: () => {},
+        state: () => ({
+          contact: "in-reach",
+          access: "full",
+          homeVersion: PROTOCOL_VERSION,
+          homeChanges: [...CONTRACT_CHANGES.names],
+          name: null,
+          takesWork: null,
+          onHomeMac: null,
+          heardAt: null,
+          removed: false,
+        }),
+        invoke: (async () => null) as never,
+        leave: async () => true,
+        close: () => {},
+      };
+    },
+  });
+  views.push(view);
+  pushed?.("inf:secrets:changed", {}, false);
+  expect(sent).toContain("inf:secrets:changed");
+});
+
 // INF-5326's piece 4 review: a panel in this Mac's window reads this Mac's own
 // look (docs/view.md, "The switch and the layout"), which a change here never
 // sends to the other Mac, and only the settings the other Mac holds are asked

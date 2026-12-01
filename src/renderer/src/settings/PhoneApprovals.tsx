@@ -58,6 +58,11 @@ function useOpenSecrets(): [SecretsView | null, (action: SecretAction) => void, 
     const next = await secrets.view().catch(() => null);
     setView(next?.availability === "available" ? next : null);
   }, []);
+  // A change made while the link was down sends no push: each return of the link reads again.
+  const linkReturns = useShellStore((s) => s.linkReturns);
+  useEffect(() => {
+    if (linkReturns > 0) void read();
+  }, [linkReturns, read]);
   useEffect(() => {
     void read();
     return window.infinitary.secrets.onChange(() => void read());

@@ -173,6 +173,11 @@ function SecretsPage() {
     }
   }, [managing]);
   const refresh = useCallback(() => window.infinitary.secrets.view().then(setView), []);
+  // A change made while the link was down sends no push: each return of the link reads the page again.
+  const linkReturns = useShellStore((s) => s.linkReturns);
+  useEffect(() => {
+    if (linkReturns > 0) refresh().catch(() => setError(SECRETS_WORDS.unavailable));
+  }, [linkReturns, refresh]);
   useEffect(() => {
     let live = true;
     const reload = () => {

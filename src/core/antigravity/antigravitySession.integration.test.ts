@@ -120,7 +120,19 @@ function setUp(
         const params = entry.params as { prompt: { text: string }[] };
         return params.prompt.map((block) => block.text);
       });
-  return { start, events, log, prompts, launches, cutOffs, turnMarks, factory, spec, cwd, personHome };
+  return {
+    start,
+    events,
+    log,
+    prompts,
+    launches,
+    cutOffs,
+    turnMarks,
+    factory,
+    spec,
+    cwd,
+    personHome,
+  };
 }
 
 describe("an Antigravity crewmate", () => {

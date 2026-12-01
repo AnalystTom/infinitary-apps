@@ -59,7 +59,9 @@ struct CardMediaView: View {
                                                          drawing: source.hasPrefix(CardDrawing.prefix)),
                                      // A picture's own key, where its caller gives one, keeps its view, and so its zoom,
                                      // when pages join before it.
-                                     close: { dismiss() }).id(pictures[at]["key"].text ?? String(at))
+                                     close: { dismiss() },
+                                     // A list that grows gains its paging row below the picture shown.
+                                     keepsZoomOnHeight: selected != nil).id(pictures[at]["key"].text ?? String(at))
                     Text(pictures[at]["alt"].text ?? "").font(PhoneFont.caption)
                     if pictures.count > 1 {
                         HStack {
@@ -150,6 +152,7 @@ private struct PassiveCardMedia: UIViewRepresentable {
     let session: ReadOnlySession
     var zoom: CardMediaZoom? = nil
     var close: (() -> Void)? = nil
+    var keepsZoomOnHeight = false
     func makeCoordinator() -> Coordinator { Coordinator(session: session) }
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -159,6 +162,7 @@ private struct PassiveCardMedia: UIViewRepresentable {
         configuration.mediaTypesRequiringUserActionForPlayback = .all
         configuration.setURLSchemeHandler(context.coordinator.assets, forURLScheme: "app-frame")
         let view = FittingWebView(frame: .zero, configuration: configuration)
+        view.keepsZoomOnHeight = keepsZoomOnHeight
         view.allowsLinkPreview = false
         view.navigationDelegate = context.coordinator
         view.isOpaque = false; view.backgroundColor = .clear; view.accessibilityIdentifier = "card-picture"
@@ -287,15 +291,18 @@ private struct PassiveCardMedia: UIViewRepresentable {
     }
 }
 
-/// Turning the device refits the picture: a new width starts fitted again. A new height alone keeps the zoom, as when
-/// the sent pictures' viewer gains its paging row because an earlier picture joined while one is zoomed in.
+/// Turning the device refits the picture: a new size starts fitted again. Where keepsZoomOnHeight is set, a new height
+/// alone keeps the zoom, as when the sent pictures' viewer gains its paging row because an earlier picture joined while
+/// one is zoomed in; a new width still refits.
 private final class FittingWebView: WKWebView {
-    private var laidOut: CGFloat = 0
+    var keepsZoomOnHeight = false
+    private var laidOut: CGSize = .zero
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard bounds.width != laidOut else { return }
-        let first = laidOut == 0
-        laidOut = bounds.width
+        let changed = keepsZoomOnHeight ? bounds.width != laidOut.width : bounds.size != laidOut
+        guard changed else { laidOut = bounds.size; return }
+        let first = laidOut == .zero
+        laidOut = bounds.size
         if !first { scrollView.setZoomScale(scrollView.minimumZoomScale, animated: false) }
     }
 }

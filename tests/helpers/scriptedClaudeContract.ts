@@ -156,6 +156,7 @@ export async function scriptedClaudeWorld(
 ): Promise<
   ContractWorld & {
     continueTurn: () => void;
+    receivedInput: (text: string) => Promise<void>;
     listBackgroundTasks: (tasks: { id: string; type?: string; description: string }[]) => void;
     fold: () => void;
     endClient: (error?: Error) => void;
@@ -196,6 +197,13 @@ export async function scriptedClaudeWorld(
       listener.resolve();
     }
   };
+
+  const receivedInput = (text: string) =>
+    heard.includes(text)
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => {
+          listening.push({ text, resolve });
+        });
 
   /** The app's in-process tool server, spoken to the way the client speaks to it. */
   const mcpOf = (client: PlayedClient): Promise<Client | undefined> => {
@@ -619,12 +627,8 @@ export async function scriptedClaudeWorld(
         : new Promise<void>((resolve) => {
             reach = resolve;
           }),
-    holds: (_session, text) =>
-      heard.includes(text)
-        ? Promise.resolve()
-        : new Promise<void>((resolve) => {
-            listening.push({ text, resolve });
-          }),
+    holds: (_session, text) => receivedInput(text),
+    receivedInput,
     served: () => served,
     records: () =>
       attachments

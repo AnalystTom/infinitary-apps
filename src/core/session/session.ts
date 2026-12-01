@@ -375,6 +375,8 @@ export type ModelSession = {
    * however often it is asked (src/core/placed/); a session here ignores it.
    */
   prompt(text: string, images?: SessionImage[], order?: string): Promise<void>;
+  /** A crewmate prompt that may join a client-started turn. Unread input comes back as a steer. */
+  promptOrJoin?(text: string, images?: SessionImage[], order?: string): Promise<void>;
   /** Into the running turn at its next step; a one-shot rejects. `order` as for `prompt`. */
   steer(text: string, images?: SessionImage[], order?: string): Promise<void>;
   /**

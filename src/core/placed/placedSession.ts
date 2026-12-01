@@ -341,6 +341,9 @@ export class PlacedSession implements ModelSession {
         return;
       case "continuation_ended": {
         this.continuing = undefined;
+        // A prompt that joined this continuation finishes with its numbered
+        // turn, which also returns any input the client did not read.
+        if (this.running?.seen) return;
         const { interrupted, ...ended } = event;
         this.emit(interrupted ? { ...ended, error: this.link.interrupted(false) } : ended);
         return;

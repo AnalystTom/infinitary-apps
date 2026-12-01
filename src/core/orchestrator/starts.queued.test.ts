@@ -29,7 +29,7 @@ import { deferred } from "../../../tests/helpers/deferred";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { crewmateEvidenceDir } from "../paths";
 import type { KindInput } from "../routing/kindClassifier";
-import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
+import { FIRSTMATE_RECIPIENT, INBOX_DEDUPE_WINDOW_MS } from "../storage/inboxStore";
 import type { TaskEvent } from "../storage/taskEventStore";
 import { legacyStateOf, seedTask } from "../tasks/seedTask";
 import { TaskProtocol } from "../tasks/taskProtocol";
@@ -278,6 +278,7 @@ describe("the task graph (R1)", () => {
     ).rejects.toThrow(/Unknown task/);
   });
 
+  // Session audit, finding 1: repeated sweeps must not wake the first mate on an unchanged dead edge.
   it("turns a dead gate into one deduped wake, no card and no hold (P0, WI-3)", async () => {
     const crewmate = fakeCrewmate();
     const { supervisor, tasks, cards, sessions, inbox } = setup(crewmate);
@@ -318,6 +319,11 @@ describe("the task graph (R1)", () => {
     await supervisor.watch.sweepGates(Date.now());
     await supervisor.watch.sweepGates(Date.now());
     expect(wakes()).toHaveLength(1);
+    if (!row) throw new Error("The first mate did not receive the dead wait.");
+    inbox.ack([row.id]);
+    vi.setSystemTime(Date.now() + INBOX_DEDUPE_WINDOW_MS + 60_000);
+    await supervisor.watch.sweepGates(Date.now());
+    expect(wakes()).toEqual([]);
     expect(legacyStateOf(tasks.get(second.taskId))).toBe("queued");
 
     // start_now refuses while the dead edge stands: the wait is the edge,

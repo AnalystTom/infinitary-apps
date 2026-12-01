@@ -1244,7 +1244,8 @@ export class SessionHost {
       this.ended(held, turn, "failed", new StoppedBeforeStartError().message, true);
       return { turn };
     }
-    held.turnOver = session.prompt(text, images).then(
+    const prompting = (session.promptOrJoin ?? session.prompt).call(session, text, images);
+    held.turnOver = prompting.then(
       () => this.ended(held, turn, "done"),
       (error: unknown) =>
         this.ended(

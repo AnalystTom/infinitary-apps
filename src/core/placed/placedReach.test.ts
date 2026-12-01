@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { PROTOCOL_VERSION } from "@shared/ipc";
-import type { PlacedEventRecord, PlacedSpec } from "@shared/work";
+import { type PlacedEventRecord, type PlacedSpec, workOrders } from "@shared/work";
 import { describe, expect, it, vi } from "vitest";
 import {
   adoptHere,
@@ -728,6 +728,77 @@ describe("a task that runs on a computer that runs work", () => {
       } finally {
         claude.endClient();
         heldCall.open();
+      }
+    },
+  );
+
+  // Session audit, finding 1: a background continuation must not fail the task
+  // or lose a racing message, even if the continuation never reads it.
+  it.each(["reads", "misses"] as const)(
+    "keeps a placed task active when a client continuation %s the racing prompt",
+    async (delivery) => {
+      const tool = gate();
+      const claude = await scriptedClaudeWorld({ beforeTool: () => tool.held });
+      stops.push(scriptedClaudeCleanup);
+      const at = await world(undefined, { claude });
+      const home = at.home();
+      const taskId = "t-racing-guidance";
+      const remote = new PlacedTasks(at.dataDir);
+      const guidance = "Check the header too.";
+      claude.answer({ text: "The background check started." });
+      await at.start(taskId);
+      await expect.poll(() => home.tasks.get(taskId)?.activity).toBe("idle");
+
+      const ask = home.devices.ask.bind(home.devices);
+      let raced = false;
+      let received = false;
+      const orders = vi.spyOn(home.devices, "ask").mockImplementation((async (
+        device,
+        channel,
+        args,
+      ) => {
+        if (!raced && channel === "inf:session:prompt") {
+          raced = true;
+          const [{ text }] = workOrders["inf:session:prompt"].request.parse(args);
+          void claude.receivedInput(text).then(() => {
+            received = true;
+          });
+          claude.answer(
+            delivery === "reads"
+              ? { tool: "tasks", args: { status: "open" }, answer: "The checks passed." }
+              : "hang",
+          );
+          claude.continueTurn();
+          await expect.poll(() => remote.state(taskId).continuing).toBe(true);
+        }
+        return ask(device, channel, args);
+      }) as typeof home.devices.ask);
+      try {
+        await home.supervisor.steer.steerCrewmate(taskId, guidance);
+        await expect
+          .poll(() => received || home.tasks.get(taskId)?.status === "dropped")
+          .toBe(true);
+        expect(home.tasks.get(taskId)?.status).toBe("active");
+        if (delivery === "misses") {
+          claude.answer({ text: "The checks passed." });
+          claude.endClient();
+        } else tool.open();
+
+        await expect
+          .poll(() => home.tasks.get(taskId))
+          .toMatchObject({
+            status: "active",
+            activity: "idle",
+            outcome: "The checks passed.",
+          });
+        expect(claude.served().at(-1)?.said).toContain(guidance);
+        const prompts = orders.mock.calls.filter(([, channel]) => channel === "inf:session:prompt");
+        expect(prompts).toHaveLength(delivery === "reads" ? 1 : 2);
+        expect(home.wakes.find((wake) => wake.facts?.kind === "task-failed")).toBeUndefined();
+      } finally {
+        orders.mockRestore();
+        tool.open();
+        claude.endClient();
       }
     },
   );

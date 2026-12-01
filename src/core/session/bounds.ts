@@ -181,6 +181,12 @@ class WatchedSession implements ModelSession {
     }
   }
 
+  promptOrJoin(text: string, images?: SessionImage[], order?: string): Promise<void> {
+    if (this.inner.isStreaming() && this.inner.promptOrJoin)
+      return this.inner.promptOrJoin(text, images, order);
+    return this.prompt(text, images, order);
+  }
+
   resume(): SessionResume | undefined {
     return this.inner.resume();
   }

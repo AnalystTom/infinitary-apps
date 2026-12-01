@@ -1712,12 +1712,17 @@ export class CrewStarts {
   /**
    * A queued task whose wait can never end (its blocker was dropped) is one
    * wake to the Firstmate, not a card and not a hold: its tools already
-   * express every way out. The wake is deduped by content on the task's
-   * ref while it stands, so the tick does not repeat it.
+   * express every way out. The ordinary wake dedupe expires after an ack;
+   * the edge's once-name lasts as long as this wait does.
    */
   wakeDeadGate(record: TaskRecord, dead: TaskRecord): void {
+    const edge = this.core.options.tasks.graph
+      .linksTo(record.id)
+      .find((link) => link.type === "blocks" && link.fromId === dead.id);
+    if (!edge) return;
     this.core.hooks().notifyOp(
       {
+        once: `dead-gate:${dead.id}:${edge.createdAt}`,
         facts: {
           kind: "dead-gate",
           task: { id: record.id, key: record.key || record.id, title: record.title },

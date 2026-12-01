@@ -305,7 +305,9 @@ export class CrewTurns {
       if (directions && conversation)
         task.directions = handedDirections(conversation, directions, served);
       this.noteKeptGuidance(task.id, ids, options.announce === true);
-      if (images?.length) await task.session?.prompt(served, images, order);
+      task.turn.rememberPrompt(ids, served);
+      if (task.session?.promptOrJoin) await task.session.promptOrJoin(served, images, order);
+      else if (images?.length) await task.session?.prompt(served, images, order);
       else if (order) await task.session?.prompt(served, undefined, order);
       else await task.session?.prompt(served);
       if (this.core.disposed()) return;

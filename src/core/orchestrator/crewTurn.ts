@@ -21,7 +21,7 @@ type End =
   | { kind: "pause"; pause: TurnPause };
 /** A steer the turn carries: its rows and the words the session was handed. */
 type CarriedSteer = { ids: number[]; text: string };
-type Batch = { ids: number[]; steers: CarriedSteer[] };
+type Batch = { ids: number[]; steers: CarriedSteer[]; prompt?: CarriedSteer };
 type Phase =
   | { kind: "idle" | "stopped" }
   | {
@@ -134,6 +134,11 @@ export class CrewTurn {
     if (!isRest(this.phase)) this.phase.move = move;
   }
 
+  /** A prompt that joined a client-started turn may come back as an unread steer. */
+  rememberPrompt(ids: number[], text: string): void {
+    if (!isRest(this.phase)) this.phase.batch.prompt = { ids, text };
+  }
+
   /** A steer belongs to this exact batch even if its rejection arrives late. */
   carrySteer(ids: number[], text: string): () => void {
     if (!this.running || isRest(this.phase)) throw new Error("No running turn to steer");
@@ -157,14 +162,16 @@ export class CrewTurn {
    */
   takeUnheard(unheard: readonly string[]): number[] {
     if (isRest(this.phase)) return [];
-    const steers = [...this.phase.batch.steers];
+    const { prompt, steers } = this.phase.batch;
     this.phase.batch.steers = [];
+    this.phase.batch.prompt = undefined;
     const found = new Set<CarriedSteer>();
     let unmatched = 0;
     for (const text of unheard) {
       // A session delivers oldest first, so of two with the same words the newer is left over.
       const steer = steers.findLast((carried) => !found.has(carried) && carried.text === text);
       if (steer) found.add(steer);
+      else if (prompt?.text === text) found.add(prompt);
       else unmatched += 1;
     }
     for (const steer of steers.toReversed()) {
@@ -173,7 +180,9 @@ export class CrewTurn {
       found.add(steer);
       unmatched -= 1;
     }
-    return steers.filter((steer) => found.has(steer)).flatMap((steer) => steer.ids);
+    return (prompt && found.has(prompt) ? [prompt, ...steers] : steers)
+      .filter((steer) => found.has(steer))
+      .flatMap((steer) => steer.ids);
   }
 
   /** Every exit takes the carried batch once, before releasing or acknowledging it. */

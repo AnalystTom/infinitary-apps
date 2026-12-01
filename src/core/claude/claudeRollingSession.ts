@@ -111,7 +111,7 @@ type Running = {
   ran: boolean;
   failed: boolean;
   interrupt?: Interrupt;
-} & ({ by: "prompt"; completion: Completion } | { by: "continuation" });
+} & ({ by: "prompt"; completion: Completion } | { by: "continuation"; joined?: () => void });
 /** Idle keeps the last inputs only for a replay acknowledgement arriving after the boundary. */
 type Turn = { kind: "idle"; pushed: Pushed[] } | Starting | Running;
 type Life = "open" | "disposing" | "disposed" | "retired";
@@ -247,6 +247,21 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       this.turn = mine;
       void this.start(mine, text, images);
     });
+  }
+
+  promptOrJoin(text: string, images?: SessionImage[]): Promise<void> {
+    const turn = this.turn;
+    if (
+      this.life !== "open" ||
+      turn.kind !== "running" ||
+      turn.by !== "continuation" ||
+      turn.joined
+    )
+      return this.prompt(text, images);
+    const ended = new Promise<void>((resolve) => {
+      turn.joined = resolve;
+    });
+    return this.steer(text, images).then(() => ended);
   }
 
   private async start(mine: Starting, text: string, images?: SessionImage[]): Promise<void> {
@@ -1073,6 +1088,9 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
           ? { error: caught instanceof Error ? caught.message : String(caught) }
           : {}),
       });
+      // This prompt owned only the input, not the continuation. Even if the
+      // client went idle without reading it, the owner gets the input back.
+      turn.joined?.();
     } else {
       this.served = pushed;
       if (pushed.some((entry) => entry.acked)) {

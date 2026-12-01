@@ -127,6 +127,13 @@ export const automationStandingStartsSchema = z.strictObject({
 export type AutomationStandingStarts = z.infer<typeof automationStandingStartsSchema>;
 export type StandingStartAnswer = (typeof STANDING_START_ANSWERS)[number];
 
+/** A rule's standing answers to keep, or none when every kind asks. */
+export function standingStartsKept(answers: AutomationStandingStarts | undefined): {
+  standingStarts?: AutomationStandingStarts;
+} {
+  return answers && Object.keys(answers).length > 0 ? { standingStarts: { ...answers } } : {};
+}
+
 export const automationRuleSchema = z.strictObject({
   id: z.string(),
   /** Absent when nobody named it. */

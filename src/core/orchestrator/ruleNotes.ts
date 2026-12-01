@@ -9,12 +9,13 @@ import {
 } from "@shared/automation";
 import type { FmEvent } from "@shared/events";
 import { servedNumber } from "@shared/i18n/format";
+import * as m from "@shared/i18n/messages.generated";
 import { fencedAnswer } from "@shared/outsideData";
 import type { HandoverFile } from "@shared/work";
 import type { BuildRowStart } from "@shared/writeAsk";
 import type { RuleNotesVersion, ScheduleRecord } from "../storage/scheduleStore";
 import type { TaskService } from "../tasks/taskService";
-import { automationWords, type SaysChange } from "./scheduler";
+import { label, type SaysChange } from "./scheduler";
 
 /**
  * A rule's notes as a file (docs/automation.md, "A rule's notes"): a
@@ -72,6 +73,19 @@ export type DeliverHandover = (
 
 function sha256Of(text: string): string {
   return createHash("sha256").update(text).digest("hex");
+}
+
+/** The Activity line a From now on tick leaves, naming the rule as its other lines do. */
+function keptWords(rule: ScheduleRecord, kind: BuildRowStart, answer: StandingStartAnswer): string {
+  const words =
+    kind === "reproduce"
+      ? answer === "start"
+        ? m.automationKeptReproduceStart
+        : m.automationKeptReproduceLater
+      : answer === "start"
+        ? m.automationKeptPlanStart
+        : m.automationKeptPlanLater;
+  return words({ rule: label(rule) });
 }
 
 function ruleName(rule: ScheduleRecord): string {
@@ -137,7 +151,7 @@ export class RuleNotes {
       this.rules.update(
         rule.id,
         { standingStarts: { ...rule.standingStarts, [kind]: answer } },
-        { say: () => (said = automationWords.standingStart(rule, kind, answer)) },
+        { say: () => (said = keptWords(rule, kind, answer)) },
       );
     } catch {
       return undefined;

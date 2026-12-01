@@ -231,7 +231,13 @@ const BUILD_ROW_CHOICE_WORDS: Record<BuildRowChoice, () => string> = {
  * picked; on a reader a turned-on rule's run started, an unticked From now on
  * that keeps the pick as the rule's answer for the row's kind.
  */
-function buildRowLines(ask: BuildRowAsk, n: number, joined: boolean, holds: boolean, rule?: string): string {
+function buildRowLines(
+  ask: BuildRowAsk,
+  n: number,
+  joined: boolean,
+  holds: boolean,
+  rule?: string,
+): string {
   const text = escapeCardText;
   const field = text(buildRowFieldOf(ask.id));
   return [

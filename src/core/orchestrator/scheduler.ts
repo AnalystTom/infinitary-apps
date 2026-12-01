@@ -7,15 +7,13 @@ import {
   fillScheduleDetails,
   RULE_NOTES_MAX_CHARS,
   ruleNotesTooLong,
-  type StandingStartAnswer,
+  standingStartsKept,
 } from "@shared/automation";
 import type { FmEvent } from "@shared/events";
 import { HEARTBEAT_RULE_ID } from "@shared/heartbeat";
 import { formatDateTime } from "@shared/i18n/format";
-import * as m from "@shared/i18n/messages.generated";
 import type { DecisionRecord } from "@shared/provenance";
 import { cutText } from "@shared/textCut";
-import type { BuildRowStart } from "@shared/writeAsk";
 import { scanKnowledgeThreat } from "../knowledge/threatScan";
 import type { InboxRow } from "../storage/inboxStore";
 import {
@@ -267,13 +265,6 @@ const WEEKDAY_NAMES = [
   "Saturday",
 ] as const;
 
-/** A rule's standing answers to keep, or none when every kind asks. */
-function standingStartsKept(answers: AutomationStandingStarts | undefined): {
-  standingStarts?: AutomationStandingStarts;
-} {
-  return answers && Object.keys(answers).length > 0 ? { standingStarts: { ...answers } } : {};
-}
-
 /** Most occurrences a catch-up counts one by one before it stops counting. */
 const MISSED_COUNT_CAP = 10_000;
 
@@ -290,7 +281,7 @@ function listenerKey(spec: { integration: string; event: string }): string {
   return `${spec.integration}\u0000${spec.event}`;
 }
 
-function label(record: Pick<ScheduleRecord, "name" | "prompt">): string {
+export function label(record: Pick<ScheduleRecord, "name" | "prompt">): string {
   return record.name ?? cutText(record.prompt, PROMPT_EXCERPT);
 }
 
@@ -315,18 +306,6 @@ export const automationWords = {
   cancelled: (prompt: string) => `Schedule cancelled - ${cutText(prompt, PROMPT_EXCERPT)}`,
   notes: (rule: Pick<ScheduleRecord, "name" | "prompt">, cleared: boolean) =>
     `Automation notes ${cleared ? "cleared" : "saved"} - ${label(rule)}`,
-  standingStart: (
-    rule: Pick<ScheduleRecord, "name" | "prompt">,
-    kind: BuildRowStart,
-    answer: StandingStartAnswer,
-  ) =>
-    (kind === "reproduce"
-      ? answer === "start"
-        ? m.automationKeptReproduceStart
-        : m.automationKeptReproduceLater
-      : answer === "start"
-        ? m.automationKeptPlanStart
-        : m.automationKeptPlanLater)({ rule: label(rule) }),
   resynced: (rule: Pick<ScheduleRecord, "name" | "prompt">, integration: string) =>
     `Automation lost its place in ${integration} and listens again from now; nothing was sent for the gap - ${label(rule)}`,
 };

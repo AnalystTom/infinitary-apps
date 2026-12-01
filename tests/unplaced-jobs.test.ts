@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
+import { planMacRetry } from "../scripts/batch-mac-retry.mjs";
 import { judge, NEVER_PLACED, neverPlaced } from "../scripts/unplaced-jobs.mjs";
 import { githubScript, loadYamlFile, root, workflowValue } from "./helpers/releaseWorkflows";
 
@@ -306,6 +307,25 @@ describe("a batch run's jobs GitHub never placed on a runner", () => {
     );
     expect(summary).toContain(`(job ${UNPLACED_91})`);
     expect(summary).toContain("The run has run again since (attempt 2, completed)");
+  });
+
+  it("plans a retry only for the hosted Mac GitHub could not place (INF-8061, fix 3)", async () => {
+    async function plan(recording: Fixture) {
+      const { github } = gitHub(recording);
+      const outputs = new Map<string, unknown>();
+      await planMacRetry({
+        github,
+        context: { repo: project, runId: recording.run.id },
+        attempt: recording.run.run_attempt,
+        core: { ...core(), setOutput: (name, value) => outputs.set(name, JSON.parse(value)) },
+      });
+      return Object.fromEntries(outputs);
+    }
+    await expect(plan(batch91)).resolves.toEqual({
+      lanes: ["parallel-4"],
+      replaced: [139100151348],
+    });
+    await expect(plan(batch105)).resolves.toEqual({ lanes: [], replaced: [] });
   });
 
   it("distinguishes allocation failure from cancellation before the same Mac lane ran (INF-8061, fix 3)", () => {

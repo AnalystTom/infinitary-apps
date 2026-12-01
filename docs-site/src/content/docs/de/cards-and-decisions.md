@@ -165,8 +165,10 @@ Unter [Deine erste Aufgabe](/de/your-first-task/) steht, was jede Schaltfläche 
 Manchmal braucht eine Änderung nach dem Zusammenführen etwas, das nur du tun kannst, etwa eine App auf einem anderen Computer zu aktualisieren.
 Die Karte zum Zusammenführen listet es dann ganz oben auf, unter „Nach dem Zusammenführen musst du …“, mit dem, was passiert, wenn du wartest.
 Auch ein Plan kann so einen Schritt brauchen, etwa einen Kauf oder eine Anfrage in deinem Namen.
-Seine Karte listet ihn ganz oben auf, unter „Schritte, die nur du erledigen kannst“, und sobald du den Plan genehmigst, warten die Teile, die den Schritt brauchen, auf ihn.
-Darunter zeigt ein Plan in Teilen „Wann jeder Teil und Schritt startet“: wann jeder Teil startet, etwa sobald du den Plan freigibst oder sobald ein früherer Teil zusammengeführt ist, und wann dich die Karte jedes Schritts fragt.
+Seine Karte listet ihn unter „Schritte, die nur du erledigen kannst“ auf, und sobald du den Plan genehmigst, warten die Teile, die den Schritt brauchen, auf ihn.
+Ein Plan in Teilen zeigt „Wann jeder Teil und Schritt startet“ als Diagramm nach seinem eigenen Text und seinen Fragen, mit diesen Schritten direkt danach; jeder andere Plan listet seine Schritte ganz oben auf.
+Im Diagramm ist jeder Teil und Schritt ein Balken dort, wo er startet, etwa sobald du den Plan freigibst oder sobald ein früherer Teil zusammengeführt ist, mit einer gestrichelten Linie von allem, worauf er wartet.
+Jeder Balken ist gleich lang: Die App kennt die Reihenfolge, in der Teile starten, nicht wie lange einer dauert.
 Die Karte eines Schritts kommt erst, wenn die Crew die Arbeit erledigt hat, die der Schritt braucht.
 
 Die Karte, die den Schritt ankündigt, und die Karte des Schritts selbst erklären, warum die Crew ihn nicht für dich erledigen kann.

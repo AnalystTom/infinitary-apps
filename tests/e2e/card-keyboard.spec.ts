@@ -287,14 +287,23 @@ test("page keys read the shown card from either draft, and keep their native job
     await cardLeave(page).click();
     await expect(shownEntry(page)).toHaveCount(0);
     await focusOn(main);
-    await main.evaluate(
-      (element: HTMLTextAreaElement, at) => element.setSelectionRange(at, at),
-      CARET,
-    );
+    // Native Page Down need not move the caret on macOS; the app must leave its default alone.
+    await main.evaluate((field) => {
+      document.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.target === field && event.key === "PageDown") {
+            field.setAttribute(
+              "data-native-page-press",
+              String(event.isTrusted && !event.defaultPrevented),
+            );
+          }
+        },
+        { once: true },
+      );
+    });
     await pressKey(main, "PageDown");
-    await expect
-      .poll(() => main.evaluate((element: HTMLTextAreaElement) => element.selectionStart))
-      .toBeGreaterThan(CARET);
+    await expect(main).toHaveAttribute("data-native-page-press", "true");
     await expect(main).toHaveValue(draft);
   } finally {
     await launched.close();

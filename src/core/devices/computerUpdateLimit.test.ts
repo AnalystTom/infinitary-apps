@@ -120,5 +120,11 @@ describe("a computer that connects on an older version than the home's", () => {
     expect(at.nudged.raised[0]?.body).toContain(
       m.devicesUpdateLetGoRow({ tasks: "Fix the footer", minutes: "30" }),
     );
+    // Its default is Update now, which opens Devices to update with no wait.
+    expect(at.nudged.raised[0]?.actions[0]).toMatchObject({
+      label: "Update now",
+      default: true,
+      effect: { kind: "open", target: "devices", updateNow: at.deviceId },
+    });
   });
 });

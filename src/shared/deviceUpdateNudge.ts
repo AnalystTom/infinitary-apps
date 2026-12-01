@@ -415,6 +415,11 @@ export type SourceMatchCardFacts = {
    * it again without asking for the yes it already has.
    */
   allowed?: boolean | undefined;
+  /**
+   * Its match by itself was let go at the save's limit, naming the tasks
+   * still running then: the card says so and offers Update now.
+   */
+  letGo?: readonly string[] | undefined;
 };
 
 /** What names a source card's gap: the commit this computer runs. */
@@ -441,6 +446,14 @@ export function sourceMatchCard(facts: SourceMatchCardFacts): {
   ];
   if (facts.refusal && facts.refusal.length > 0)
     paragraphs.push(m.devicesSourceCardRefused({ why: facts.refusal.join(" ") }));
+  if (facts.letGo) {
+    const minutes = String(UPDATE_SAVE_LIMIT_MS / 60_000);
+    paragraphs.push(
+      facts.letGo.length > 0
+        ? m.devicesUpdateLetGoRow({ tasks: formatList(facts.letGo), minutes })
+        : m.devicesUpdateLetGoRowUnnamed({ minutes }),
+    );
+  }
   return {
     title: again
       ? m.devicesSourceCardAgainTitle({ device: facts.device })
@@ -450,9 +463,17 @@ export function sourceMatchCard(facts: SourceMatchCardFacts): {
     actions: [
       {
         id: deviceUpdateActionId(DEVICE_UPDATE_ACTIONS.update, gap),
-        label: again ? m.devicesSourceCardMatchAgain() : m.devicesSourceCardMatch(),
+        label: facts.letGo
+          ? m.devicesUpdateNow()
+          : again
+            ? m.devicesSourceCardMatchAgain()
+            : m.devicesSourceCardMatch(),
         default: true,
-        effect: { kind: "open", target: "devices", update: facts.deviceId },
+        effect: {
+          kind: "open",
+          target: "devices",
+          ...(facts.letGo ? { updateNow: facts.deviceId } : { update: facts.deviceId }),
+        },
       },
       {
         id: deviceUpdateActionId(DEVICE_UPDATE_ACTIONS.notNow, gap),

@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadYamlFile } from "./helpers/releaseWorkflows";
+import { loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs.ts";
 
 // INF-7401's approved plan, piece 3: the App Store step sends only a version whose listing record merged to main, from
@@ -11,7 +11,14 @@ import { scratchDir } from "./helpers/scratchDirs.ts";
 type Workflow = {
   jobs: Record<
     string,
-    { steps: { name?: string; run?: string; with?: Record<string, unknown> }[] }
+    {
+      steps: {
+        name?: string;
+        run?: string;
+        env?: Record<string, string>;
+        with?: Record<string, unknown>;
+      }[];
+    }
   >;
 };
 const workflow = loadYamlFile(".github/workflows/app-store.yml") as Workflow;
@@ -59,8 +66,8 @@ describe("the App Store step's checkout", () => {
 });
 
 // The proof run on INF-7413 found the shared tool finishes a first submission only when the watch's variable exists, so
-// the Apple step creates it before the tool submits, and only then. This runs that step's own script with a stand-in
-// for node that records what it was asked to run.
+// the Apple step creates it before the tool submits, and only then. INF-8006 requires contact settings before any write.
+// This runs the step's own script, substituting the processes that would reach GitHub or Apple.
 describe("the App Store step's run with Apple", () => {
   const apple = workflow.jobs.apple?.steps.find(
     (each) => each.name === "Run the shared tool's step with Apple",
@@ -70,10 +77,38 @@ describe("the App Store step's run with Apple", () => {
     mkdirSync(join(folder, "bin"));
     writeFileSync(
       join(folder, "bin/node"),
-      `#!/bin/bash\necho "$*" >> "${folder}/calls"\n[ "$1" != "${failing}" ]\n`,
+      `#!/bin/bash
+if [ "$1" = scripts/app-store.ts ]; then
+  printf '%s\n' "$2" >> "$RUNNER_TEMP/calls"
+  [ "$2" != ${JSON.stringify(failing)} ] || exit 1
+  if [ "$2" = contact ]; then
+    [ "$3" = --out ] && [ "$4" = "$APP_REVIEW_CONFIG" ] || exit 2
+    [ "$APP_STORE_CONNECT_KEY_ID:$APP_STORE_CONNECT_ISSUER_ID:$APP_STORE_CONNECT_API_KEY" = "test-key-id:test-issuer:dGVzdA==" ] || exit 3
+    printf '%s\n' '{}' > "$4"
+  fi
+else
+  printf '%s\n' "$1 $2" >> "$RUNNER_TEMP/calls"
+  test -f "$APP_REVIEW_CONFIG"
+fi
+`,
     );
     chmodSync(join(folder, "bin/node"), 0o755);
     writeFileSync(join(folder, "app-store-evidence"), "evidence");
+    const stepEnv = Object.fromEntries(
+      Object.entries(apple?.env ?? {}).map(([name, value]) => [
+        name,
+        workflowString(value, {
+          runner: { temp: folder },
+          github: { token: "unused" },
+          inputs: { mode, version: "1.0.0", confirm: "1.0.0" },
+          secrets: {
+            COMPANY_APP_STORE_CONNECT_KEY_ID: "test-key-id",
+            COMPANY_APP_STORE_CONNECT_ISSUER_ID: "test-issuer",
+            COMPANY_APP_STORE_CONNECT_API_KEY: "dGVz\ndA==",
+          },
+        }),
+      ]),
+    );
     const result = spawnSync(
       "bash",
       ["--noprofile", "--norc", "-eo", "pipefail", "-c", apple?.run ?? ""],
@@ -82,41 +117,51 @@ describe("the App Store step's run with Apple", () => {
         encoding: "utf8",
         env: {
           PATH: `${join(folder, "bin")}:${process.env.PATH}`,
-          MODE: mode,
           RUNNER_TEMP: folder,
-          COMPANY_KEY_ID: "id",
-          COMPANY_ISSUER_ID: "issuer",
-          COMPANY_API_KEY: "key",
+          ...stepEnv,
         },
       },
     );
     const calls = existsSync(join(folder, "calls"))
       ? readFileSync(join(folder, "calls"), "utf8").trim().split("\n")
       : [];
-    return { status: result.status, calls };
+    return {
+      status: result.status,
+      calls,
+      settingsKept: existsSync(join(folder, "app-review.config.json")),
+    };
   };
 
   it("creates the watch's variable before the tool submits", () => {
     expect(run("submit")).toEqual({
       status: 0,
-      calls: [
-        "scripts/app-store.ts watch-variable",
-        ".app-review-submit/app_review_pipeline.js submit",
-      ],
+      calls: ["contact", "watch-variable", ".app-review-submit/app_review_pipeline.js submit"],
+      settingsKept: false,
     });
   });
 
   it.each(["create-version", "assemble"])("leaves the variable alone in %s", (mode) => {
     expect(run(mode)).toEqual({
       status: 0,
-      calls: [`.app-review-submit/app_review_pipeline.js ${mode}`],
+      calls: ["contact", `.app-review-submit/app_review_pipeline.js ${mode}`],
+      settingsKept: false,
     });
   });
 
   it("submits nothing when the variable cannot be created", () => {
-    expect(run("submit", "scripts/app-store.ts")).toEqual({
+    expect(run("submit", "watch-variable")).toEqual({
       status: 1,
-      calls: ["scripts/app-store.ts watch-variable"],
+      calls: ["contact", "watch-variable"],
+      settingsKept: false,
+    });
+  });
+
+  // INF-8006: a missing contact must stop the Apple step before the watch variable or the shared tool can write.
+  it("stops before writing when TestFlight's contact cannot be read", () => {
+    expect(run("submit", "contact")).toEqual({
+      status: 1,
+      calls: ["contact"],
+      settingsKept: false,
     });
   });
 });

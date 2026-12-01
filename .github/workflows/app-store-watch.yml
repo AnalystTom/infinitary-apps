@@ -42,7 +42,7 @@ jobs:
           # The same tool commit app-store.yml pins.
           ref: 07d62a87696a272b9a34e543f2d7c1b1ab8d90e5
           path: .app-review-submit
-          token: ${{ secrets.APP_REVIEW_SUBMIT_READ_TOKEN }}
+          ssh-key: ${{ secrets.APP_REVIEW_SUBMIT_DEPLOY_KEY }}
           persist-credentials: false
       - name: Read Apple's review of the submitted version
         env:

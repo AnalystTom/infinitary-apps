@@ -1160,8 +1160,9 @@
 "devicesPackageAdminUpdate" = "لم يتغيّر شيء هناك. اطلب من شخص يستطيع تثبيت البرامج هناك أن يحدّث Infinitary.";
 "devicesPackageByAddress" = "على Ubuntu، قد يطلب تثبيت حزمته كلمة مرور حسابه هناك.";
 "devicesPackageCannotInstall" = "لا يستطيع حساب %1$@ هناك تثبيت البرامج.";
-"devicesPackageLineByHand" = "إذا كان يشغّل Infinitary من حزمة النظام، فهذا السطر يحدّثه هناك يدويًا:";
+"devicesPackageLineByHand" = "هذا السطر يحدّثه هناك يدويًا:";
 "devicesPackageLineCopy" = "نسخ السطر";
+"devicesPackageLineUbuntu" = "إذا كان يشغّل حزمة Ubuntu من Infinitary، فهذا السطر يحدّثه هناك يدويًا:";
 "devicesPackageMaybeCard" = "لا يذكر إصداره الأقدم من Infinitary كيف ثُبّت. إذا كان يحتفظ بنسخة خاصة به، فتستبدل الأجهزة تلك النسخة عبر هذا الاتصال. إذا كان يشغّل حزمة Ubuntu من Infinitary على Ubuntu 24.04 أو 26.04 بشريحة Intel أو AMD، فتحدّث الأجهزة تلك الحزمة عبر «تسجيل الدخول عن بُعد» بدلًا من ذلك. قد يطلب «تسجيل الدخول عن بُعد» كلمة مرور حسابه هناك. وإلا، فحدّث Infinitary على ذلك الحاسوب.";
 "devicesPackageMaybeMatch" = "لا يذكر إصداره الأقدم من Infinitary كيف ثُبّت. إذا كان يحتفظ بنسخة خاصة به، فتستبدل «مطابقة» تلك النسخة عبر هذا الاتصال. إذا كان يشغّل حزمة Ubuntu من Infinitary على Ubuntu 24.04 أو 26.04 بشريحة Intel أو AMD، فتحدّث «مطابقة» تلك الحزمة عبر «تسجيل الدخول عن بُعد» بدلًا من ذلك. قد يطلب «تسجيل الدخول عن بُعد» كلمة مرور حسابه هناك. وإلا، فحدّث Infinitary على ذلك الحاسوب.";
 "devicesPackageOnly" = "لا يحتفظ %1$@ بأي نسخة من Infinitary يمكن لهذا الاتصال أن يستبدلها.";

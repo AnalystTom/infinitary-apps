@@ -40057,29 +40057,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function devicesPackageLineByHand() {
     switch (currentLanguage()) {
       case "ar":
-        return `إذا كان يشغّل Infinitary من حزمة النظام، فهذا السطر يحدّثه هناك يدويًا:`;
+        return `هذا السطر يحدّثه هناك يدويًا:`;
       case "de":
-        return `Wenn er Infinitary aus seinem Systempaket nutzt, aktualisiert ihn diese Zeile dort von Hand:`;
+        return `Diese Zeile aktualisiert ihn dort von Hand:`;
       case "es":
-        return `Si usa Infinitary desde el paquete del sistema, esta línea la actualiza allí a mano:`;
+        return `Esta línea la actualiza allí a mano:`;
       case "fr":
-        return `S’il utilise Infinitary depuis le paquet du système, cette ligne le met à jour là-bas à la main :`;
+        return `Cette ligne le met à jour là-bas à la main :`;
       case "ja":
-        return `Infinitary をシステムのパッケージから使っている場合は、次の行でそのコンピューターを手動でアップデートできます:`;
+        return `次の行でそのコンピューターを手動でアップデートできます:`;
       case "ko":
-        return `Infinitary를 시스템 패키지로 쓰고 있다면, 이 줄로 그곳에서 직접 업데이트할 수 있어요:`;
+        return `이 줄로 그곳에서 직접 업데이트할 수 있어요:`;
       case "pt-BR":
-        return `Se ele usa o Infinitary pelo pacote do sistema, esta linha o atualiza lá manualmente:`;
+        return `Esta linha o atualiza lá manualmente:`;
       case "zh-Hans":
-        return `如果它通过系统软件包运行 Infinitary，这一行可以在那边手动更新它：`;
+        return `这一行可以在那边手动更新它：`;
       case "zh-Hant":
-        return `如果它透過系統套件執行 Infinitary，這一行可以在那邊手動更新它：`;
+        return `這一行可以在那邊手動更新它：`;
       case "en-XA":
-        return `[Îƒ îţ ŕûñš Îñƒîñîţáŕý ƒŕöɱ îţš šýšţéɱ þáçķáĝé, ţĥîš ļîñé ûþðáţéš îţ ţĥéŕé ƀý ĥáñð: ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ţĥîš ļîñé ûþðáţéš îţ ţĥéŕé ƀý ĥáñð: ~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮If it runs Infinitary from its system package, this line updates it there by hand:‬`;
+        return `‮This line updates it there by hand:‬`;
     }
-    return `If it runs Infinitary from its system package, this line updates it there by hand:`;
+    return `This line updates it there by hand:`;
   }
   function devicesPackageLineCopy() {
     switch (currentLanguage()) {
@@ -40107,6 +40107,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Copy line‬`;
     }
     return `Copy line`;
+  }
+  function devicesPackageLineUbuntu() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إذا كان يشغّل حزمة Ubuntu من Infinitary، فهذا السطر يحدّثه هناك يدويًا:`;
+      case "de":
+        return `Wenn er das Ubuntu-Paket von Infinitary nutzt, aktualisiert ihn diese Zeile dort von Hand:`;
+      case "es":
+        return `Si usa el paquete de Ubuntu de Infinitary, esta línea la actualiza allí a mano:`;
+      case "fr":
+        return `S’il utilise le paquet Ubuntu d’Infinitary, cette ligne le met à jour là-bas à la main :`;
+      case "ja":
+        return `Infinitary の Ubuntu パッケージを使っている場合は、次の行でそのコンピューターを手動でアップデートできます:`;
+      case "ko":
+        return `Infinitary의 Ubuntu 패키지를 쓰고 있다면, 이 줄로 그곳에서 직접 업데이트할 수 있어요:`;
+      case "pt-BR":
+        return `Se ele usa o pacote do Ubuntu do Infinitary, esta linha o atualiza lá manualmente:`;
+      case "zh-Hans":
+        return `如果它运行 Infinitary 的 Ubuntu 软件包，这一行可以在那边手动更新它：`;
+      case "zh-Hant":
+        return `如果它執行 Infinitary 的 Ubuntu 套件，這一行可以在那邊手動更新它：`;
+      case "en-XA":
+        return `[Îƒ îţ ŕûñš Îñƒîñîţáŕý'š Ûƀûñţû þáçķáĝé, ţĥîš ļîñé ûþðáţéš îţ ţĥéŕé ƀý ĥáñð: ~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮If it runs Infinitary's Ubuntu package, this line updates it there by hand:‬`;
+    }
+    return `If it runs Infinitary's Ubuntu package, this line updates it there by hand:`;
   }
   function devicesPackageMaybeCard() {
     switch (currentLanguage()) {
@@ -129470,6 +129497,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     devicesPackageCannotInstall,
     devicesPackageLineByHand,
     devicesPackageLineCopy,
+    devicesPackageLineUbuntu,
     devicesPackageMaybeCard,
     devicesPackageMaybeMatch,
     devicesPackageOnly,
@@ -133604,6 +133632,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "devicesPackageCannotInstall": ["device"],
     "devicesPackageLineByHand": [],
     "devicesPackageLineCopy": [],
+    "devicesPackageLineUbuntu": [],
     "devicesPackageMaybeCard": [],
     "devicesPackageMaybeMatch": [],
     "devicesPackageOnly": ["device"],
@@ -144524,6 +144553,12 @@ ${FRAME_KEYBOARD_SCRIPT}
      * list without it.
      */
     packageLine: string().min(1).max(2048).optional(),
+    /**
+     * `packageLine` is a guess: its hello is older than the package kind's
+     * and names none, so the line updates Infinitary's Ubuntu package, which
+     * it may not run. Sent beside `packageLine` alone.
+     */
+    packageLineUbuntu: literal(true).optional(),
     /**
      * Out of reach, and this Mac's address changed since it was last in
      * reach: it still looks for this Mac where it found it then, until it

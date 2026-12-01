@@ -228,6 +228,7 @@ function AddressForm(props: DevicesTabViewProps) {
             props.workerLine ??
             devices.find((device) => device.id === packageUpdate.id)?.packageLine
           }
+          ubuntu={devices.find((device) => device.id === packageUpdate.id)?.packageLineUbuntu}
         />
       )}
       {!packageUpdate && (
@@ -416,12 +417,14 @@ export function AddingRow({ mac }: { mac: AddingMac }) {
  * computer Remote Login does not reach (docs/devices.md, "Updating a package
  * over the connection"), with Copy beside it.
  */
-function PackageLine({ line }: { line: string | null | undefined }) {
+function PackageLine({ line, ubuntu }: { line: string | null | undefined; ubuntu?: true }) {
   const [copied, copy] = useCopied();
   if (!line) return null;
   return (
     <div data-device-package-line="">
-      <div className="fm-devices-aside-say">{m.devicesPackageLineByHand()}</div>
+      <div className="fm-devices-aside-say">
+        {ubuntu ? m.devicesPackageLineUbuntu() : m.devicesPackageLineByHand()}
+      </div>
       <div className="fm-devices-panel-line">
         <code className="fm-devices-link">{line}</code>
         <Button size="sm" type="button" onClick={() => void copy(line)}>

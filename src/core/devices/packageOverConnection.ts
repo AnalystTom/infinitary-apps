@@ -13,7 +13,9 @@ import {
   WORK_PACKAGE_ORDER,
   type WorkPackageAnswer,
 } from "@shared/workUpdate";
+import { PACKAGE_INSTALL_ORDER } from "../connection/cardCompatibility";
 import { DeviceOutOfReachError, type WorkDeviceVersion } from "../connection/connection";
+import { listsChange } from "../connection/contractChanges";
 import type { WorkDevices } from "../placed/workDevices";
 import { copyCount } from "./appArchive";
 import type { DeviceUpdateEvent } from "./computersOptions";
@@ -263,12 +265,28 @@ export class PackageLines {
   }
 
   /**
-   * The line for a computer that may run a system package: the kind its
-   * hello names, or Infinitary's Ubuntu package for one older than that
-   * hello. None for one that names no chip.
+   * The line for a computer that may run a system package, by one rule for
+   * its row, its card and the address question: the kind its hello names;
+   * for a hello older than the package kind, which names none, Infinitary's
+   * Ubuntu package, marked `ubuntu` as the guess it is. None for a hello
+   * that lists the order's change and still names no kind, or for a
+   * computer that names no chip.
    */
-  for(device: DeviceView, version: WorkDeviceVersion | undefined): string | undefined {
+  lineOf(
+    device: DeviceView,
+    version: WorkDeviceVersion | undefined,
+  ): { line: string; ubuntu?: true } | undefined {
     if (!device.chip) return undefined;
-    return this.known(device.chip, version?.packageKind ?? "deb");
+    if (version?.packageKind) {
+      const line = this.known(device.chip, version.packageKind);
+      return line ? { line } : undefined;
+    }
+    if (listsChange(version?.changes, PACKAGE_INSTALL_ORDER)) return undefined;
+    const line = this.known(device.chip, "deb");
+    return line ? { line, ubuntu: true } : undefined;
+  }
+
+  for(device: DeviceView, version: WorkDeviceVersion | undefined): string | undefined {
+    return this.lineOf(device, version)?.line;
   }
 }

@@ -1106,6 +1106,16 @@ describe("Settings -> Devices", () => {
         expect(shown).toContain(renderToStaticMarkup(<span>{said}</span>).slice(6, -7));
       expect(shown).toMatch(new RegExp(`<button[^>]*>${m.devicesPackageLineCopy()}</button>`));
     }
+    // An older computer names no package kind: its line is said to be for Infinitary's Ubuntu package.
+    const older = { ...linux, packageLineUbuntu: true as const };
+    const guessed = render({ ...asking, devices: [older], packageUpdate: older });
+    const said = guessed.slice(guessed.indexOf("data-device-package-line"));
+    expect(said).toContain(
+      renderToStaticMarkup(<span>{m.devicesPackageLineUbuntu()}</span>).slice(6, -7),
+    );
+    expect(said).not.toContain(
+      renderToStaticMarkup(<span>{m.devicesPackageLineByHand()}</span>).slice(6, -7),
+    );
   });
 
   // INF-5635's plan, piece 3: one Match brings any computer to this computer's build, older or newer.

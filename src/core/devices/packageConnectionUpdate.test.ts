@@ -2,8 +2,10 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { escapeHtml } from "@shared/cardBodyMarkup";
 import type { DeviceGrant, DeviceView } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
+import { said, saidMark } from "@shared/i18n/said";
 import { type RemoteLoginPasswordQuestion, remoteLoginWords } from "@shared/remoteLogin";
 import { type SystemPackageKind, WORK_PACKAGE_ORDER } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -349,9 +351,13 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
   it("leaves an older computer to Remote Login, and with none reaching it names the line that updates it there", async () => {
     const { at, there } = await ubuntuComputer("password", {
       changes: CONTRACT_CHANGES.names.filter((name) => name !== "package-install-order"),
+      // A hello older than the change names no package kind.
+      packageKind: null,
     });
     expect(at.view()?.packageOrder).toBeUndefined();
     await expect.poll(() => at.view()?.packageLine).toBe(LINE);
+    // Its older hello names no package kind, so the line is marked as Ubuntu's guess.
+    expect(at.view()?.packageLineUbuntu).toBe(true);
     const answer = await at.computers.update(at.deviceId, {
       packageFallback: true,
       connection: true,
@@ -363,6 +369,8 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
   it("leaves an older computer that Remote Login reaches to Remote Login, which updates it", async () => {
     const { at, there } = await ubuntuComputer("password", {
       changes: CONTRACT_CHANGES.names.filter((name) => name !== "package-install-order"),
+      // A hello older than the change names no package kind.
+      packageKind: null,
       sshServer: true,
     });
     const sent = vi.spyOn(at.work, "ask");
@@ -377,12 +385,26 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     const { at, there } = await ubuntuComputer("password", { packageKind: "rpm" });
     expect(at.view()?.packageOrder).toBeUndefined();
     await expect.poll(() => at.view()?.packageLine).toBe(RPM_LINE);
+    expect(at.view()?.packageLineUbuntu).toBeUndefined();
     const answer = await at.computers.update(at.deviceId, {
       packageFallback: true,
       connection: true,
     });
     expect(answer).toMatchObject({ asks: "package-address", line: RPM_LINE });
     expect(there.asked()).toBe("");
+  });
+
+  // The review of the package install order: a computer whose hello lists the
+  // order but names no package kind gets no guessed line, in its row or its
+  // address question alike.
+  it("names no line for a computer whose hello lists the order but names no package kind", async () => {
+    const { at } = await ubuntuComputer("password", { packageKind: null });
+    expect(at.view()?.packageLine).toBeUndefined();
+    const answer = await at.computers.update(at.deviceId, {
+      packageFallback: true,
+      connection: true,
+    });
+    expect(answer).toEqual({ asks: "package-address" });
   });
 
   it("refuses a package that does not match the SHA-256 the order named, and installs nothing", async () => {
@@ -419,14 +441,18 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
   it("names the line that updates an older computer there on its card, when nothing reaches it", async () => {
     const { at } = await ubuntuComputer("password", {
       changes: CONTRACT_CHANGES.names.filter((name) => name !== "package-install-order"),
+      // A hello older than the change names no package kind.
+      packageKind: null,
       nudge: true,
     });
     await expect.poll(() => at.view()?.packageLine).toBe(LINE);
     // The card's words are HTML, so the line's `&&` reads `&amp;&amp;` there.
-    const shown = LINE.replaceAll("&", "&amp;");
+    const shown = escapeHtml(LINE);
     await expect.poll(() => at.nudged.raised.some((card) => card.body.includes(shown))).toBe(true);
     // Update it opens that computer's row, which asks its address with the line and Copy (DevicesTab.test.tsx).
     const card = at.nudged.raised.find((raised) => raised.body.includes(shown));
+    // Its older hello names no package kind, so the card says the line is for Ubuntu's.
+    expect(card?.body).toContain(saidMark(said("devicesPackageLineUbuntu")));
     expect(card?.actions.find((action) => action.default)?.effect).toEqual({
       kind: "open",
       target: "devices",

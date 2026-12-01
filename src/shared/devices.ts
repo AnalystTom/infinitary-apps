@@ -749,6 +749,12 @@ export const deviceViewSchema = z.strictObject({
    */
   packageLine: z.string().min(1).max(2048).optional(),
   /**
+   * `packageLine` is a guess: its hello is older than the package kind's
+   * and names none, so the line updates Infinitary's Ubuntu package, which
+   * it may not run. Sent beside `packageLine` alone.
+   */
+  packageLineUbuntu: z.literal(true).optional(),
+  /**
    * Out of reach, and this Mac's address changed since it was last in
    * reach: it still looks for this Mac where it found it then, until it
    * hears where this Mac is now (docs/devices.md, "Finding the home again").

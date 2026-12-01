@@ -40,6 +40,8 @@ export type DeviceUpdateNudgeFacts = {
   packageOrder?: DeviceView["packageOrder"] | undefined;
   /** The line that updates its package there by hand (`DeviceView.packageLine`). */
   packageLine?: DeviceView["packageLine"] | undefined;
+  /** That line is a guess at Infinitary's Ubuntu package (`DeviceView.packageLineUbuntu`). */
+  packageLineUbuntu?: DeviceView["packageLineUbuntu"] | undefined;
   other: DeviceOtherVersion;
   /** This computer's Firstmate version. */
   homeApp?: string | undefined;
@@ -229,7 +231,7 @@ export function deviceUpdateBody(facts: DeviceUpdateNudgeFacts): string {
   if (facts.packageLine && !facts.packageOrder)
     paragraphs.push(
       // i18n-exempt: markup around catalog words and the command itself
-      `${bodyHtml([said("devicesPackageLineByHand")])} <code class="inf-mono">${escapeHtml(facts.packageLine)}</code>`,
+      `${bodyHtml([said(facts.packageLineUbuntu ? "devicesPackageLineUbuntu" : "devicesPackageLineByHand")])} <code class="inf-mono">${escapeHtml(facts.packageLine)}</code>`,
     );
   if (facts.refusal && facts.refusal.length > 0)
     paragraphs.push(

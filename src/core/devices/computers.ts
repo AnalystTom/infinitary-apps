@@ -305,7 +305,7 @@ export class Computers {
         // On this computer's version, its work's version is said as it is.
         ...(version?.app && !otherVersion ? { workVersion: version.app } : {}),
         ...systemPackageFact(device, version),
-        ...packageRouteFact(device, version, () => this.packageLines.for(device, version)),
+        ...packageRouteFact(device, version, () => this.packageLines.lineOf(device, version)),
         ...(app ? { appVersion: app } : {}),
         ...(seenAt !== undefined ? { seenAt } : {}),
         ...(connectedAt !== undefined ? { connectedAt } : {}),

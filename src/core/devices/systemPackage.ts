@@ -64,17 +64,17 @@ export function takesPackageOrder(
  * Its list entry's package route beyond `systemPackage`: `packageOrder` for
  * one that takes the package install order, or for one that may run its
  * system package and does not, `packageLine`, the line that updates that
- * package there by hand, once this Mac knows it. One that lists the order's
- * change names its package, so it gets no line when it names none.
+ * package there by hand, once this Mac knows it (`PackageLines.lineOf`),
+ * with `packageLineUbuntu` when that line is a guess.
  */
 export function packageRouteFact(
   device: DeviceView,
   version: WorkDeviceVersion | undefined,
-  line: () => string | undefined,
-): Pick<DeviceView, "packageOrder" | "packageLine"> {
+  line: () => { line: string; ubuntu?: true } | undefined,
+): Pick<DeviceView, "packageOrder" | "packageLine" | "packageLineUbuntu"> {
   if (takesPackageOrder(device, version)) return { packageOrder: true };
   if (!systemPackageOf(device, version)) return {};
-  if (listsChange(version?.changes, PACKAGE_INSTALL_ORDER) && !version?.packageKind) return {};
-  const packageLine = line();
-  return packageLine ? { packageLine } : {};
+  const known = line();
+  if (!known) return {};
+  return { packageLine: known.line, ...(known.ubuntu ? { packageLineUbuntu: true } : {}) };
 }

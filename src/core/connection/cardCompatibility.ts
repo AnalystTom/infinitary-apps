@@ -55,6 +55,7 @@ const DEVICE_FIELDS = [
   "systemPackage",
   "packageOrder",
   "packageLine",
+  "packageLineUbuntu",
 ];
 
 /** A skipped question's answer marked as a skip (`card-answer-skipped.md`). */
@@ -198,8 +199,8 @@ export function threadLinesFor(
  * `addsByAddress` (`device-adds-by-address`) is left out the same way, and
  * so are a device's `updateWork` (`work-update-saving`), `updating`
  * (`computer-updating`), `restarting` (`computer-restarting`) and
- * `systemPackage` (`system-package-hello`), `packageOrder` and `packageLine`
- * (`package-install-order`) on the device list, and an update question's
+ * `systemPackage` (`system-package-hello`), `packageOrder`, `packageLine`
+ * and `packageLineUbuntu` (`package-install-order`) on the device list, and an update question's
  * `line` (`package-install-order`).
  */
 export function lookFor(channel: string, value: unknown, unread: readonly string[]): unknown {

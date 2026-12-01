@@ -7,7 +7,11 @@ import type { DeviceGrant, DeviceView } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import { said, saidMark } from "@shared/i18n/said";
 import { type RemoteLoginPasswordQuestion, remoteLoginWords } from "@shared/remoteLogin";
-import { type SystemPackageKind, WORK_PACKAGE_ORDER } from "@shared/workUpdate";
+import {
+  type SystemPackageKind,
+  UPDATE_SAVE_LIMIT_MS,
+  WORK_PACKAGE_ORDER,
+} from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -182,6 +186,9 @@ async function ubuntuComputer(
     extra?: number;
     /** Remote Login reaches it at an address, and updates it there. */
     sshServer?: boolean;
+    /** The crew's save there, and the home's timers, in place of the world's. */
+    pauseTasks?: NonNullable<Parameters<typeof world>[0]>["pauseTasks"];
+    schedule?: NonNullable<Parameters<typeof world>[0]>["schedule"];
   } = {},
 ) {
   vi.spyOn(platform, "hostPlatform").mockReturnValue("linux");
@@ -206,6 +213,8 @@ async function ubuntuComputer(
     waitMs: 5_000,
     ...(options.nudge ? { nudge: true } : {}),
     updateByAddress,
+    ...(options.pauseTasks ? { pauseTasks: options.pauseTasks } : {}),
+    ...(options.schedule ? { schedule: options.schedule } : {}),
     deb: {
       bytes,
       lines: { deb: LINE, rpm: RPM_LINE },
@@ -268,6 +277,52 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     const said = JSON.stringify([at.said, at.notes(), at.lines, at.pushed]);
     expect(said).not.toContain(PASSWORD);
     expect(filesHolding(PASSWORD, at.dataDir, at.appData, at.userData)).toEqual([]);
+  });
+
+  // INF-7992's approved plan: an update's save is let go at 30 minutes on every
+  // route a computer is updated by, and only then Update now updates it with no wait.
+  it("lets the update go when its save passes 30 minutes, installs nothing, and Update now then installs with no wait", async () => {
+    const limits: (() => void)[] = [];
+    const saves: (boolean | undefined)[] = [];
+    const { at, there, bytes, run, runOn } = await ubuntuComputer("password", {
+      schedule: (ms, fire) => {
+        if (ms !== UPDATE_SAVE_LIMIT_MS) {
+          const timer = setTimeout(fire, ms);
+          return () => clearTimeout(timer);
+        }
+        limits.push(fire);
+        return () => {};
+      },
+      pauseTasks: async (_deviceId, { signal, waiting, now }) => {
+        saves.push(now);
+        if (now) return "saved";
+        if (saves.length > 1) throw new Error("Update now asked the crew to save with a wait");
+        return new Promise((resolve) => {
+          waiting(["Fix the footer"]);
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    const asked = { password: PASSWORD, packageFallback: true, connection: true } as const;
+
+    const first = at.computers.update(at.deviceId, asked);
+    await expect.poll(() => limits.length).toBe(1);
+    await expect.poll(() => at.view()?.updateWork?.tasks).toEqual(["Fix the footer"]);
+    limits[0]?.();
+    await expect(first).resolves.toMatchObject({ id: at.deviceId });
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+    expect(saves).toEqual([undefined]);
+    expect(there.installed()).toBeNull();
+    expect(at.work.version(at.deviceId)?.app).toBe(OLD);
+
+    void run.ended.then(() => runOn(HOME_APP));
+    await expect(at.computers.update(at.deviceId, { ...asked, now: true })).resolves.toMatchObject({
+      id: at.deviceId,
+    });
+    expect(saves).toEqual([undefined, true]);
+    expect(there.installed()).toEqual(bytes);
+    expect(at.work.version(at.deviceId)?.app).toBe(HOME_APP);
+    expect(at.view()?.updateLetGo).toBeUndefined();
   });
 
   it("asks the password again when sudo did not take it, and installs nothing", async () => {

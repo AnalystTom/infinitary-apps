@@ -18,8 +18,8 @@ import { DeviceOutOfReachError, type WorkDeviceVersion } from "../connection/con
 import { listsChange } from "../connection/contractChanges";
 import type { WorkDevices } from "../placed/workDevices";
 import { copyCount } from "./appArchive";
-import type { WorkSave } from "./computerWorkSaves";
 import type { DeviceUpdateEvent } from "./computersOptions";
+import type { WorkSave } from "./computerWorkSaves";
 
 /**
  * Updating a package over the connection (docs/devices.md, "Updating a

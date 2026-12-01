@@ -75,8 +75,8 @@ import {
   downloadsThere,
   onHomeRelease,
 } from "./computerVersions";
-import { installPackageOverConnection, PackageLines } from "./packageOverConnection";
 import { ComputerWorkSaves, UpdateLetGo } from "./computerWorkSaves";
+import { installPackageOverConnection, PackageLines } from "./packageOverConnection";
 import { RemoteLoginRefusedError, type SaveBeforeUpdate } from "./remoteLogin";
 import {
   mayKeepNoCopy,
@@ -535,7 +535,8 @@ export class Computers {
           this.updating.add(device.id);
           this.follow(device.id);
         },
-        saveWork: (lost) => this.workSaves.save(device, lost, { caughtUp: current, now }),
+        saveWork: (lost) =>
+          this.workSaves.save(device, lost, { caughtUp: current, now, target: this.homeTarget() }),
         sayLetGo: (why) => this.workSaves.sayLetGo(device, why),
         end: (paused) => {
           this.updating.delete(device.id);

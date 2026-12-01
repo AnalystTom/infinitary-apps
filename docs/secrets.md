@@ -200,7 +200,7 @@ Settings → Secrets is built around keeping a secret; deciding a use happens on
 The Protected secrets section counts the secrets when storage is available, and a badge appears only when storage is locked, unavailable or needs recovery.
 Where storage needs recovery, the notice says Infinitary can no longer read what this computer keeps and offers Recovery options, which opens Backup and restore, and Start over ("Starting over").
 A line under its buttons says what Start over clears and that it cannot be undone, because a platform's own confirmation may not say: Linux's polkit shows only the installed policy's message.
-A waiting request shows as one line naming its secrets, with Review request, which brings the exact-use card forward without replacing its live choices.
+A waiting request shows as one line naming its secrets, with Review request, which brings the exact-use card forward without replacing its live choices, and Cancel request, which cancels that use.
 While confirmation is in progress, Review request does not open another card.
 Searchable rows lead with each secret's name and its place (the optional environment) in quiet text, and say which task last asked for it and when, or that it is waiting, in use or not used yet.
 The view's `lastTask` carries that task's title: the controller reads it from the task its own coordinator saw, or from the task a crewmate's intent names in the history (`taskIntent`), so it survives a restart; a request no task made, or by a task the home no longer knows, names only when.
@@ -278,14 +278,16 @@ A paired phone never sees these questions: it has no Secrets page.
 
 ### From a window on another computer
 
-Settings → Secrets opens in every window that controls the first mate, at the same bar as on the first mate's computer: the list and its search, Add secret, Replace, Forget, End access, Review request and Cancel on a waiting request, Use history, Delete history, and Export history, which saves on the computer the window is on.
+Settings → Secrets opens in every window that controls the first mate, at the same bar as on the first mate's computer: the list and its search, Add secret, Replace, Forget, End access, Review request and Cancel request on a waiting request, Use history, Delete history, and Export history, which saves on the computer the window is on.
 `inf:secrets:shown`, `inf:secrets:view`, `inf:secrets:entry`, `inf:secrets:action` and `inf:secrets:history` reach views (the contract change `secrets-from-a-view`), and `SecretsSettings` checks which window asked through the connection's `askingView`, never a value the window sends.
+The connection answers those five only to a computer's window that lists the change: a phone keeps its own approval requests and is refused them, as an older window is.
+The window hears `inf:secrets:changed` as the first mate's computer does, and reads the page again each time its link comes back, since a change made while the link was down sends nothing.
 The controller refuses, from another window, what only the first mate's own window does (`ONLY_IN_ITS_OWN_WINDOW`): Unlock, which shows that computer's system dialog; Copy value and Clear now, which use that computer's clipboard; Backup, Restore and Start over; and Remove on a saved decision, Stop approvals and a phone's Approves secret uses, which change who may approve.
 Each answers with one status line naming the first mate's computer and changes nothing, and the window's page shows those buttons off with the same line.
 Add secret from another window never sets storage up: setting it up asks that computer's own system, so it answers with the same line until Secrets is set up there.
 Typed values cross only inside the request, as on the first mate's computer, and nothing logs them.
 The question open on a row and the status line under the list are kept for each window, so a Forget asked in one window never shows, or answers, in another.
-Each change a window on another computer makes - adding, replacing or forgetting a secret, ending access, cancelling a waiting use and deleting history - adds one feed line naming that computer and the secret (`secretChangeLine`); a change from the first mate's own window adds none.
+Each change a window on another computer makes - adding, replacing or forgetting a secret, ending access, cancelling a waiting use and deleting history - adds one feed line naming that computer and the secret (`secretChangeLine`), and End access from there writes no Activity line of its own beside it; a change from the first mate's own window adds no such line.
 A window whose first mate's computer does not list the change shows the Secrets tab with one line saying to update Infinitary there and sends none of the five requests (`secretsNeedUpdateThere`, `viewBackend.ts`).
 The first mate's card for a page or a row of Secrets opens it in the window it was pressed in; an older window still refuses it there.
 

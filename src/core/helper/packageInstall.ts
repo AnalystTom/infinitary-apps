@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { Writable } from "node:stream";
+import { finished } from "node:stream/promises";
 import { FETCH_APP_PATH } from "@shared/connection";
 import type { DeviceGrant } from "@shared/devices";
 import { REMOTE_LOGIN_TIME_LIMIT_MS } from "@shared/remoteLogin";
@@ -241,6 +242,8 @@ async function fetchDeb(options: PackageInstallOptions, into: Writable): Promise
   });
   if (options.signal?.aborted) stop();
   else options.signal?.addEventListener("abort", stop, { once: true });
+  // Root's step that ended, or was stopped at its time limit, lets the transfer go.
+  into.once("close", stop);
   const dial = homeDialOptions(options.dataDir, options.grant, options.now);
   try {
     await fetchFromHome(
@@ -252,10 +255,14 @@ async function fetchDeb(options: PackageInstallOptions, into: Writable): Promise
         body: { system: "linux", chip: thisDeviceSystem().chip, package: "deb" },
       },
     );
+    // The answer can end while the sink still holds pieces root's step has
+    // not read: the count is whole only once the sink wrote every one.
+    await finished(sink);
   } catch (error) {
     throw refused ?? error;
   } finally {
     options.signal?.removeEventListener("abort", stop);
+    into.off("close", stop);
   }
   if (refused) throw refused;
   return sent;

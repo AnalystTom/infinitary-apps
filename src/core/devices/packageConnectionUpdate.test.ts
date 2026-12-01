@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DeviceGrant } from "@shared/devices";
@@ -38,8 +39,8 @@ const PASSWORD = "correct horse 7713";
 const LINE =
   "curl -fsSL https://example.invalid/infinitary.deb -o /tmp/i.deb && sudo apt install /tmp/i.deb";
 
-/** A small but real Debian package, as `ar` makes one. */
-function debFile(at: string): Buffer {
+/** A real Debian package, as `ar` makes one: small unless it carries `extra` bytes that do not compress. */
+function debFile(at: string, extra = 0): Buffer {
   const control = join(at, "control");
   const data = join(at, "data");
   mkdirSync(control);
@@ -49,6 +50,7 @@ function debFile(at: string): Buffer {
     "Package: infinitary-test\nVersion: 0.1.29\nArchitecture: amd64\nMaintainer: Test <test@example.invalid>\nDescription: Package install order fixture\n",
   );
   writeFileSync(join(data, "payload"), "Infinitary package install order fixture\n");
+  if (extra) writeFileSync(join(data, "extra"), randomBytes(extra));
   writeFileSync(join(at, "debian-binary"), "2.0\n");
   const options = { cwd: at, env: hostEnv() };
   execFileSync("tar", ["-czf", "control.tar.gz", "-C", control, "."], options);
@@ -65,7 +67,8 @@ function debFile(at: string): Buffer {
  * A stand-in `sudo` for an account that is asked its password (`password`),
  * that sudo lets install nothing once it typed it (`not-a-sudoer`), whose
  * root step waits until the test lets it go (`held`), or that sudo lets run
- * root's step with no password (`no-password`). It
+ * root's step with no password (`no-password`), or whose root step starts
+ * reading its input only a second after the password (`slow-reader`). It
  * reads the password as `sudo -S` does, then runs root's step with
  * stand-in `apt-get`, `loginctl`, `mktemp` and, on a Mac, `sha256sum`.
  */
@@ -110,7 +113,9 @@ function standInSudo(account: Account) {
         : []),
       account === "not-a-sudoer"
         ? 'echo "sam is not in the sudoers file." >&2; exit 1'
-        : 'SUDO_USER=sam exec "$@"',
+        : account === "slow-reader"
+          ? '(sleep 1; cat) | SUDO_USER=sam "$@"'
+          : 'SUDO_USER=sam exec "$@"',
       "",
     ].join("\n"),
     { mode: 0o755 },
@@ -128,7 +133,7 @@ function standInSudo(account: Account) {
   };
 }
 
-type Account = "password" | "not-a-sudoer" | "held" | "no-password";
+type Account = "password" | "not-a-sudoer" | "held" | "no-password" | "slow-reader";
 
 /** The user's own systemd, which starts the work's service again once its run ends. */
 function userSystemd(dataDir: string, homeDir: string): BackgroundContext {
@@ -169,11 +174,13 @@ async function ubuntuComputer(
     named?: string;
     /** What its own resources say it was installed from. */
     packageKind?: SystemPackageKind | null;
+    /** Bytes the deb carries beyond its small fixture. */
+    extra?: number;
   } = {},
 ) {
   vi.spyOn(platform, "hostPlatform").mockReturnValue("linux");
   vi.spyOn(platform, "thisDeviceSystem").mockReturnValue({ system: "linux", chip: "x64" });
-  const bytes = debFile(scratchDir("infinitary-package-order-deb-"));
+  const bytes = debFile(scratchDir("infinitary-package-order-deb-"), options.extra);
   // No Remote Login reaches it: an Ubuntu computer with no SSH server.
   const updateByAddress = vi.fn(async (_id: string, asked: { address?: string } | undefined) => {
     throw new RemoteLoginRefusedError("unreachable", [
@@ -291,6 +298,22 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(there.installed()).toEqual(bytes);
     expect(there.input()?.includes(bytes)).toBe(true);
     expect(there.input()?.includes(PASSWORD)).toBe(false);
+  });
+
+  // The review of the package install order: the home's answer can end
+  // while root's step has not yet read all of it, and the deb is still whole.
+  it("installs a deb root's step reads more slowly than this Mac sends it", async () => {
+    const { at, there, bytes, run, runOn } = await ubuntuComputer("slow-reader", {
+      extra: 4 * 1024 * 1024,
+    });
+    void run.ended.then(() => runOn(HOME_APP));
+    const answer = at.computers.update(at.deviceId, {
+      password: PASSWORD,
+      packageFallback: true,
+      connection: true,
+    });
+    await expect(answer).resolves.toMatchObject({ id: at.deviceId });
+    expect(there.installed()?.equals(bytes)).toBe(true);
   });
 
   it("refuses an account that cannot install software with the line for someone who can", async () => {

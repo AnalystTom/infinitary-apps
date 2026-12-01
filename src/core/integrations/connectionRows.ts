@@ -46,8 +46,7 @@ export function reconcileConnectionRows(
         valid[row.ref] = actions;
       }
     }
-  if (JSON.stringify(all) !== JSON.stringify(valid))
-    pruneInactiveGrants(() => store.writeApprovals(valid));
+  store.pruneGrants(all, valid, () => store.writeApprovals(valid));
 }
 
 export function commandRevision(row: ConnectionRow): string {
@@ -74,15 +73,5 @@ export function replaceCommand(
   } catch (error) {
     store.writeConnections(refs);
     throw error;
-  }
-}
-
-/** Authority is checked on read; a failed disk cleanup is retried on the next read. */
-export function pruneInactiveGrants(prune: () => void): void {
-  try {
-    prune();
-  } catch (error) {
-    if (!(error instanceof Error) || !("code" in error)) throw error;
-    console.warn("[integrations] could not prune inactive grants; will retry");
   }
 }

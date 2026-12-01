@@ -978,6 +978,33 @@ describe("an MCP server's key", () => {
     ).toContain(SAMPLE_NOTES[0]);
   });
 
+  it("does not defer grant invalidation for an action that disappears on a live connection", async () => {
+    const root = scratchDir("mcp-live-grant-cleanup-");
+    const { service, close } = serviceIn(root);
+    const action = "installation_notes";
+    let names = [action];
+    const http = await serveNotesHttp("modern", () => names);
+    opened.push({ service, http, close });
+    const { id } = await service.add("mcp", { name: "Notes", runs: http.url });
+    service.setRule(id, action, true);
+    const blocked = join(root, `action-approvals.json.${process.pid}.tmp`);
+    mkdirSync(blocked);
+    names = [];
+    try {
+      await expect(service.check(id)).rejects.toMatchObject({ code: "EISDIR" });
+    } finally {
+      rmdirSync(blocked);
+    }
+    expect(service.view().integrations[0]?.actions.some((tool) => tool.name === action)).toBe(
+      false,
+    );
+    names = [action];
+    await service.check(id);
+    expect(service.view().integrations[0]?.actions.find((tool) => tool.name === action)?.rule).toBe(
+      "ask",
+    );
+  });
+
   it("keeps the original grant when the replacement's command file cannot be written", async () => {
     const root = scratchDir("mcp-command-save-");
     const { service, close } = serviceIn(root);

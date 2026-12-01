@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import {
   forgePlaceViewSchema,
   integrationNameSchema,
@@ -161,12 +162,16 @@ export class IntegrationSettingsStore {
   /** Each id's connection reference; an unreadable file reads as none, so every one is made again. */
   connections(): IntegrationConnectionRefs {
     try {
-      return connectionsSchema.parse(
-        JSON.parse(readFileSync(join(this.root, CONNECTIONS_FILE), "utf8")),
-      );
+      return this.readConnections();
     } catch {
       return {};
     }
+  }
+
+  private readConnections(): IntegrationConnectionRefs {
+    return connectionsSchema.parse(
+      JSON.parse(readFileSync(join(this.root, CONNECTIONS_FILE), "utf8")),
+    );
   }
 
   writeConnections(refs: IntegrationConnectionRefs): void {
@@ -215,6 +220,24 @@ export class IntegrationSettingsStore {
         if (kept.length) places[ref] = { ...(places[ref] ?? {}), [action]: kept };
       }
     return places;
+  }
+
+  /** Retry deletion only if no saved connection can ever use the entries left behind. */
+  pruneGrants<T>(before: Record<string, T>, after: Record<string, T>, write: () => void): void {
+    if (isDeepStrictEqual(before, after)) return;
+    try {
+      write();
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        !("code" in error) ||
+        Object.values(this.readConnections()).some(
+          ({ ref }) => !isDeepStrictEqual(before[ref], after[ref]),
+        )
+      )
+        throw error;
+      console.warn("[integrations] could not prune retired grants; will retry");
+    }
   }
 
   /** Whether a place would read back as kept; one that would not is never written. */

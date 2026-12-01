@@ -21,7 +21,6 @@ import { unpushedCommits } from "./checkedOutHead";
 import { CheckWatcher } from "./checkWatch";
 import type { CrewCore } from "./crewCore";
 import { SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
-import { BACKLOG_STEER_LINE } from "./crewTurns";
 import { JOB_BOUND_MS } from "./idleLadder";
 import { retireLeftoverBranches } from "./leftoverBranches";
 import { MainCheckWatcher } from "./mainCheckWake";
@@ -527,14 +526,22 @@ export class CrewWatch {
     // the next boot instead of losing the message. A held lane waits for
     // its account first.
     if (this.core.facts.laneHeld(taskId)) return;
+    // A task in the backlog takes its rows only once its conversation is open, as
+    // `CrewSteer.handOverEnded` serves them, so a stop while it opens leaves them for Start.
+    if (backlog) {
+      try {
+        this.core.turns.deliverPendingToTask(await this.core.sessions.resumeTask(taskId));
+      } catch {
+        // The rows are durable; the next sweep, a send or Start delivers them.
+      }
+      return;
+    }
     const pictures = this.core.facts.rowPictures(taskId, due);
     if (pictures.blocked) return;
     const ids = this.core.turns.deliverRows(taskId, due);
     try {
       const resumed = await this.core.sessions.resumeTask(taskId);
-      const text = laneTurnText(due);
-      const words = backlog ? `${BACKLOG_STEER_LINE}\n\n${text}` : text;
-      void this.core.turns.runTurn(resumed, words, ids, pictures.images);
+      void this.core.turns.runTurn(resumed, laneTurnText(due), ids, pictures.images);
     } catch (caught) {
       // Waiting for a model is no refused delivery: the rows go back
       // unspent, and the lane holds until a model can take it.

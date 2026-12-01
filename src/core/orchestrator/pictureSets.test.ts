@@ -141,6 +141,22 @@ describe("a nine-picture line queued behind a working crewmate", () => {
 
 const MINI = "mini-device";
 
+/** Every request a crewmate's model is sent from now on, turns and in-turn steers, in order. */
+function heardInOrder(crewmate: ReturnType<typeof fakeCrewmate>): string[] {
+  const trace: string[] = [];
+  const prompt = crewmate.prompt;
+  crewmate.prompt = (text, images) => {
+    trace.push(text);
+    return prompt(text, images);
+  };
+  const steer = crewmate.steer.getMockImplementation();
+  crewmate.steer.mockImplementation(async (text, ...rest) => {
+    trace.push(text);
+    return steer?.(text, ...rest);
+  });
+  return trace;
+}
+
 /** A crewmate's card on a task placed on another computer, which takes hand-over files once `takes()`. */
 async function cardOnAnotherComputer(
   takes: () => boolean,
@@ -649,6 +665,9 @@ describe("picture-bearing lines released together after a crossing", () => {
     const { taskId, crewmate } = h;
     h.supervisor.hostOps.moveToBacklog(taskId, { actor: "firstmate", via: "tool", decision: null });
     await tick();
+    // Every request the crewmate's model is sent, as a turn or as guidance into the running
+    // one, in the order it was sent.
+    const trace = heardInOrder(crewmate);
     const before = crewmate.promptCalls.length;
     const first = h.supervisor.steer.steerFromCrewmateTab(taskId, "Match all of these", {
       images: nine,
@@ -661,17 +680,12 @@ describe("picture-bearing lines released together after a crossing", () => {
     await h.supervisor.steer.steerFromCrewmateTab(taskId, "Keep the header too");
     h.inbox.enqueue(taskId, "The test run finished");
 
-    // Every request the crewmate's model is sent, as a turn or as guidance into the running one.
-    const heard = () =>
-      [
-        ...crewmate.promptCalls.slice(before),
-        ...crewmate.steer.mock.calls.map(([text]) => text),
-      ].join("\n");
+    const heard = () => trace.join("\n");
     crewmate.emit({ type: "turn_end", taskId });
     crewmate.finishPrompt();
     await vi.waitFor(() => expect(heard()).toContain("Keep the header too"));
-    expect(heard().indexOf("And these four")).toBeLessThan(heard().indexOf("Keep the header too"));
     expect(heard()).toContain("And these four");
+    expect(heard().indexOf("And these four")).toBeLessThan(heard().indexOf("Keep the header too"));
     crewmate.emit({ type: "turn_end", taskId });
     crewmate.finishPrompt();
     await tick();
@@ -792,6 +806,59 @@ describe("picture-bearing lines released together after a crossing", () => {
     await h.supervisor.watch.sweepTaskLane(taskId, Date.now());
     await tick();
     expect(crewmate.promptCalls.length).toBe(before + 1);
+  });
+
+  it("leaves a backlog task's send for Start when it is stopped while the sweep reopens it", async () => {
+    const crewmate = fakeCrewmate();
+    const h = setup(crewmate);
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Redesign the settings page",
+      intent: intentOf("redesign the settings page"),
+    });
+    await tick();
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    await tick();
+    h.supervisor.hostOps.moveToBacklog(taskId, { actor: "firstmate", via: "tool", decision: null });
+    await tick();
+    expect(await h.supervisor.sessions.releaseConversation(taskId)).toBe(true);
+    const open = h.sessions.open.getMockImplementation() as NonNullable<
+      ReturnType<typeof h.sessions.open.getMockImplementation>
+    >;
+    // The send's own reopen fails, so the line waits on the lane for the sweep.
+    h.sessions.open.mockImplementationOnce(async () => {
+      throw new Error("the model did not answer");
+    });
+    let reopen = () => {};
+    const reopening = new Promise<void>((resolve) => {
+      reopen = resolve;
+    });
+    h.sessions.open.mockImplementationOnce(async (spec) => {
+      await reopening;
+      return open(spec);
+    });
+    const before = crewmate.promptCalls.length;
+    const opened = h.sessions.open.mock.calls.length;
+    await h.supervisor.steer.steerFromCrewmateTab(taskId, "Match the header");
+    await vi.waitFor(() => expect(h.sessions.open.mock.calls.length).toBe(opened + 1));
+
+    const sweeping = h.supervisor.watch.sweepTaskLane(taskId, Date.now());
+    await vi.waitFor(() => expect(h.sessions.open.mock.calls.length).toBe(opened + 2));
+    await h.supervisor.sessions.interruptCrewmate(taskId, "interrupt", {
+      actor: "captain",
+      via: "shell",
+      decision: null,
+    });
+    reopen();
+    await sweeping;
+    await tick();
+    expect(crewmate.promptCalls.length).toBe(before);
+    const lane = h.inbox.pending(taskId).map((row) => renderWake(row));
+    expect(lane.some((text) => text.includes("Match the header"))).toBe(true);
+
+    await h.supervisor.starts.startQueuedNow(taskId);
+    await vi.waitFor(() => expect(crewmate.promptCalls.length).toBe(before + 1));
+    expect(crewmate.promptCalls[before]).toContain("Match the header");
   });
 });
 

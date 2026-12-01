@@ -235,7 +235,11 @@ export async function world(
   /** What the nudge did: each update it started, each card it raised, and what the captain chose. */
   const nudged = {
     updates: [] as string[],
-    raised: [] as { id: string; body: string; actions: readonly { default?: boolean; effect?: unknown }[] }[],
+    raised: [] as {
+      id: string;
+      body: string;
+      actions: readonly { default?: boolean; effect?: unknown }[];
+    }[],
     standing: new Set<string>(),
     chosen: new Map<string, string>(),
   };

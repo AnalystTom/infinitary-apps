@@ -204,7 +204,11 @@ async function ubuntuComputer(
     waitMs: 5_000,
     ...(options.nudge ? { nudge: true } : {}),
     updateByAddress,
-    deb: { bytes, lines: { deb: LINE, rpm: RPM_LINE }, ...(options.named ? { named: options.named } : {}) },
+    deb: {
+      bytes,
+      lines: { deb: LINE, rpm: RPM_LINE },
+      ...(options.named ? { named: options.named } : {}),
+    },
   });
   const there = standInSudo(account);
   const background = userSystemd(at.dataDir, at.appData);

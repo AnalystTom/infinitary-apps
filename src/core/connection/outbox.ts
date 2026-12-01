@@ -118,7 +118,9 @@ export class Outbox {
     }
     if (this.ws.readyState !== WebSocket.OPEN || this.ended) {
       data.fill(0);
-      const error = new Error(this.ended ? "The connection is closing." : "The connection is closed.");
+      const error = new Error(
+        this.ended ? "The connection is closing." : "The connection is closed.",
+      );
       if (done) queueMicrotask(() => done(error));
       return true;
     }

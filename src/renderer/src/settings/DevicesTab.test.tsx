@@ -1088,7 +1088,7 @@ describe("Settings -> Devices", () => {
   // updates its package by hand with Copy, from the answer or its list entry.
   it("shows the line that updates a computer's package by hand on its row, with Copy, while it asks the address", () => {
     const line =
-      "cd \"$(mktemp -d)\" && curl -fLO https://example.invalid/infinitary.rpm && sudo dnf install -y ./infinitary.rpm";
+      'cd "$(mktemp -d)" && curl -fLO https://example.invalid/infinitary.rpm && sudo dnf install -y ./infinitary.rpm';
     const linux: DeviceView = {
       ...MINI,
       inReach: true,

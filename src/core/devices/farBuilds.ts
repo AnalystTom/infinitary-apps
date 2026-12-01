@@ -1,8 +1,8 @@
 import { createReadStream } from "node:fs";
 import type { Readable, Writable } from "node:stream";
 import type { DeviceChip } from "@shared/devices";
-import type { SystemPackageKind } from "@shared/workUpdate";
 import type { RemoteLoginRefusal } from "@shared/remoteLogin";
+import type { SystemPackageKind } from "@shared/workUpdate";
 import { packApp } from "./appArchive";
 import type { CopyForm, FarSystem } from "./farSystems";
 import {
@@ -100,9 +100,7 @@ export class FarBuilds {
     kind: SystemPackageKind = "deb",
   ): Promise<{ url: string; sha256: string } | null> {
     try {
-      return (
-        (await this.options.published?.downloadFor({ system: "linux", chip, kind })) ?? null
-      );
+      return (await this.options.published?.downloadFor({ system: "linux", chip, kind })) ?? null;
     } catch {
       return null;
     }

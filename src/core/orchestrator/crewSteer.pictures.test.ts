@@ -216,6 +216,38 @@ describe("a first mate steer's pictures past the riding count", () => {
     expect(second?.[1] ?? []).toHaveLength(0);
   });
 
+  it("says once which pictures did not arrive on a steer that asks for or cancels an answer", async () => {
+    const h = await placed({
+      sourceFile: vi.fn(),
+      takesHandover: () => true,
+      takesResponses: () => true,
+    });
+    const pictures = sixPictures().slice(0, 3);
+    h.tasks.capture.openAsk({ id: "ask-flow", text: "the flow", attachments: pictures });
+    h.tasks.capture.attachAsk("ask-flow", h.taskId, "tool:steer_crewmate", undefined, false, true);
+    const open = h.inbox.requestResponse(h.taskId, "Is the dialog fixed?");
+
+    await h.supervisor.steer.steerCrewmate(h.taskId, "does this flow work?", "firstmate", {
+      response: { mode: "expected" },
+      ...shown(pictures),
+      asks: ["ask-flow"],
+      gone: 1,
+    });
+    await h.supervisor.steer.steerCrewmate(h.taskId, "never mind the dialog", "firstmate", {
+      response: { mode: "guidance-only", cancel: [open.request.id] },
+      ...shown(pictures),
+      asks: ["ask-flow"],
+      gone: 1,
+    });
+
+    const line = "This message carried 1 more picture than ride with it";
+    const texts = h.crewmate.steer.mock.calls.map(([text]) => String(text));
+    expect(texts).toHaveLength(2);
+    for (const text of texts) expect(text.split(line)).toHaveLength(2);
+    expect(texts[0]).toContain("does this flow work?");
+    expect(texts[1]).toContain("never mind the dialog");
+  });
+
   it("refuses a hand-over of files whose task was placed on a computer that cannot take the pictures while they were prepared", async () => {
     let receives = true;
     const sourceFile = vi.fn(

@@ -635,8 +635,9 @@ export class CrewSteer {
           ? withAttachmentsDropped(guidance)
           : guidance;
     let durable = withPictures(body);
-    // What its row says about pictures that did not ride, for a steer sent straight into a turn.
-    const notice = `${split?.pending ? `\n\n${pendingPicturesLine(split.pending)}` : ""}${
+    // What its row says about pictures that did not ride, for a steer sent straight into a turn;
+    // words rendered from the row itself, as a response's wrapper is, already carry it.
+    let notice = `${split?.pending ? `\n\n${pendingPicturesLine(split.pending)}` : ""}${
       split?.briefed ? `\n\n${briefedPicturesLine(split.briefed)}` : ""
     }`;
     const liveImages = hasImages ? images?.slice(0, TURN_IMAGES_MAX) : undefined;
@@ -677,6 +678,7 @@ export class CrewSteer {
             ...(typeof durable !== "string" && durable.ways ? { ways: durable.ways } : {}),
           };
           message = renderWake(durable);
+          notice = "";
         }
         if (response?.mode !== "expected") return this.enqueueSteer(taskId, durable);
         const requested = this.core.options.inbox.requestResponse(
@@ -697,6 +699,7 @@ export class CrewSteer {
           this.core.options.tasks.capture.tieRequest(ask, taskId, requested.request.id);
         durable = requested.body;
         message = renderWake(durable);
+        notice = "";
         return requested.inboxId;
       });
       if (guidance) this.captainRows.add(id);

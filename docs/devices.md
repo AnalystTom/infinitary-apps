@@ -1311,18 +1311,25 @@ Every route of `Computers.update` - over Remote Login, over the connection and M
   Once the update goes ahead there, past every refusal and the password question, and before anything there stops: over the connection after the checks that refuse it, the refusal of a computer on its system package included, over Remote Login once nothing refused it here (`RemoteLogin.update`'s `pause`), for a joined Ubuntu package worker after the password question and before the package is sent and installed, and for Match's source build before the source order.
 - **Who saves.**
   A computer in reach whose hello lists `work-update-saving` saves its own crew's work, as this Mac's own update saves its work (`docs/alpha.md`, "Saving work before an update"; `saveThereFor`, `src/core/devices/saveThere.ts`; `docs/helper.md`, "Saving its work before an update").
-  That computer holds new turns, lets each running call finish, records each stopped turn, and decides when it is saved: it answers once every stopped turn's end is written there and here, so the update has no time limit of its own to cut a turn.
+  That computer holds new turns, lets each running call finish, records each stopped turn, and decides when it is saved: it answers once every stopped turn's end is written there and here.
   Meanwhile this Mac keeps answering the crew's tool calls from there, and holds only new work (below, "While it is updated").
   A drop while it saves is waited out for `UPDATE_RETURN_MS`, then the same save is asked again, which joins the one that went on there, unless, on an update over the connection or the package route a click takes, the connection that came back already runs this Mac's version, which ends the save; a computer that does not come back by then, or a save that failed, refuses the update as out of reach on every route unless the computer already runs this Mac's version on those two routes, and it is carried on as below.
   A connection that refuses the ask at once while it closes still reads in reach until its close is heard, so the save asks again after a short pause (`ASK_AGAIN_MS`), never at once.
   A computer without the change has its running turns stopped from here, and the update waits for those turns to end there at most `QUIT_SETTLE_MS`.
+- **Its limit.**
+  This Mac counts `UPDATE_SAVE_LIMIT_MS` (30 minutes, `src/shared/workUpdate.ts`) from the save's start on every route, whatever version the computer runs: a save still waiting then lets the update go as Update later does, nothing there is replaced, and the work carries on.
+  The feed says the computer was not updated, naming the tasks whose work still ran, and its row offers Update now until its next update starts (`updateLetGo`, kept only in memory).
+  An update this Mac starts by itself (below, "Updating by itself") is let go the same way and never cuts; the computer's card then says why and offers Update now (`DeviceUpdateNudge`).
+  A restart's minute (`RESTART_SAVE_MS`) goes on at its limit instead.
+- **Update now.**
+  Update now on the row, on that card, or `devices.update-now` in command search updates with no wait (`inf:devices:update` with `now: true`): this Mac stops the turns there from here, as for a computer without `work-update-saving`, and they carry on after as below.
 - **What saving does here.**
   Each task with a turn running there gets one `turn-resumed` row on its lane, which says its last turn stopped part way while Infinitary there was updated and asks it to check what already took effect before it repeats a step.
   A later turn its crewmate carries on by itself there meanwhile is held the same way, and the same row carries both on.
   The task's Activity says it paused, and the feed says once that it paused while Infinitary there is updated and carries on once that computer is back.
   No interrupt is recorded, so a kept merge approval stands, and idle, paused or other computers' tasks are not touched.
 - **Settings -> Devices.**
-  While it saves, the row reads "Updating Infinitary on Mac mini…" and, once that computer's own save says what it waits for, one strip says it is saving work there and names each task it waits for, beside a small secondary "Update later", reached with Tab (`updateWork`, `saving`).
+  While it saves, the row reads "Updating Infinitary on Mac mini…" and, once that computer's own save says what it waits for, one strip says it is saving work there and names each task it waits for, beside a small secondary "Update later", reached with Tab (`updateWork`, `saving`), and says when the limit lets the update go (`until`).
   A computer whose turns are stopped from here shows no strip, since letting the update go could not keep its work running.
   Update later (`inf:devices:update-later`, `Computers.updateLater`) lets the update go before anything there is replaced: the feed says once that the computer was not updated and its work carries on, the computer lets its save go, a turn it had not stopped yet goes on as if never asked, and a turn it stopped carries on as below.
   After the update, until each turn it stopped has started again, the row adds that the computer is resuming work the update paused (`updateWork`, `resuming`; `CrewUpdates.resumingByComputer`, read once for the whole list).

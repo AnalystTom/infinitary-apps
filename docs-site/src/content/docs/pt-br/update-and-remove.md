@@ -33,6 +33,9 @@ O que fazer em seguida depende de como você instalou o Infinitary.
 Enquanto ele espera pelo trabalho em andamento, **Atualizar mais tarde** deixa a atualização para quando você a escolher de novo.
 Seu trabalho continua.
 
+Se ainda houver trabalho rodando depois de 30 minutos, o Infinitary deixa a atualização de lado sozinho e diz qual trabalho ainda rodava.
+**Atualizar agora** então atualiza sem esperar: o trabalho em andamento para onde está e continua depois do reinício.
+
 Se o Infinitary não conseguir terminar de reiniciar, o botão mostra **Reiniciar**.
 Aperte-o de novo quando o trabalho em andamento parar.
 

@@ -33,6 +33,9 @@ Was als Nächstes zu tun ist, hängt davon ab, wie du Infinitary installiert has
 Solange es auf laufende Arbeit wartet, lässt dich **Später aktualisieren** das Update verschieben, bis du es wieder wählst.
 Deine Arbeit läuft weiter.
 
+Läuft nach 30 Minuten noch Arbeit, stellt Infinitary das Update von selbst zurück und sagt, welche Arbeit noch lief.
+**Jetzt aktualisieren** aktualisiert dann ohne zu warten: Die laufende Arbeit hält an, wo sie steht, und geht nach dem Neustart weiter.
+
 Wenn Infinitary den Neustart nicht abschließen konnte, heißt die Schaltfläche **Neu starten**.
 Drück sie noch einmal, sobald deine laufende Arbeit stoppt.
 

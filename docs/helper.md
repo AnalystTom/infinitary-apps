@@ -470,12 +470,13 @@ This computer, not the home, decides when its work is saved:
    The home writes what it took before it answers, so each stopped turn's outcome is kept on both sides before anything here stops, and the home keeps answering the crew's tool calls until then.
 5. The same save asked again, such as after the home went out of reach and came back, joins the first and answers the same.
 
-The save lasts until the update ends this run.
-When the update did not replace this copy, or the captain chose Update later, the home asks `inf:session:release-update`: a stop still waiting is withdrawn and its turn goes on as if never asked, turns start here again, and the answer names the same stopped tasks and, under `withdrawn`, each task whose stop it withdrew.
+The save lasts until the update ends this run, and this run sets no limit of its own: the home counts the save's limit (`UPDATE_SAVE_LIMIT_MS`) and lets the update go once it passes.
+When the update did not replace this copy, the captain chose Update later, or the save's limit let the update go, the home asks `inf:session:release-update`: a stop still waiting is withdrawn and its turn goes on as if never asked, turns start here again, and the answer names the same stopped tasks and, under `withdrawn`, each task whose stop it withdrew.
 When the home asks it nothing for `UPDATE_RETURN_MS` after the save answered, this run lets the save go by itself, as if released; every order the home asks, such as reading the update's download, starts that wait over (`homeAsked`).
 Each task's local state keeps what the save did to its turn - stopping, stopped or withdrawn - until a turn starts there while no save holds, from the home's prompt or by itself, or a later save starts once the home has that turn's end (`updateStop`), so the release names the same tasks when asked again, after this run let the save go by itself, or after a restart here, which reads a stop it had not finished as stopped.
 A home that comes back in reach while it is not updating this computer asks the release before anything waiting goes here, and takes back the carry-on of each turn the release does not name stopped (`docs/devices.md`, "Saving work before an update").
 A home without the change never asks either order, and a run without it is never asked them: that home stops this computer's turns from there, as above.
+Update now asks neither order either: the home stops this computer's turns from there the same way.
 
 ### Waiting for its update
 

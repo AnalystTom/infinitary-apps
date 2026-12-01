@@ -32,6 +32,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { CardStore } from "../storage/cardStore";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { TaskService } from "../tasks/taskService";
 import { CardChoiceUnavailableError } from "./cardActions";
@@ -835,7 +836,9 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
       ["pr-2", undefined],
       ["pr-1", undefined],
     ]);
-    // The card is still waiting: its resolution rolled back with the turn-downs.
+    // The card is still waiting: its saved resolution rolled back with the turn-downs.
+    const saved = new CardStore(h.db);
+    expect(saved.resolutionOf("integration-ask-pr-1")).toBeUndefined();
     expect(h.supervisor.cards.get("integration-ask-pr-1")?.offerId).toBe(offerId);
 
     h.supervisor.cardActions.act(
@@ -847,6 +850,7 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     );
 
     // Read before any await: what the click's own write committed.
+    expect(saved.resolutionOf("integration-ask-pr-1")?.action).toBe("deny");
     expect(declines().sort()).toEqual(["c-github comment", "c-github write"]);
     expect(outcomes()).toEqual([
       ["pr-3", { kind: "refused", why: "The captain chose Not now. Nothing ran.", declined: true }],

@@ -82,6 +82,8 @@ function fixture(stand?: InsideJobModels, on: { gitlab?: boolean } = {}) {
   const allowances = new Map<string, IntegrationAllowance[]>();
   const declines = new Map<string, IntegrationDecline[]>();
   const notes: string[] = [];
+  /** Each call held for the captain's card, as its task's approval card shows it. */
+  const presented: string[] = [];
   const service = new IntegrationsService({
     bindings: [binding],
     store,
@@ -89,7 +91,10 @@ function fixture(stand?: InsideJobModels, on: { gitlab?: boolean } = {}) {
       keep: (_taskId, ask) => {
         kept.set(ask.id, ask);
       },
-      present: () => {},
+      present: (taskId, ask) => {
+        const { method, path } = JSON.parse(ask.input) as { method: string; path: string };
+        presented.push(`${taskId} ${method} ${path}`);
+      },
       take: (_taskId, id) => {
         const ask = kept.get(id);
         if (!ask || ask.sentAt !== undefined) return { refused: "already taken or absent" };
@@ -141,7 +146,26 @@ function fixture(stand?: InsideJobModels, on: { gitlab?: boolean } = {}) {
       "Live check you allowed: fork the scratch repository into octo-org.",
       "task",
     );
-  return { service, writes, kept, allowances, notes, readers, write, answerCard, allowScratch };
+  /** A call that must wait on the captain's card: refused now, and held on the card. */
+  const held = async (taskId: string, method: string, path: string, body?: string) => {
+    const before = presented.length;
+    const answer = await write(taskId, method, path, undefined, body);
+    expect(answer.refused).toBe("refused");
+    expect(presented.slice(before)).toEqual([`${taskId} ${method} ${path}`]);
+  };
+  return {
+    service,
+    writes,
+    kept,
+    allowances,
+    notes,
+    presented,
+    readers,
+    write,
+    held,
+    answerCard,
+    allowScratch,
+  };
 }
 
 describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => {
@@ -239,10 +263,9 @@ describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => 
       ["POST", "/repos/octo-org/scratch/statuses/abc"],
       ["POST", "/user/repos"],
     ] as const)
-      expect((await f.write("task-1", method, path)).refused).toBe("refused");
-    expect((await f.write("task-2", "PUT", "/repos/octo-org/scratch/contents/a")).refused).toBe(
-      "refused",
-    );
+      await f.held("task-1", method, path);
+    // A task that holds no yes asks the captain without asking a model.
+    await f.held("task-2", "PUT", "/repos/octo-org/scratch/contents/a");
     expect(asked).toEqual([]);
     expect(f.writes).toHaveLength(1);
   });
@@ -260,6 +283,7 @@ describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => 
     const answer = await f.write("task-1", "PUT", "/repos/octo-org/scratch/contents/total.txt");
     expect(answer).toEqual({ text: READER_WORDS.forge, refused: "refused" });
     expect(f.kept.size).toBe(asksBefore);
+    expect(f.presented).toEqual(["task-1 POST /repos/octo/scratch/forks"]);
     expect(asked).toEqual([]);
     expect(f.writes).toEqual(["task-1 POST /repos/octo/scratch/forks"]);
   });
@@ -282,10 +306,7 @@ describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => 
         actions: [{ action: "create", file_path: "total.txt", content: "3" }],
         ...extra,
       });
-    const asksBefore = f.kept.size;
-    const forced = await f.write("task-1", "POST", commits, undefined, commit({ force: true }));
-    expect(forced.refused).toBe("refused");
-    expect(f.kept.size).toBe(asksBefore + 1);
+    await f.held("task-1", "POST", commits, commit({ force: true }));
     expect(asked).toEqual([]);
     expect(f.writes).toEqual(["task-1 POST /projects/octo%2Fscratch/merge_requests"]);
 
@@ -365,8 +386,7 @@ describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => 
     const f = fixture(stand);
     await f.allowScratch();
     await f.answerCard("task-1", "POST", "/repos/octo/other/hooks", "Add a hook.", "deny");
-    const result = await f.write("task-1", "PUT", "/repos/octo-org/scratch/contents/a");
-    expect(result.refused).toBe("refused");
+    await f.held("task-1", "PUT", "/repos/octo-org/scratch/contents/a");
     expect(asked).toEqual([]);
     expect(f.writes).toEqual(["task-1 POST /repos/octo/scratch/forks"]);
   });

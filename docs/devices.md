@@ -2016,6 +2016,7 @@ A link that expires with nothing paired stops the listener.
 - `tests/e2e/devices.spec.ts`, "a Mac a command added downloads its update": Devices' command names the published download, and the update the app starts by itself as the Mac connects on an older version counts the download in its row and one rewritten feed line, or falls back to a counted send when it does not match.
   `tests/e2e/run-work.spec.ts`, "the command for another Mac downloads the published version" and "updated over the connection, the copy a command kept downloads": the built app joins with the copy the command downloaded, and keeps the one its work mode downloaded, after a mismatch changed nothing.
 - `tests/browser/devices-tab-update-by-itself.test.tsx`: an update the app started by itself reads in its row from its first count until it is done, with no Match meanwhile; `tests/browser/devices-tab-update-from-card.test.tsx`: the update card's Update it opens Devices and asks that computer's update there, its row reading as updating until the update answers.
+- `tests/browser/devices-tab-let-go-release-card.test.tsx` and `devices-tab-let-go-source-card.test.tsx`: an update by itself to this Mac's release, or a match to its source, let go at its save's limit; its card's Update now, pressed in the window, answered by the crew's own card action, opens Devices, which asks the home's update of that computer with no wait, its save cut and the copy replaced or this Mac's commit built (`tests/helpers/letGoCardTrace.ts`).
 
 ## Unsupported Linux automatic startup
 

@@ -288,7 +288,9 @@ describe("a computer paired over Remote Login whose update its save let go", () 
 describe("a computer that connects on an older version than the home's", () => {
   // INF-7992's approved plan: an update by itself is let go at its limit,
   // never cut, and its card then says why and offers Update now.
-  it("whose update by itself passes its save's limit is let go, never cut, and its card's Update now retries it with no wait", async () => {
+  // The press itself, from the card through Devices to this computer's update with
+  // no wait, is tests/browser/devices-tab-let-go-release-card.test.tsx.
+  it("whose update by itself passes its save's limit is let go, never cut, and its card offers Update now", async () => {
     const { limits, schedule } = heldLimit();
     const asked: (boolean | undefined)[] = [];
     const at = await world({
@@ -297,18 +299,13 @@ describe("a computer that connects on an older version than the home's", () => {
       schedule,
       pauseTasks: (_deviceId, { signal, waiting, now }) => {
         asked.push(now);
-        // Update now cuts from here: nothing there is waited for.
-        if (now) return Promise.resolve("saved");
-        // Only the first save waits: a retry that lost Update now ends at once, so
-        // the test fails on its mode, not on a save left pending past the fixture.
-        if (asked.length > 1) return Promise.resolve("withdrawn");
         return new Promise((resolve) => {
           waiting(["Fix the footer"]);
           signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
         });
       },
     });
-    const before = at.start({ appVersion: "0.1.20" });
+    at.start({ appVersion: "0.1.20" });
     await expect.poll(() => limits.length).toBe(1);
     expect(at.nudged.updates).toEqual([at.deviceId]);
     limits[0]?.();
@@ -320,29 +317,10 @@ describe("a computer that connects on an older version than the home's", () => {
       m.devicesUpdateLetGoRow({ tasks: "Fix the footer", minutes: "30" }),
     );
     // Its default is Update now, which opens Devices to update with no wait.
-    const pressed = at.nudged.raised[0]?.actions[0];
-    expect(pressed).toMatchObject({
+    expect(at.nudged.raised[0]?.actions[0]).toMatchObject({
       label: "Update now",
       default: true,
       effect: { kind: "open", target: "devices", updateNow: at.deviceId },
     });
-
-    // This test stops at the card's action: the press itself is the host's card reply
-    // (updateSaveLimit.test.ts) and Devices' `deviceArrival`, and the crew's cut is
-    // the pause stand-in here. What it shows is the computer's update retried with no
-    // wait for the computer the action names, and the copy there replaced.
-    const updateNow = (pressed as { effect: { updateNow: string } }).effect.updateNow;
-    const updating = at.computers.update(updateNow, { now: true });
-    try {
-      await expect.poll(() => asked).toEqual([undefined, true]);
-      expect(await before.ended).toBe("updated");
-      at.start({ appVersion: HOME_APP });
-      const updated = await updating;
-      if ("asks" in updated) throw new Error("Update asked a question.");
-      expect(updated.otherVersion).toBeUndefined();
-    } finally {
-      // Settled before the fixture closes its database, whichever way it went.
-      await updating.catch(() => {});
-    }
   });
 });

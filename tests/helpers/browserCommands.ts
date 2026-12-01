@@ -2,6 +2,7 @@ import { availableParallelism, loadavg } from "node:os";
 import { basename, join } from "node:path";
 import type { Frame, Page } from "@playwright/test";
 import type { HomeUpdate } from "@shared/homeUpdate";
+import type { RemoteLoginUpdateOptions } from "@shared/remoteLogin";
 import type { UpdateInstallOptions } from "@shared/update";
 import type { WriteAsk } from "@shared/writeAsk";
 import type { BrowserCommand, TestProject } from "vitest/node";
@@ -12,6 +13,7 @@ import type { LoadReading, ReducedMotion, SecretUseCard } from "./browserProvide
 import { GRADES_BUDGETS } from "./budgets";
 import type { WindowAsk, wiredHomeUpdates as WiredHomeUpdates } from "./homeUpdateWired";
 import { firstmateIdleReadings, layoutReadings } from "./journeyHelperPages";
+import type * as LetGoCardTrace from "./letGoCardTrace";
 import { processorShare } from "./loadClock";
 
 /**
@@ -366,6 +368,42 @@ const homeUpdateInstall: BrowserCommand<[options?: UpdateInstallOptions]> = asyn
   return { update, windowAsked: installs() };
 };
 
+/**
+ * One step of a let-go update card's trace (./letGoCardTrace.ts), whose home,
+ * computer and crew run in this process for the test's whole story: `start`
+ * lets a computer's release or source match by itself go and answers its card, and the
+ * others answer the window's press, its Devices list and its update as the
+ * dispatcher would, or read what the computer saw.
+ */
+const letGoCardTrace: BrowserCommand<[op: string, ...args: unknown[]]> = async (
+  { project, sessionId },
+  op,
+  ...args
+) => {
+  const trace = await project.import<typeof LetGoCardTrace>(
+    join(project.config.root, "tests/helpers/letGoCardTrace.ts"),
+  );
+  switch (op) {
+    case "start":
+      return trace.startTrace(sessionId, args[0] as LetGoCardTrace.TraceKind);
+    case "act":
+      return trace.traceAct(
+        sessionId,
+        ...(args as [string, string, "chrome" | "frame", unknown?, unknown?]),
+      );
+    case "devices":
+      return trace.traceDevices(sessionId);
+    case "update":
+      return trace.traceUpdate(sessionId, ...(args as [string, RemoteLoginUpdateOptions?]));
+    case "observed":
+      return trace.traceObserved(sessionId);
+    case "end":
+      return trace.traceEnd(sessionId);
+    default:
+      throw new Error(`No let-go card trace step ${op}`);
+  }
+};
+
 export const browserCommands = {
   emulateReducedMotion,
   evaluateInFrame,
@@ -383,4 +421,5 @@ export const browserCommands = {
   readerApprovalCardBody,
   secretUseCardBody,
   homeUpdateInstall,
+  letGoCardTrace,
 };

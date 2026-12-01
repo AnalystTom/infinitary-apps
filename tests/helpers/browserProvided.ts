@@ -1,3 +1,5 @@
+import type { Card } from "@shared/cards";
+import type { DeviceView } from "@shared/devices";
 import type { HomeUpdate } from "@shared/homeUpdate";
 import type { PushPayload } from "@shared/ipc";
 import type { SecretsView } from "@shared/secrets";
@@ -110,5 +112,19 @@ declare module "vitest/browser" {
     homeUpdateInstall(
       options?: UpdateInstallOptions,
     ): Promise<{ update: HomeUpdate; windowAsked: Record<string, unknown>[] }>;
+    letGoCardTrace(
+      op: "start",
+      kind: "release" | "source",
+    ): Promise<{ deviceId: string; card: Card }>;
+    letGoCardTrace(op: "act", ...args: unknown[]): Promise<unknown>;
+    letGoCardTrace(op: "devices"): Promise<DeviceView[]>;
+    letGoCardTrace(op: "update", ...args: unknown[]): Promise<unknown>;
+    letGoCardTrace(op: "observed"): Promise<{
+      saves: (boolean | null)[];
+      given: string | string[] | null;
+      behind: boolean;
+      cardUp: boolean;
+    }>;
+    letGoCardTrace(op: "end"): Promise<void>;
   }
 }

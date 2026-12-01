@@ -274,32 +274,20 @@ export function deviceUpdateActions(facts: DeviceUpdateNudgeFacts): CardAction[]
         default: true,
       },
     ];
-  // An update by itself its save let go: Update now cuts the work it waited for.
-  if (facts.letGo && !command)
-    return [
-      {
-        id: deviceUpdateActionId(DEVICE_UPDATE_ACTIONS.update, gap),
-        label: m.devicesUpdateNow(),
-        default: true,
-        effect: { kind: "open", target: "devices", updateNow: facts.deviceId },
-      },
-      {
-        id: deviceUpdateActionId(DEVICE_UPDATE_ACTIONS.notNow, gap),
-        label: "Not now",
-        variant: "ghost",
-      },
-    ];
   return [
     {
       id: deviceUpdateActionId(DEVICE_UPDATE_ACTIONS.update, gap),
-      label: command ? "Make the command" : "Update it",
+      label: command ? "Make the command" : facts.letGo ? m.devicesUpdateNow() : "Update it",
       default: true,
       effect: {
         kind: "open",
         target: "devices",
         ...(command
           ? { make: hereAsUser ? ("user-command" as const) : ("command" as const) }
-          : { update: facts.deviceId }),
+          : // An update by itself its save let go: Update now cuts the work it waited for.
+            facts.letGo
+            ? { updateNow: facts.deviceId }
+            : { update: facts.deviceId }),
       },
     },
     {

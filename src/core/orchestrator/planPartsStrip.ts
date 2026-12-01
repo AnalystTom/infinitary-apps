@@ -5,7 +5,12 @@ import type { RequiredAction } from "@shared/requiredActions";
 import { effectiveTaskPolicies } from "@shared/taskPolicies";
 import { parseDocument } from "htmlparser2";
 import type { TaskRecord } from "../storage/taskRecords";
-import { CAREFUL_TICKS_NAME, needWaitsForMerge, partRepoId } from "../tasks/planChain";
+import {
+  CAREFUL_TICKS_NAME,
+  drawsCarefulTicks,
+  needWaitsForMerge,
+  partRepoId,
+} from "../tasks/planChain";
 import { TaskGraph } from "../tasks/taskGraph";
 import { escapeCardText } from "./cardText";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
@@ -107,7 +112,7 @@ export function planPartsStrip(
         ? line(one(needs[0] as SaidPart))
         : `${line(all)}<ul>${needs.map((need) => `<li>${saidMark(need as Said)}</li>`).join("")}</ul>`;
 
-  const ticks = parts.length > 1;
+  const ticks = drawsCarefulTicks(parts);
   const partRows = parts.map((part, at) => {
     const batched = policiesOf(part)?.delivery.value === "queue-pr";
     const approvals: Approval[] = [];
@@ -218,7 +223,7 @@ export function carefulAskRefusal(parts: readonly PlanPart[], body: string): str
   if (offered)
     // i18n-exempt: a refusal served to the model that declares the chain, never shown to a person
     return `part ${offered.id} declares when.careful, which offers careful review as an option of its question. Careful review is never an option of another question: drop when.careful and the careful option, and give the part a review reason if you recommend a careful review of it. The app draws a careful review tick on each part's row.`;
-  if (parts.length < 2) return undefined;
+  if (!drawsCarefulTicks(parts)) return undefined;
   const gate = parts.find((part) => part.when?.question === CAREFUL_TICKS_NAME);
   if (gate)
     // i18n-exempt: a refusal served to the model that declares the chain, never shown to a person

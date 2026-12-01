@@ -104,6 +104,13 @@ export type PlanChain = {
   parts: PlanPart[];
   /** Each step's prerequisites that name parts, by step id. */
   stepNeeds: Record<string, string[]>;
+  /**
+   * The app drew a careful review tick on each part's row of the card that
+   * kept this chain (INF-7994), so start_plan reads careful review from their
+   * answer alone. A chain kept before the ticks has none, and its answers are
+   * read as they were.
+   */
+  rowTicks?: true;
   /** What start_plan filed: each part's and step's task id, the changes it applied and the parts as filed. */
   filed?: {
     at: number;

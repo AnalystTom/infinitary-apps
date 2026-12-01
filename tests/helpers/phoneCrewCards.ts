@@ -123,18 +123,26 @@ export async function raiseDefaultCard(
  * should not affect the technical decisions". A plan card of three parts,
  * two built only for one approach each, whose strip draws a careful review
  * tick on each part's row; the second part's planner recommends one, with
- * a reason. Answers the card's title and the recommended tick's words.
+ * a reason. Answers the card's title, each approach's words and each part's
+ * tick words, the second's recommended.
  */
-export async function raisePlanCarefulCard(core: Core): Promise<{ title: string; tick: string }> {
+export async function raisePlanCarefulCard(
+  core: Core,
+): Promise<{ title: string; approaches: string[]; ticks: string[] }> {
   await clearPhoneCards(core);
   const title = "Plan: a floor for each task's disk use";
+  const approaches = [
+    "Pause that task's writer; a person resumes or ends it",
+    "Only tell; never pause a program",
+    "Cap each task's folders",
+  ];
   const option = (value: string, words: string, extra = "") =>
     `<label><input type="radio" name="floor" value="${value}"${extra}> ${words}</label>`;
   const planner = `<p>A task that fills the disk stops every other task. I plan a disk watch and one action at the floor.</p>
     <fieldset><legend>At the floor, what should the app do?</legend>
-    ${option("pause", "Pause that task's writer; a person resumes or ends it", " data-inf-recommended")}
-    ${option("tell", "Only tell; never pause a program")}
-    ${option("cap", "Cap each task's folders")}
+    ${option("pause", approaches[0] ?? "", " data-inf-recommended")}
+    ${option("tell", approaches[1] ?? "")}
+    ${option("cap", approaches[2] ?? "")}
     ${option("other", "Something else", " data-inf-write-in")}</fieldset>`;
   const strip = planPartsStrip(
     { tasks: core.services.tasks, repos: core.services.repos } as never,
@@ -172,7 +180,8 @@ export async function raisePlanCarefulCard(core: Core): Promise<{ title: string;
   });
   core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
   core.services.supervisor.cards.flushBroadcast();
-  return { title, tick: "Build part 2 with a careful review" };
+  const ticks = [1, 2, 3].map((part) => `Build part ${part} with a careful review`);
+  return { title, approaches, ticks };
 }
 
 /** The crew-card fixtures the phone home raises by their command's name. */

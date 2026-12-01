@@ -108,17 +108,22 @@ extension PhoneJourney {
         // INF-7994, the captain: "careful review vs not is an orthogonal choice that should not affect the technical
         // decisions", answered by a tick the app draws on each part's row. Data: the phone home's `plan-careful-card`, a
         // plan of three parts whose approach question offers no careful review, the second part recommended for one.
-        // Completion: the recommended part's tick shows its words on the phone, and the approach question's options
-        // name approaches only. It fails when the strip draws no tick or the question offers careful review.
+        // Completion: each approach option and each part's tick shows its words on the phone, and the only words
+        // naming careful review are the three ticks'. It fails when the strip draws no tick or an approach offers careful
+        // review.
         let plan = try await home("plan-careful-card")
         let planTitle = try XCTUnwrap(plan["title"] as? String)
-        let tick = try XCTUnwrap(plan["tick"] as? String)
+        let approaches = try XCTUnwrap(plan["approaches"] as? [String])
+        let ticks = try XCTUnwrap(plan["ticks"] as? [String])
         XCTAssertTrue(cardHeading(planTitle).waitForPresence(timeout: 10), app.debugDescription)
         waitForShownBodyRevealed()
-        XCTAssertTrue(app.webViews.staticTexts[tick].firstMatch.waitForPresence(timeout: 10), app.debugDescription)
-        let carefulOption = NSPredicate(format: "label CONTAINS[c] %@", "careful review")
-        let offered = app.webViews.radioButtons.matching(carefulOption)
-        XCTAssertEqual(offered.count, 0, "An approach option offers careful review\n\(app.debugDescription)")
+        for words in approaches + ticks {
+            XCTAssertTrue(app.webViews.staticTexts[words].firstMatch.waitForPresence(timeout: 10),
+                          "No \(words) on the plan card\n\(app.debugDescription)")
+        }
+        let careful = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "careful review"))
+        XCTAssertEqual(careful.allElementsBoundByIndex.map(\.label).sorted(), ticks.sorted(),
+                       "Words other than the ticks name careful review\n\(app.debugDescription)")
         picture("card-questions-plan-careful")
     }
 

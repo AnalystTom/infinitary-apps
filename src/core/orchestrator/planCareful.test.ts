@@ -238,4 +238,26 @@ describe("careful review on a plan card's part rows", () => {
       }),
     ).rejects.toThrow("part privacy-page's when names careful");
   });
+
+  // The approved plan keeps every saved answer: a card the app drew no ticks on, such as a plan of
+  // one part, keeps its answers as they were, even one named as the ticks are.
+  it("files a part of a card without ticks by its own answer named careful, as before the ticks", async () => {
+    const BUILD = { ...GUARD, when: { question: "careful", values: ["build"] } };
+    const h = await plannerWithPlanCard({
+      body: '<fieldset data-inf-options-only><legend>Build the guard?</legend><label><input type="radio" name="careful" value="build" data-inf-recommended> Build it</label><label><input type="radio" name="careful" value="skip"> Not now</label></fieldset>',
+      parts: [BUILD],
+      required_actions: [],
+    });
+    expect(h.tasks.get(h.taskId)?.delivery?.requiredActionOffer?.chain?.rowTicks).toBeUndefined();
+    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+      answers: [{ name: "careful", values: ["build"], changed: true }],
+    });
+    await tick();
+    const started = h.supervisor.startPlan(h.taskId);
+    if ("refused" in started) throw new Error(started.refused);
+    expect(started.filed.map((entry) => entry.id)).toEqual(["guard"]);
+    expect(
+      h.tasks.policiesOf(h.tasks.get(byTitle(h, GUARD.title)?.id ?? ""))?.rigor.value,
+    ).not.toBe("reviewed");
+  });
 });

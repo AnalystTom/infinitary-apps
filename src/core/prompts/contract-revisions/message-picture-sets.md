@@ -15,6 +15,8 @@ What a crewmate is now told:
 
 - A steer whose message carried more than four pictures, a reply under its card, a choice, a Crewmate tab line or the first mate's own steer, ends with a list: how many more pictures than ride with it, that a copy of each is in its hand-over folder, and each picture's name with its path there.
   This is the brief's existing picture list, now on every steer.
+  Until those copies arrive, the steer instead ends with one line: how many more pictures than ride with it, that they did not reach its hand-over folder, and to ask for them if it needs them.
+  That line stays if they never arrive.
 
 Each rule this revision adds names its one home:
 

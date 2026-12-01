@@ -184,6 +184,10 @@ A task whose start has claimed it, its crewmate's conversation still opening, ta
 Once they arrive, the line is revised to say where they are (`InboxStore.revise`), and the lane goes on: the crewmate reads the line, the message and every first mate message recorded behind it (`after-files`) together, in the order sent.
 A failed hand-over leaves the line as it is and wakes the first mate once (`handover-failed`).
 
+A steer whose message carried more pictures than ride with it crosses the same way (`CrewSteer.steerInternal`): it is recorded when it is accepted, with its place on the lane and any mark that holds the captain's kept merge, saying its other pictures did not reach the hand-over folder, and it holds the lane while their copies cross.
+Once they arrive, its row is revised to name each copy by its path (`withHandedNamed`); a copy that fails leaves the row saying they did not arrive.
+While any hand-over holds the lane, every steer to the task is recorded behind it and read after it, whoever sent it.
+
 ## A lane on a withheld account
 
 The cut-off contract on crew lanes (W1 S8; `docs/quota.md`, "Typed cut-offs"): a typed cut-off is a fact on the account, and a crewmate on a cut-off login waits without spending model turns until a fact changes.
@@ -368,7 +372,7 @@ An accepted captain message with pictures (main turn or card reply) owns copies 
 The inbox row stores the references (id, name, type, size, SHA-256 and a path under the attachments folder), never the bytes.
 When the row is served - a prompt, a steer, a resumed task, a drained parked turn - the host reads each copy back and rides it as a Pi `PromptOptions.images` / steer image or a Claude image block.
 A crewmate's brief row keeps the captain's pictures its task came with the same way (`docs/task-capture.md`, "Pictures stay with the task").
-A row rides at most `TURN_IMAGES_MAX` pictures; a steer's pictures past them are delivered into the task's hand-over folder before the row is written and named on it by path, so a queued or retried row carries them as words.
+A row rides at most `TURN_IMAGES_MAX` pictures; a steer's pictures past them are delivered into the task's hand-over folder while the row holds the lane, and named on it by path once they arrive, so a queued or retried row carries them as words.
 A copy that is missing or changed does not become words alone: the row stays on its lane, the feed says once that the message is waiting and which picture is unavailable, and it is served when the copy is back.
 Delivery is at least once per app message (the row is the one message; a retry never makes a second), with no promise of exactly-once provider inference.
 A model that says it takes no pictures refuses them by name (`refuseUnreadablePictures`), keeping the words and the row.

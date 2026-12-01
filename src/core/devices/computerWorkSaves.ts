@@ -54,19 +54,20 @@ export class ComputerWorkSaves {
    * Computers whose last update's save passed its limit and let the update
    * go, each with the tasks it still waited for and what that update brought
    * it to (`target`): the row offers Update now for that same target until
-   * that computer's next update's save starts, or it no longer needs that update.
+   * that computer's next update's save starts - an answer to a question asked
+   * again (`askAgain`) never ends it - or it no longer needs that update.
    */
   private readonly letGo = new Map<string, { tasks: string[]; target: string | undefined }>();
   /**
-   * The let-go each computer's last save cut for (`cut`), and the one its
-   * update's next question carries to the answer's save (`asked`): Update now
-   * cuts again only for that same answer, never shown as an offer of its own;
-   * any other update's save there drops it.
+   * The let-go each computer's last save cut for (`cut`), and the question
+   * its update asked again with the cut it carries, if any (`asked`): Update
+   * now cuts again only for that question's answer, never shown as an offer
+   * of its own; any other update's save there drops it.
    */
   private readonly cut = new Map<string, { tasks: string[]; target: string | undefined }>();
   private readonly asked = new Map<
     string,
-    { id: string; offer: { tasks: string[]; target: string | undefined } }
+    { id: string; offer: { tasks: string[]; target: string | undefined } | undefined }
   >();
 
   constructor(private readonly host: WorkSavesHost) {}
@@ -83,7 +84,9 @@ export class ComputerWorkSaves {
    * the computer runs, even when it never hears its stop: an update's save
    * (`UPDATE_SAVE_LIMIT_MS`) is let go there, answering the tasks it still
    * waited for, and its row offers Update now; a restart's (`RESTART_SAVE_MS`)
-   * goes on. An update's save ends the row's Update now; with `now` (Update
+   * goes on. An update's save ends the row's Update now, unless it answers a
+   * question asked again (`answering`), which takes only that question's cut
+   * and leaves the row's Update now offered; with `now` (Update
    * now) it cuts the turns there from here, as for a computer that does not
    * save its own work, with no wait - only when the last save let go an
    * update to this same `target`, which is taken here, past every question
@@ -189,17 +192,17 @@ export class ComputerWorkSaves {
   }
 
   /**
-   * Its update asks a question again past a save that cut (a password sudo
-   * did not take, or a drop that left the computer on its old version): the
-   * answer's save, naming the id this returns (`answering`), cuts for that
-   * same let-go too, with no wait, as the first did; no other save takes it,
-   * not even another window's answer to a question asked before.
+   * Its update asks a question again past its save (a password sudo did not
+   * take, or a drop that left the computer on its old version): the answer's
+   * save names the id this returns (`answering`). Past a save that cut, that
+   * save cuts for the same let-go too, with no wait, as the first did, and no
+   * other save takes it, not even another window's answer to a question
+   * asked before; past one that did not, it waits as Update does, whatever
+   * the row offers since.
    */
-  askAgain(deviceId: string): string | undefined {
-    const offer = this.cut.get(deviceId);
-    if (!offer) return undefined;
+  askAgain(deviceId: string): string {
     const id = randomUUID();
-    this.asked.set(deviceId, { id, offer });
+    this.asked.set(deviceId, { id, offer: this.cut.get(deviceId) });
     return id;
   }
 

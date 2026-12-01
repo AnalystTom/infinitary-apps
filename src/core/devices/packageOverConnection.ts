@@ -63,10 +63,10 @@ export type PackageRouteHost = {
   saveWork: (lost: () => never) => Promise<WorkSave>;
   sayLetGo: (why: Exclude<WorkSave, "saved">) => void;
   /**
-   * The password is asked again past the save: Update now's cut stands for
-   * that question's own answer, which sends back what this names (`ComputerWorkSaves.askAgain`).
+   * The password is asked again past the save: its answer sends back what
+   * this names, and takes Update now's cut, if that save cut, and nothing else (`ComputerWorkSaves.askAgain`).
    */
-  askAgain: () => string | undefined;
+  askAgain: () => string;
   /** Ends what `begin` started, and carries its crew on once it was paused. */
   end: (paused: boolean) => void;
   /** Its return on this Mac's version, or false once it came back unchanged or the wait ran out. */

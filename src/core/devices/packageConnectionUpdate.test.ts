@@ -417,8 +417,8 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     // Another window answers the question it was asked before the cut.
     const other = await answer();
     expect(saves).toEqual([undefined, true, true, undefined]);
-    expect(other).toMatchObject({ wrong: true });
-    expect(other.continues).toBeUndefined();
+    // Asked again past a save that cut nothing, it is named all the same, and carries no cut.
+    expect(other).toMatchObject({ wrong: true, continues: expect.any(String) });
 
     // The question that other answer's save dropped no longer cuts either.
     await answer(again.continues);
@@ -473,13 +473,19 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
 
     // The question asked before is answered late: it saves as Update does.
-    await expect(update(true, asked.continues)).resolves.toMatchObject({ wrong: true });
+    const late = await update(true, asked.continues);
+    expect(late).toMatchObject({ wrong: true, continues: expect.any(String) });
     expect(saves).toEqual([undefined, true, undefined, undefined]);
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+
+    // The question that answer was asked again is answered with Devices' now too: it still waits.
+    await expect(update(true, late.continues)).resolves.toMatchObject({ wrong: true });
+    expect(saves).toEqual([undefined, true, undefined, undefined, undefined]);
     expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
 
     // Update now pressed on that let-go cuts.
     await update(true);
-    expect(saves).toEqual([undefined, true, undefined, undefined, true]);
+    expect(saves).toEqual([undefined, true, undefined, undefined, undefined, true]);
   });
 
   it("asks the password again when sudo did not take it, and installs nothing", async () => {

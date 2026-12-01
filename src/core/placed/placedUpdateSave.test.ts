@@ -583,6 +583,7 @@ describe("a computer that runs work saving its crew's work before its update", (
   // update within the quit's settle time while that turn's call still runs.
   it("cuts a computer's turn that saves nothing itself at once, and goes on within the quit's settle time while its call runs", async () => {
     const progress = holdingProgress();
+    let pausing: Promise<unknown> | undefined;
     try {
       const at = await world(undefined, {
         tools: progress.tools,
@@ -603,12 +604,15 @@ describe("a computer that runs work saving its crew's work before its update", (
       expect(saveThereFor(home.devices, at.deviceId)).toBeUndefined();
 
       const pause = pauseTasksFor(home.devices, home.supervisor.updates);
-      const started = performance.now();
-      expect(
-        await pause(at.deviceId, { signal: new AbortController().signal, waiting: () => {} }),
-      ).toBe("saved");
-      const settled = performance.now() - started;
-      expect(settled).toBeLessThan(QUIT_SETTLE_MS + 500);
+      pausing = pause(at.deviceId, { signal: new AbortController().signal, waiting: () => {} });
+      // Waited for only a little past the quit's settle time, so a pause that
+      // waits on the running call fails here rather than at the test's own limit.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const past = new Promise((resolve) => {
+        timer = setTimeout(() => resolve("still waiting"), QUIT_SETTLE_MS + 500);
+      });
+      const outcome = await Promise.race([pausing, past]).finally(() => clearTimeout(timer));
+      expect(outcome).toBe("saved");
       // Its call still holds there, and nothing asked it to save.
       expect(progress.finished()).toBe(0);
       expect(at.ordered).not.toContain(WORK_SAVE_ORDER);
@@ -630,6 +634,8 @@ describe("a computer that runs work saving its crew's work before its update", (
       );
     } finally {
       progress.open();
+      // A pause the break left waiting ends with the call before the world is torn down.
+      await pausing;
     }
   });
 });

@@ -163,9 +163,12 @@ describe("the same hold, as the window's own update checker asks for it", () => 
   // INF-7992's approved plan: the window's own update hears the limit let it go, and its
   // Update now reaches the first mate's save.
   it("hears a save its limit let go, and asks the first mate's save with Update now", async () => {
-    const asked: unknown[] = [];
-    const work = crewWorkHeldThere(async (step, options) => {
-      asked.push([step, options]);
+    const asked: unknown[][] = [];
+    // The arguments exactly as the window forwards them: a first mate from
+    // before Update now refuses a second one, so an ordinary save sends one.
+    const work = crewWorkHeldThere(async (...args) => {
+      asked.push(args);
+      const [step, options] = args;
       if (step !== "save") return { saved: false };
       return options?.now
         ? { saved: true }
@@ -176,10 +179,7 @@ describe("the same hold, as the window's own update checker asks for it", () => 
     );
     const signal = new AbortController().signal;
     expect(await work.save({ signal, waiting: () => {}, now: true })).toBe("saved");
-    expect(asked).toEqual([
-      ["save", undefined],
-      ["save", { now: true }],
-    ]);
+    expect(asked).toStrictEqual([["save"], ["save", { now: true }]]);
   });
 
   // Review INF-8024: the window's panel names the deadline its first mate

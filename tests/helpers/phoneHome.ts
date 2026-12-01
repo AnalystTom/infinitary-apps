@@ -656,13 +656,8 @@ export async function startPhoneHome(
           held.entered.resolve();
           await held.released.promise;
         }
-        if (
-          channel === "inf:cards:picture" &&
-          latePicture &&
-          Array.isArray(args) &&
-          args[0] === latePicture.name
-        )
-          latePicture.asked.resolve();
+        if (channel === "inf:cards:picture" && Array.isArray(args) && args[0] === latePicture?.name)
+          latePicture?.asked.resolve();
         if (cardHold?.channel === channel && !(Number((args as unknown[])[2]) < cardHold.from)) {
           const held = cardHold;
           held.entered.resolve();

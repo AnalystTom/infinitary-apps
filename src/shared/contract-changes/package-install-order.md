@@ -1,0 +1,7 @@
+A Linux computer that runs work from its system package names that package's kind in its hello, as `packageKind`: `deb`, `rpm`, `arch` or `nix`, read from the package's own `resources/package-type`.
+It answers the order `inf:package:install` with the account's password, the deb's size and its SHA-256: it gets the deb from its home at `/firstmate` with its own key, checks it, installs it under `sudo -S` with the password on sudo's input, answers `restarts` and ends its run so its service starts the new program.
+It answers `wrong` when sudo refused the password, `refused: "cannot-install"` when the account may not install software, `failed` with the step that stopped it, or `updating` when another update runs there; nothing installs in any of those.
+Its home then asks the captain the account's password in that computer's row before any work there is saved, and never keeps the password once the order is sent.
+A home's update password question and update options may carry `connection: true`, so a view sends that password over the connection rather than over Remote Login.
+The package-address question may carry `line`, the command that updates the package by hand there, and a device list may carry `packageOrder` and `packageLine`, which a view whose hello does not list this change gets without.
+A home without this change ignores `packageKind` and never asks the order; a computer without it keeps the Remote Login route, or the line run there by hand.

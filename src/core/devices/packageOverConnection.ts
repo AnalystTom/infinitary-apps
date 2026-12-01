@@ -1,0 +1,244 @@
+import { randomUUID } from "node:crypto";
+import { type DeviceView, deviceLabel } from "@shared/devices";
+import * as m from "@shared/i18n/messages.generated";
+import { type Said, said } from "@shared/i18n/said";
+import {
+  type RemoteLoginPasswordQuestion,
+  type RemoteLoginRefusal,
+  remoteLoginWords,
+} from "@shared/remoteLogin";
+import { packageOrders, WORK_PACKAGE_ORDER, type WorkPackageAnswer } from "@shared/workUpdate";
+import { DeviceOutOfReachError, type WorkDeviceVersion } from "../connection/connection";
+import type { WorkDevices } from "../placed/workDevices";
+import { copyCount } from "./appArchive";
+import type { DeviceUpdateEvent } from "./computersOptions";
+
+/**
+ * Updating a package over the connection (docs/devices.md, "Updating a
+ * package over the connection"): a Linux computer that runs work from
+ * Infinitary's Ubuntu package, and takes the package install order, is
+ * asked its account's password on this Mac before anything there is saved,
+ * then sent the order with the password and the deb's size and SHA-256. It
+ * gets the deb from this Mac with its own key and installs it under sudo,
+ * so no Remote Login and no command there is needed. The password is kept
+ * only in this call: never in the outbox, the journal, a log, the feed or a
+ * task, and a connection that drops before the answer asks it again.
+ */
+
+/** What the route needs of the list: its record, its steps and how it said them. */
+export type PackageRouteHost = {
+  device: DeviceView;
+  work: WorkDevices;
+  /** The deb this Mac sends: its size and SHA-256, or why it could not be had. */
+  deb: () => Promise<{ size: number; sha256: string } | { refusal: RemoteLoginRefusal }>;
+  /** The line that updates the package there by hand, for an administrator; null when none is known. */
+  line: () => Promise<string | null>;
+  countEveryMs: number;
+  sayUpdate: (event: DeviceUpdateEvent) => void;
+  /** Says the refusal's lines and rejects with them. */
+  refused: (
+    refusal: RemoteLoginRefusal,
+    lines: readonly [string, string],
+    facts?: readonly [Said, Said],
+    uncertain?: boolean,
+  ) => never;
+  /** Whether it runs this Mac's version now. */
+  current: () => boolean;
+  /** Says it runs this Mac's version, and answers its row. */
+  ranThisVersion: () => DeviceView;
+  view: () => DeviceView;
+  /** Marks it updating, or rejects when it already is. */
+  begin: () => void;
+  /** Its crew's work saved first; false once Update later let it go. */
+  saveWork: (lost: () => never) => Promise<boolean>;
+  sayLetGo: () => void;
+  /** Ends what `begin` started, and carries its crew on once it was paused. */
+  end: (paused: boolean) => void;
+  /** Its return on this Mac's version, or false once it came back unchanged or the wait ran out. */
+  back: (unchanged: (version: WorkDeviceVersion) => boolean) => {
+    came: () => Promise<boolean>;
+    cancel: () => void;
+    arm: () => void;
+  };
+  notConfirmed: () => string;
+};
+
+/**
+ * Asks the password first, then installs this Mac's version there over the
+ * connection. Answers the row once it is back, the password question again
+ * when sudo did not take it or the connection dropped before the answer, or
+ * rejects with the refusal's lines.
+ */
+export async function installPackageOverConnection(
+  host: PackageRouteHost,
+  password: string | undefined,
+): Promise<DeviceView | RemoteLoginPasswordQuestion> {
+  const { device, work } = host;
+  const label = deviceLabel(device);
+  const say = (
+    stage: DeviceUpdateEvent["stage"],
+    text: string,
+    tone: "info" | "warn" = "info",
+    extra: Pick<DeviceUpdateEvent, "copy" | "run"> = {},
+  ) =>
+    host.sayUpdate({
+      type: "device_update",
+      deviceId: device.id,
+      name: label,
+      stage,
+      text,
+      tone,
+      ...extra,
+    });
+  const question = (wrong = false): RemoteLoginPasswordQuestion => ({
+    asks: "password",
+    address: label,
+    for: "update",
+    deviceId: device.id,
+    connection: true,
+    ...(wrong ? { wrong: true } : {}),
+  });
+  const refuse = (refusal: RemoteLoginRefusal, uncertain = false): never =>
+    host.refused(
+      refusal,
+      remoteLoginWords.refused(refusal, { address: label, name: label, doing: "update" }),
+      undefined,
+      uncertain,
+    );
+  const before = work.version(device.id);
+  if (!before) return refuse("out-of-reach");
+  if (host.current()) return refuse("current");
+  // Nothing there is saved or paused before the password is known.
+  if (!password) return question();
+  host.begin();
+  let paused = false;
+  const back = host.back((version) => version.app === before.app);
+  try {
+    say("updating", remoteLoginWords.updating(device));
+    paused = true;
+    if (!(await host.saveWork(() => refuse("out-of-reach")))) {
+      host.sayLetGo();
+      return host.view();
+    }
+    if (host.current()) return host.ranThisVersion();
+    say("updating", remoteLoginWords.gettingBuild(label), "info", {
+      copy: { state: "preparing" },
+    });
+    const deb = await host.deb();
+    if (host.current()) return host.ranThisVersion();
+    if ("refusal" in deb) return refuse(deb.refusal);
+    const run = { id: `copy-${randomUUID()}` };
+    const copy = copyCount(
+      (sent) =>
+        say("updating", remoteLoginWords.sendingRow(label, sent), "info", {
+          copy: { state: "sending", sent },
+          run,
+        }),
+      host.countEveryMs,
+    );
+    const stopCounting = work.onAppSent((deviceId, bytes) => {
+      if (deviceId === device.id) copy.add(bytes);
+    });
+    // From here a restart is this order's; a drop or welcome before it is not.
+    back.arm();
+    let answer: WorkPackageAnswer;
+    try {
+      answer = packageOrders[WORK_PACKAGE_ORDER].response.parse(
+        await work.ask(device.id, WORK_PACKAGE_ORDER, [{ password, ...deb }], {
+          anyVersion: true,
+        }),
+      );
+    } catch (caught) {
+      stopCounting();
+      copy.end();
+      if (host.current()) return host.ranThisVersion();
+      if (!(caught instanceof DeviceOutOfReachError)) {
+        console.warn(`[devices] could not install the package on ${label}:`, caught);
+        return refuse("failed");
+      }
+      // The order is never sent again with this password: back on its old
+      // version, the password is asked again; never back, it may have installed.
+      if (await back.came()) return host.ranThisVersion();
+      if (work.version(device.id)) return question();
+      return host.refused("failed", remoteLoginWords.uncertain(label), undefined, true);
+    }
+    stopCounting();
+    copy.end();
+    if (host.current()) return host.ranThisVersion();
+    if ("wrong" in answer) {
+      for (const line of remoteLoginWords.refused("password-wrong", {
+        address: label,
+        name: label,
+        doing: "update",
+      }))
+        say("refused", line, "warn");
+      return question(true);
+    }
+    if ("refused" in answer) {
+      const line = await host.line();
+      const facts: [Said, Said] = [
+        said("devicesPackageCannotInstall", { device: label }),
+        line ? said("devicesPackageAdminLine", { line }) : said("devicesPackageAdminUpdate"),
+      ];
+      return host.refused(
+        "cannot-install",
+        [
+          m.devicesPackageCannotInstall({ device: label }),
+          line ? m.devicesPackageAdminLine({ line }) : m.devicesPackageAdminUpdate(),
+        ],
+        facts,
+      );
+    }
+    if ("failed" in answer)
+      return refuse(answer.failed === "mismatch" ? "build-unverified" : "failed");
+    if ("updating" in answer) throw new Error(`${label} is being updated already.`);
+    if (!answer.restarts) {
+      say("done", remoteLoginWords.updatedByHand(device));
+      return host.view();
+    }
+    say("updating", remoteLoginWords.starting(label), "info", {
+      copy: { state: "starting" },
+    });
+    if (await back.came()) return host.ranThisVersion();
+    if (host.current()) return host.ranThisVersion();
+    say("done", host.notConfirmed(), "warn");
+    return host.view();
+  } finally {
+    back.cancel();
+    host.end(paused);
+  }
+}
+
+/**
+ * The line that updates Infinitary's Ubuntu package by hand, once looked up:
+ * the first read starts the lookup, and the list is pushed again when it
+ * answers. A lookup that did not answer is tried again after ten minutes.
+ */
+export class PackageLines {
+  private kept: { line: string | null; at: number } | undefined;
+  private asking: Promise<string | null> | undefined;
+
+  constructor(
+    private readonly lookUp: () => Promise<string | null>,
+    private readonly now: () => number,
+    private readonly found: () => void,
+  ) {}
+
+  known(): string | undefined {
+    const kept = this.kept;
+    if (!kept || (!kept.line && kept.at <= this.now() - 10 * 60_000)) void this.ask();
+    return kept?.line ?? undefined;
+  }
+
+  ask(): Promise<string | null> {
+    this.asking ??= this.lookUp()
+      .catch(() => null)
+      .then((line) => {
+        this.kept = { line, at: this.now() };
+        this.asking = undefined;
+        if (line) this.found();
+        return line;
+      });
+    return this.asking;
+  }
+}

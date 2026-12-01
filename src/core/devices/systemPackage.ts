@@ -1,5 +1,5 @@
 import type { DeviceView } from "@shared/devices";
-import { SYSTEM_PACKAGE_HELLO } from "../connection/cardCompatibility";
+import { PACKAGE_INSTALL_ORDER, SYSTEM_PACKAGE_HELLO } from "../connection/cardCompatibility";
 import type { WorkDeviceVersion } from "../connection/connectionTypes";
 import { listsChange } from "../connection/contractChanges";
 
@@ -40,4 +40,40 @@ export function mayKeepNoCopy(device: DeviceView, version: WorkDeviceVersion | u
     (device.system === "linux" && !(device.onThisMac && device.user)) ||
     systemPackageOf(device, version) === true
   );
+}
+
+/**
+ * Whether a computer takes the package install order over its connection
+ * (`package-install-order`): its work runs from Infinitary's Ubuntu package,
+ * says so, and lists the change.
+ */
+export function takesPackageOrder(
+  device: DeviceView,
+  version: WorkDeviceVersion | undefined,
+): boolean {
+  return (
+    device.system === "linux" &&
+    !device.remoteLogin &&
+    version?.systemPackage === true &&
+    version.packageKind === "deb" &&
+    listsChange(version.changes, PACKAGE_INSTALL_ORDER)
+  );
+}
+
+/**
+ * Its list entry's package route beyond `systemPackage`: `packageOrder` for
+ * one that takes the package install order, or for an older one that may
+ * run its system package, `packageLine`, the line that updates Infinitary's
+ * Ubuntu package there by hand, once this Mac knows it.
+ */
+export function packageRouteFact(
+  device: DeviceView,
+  version: WorkDeviceVersion | undefined,
+  line: () => string | undefined,
+): Pick<DeviceView, "packageOrder" | "packageLine"> {
+  if (takesPackageOrder(device, version)) return { packageOrder: true };
+  if (!systemPackageOf(device, version) || listsChange(version?.changes, PACKAGE_INSTALL_ORDER))
+    return {};
+  const packageLine = line();
+  return packageLine ? { packageLine } : {};
 }

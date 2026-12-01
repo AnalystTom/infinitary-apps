@@ -45,8 +45,17 @@ const ADDRESS_CHANNELS = new Set(["inf:devices:addresses", "inf:devices:address:
 export const WORK_UPDATE_SAVING = contractChange("work-update-saving");
 /** A Linux computer on its system package says so, and the device list carries it (`system-package-hello.md`). */
 export const SYSTEM_PACKAGE_HELLO = contractChange("system-package-hello");
+/** A computer's package install order, and its line by hand, on the device list (`package-install-order.md`). */
+export const PACKAGE_INSTALL_ORDER = contractChange("package-install-order");
 /** A device's fields an older view's strict device list cannot read, by their names in its unread list. */
-const DEVICE_FIELDS = ["updateWork", "updating", "restarting", "systemPackage"];
+const DEVICE_FIELDS = [
+  "updateWork",
+  "updating",
+  "restarting",
+  "systemPackage",
+  "packageOrder",
+  "packageLine",
+];
 
 /** A skipped question's answer marked as a skip (`card-answer-skipped.md`). */
 export const CARD_ANSWER_SKIPPED = contractChange("card-answer-skipped");
@@ -189,7 +198,8 @@ export function threadLinesFor(
  * `addsByAddress` (`device-adds-by-address`) is left out the same way, and
  * so are a device's `updateWork` (`work-update-saving`), `updating`
  * (`computer-updating`), `restarting` (`computer-restarting`) and
- * `systemPackage` (`system-package-hello`) on the device list.
+ * `systemPackage` (`system-package-hello`), `packageOrder` and `packageLine`
+ * (`package-install-order`) on the device list.
  */
 export function lookFor(channel: string, value: unknown, unread: readonly string[]): unknown {
   if (unread.length === 0 || !value || typeof value !== "object") return value;

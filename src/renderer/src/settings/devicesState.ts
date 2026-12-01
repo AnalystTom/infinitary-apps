@@ -381,6 +381,8 @@ export type DevicesTabViewProps = {
   workerAddressDraft?: string;
   workerPortDraft?: string;
   workerAddressRefusal?: readonly string[] | null;
+  /** The line that updates its package there by hand, which the home named with its address question. */
+  workerLine?: string | null;
   onWorkerAddressDraft?: (address: string) => void;
   onWorkerPortDraft?: (port: string) => void;
   /** Ends the selected worker's update flow alone, never an add's questions. */

@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import type { BuildIdentity } from "@shared/buildIdentity";
@@ -696,6 +697,26 @@ export async function startHomeDevices(options: {
           if (!far || !chip || !farBuilds.fetches(far, chip)) return null;
           const build = await farBuilds.for(far, chip);
           return "refusal" in build ? build.refusal : null;
+        },
+        // The Ubuntu package a computer on it installs over its connection
+        // (docs/devices.md, "Updating a package over the connection"): got and
+        // checked here, its size and SHA-256 named in the order it is sent.
+        packageDeb: async () => {
+          const far = farSystemNamed("linux");
+          if (!far) return { refusal: "other-system" };
+          const build = await farBuilds.for(far, "x64", "deb");
+          if ("refusal" in build) return { refusal: build.refusal };
+          if (build.form === "bundle") return { refusal: "cannot-send" };
+          const size = await stat(build.path).then(
+            (found) => found.size,
+            () => 0,
+          );
+          return size > 0 ? { size, sha256: build.sha256 } : { refusal: "no-build" };
+        },
+        // The line that updates an older Ubuntu package there by hand.
+        packageLine: async () => {
+          const published = await farBuilds.ubuntuPackageDownload();
+          return published ? linuxUpdateCommand({ chip: "x64", package: "deb" }, published) : null;
         },
         // Where a Mac updated over the connection downloads this computer's
         // version itself, looked up without downloading it here

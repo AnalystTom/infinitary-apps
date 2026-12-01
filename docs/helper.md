@@ -432,6 +432,18 @@ From `WORK_DOWNLOAD_SINCE` on, on any major, a Mac's run also answers the downlo
 One update runs at a time: the download order asked while either runs answers `{ updating }` and changes nothing, and the update order asked while a download runs waits for it, as a home that could not look its version up asks it: a download that kept its copy answers that update's `{ restarts }`, and one that ended with nothing changed lets the update go on.
 A development run may stand in the publisher check with `INFINITARY_CODESIGN`; an installed app never reads it.
 
+### Installing its package
+
+From `package-install-order`, a run from Infinitary's Ubuntu package names its kind in its hello (`packageKind`, read from `resources/package-type`) and answers its home's package install order, `inf:package:install`, with the account's password the captain typed on the home and the deb's size and SHA-256 (`installPackageHere`, `src/core/helper/packageInstall.ts`; `docs/devices.md`, "Updating a package over the connection"):
+
+1. It asks `sudo -n true` in the C locale whether this account may install with no password, with one, or not at all; not at all answers `refused: "cannot-install"`.
+2. It starts root's staging step (`STAGE_AS_ROOT`) under `sudo -S`, writes the password once on its input and zeroes its own copy, then waits for the step to say it is ready, so no byte of the package is read as a password. sudo asking again, or saying the password did not work, answers `wrong`; sudo saying the account is not in the sudoers file answers `refused`.
+3. It gets the home's deb at `/firstmate` with its own key, written into the step's input as it arrives, and only once the step says it arrived whole and matched does it write the install line, so root installs its own checked copy (`INSTALL_AS_ROOT`).
+   A deb that did not arrive or match answers `failed` with `fetch` or `mismatch`, and an installer that failed answers `failed: "install"`; nothing installed changes nothing here.
+4. Installed, it answers `{ restarts }` as the update order does, says the updated lines, and its run ends as `updated`, so its service starts the new program.
+
+The password is never logged, written to a file or sent anywhere else, and one order runs at a time: asked while another update runs, it answers `{ updating }`.
+
 ### Restarted by its home
 
 From `work-restart` on, the run answers its home's restart order, `fm:firstmate:restart` (`docs/devices.md`, "Restarting"): it answers `{ restarts }`, whether a background is set up here, then ends as `restarted`, as an update ends it, with nothing copied or changed here, and the work mode exits 75 ("try again") so its service manager starts it again.

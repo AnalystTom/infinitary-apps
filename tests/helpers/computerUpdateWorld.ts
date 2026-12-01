@@ -4,6 +4,7 @@
  * record, and the work mode's own run on the other side.
  */
 
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Spelling } from "@shared/codeNames";
@@ -104,6 +105,11 @@ export async function world(
     schedule?: NonNullable<ConstructorParameters<typeof Computers>[0]["schedule"]>;
     /** A restart over SSH, which `RemoteLogin.restartThere` runs (remoteLoginRestart.test.ts). */
     restartOverSsh?: NonNullable<ConstructorParameters<typeof Computers>[0]["restartOverSsh"]>;
+    /**
+     * The Ubuntu package this Mac sends a computer that takes the package
+     * install order, and the line that updates it there by hand.
+     */
+    deb?: { bytes: Buffer; line?: string };
   } = {},
 ) {
   const userData = scratchDir("infinitary-update-home-");
@@ -124,6 +130,14 @@ export async function world(
   const work = new WorkDevices();
   const port = await claimedPort();
   const homeApp = options.app === undefined ? bundle("the home's own copy") : options.app;
+  const deb = options.deb
+    ? {
+        path: join(scratchDir("infinitary-update-deb-"), "infinitary.deb"),
+        sha256: createHash("sha256").update(options.deb.bytes).digest("hex"),
+        size: options.deb.bytes.length,
+      }
+    : null;
+  if (deb && options.deb) writeFileSync(deb.path, options.deb.bytes);
   const listen = () =>
     startConnection({
       dispatch: (async (channel: string) => {
@@ -134,6 +148,12 @@ export async function world(
       port,
       name: () => "MacBook Pro",
       app: () => homeApp,
+      ...(deb
+        ? {
+            build: async (_system, _chip, kind) =>
+              kind === "deb" ? { form: "deb" as const, path: deb.path, sha256: deb.sha256 } : null,
+          }
+        : {}),
       ...(options.speaks ? { speaks: options.speaks } : {}),
     });
   let connection = listen();
@@ -170,6 +190,12 @@ export async function world(
     ...(options.prepare ? { prepare: options.prepare } : {}),
     ...(options.schedule ? { schedule: options.schedule } : {}),
     ...(options.restartOverSsh ? { restartOverSsh: options.restartOverSsh } : {}),
+    ...(deb
+      ? {
+          packageDeb: async () => ({ size: deb.size, sha256: deb.sha256 }),
+          packageLine: async () => options.deb?.line ?? null,
+        }
+      : {}),
     // Every count is said and asked for at once, so a short download shows some.
     countEveryMs: 50,
     emitUpdate: (event) => {
@@ -278,6 +304,8 @@ export async function world(
       | "downloadIdleSeconds"
       | "update"
       | "systemPackage"
+      | "packageKind"
+      | "sudo"
       | "changes"
       | "system"
       | "trialSeconds"
@@ -312,6 +340,8 @@ export async function world(
   return {
     computers,
     deviceId,
+    /** This Mac's own data folder: its pairing, task record and journal. */
+    userData,
     appData,
     dataDir,
     overRemoteLogin,

@@ -11,8 +11,10 @@ import { Button, Input } from "../design";
 import { focusWithRing } from "../design/focus";
 import { NearbyList, PortField, sshMustBeOn } from "../devices/NearbyList";
 import { useFirstMateName, useHereAs } from "../devices/useFirstMatePlace";
+import { useCopied } from "./DevicesLinks";
 import type { DevicesTabViewProps } from "./devicesState";
 import { type AddingMac, addingWords } from "./devicesWords";
+import { SettingError } from "./settingRows";
 
 /**
  * Adding a computer in Settings -> Devices (design skill
@@ -220,6 +222,14 @@ function AddressForm(props: DevicesTabViewProps) {
           {here(remoteLoginWords.packageUpdateThere(packageUpdate))}
         </div>
       )}
+      {packageUpdate && (
+        <PackageLine
+          line={
+            props.workerLine ??
+            devices.find((device) => device.id === packageUpdate.id)?.packageLine
+          }
+        />
+      )}
       {!packageUpdate && (
         <NearbyList
           nearby={nearby}
@@ -397,6 +407,28 @@ export function AddingRow({ mac }: { mac: AddingMac }) {
           {here(addingWords(mac, mac.name ?? mac.address))}
         </span>
       </span>
+    </div>
+  );
+}
+
+/**
+ * The one line that updates Infinitary's Ubuntu package by hand, for a
+ * computer Remote Login does not reach (docs/devices.md, "Updating a package
+ * over the connection"), with Copy beside it.
+ */
+function PackageLine({ line }: { line: string | null | undefined }) {
+  const [copied, copy] = useCopied();
+  if (!line) return null;
+  return (
+    <div data-device-package-line="">
+      <div className="fm-devices-aside-say">{m.devicesPackageLineUbuntu()}</div>
+      <div className="fm-devices-panel-line">
+        <code className="fm-devices-link">{line}</code>
+        <Button size="sm" type="button" onClick={() => void copy(line)}>
+          {copied === "copied" ? m.settingsDevicesCopied() : m.devicesPackageLineCopy()}
+        </Button>
+      </div>
+      {copied === "failed" && <SettingError error={m.settingsDevicesCopyCommandFailed()} />}
     </div>
   );
 }

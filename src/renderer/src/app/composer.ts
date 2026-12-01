@@ -1,4 +1,4 @@
-import { CONVERSE_TEXT_MAX_CHARS, TURN_IMAGES_MAX } from "@shared/cards";
+import { CONVERSE_TEXT_MAX_CHARS } from "@shared/cards";
 import {
   type ComposerNotice,
   composeTurnText,
@@ -6,9 +6,10 @@ import {
   pasteRefusal,
 } from "@shared/composer";
 import * as m from "@shared/i18n/messages.generated";
+import { takeWithinBudget } from "@shared/pictureSets";
 import { isPreparing, MAIN_FILES_KEY, whenPrepared } from "../attachments/intake";
 import type { ImageAttachment } from "../design";
-import { changesOff, messagesWhileReading } from "../devices/viewWords";
+import { changesOff, isView, messagesWhileReading } from "../devices/viewWords";
 import { voiceController } from "../voice/voiceController";
 import { insertVoiceTranscript } from "../voice/voiceInput";
 import { messageProjectFilter } from "./projectFocus";
@@ -96,7 +97,7 @@ export type ComposerSlice = {
   setInputText: (text: string) => void;
   keystroke: () => void;
   submit: () => void;
-  /** Takes pictures up to `TURN_IMAGES_MAX`; the rest are refused out loud. */
+  /** Takes pictures that fit a message (`takePictures`); the rest are refused out loud. */
   attachImages: (items: ImageAttachment[]) => void;
   removeAttachment: (id: string) => void;
   clearAttachments: () => void;
@@ -156,11 +157,28 @@ export function recordingIntoMain(s: Pick<ShellState, "recording" | "voiceField"
   return s.recording && s.voiceField === null;
 }
 
-/** Both input rows take only the remaining picture slots and explain any refusal. */
-export function takePictures(held: ImageAttachment[], items: ImageAttachment[], reserved = 0) {
+/**
+ * Whether this window's messages take a whole set of pictures: always where
+ * the first mate lives, and from a view once its home lists the change.
+ */
+export function takesPictureSets(s: Pick<ShellState, "thisMac" | "homePictureSets">): boolean {
+  return !isView(s.thisMac) || s.homePictureSets;
+}
+
+/** The refusal a picture that does not fit gets: the budget with sets, else the count. */
+export function picturesRefusal(sets: boolean): "pictures-budget" | "pictures-max" {
+  return sets ? "pictures-budget" : "pictures-max";
+}
+
+/** Both input rows take only the pictures that still fit and explain any refusal. */
+export function takePictures(
+  held: ImageAttachment[],
+  items: ImageAttachment[],
+  sets: boolean,
+  reserved = 0,
+) {
   // `reserved` are the pictures the message already carries besides the attached ones: a reply's marked pictures.
-  const taken = items.slice(0, Math.max(0, TURN_IMAGES_MAX - held.length - reserved));
-  return { taken, refused: taken.length < items.length };
+  return takeWithinBudget(held, items, sets, reserved);
 }
 
 /**
@@ -228,10 +246,11 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
       set((s) => {
         // The core refuses a turn over the cap whole, words included, so a
         // picture past it is refused here, where the captain can see it.
-        const { taken, refused } = takePictures(s.attachments, items);
+        const sets = takesPictureSets(s);
+        const { taken, refused } = takePictures(s.attachments, items, sets);
         return {
           attachments: [...s.attachments, ...taken],
-          ...(refused ? { composerNotice: "pictures-max" as const } : {}),
+          ...(refused ? { composerNotice: picturesRefusal(sets) } : {}),
         };
       }),
     removeAttachment: (id: string) =>

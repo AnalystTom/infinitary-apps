@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { type AttachmentRef, sentFilesOf } from "@shared/attachments";
 import type { CardNote } from "@shared/cardNotes";
-import type { TurnImage } from "@shared/cards";
+import { TURN_IMAGES_MAX, type TurnImage } from "@shared/cards";
 import type { AskedResponsePolicy, ResponsePolicy } from "@shared/crewResponses";
 import type { CrewSendResult } from "@shared/crewTranscript";
 import { CREWMATE_TAB_VIA, type TASK_CARD_VIA } from "@shared/provenance";
@@ -11,7 +11,7 @@ import { NotOpenThere } from "../placed/crewMachines";
 import type { SecretAskEnded } from "../secrets/asks";
 import type { SecretBringEnded } from "../secrets/bring";
 import type { EndedUseReceipt } from "../secrets/requests";
-import type { ModelSession } from "../session/session";
+import { LOCAL_MACHINE_ID, type ModelSession } from "../session/session";
 import { withoutOutsideWords } from "../storage/outsideDataScrub";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
@@ -20,6 +20,7 @@ import type { SteerDelivery, SteerSource, TaskRuntime, UnreadSteer } from "./cre
 import { retiredResumeText } from "./crewSessions";
 import { laneOrder } from "./crewTurns";
 import { isCaptainGuidance } from "./mergeAuthorization";
+import { type PictureHandoverHost, splitSteerPictures } from "./pictureHandover";
 import { describeStatus } from "./settleService";
 import { toldInCrewmateTabLine } from "./threadWords";
 import {
@@ -503,15 +504,20 @@ export class CrewSteer {
       ...(attachments?.length ? { pictures: attachments } : {}),
     };
     const reviewBuilder = this.core.reviewBuilderOf(this.core.options.tasks.get(taskId));
+    // The record keeps every picture the message carried; past the first few,
+    // they wait in the task's folder, named under the words, before anything is recorded.
+    const split = attachments?.length
+      ? await splitSteerPictures(this.pictureHost(taskId), attachments)
+      : undefined;
     const hasImages = Boolean(images?.length);
     const withPictures = (guidance: WakeBody): WakeBody =>
-      attachments?.length
-        ? withAttachmentsKept(guidance, attachments)
+      split?.riding.length
+        ? withAttachmentsKept(guidance, split.riding, split.handed)
         : hasImages
           ? withAttachmentsDropped(guidance)
           : guidance;
     let durable = withPictures(body);
-    const liveImages = hasImages ? images : undefined;
+    const liveImages = hasImages ? images?.slice(0, TURN_IMAGES_MAX) : undefined;
     // The captain's guidance while his kept merge approval stands takes its
     // mark as its row is recorded, and the mark rides the message, so the
     // crewmate can declare only guidance it read (FI3-662).
@@ -663,6 +669,19 @@ export class CrewSteer {
     if (!behind) return resumed;
     void resumed;
     return "recorded-sending";
+  }
+
+  /** Where a steer's pictures past those that ride are delivered: the task's hand-over folder. */
+  private pictureHost(taskId: string): PictureHandoverHost {
+    const machine = this.core.facts.machineOf(taskId);
+    const machines = this.core.options.machines;
+    return {
+      receives:
+        machine === LOCAL_MACHINE_ID ||
+        Boolean(machines?.sourceFile && machines.takesHandover?.(machine)),
+      deliver: async (path, name, sha256) =>
+        (await this.core.sessions.deliverHandover(taskId, path, name, sha256)).path,
+    };
   }
 
   /**

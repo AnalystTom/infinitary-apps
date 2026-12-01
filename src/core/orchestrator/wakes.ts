@@ -25,8 +25,9 @@
  */
 
 import { type AttachmentRef, attachmentWords } from "@shared/attachments";
-import { ATTACHMENTS_DROPPED_NOTE } from "@shared/cards";
+import { ATTACHMENTS_DROPPED_NOTE, TURN_IMAGES_MAX } from "@shared/cards";
 import { isFeedbackRequest } from "@shared/feedback";
+import { ridingAndMore } from "@shared/pictureSets";
 import type { ServedOrigin } from "@shared/servedFrame";
 import type { Through } from "@shared/through";
 import { FROM_THE_COMMAND } from "../integrations/commandWords";
@@ -39,6 +40,11 @@ import {
   threadReplyLead,
 } from "./captainWakes";
 import { DELIVERY_WORDS, type DeliveryFacts } from "./deliveryWakes";
+import {
+  type HandedPicture,
+  handedPicturesLines,
+  morePicturesFirstmateHint,
+} from "./handedPictures";
 import type { HoldWay } from "./holds";
 import { IDLE_WORDS, type IdleFacts } from "./idleWakes";
 import { JOB_WORDS, type JobFacts } from "./jobWakes";
@@ -125,6 +131,8 @@ type CarrierFacts =
       kind: "attachments-kept";
       guidance: string | WakeFacts;
       attachments: AttachmentRef[];
+      /** The message's pictures past those that ride, delivered into the task's hand-over folder. */
+      handed?: HandedPicture[];
     }
   | {
       /**
@@ -286,13 +294,19 @@ const CARRIER_WORDS: KindWords<CarrierFacts> = {
       facts.through ? `\n\n(${CAPTAIN_WORDS_FROM_THE_COMMAND})` : ""
     }${isFeedbackRequest(facts.words) ? `\n\n${FEEDBACK_REQUEST_NOTE}` : ""}${
       facts.tagSuggestion ? `\n\n${tagSuggestionNote(facts.tagSuggestion)}` : ""
+    }${
+      (facts.attachments?.length ?? 0) > TURN_IMAGES_MAX
+        ? `\n\n${morePicturesFirstmateHint((facts.attachments?.length ?? 0) - TURN_IMAGES_MAX)}`
+        : ""
     }`,
   "attachments-kept": (facts, wake) =>
     `${
       typeof facts.guidance === "string"
         ? facts.guidance
         : renderWake({ facts: facts.guidance, ...(wake.ways ? { ways: wake.ways } : {}) })
-    }\n\n[attached: ${attachmentWords(facts.attachments)}]`,
+    }\n\n[attached: ${attachmentWords(facts.attachments)}]${
+      facts.handed?.length ? `\n${handedPicturesLines(facts.handed)}` : ""
+    }`,
   "kept-merge-guidance": (facts, wake) =>
     `${
       typeof facts.guidance === "string"
@@ -417,12 +431,21 @@ export function laneTurnText(rows: readonly InboxRow[]): string {
 export function withAttachmentsKept(
   body: WakeBody,
   attachments: readonly AttachmentRef[],
+  handed: readonly HandedPicture[] = [],
 ): TypedWake {
+  const more = handed.length ? { handed: [...handed] } : {};
   if (typeof body === "string") {
-    return { facts: { kind: "attachments-kept", guidance: body, attachments: [...attachments] } };
+    return {
+      facts: { kind: "attachments-kept", guidance: body, attachments: [...attachments], ...more },
+    };
   }
   return {
-    facts: { kind: "attachments-kept", guidance: body.facts, attachments: [...attachments] },
+    facts: {
+      kind: "attachments-kept",
+      guidance: body.facts,
+      attachments: [...attachments],
+      ...more,
+    },
     ...(body.ways ? { ways: body.ways } : {}),
   };
 }
@@ -452,13 +475,15 @@ export function rowAttachments(rows: readonly InboxRow[]): AttachmentRef[] {
       typeof facts.guidance !== "string"
     )
       facts = facts.guidance;
+    // A steer's wrapper holds only the pictures that ride (`pictureHandover.ts`); the first
+    // mate's copies keep every picture for the crewmates it starts, and only the first ride.
     if (facts?.kind === "attachments-kept") return facts.attachments;
-    if (facts?.kind === "captain-turn") return facts.attachments ?? [];
+    if (facts?.kind === "captain-turn") return ridingAndMore(facts.attachments ?? []).riding;
     // A choice's own pictures ride the first mate's turn (`choice-attachments.md`); a
     // crewmate's steer keeps its copies on the `attachments-kept` wrapper above.
     if (facts?.kind === "card-choice" && facts.to === "firstmate")
-      return facts.choice.carried?.pictures ?? [];
-    if (facts?.kind === "answer-closed") return facts.carried?.pictures ?? [];
+      return ridingAndMore(facts.choice.carried?.pictures ?? []).riding;
+    if (facts?.kind === "answer-closed") return ridingAndMore(facts.carried?.pictures ?? []).riding;
     return [];
   });
 }

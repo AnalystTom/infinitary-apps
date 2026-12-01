@@ -96,7 +96,7 @@ Là, appuyez sur **Désigner** pour marquer un endroit sur l’image.
 
 Chaque repère reçoit un numéro, et sa note attend dans le fil avec une petite copie de l’image.
 Quand vous envoyez, l’auteur reçoit l’image avec chaque repère dessiné dessus.
-Une réponse porte jusqu’à quatre images.
+Une réponse porte des images jusqu’à 25 Mo au total.
 
 ## Mettre une carte de côté {#putting-a-card-aside}
 

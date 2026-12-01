@@ -983,6 +983,7 @@
 "composerHintFeedback" = "%1$@: cuéntale al creador de Infinitary un problema o una idea";
 "composerHintReplaces" = "reemplaza ·";
 "composerHintSendsAsNew" = "envía como nuevo";
+"composerPicturesBudget" = "Un mensaje lleva hasta %1$@ MB de imágenes en total.";
 "composerReplacesLast" = "Reemplaza tu último mensaje";
 "composerTooLongShorten" = "Demasiado largo para enviar. Acórtalo primero.";
 "composerWordsOnly" = "Solo se pueden enviar palabras hasta que se actualice Infinitary. Quita las imágenes y los archivos para enviar esto.";

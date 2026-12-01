@@ -368,6 +368,7 @@ An accepted captain message with pictures (main turn or card reply) owns copies 
 The inbox row stores the references (id, name, type, size, SHA-256 and a path under the attachments folder), never the bytes.
 When the row is served - a prompt, a steer, a resumed task, a drained parked turn - the host reads each copy back and rides it as a Pi `PromptOptions.images` / steer image or a Claude image block.
 A crewmate's brief row keeps the captain's pictures its task came with the same way (`docs/task-capture.md`, "Pictures stay with the task").
+A row rides at most `TURN_IMAGES_MAX` pictures; a steer's pictures past them are delivered into the task's hand-over folder before the row is written and named on it by path, so a queued or retried row carries them as words.
 A copy that is missing or changed does not become words alone: the row stays on its lane, the feed says once that the message is waiting and which picture is unavailable, and it is served when the copy is back.
 Delivery is at least once per app message (the row is the one message; a retry never makes a second), with no promise of exactly-once provider inference.
 A model that says it takes no pictures refuses them by name (`refuseUnreadablePictures`), keeping the words and the row.

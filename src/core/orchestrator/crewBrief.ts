@@ -49,6 +49,7 @@ import {
   withoutOriginReadLine,
 } from "./intentBrief";
 import { lostComputer, SourceOutOfReach } from "./lostStarts";
+import { HANDOVER_UPDATE_REFUSAL } from "./pictureHandover";
 import { renderSideEffectSection } from "./sideEffectBrief";
 import {
   basisFacts,
@@ -176,9 +177,7 @@ export class CrewBrief {
       (refs.length || files.length) &&
       (!machines?.sourceFile || !machines.takesHandover?.(this.host.machineOf(taskId)))
     )
-      throw new Error(
-        "Update Infinitary on the work computer before it can receive this message’s attachments.",
-      );
+      throw new Error(HANDOVER_UPDATE_REFUSAL);
     const deliver = async (path: string, name: string, sha256: string) =>
       (await this.host.deliverHandover(taskId, path, name, sha256)).path;
     const facts: BriefPictures = { riding: [], more: [], missing: 0 };

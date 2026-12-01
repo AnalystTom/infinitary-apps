@@ -96,7 +96,7 @@ Drück dort **Zeigen auf**, um eine Stelle im Bild zu markieren.
 
 Jede Markierung bekommt eine Nummer, und ihre Notiz wartet im Verlauf mit einer kleinen Kopie des Bildes.
 Wenn du sendest, bekommt der Verfasser das Bild mit allen eingezeichneten Markierungen.
-Eine Antwort trägt bis zu vier Bilder.
+Eine Antwort trägt Bilder bis zu 25 MB zusammen.
 
 ## Eine Karte beiseitelegen {#putting-a-card-aside}
 

@@ -1,5 +1,5 @@
 ---
-source: b68f88c9d65a0527
+source: a82465781c39e9b0
 title: El primer oficial
 description: Quién es tu primer oficial, qué hace y qué no hace, cómo hablarle y cómo elegir el modelo con el que responde.
 ---
@@ -38,11 +38,6 @@ Algunas cosas ayudan:
   Presiona ↑ en un cuadro de mensaje vacío.
 - **Pegar mucho texto.**
   Un texto largo pegado se convierte en una ficha de archivo en el cuadro, y va completo con tu mensaje.
-  Una vez enviado, aparece bajo tus palabras como **Texto pegado** con su tamaño, no con su texto completo.
-- **Ver las imágenes que enviaste.**
-  Cada imagen aparece pequeña bajo tus palabras, en la conversación, en el hilo de una tarjeta y en la pestaña **Tripulante** de una tarea.
-  Haz clic en ella, o pulsa Tab para llegar a ella y Enter, para verla más grande; las flechas recorren las demás, y Esc la cierra.
-  Una imagen cuya copia guardada ya no está lo dice.
 
 ### Retirar un mensaje {#take-back-a-message}
 
@@ -58,7 +53,8 @@ Mantén pulsado el mensaje para **Revertir tu último mensaje** o **Editar tu ú
 ### Agregar imágenes y archivos {#add-pictures-and-files}
 
 Arrastra archivos al cuadro de mensaje, o presiona **Agregar archivos**.
-Las imágenes y los archivos de texto van con tu mensaje, hasta cuatro de cada tipo.
+Las imágenes van con tu mensaje hasta 25 MB en total, 5 MB cada una, y los archivos de texto hasta cuatro.
+El primer oficial ve las primeras cuatro imágenes; un tripulante que inicie o dirija desde tu mensaje las recibe todas.
 Para otros tipos de archivo, como un PDF, el cuadro agrega como texto la ubicación del archivo en tu computadora, para que un tripulante pueda abrirlo ahí.
 
 ### Hablar en lugar de escribir {#talk-instead-of-typing}

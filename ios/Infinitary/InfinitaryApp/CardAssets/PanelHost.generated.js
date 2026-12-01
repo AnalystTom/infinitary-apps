@@ -34524,6 +34524,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${count} lines`;
     }
   }
+  function composerPicturesBudget(input2) {
+    const max = input2.max;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تحمل الرسالة حتى ${max} ميغابايت من الصور معًا.`;
+      case "de":
+        return `Eine Nachricht nimmt Bilder bis zu ${max} MB zusammen auf.`;
+      case "es":
+        return `Un mensaje lleva hasta ${max} MB de imágenes en total.`;
+      case "fr":
+        return `Un message porte jusqu’à ${max} Mo d’images au total.`;
+      case "ja":
+        return `1 件のメッセージに付けられる画像は合計 ${max} MB までです。`;
+      case "ko":
+        return `메시지 하나에는 사진을 합쳐서 ${max}MB까지 담을 수 있어요.`;
+      case "pt-BR":
+        return `Uma mensagem leva até ${max} MB de imagens no total.`;
+      case "zh-Hans":
+        return `一条消息的图片合计最多 ${max} MB。`;
+      case "zh-Hant":
+        return `一則訊息的圖片合計最多 ${max} MB。`;
+      case "en-XA":
+        return `[Å ɱéššáĝé ţáķéš ûþ ţö ${max} ṀƁ öƒ þîçţûŕéš ţöĝéţĥéŕ. ~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮A message takes up to ‬${max}‮ MB of pictures together.‬`;
+    }
+    return `A message takes up to ${max} MB of pictures together.`;
+  }
   function composerReplacesLast() {
     switch (currentLanguage()) {
       case "ar":
@@ -71893,114 +71921,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${computer}‮ replaced ‬${secret}‮ in Secrets.‬`;
     }
     return `${computer} replaced ${secret} in Secrets.`;
-  }
-  function sentFilePasted() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `نص ملصق`;
-      case "de":
-        return `Eingefügter Text`;
-      case "es":
-        return `Texto pegado`;
-      case "fr":
-        return `Texte collé`;
-      case "ja":
-        return `貼り付けたテキスト`;
-      case "ko":
-        return `붙여 넣은 텍스트`;
-      case "pt-BR":
-        return `Texto colado`;
-      case "zh-Hans":
-        return `粘贴的文本`;
-      case "zh-Hant":
-        return `貼上的文字`;
-      case "en-XA":
-        return `[Þášţéð ţéẋţ ~~~~]`;
-      case "ar-XB":
-        return `‮Pasted text‬`;
-    }
-    return `Pasted text`;
-  }
-  function sentPictureGone() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `لم تعد نسختها المحفوظة موجودة`;
-      case "de":
-        return `Die gespeicherte Kopie ist nicht mehr da`;
-      case "es":
-        return `Su copia guardada ya no está`;
-      case "fr":
-        return `Sa copie enregistrée a disparu`;
-      case "ja":
-        return `保存したコピーがありません`;
-      case "ko":
-        return `저장된 사본이 없습니다`;
-      case "pt-BR":
-        return `A cópia salva não existe mais`;
-      case "zh-Hans":
-        return `已保存的副本不见了`;
-      case "zh-Hant":
-        return `已儲存的副本不見了`;
-      case "en-XA":
-        return `[Îţš šáṽéð çöþý îš ĝöñé ~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Its saved copy is gone‬`;
-    }
-    return `Its saved copy is gone`;
-  }
-  function sentPictureUnnamed() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `صورة`;
-      case "de":
-        return `Bild`;
-      case "es":
-        return `Imagen`;
-      case "fr":
-        return `Image`;
-      case "ja":
-        return `画像`;
-      case "ko":
-        return `사진`;
-      case "pt-BR":
-        return `Imagem`;
-      case "zh-Hans":
-        return `图片`;
-      case "zh-Hant":
-        return `圖片`;
-      case "en-XA":
-        return `[Þîçţûŕé ~~~]`;
-      case "ar-XB":
-        return `‮Picture‬`;
-    }
-    return `Picture`;
-  }
-  function sentPicturesViewerTitle() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `الصور التي أرسلتها`;
-      case "de":
-        return `Von dir gesendete Bilder`;
-      case "es":
-        return `Imágenes que enviaste`;
-      case "fr":
-        return `Images que vous avez envoyées`;
-      case "ja":
-        return `送信した画像`;
-      case "ko":
-        return `보낸 사진`;
-      case "pt-BR":
-        return `Imagens que você enviou`;
-      case "zh-Hans":
-        return `你发送的图片`;
-      case "zh-Hant":
-        return `你傳送的圖片`;
-      case "en-XA":
-        return `[Þîçţûŕéš ýöû šéñţ ~~~~~~]`;
-      case "ar-XB":
-        return `‮Pictures you sent‬`;
-    }
-    return `Pictures you sent`;
   }
   function settingsAccountsCount(input2) {
     const count = formatNumber(input2.count);
@@ -131967,6 +131887,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     composerHintReplaces,
     composerHintSendsAsNew,
     composerLines,
+    composerPicturesBudget,
     composerReplacesLast,
     composerTooLongShorten,
     composerWordsOnly,
@@ -133216,10 +133137,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     secretsWindowForgot,
     secretsWindowHistory,
     secretsWindowReplaced,
-    sentFilePasted,
-    sentPictureGone,
-    sentPictureUnnamed,
-    sentPicturesViewerTitle,
     settingsAccountsCount,
     settingsAccountsWaiting,
     settingsAddProjectAdd,
@@ -136196,6 +136113,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "composerHintReplaces": [],
     "composerHintSendsAsNew": [],
     "composerLines": ["count"],
+    "composerPicturesBudget": ["max"],
     "composerReplacesLast": [],
     "composerTooLongShorten": [],
     "composerWordsOnly": [],
@@ -137445,10 +137363,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "secretsWindowForgot": ["computer", "secret"],
     "secretsWindowHistory": ["computer"],
     "secretsWindowReplaced": ["computer", "secret"],
-    "sentFilePasted": [],
-    "sentPictureGone": [],
-    "sentPictureUnnamed": [],
-    "sentPicturesViewerTitle": [],
     "settingsAccountsCount": ["count"],
     "settingsAccountsWaiting": ["accounts", "count"],
     "settingsAddProjectAdd": [],
@@ -141566,17 +141480,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     object({ state: literal("gone") }),
     object({ state: literal("changed") })
   ]);
-  const sentFileSchema = object({
-    name: string().max(120),
-    bytes: number().int().nonnegative(),
-    /** Text pasted into the message box with no file name, which a view calls pasted text. */
-    pasted: literal(true).optional()
-  });
-  const sentFilesSchema = array(sentFileSchema).min(1);
-  const sentLineFields = {
-    files: sentFilesSchema.optional(),
-    words: string().optional()
-  };
   const deviceMakeSchema = _enum(["link", "command", "user-command"]);
   const FSEVENTSD_RESTART_OP = "restart-fseventsd";
   const HOST_OPS = [
@@ -141851,14 +141754,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     at: number(),
     /** The thread's app line, whole, so every view draws the same words. */
     line: string()
-  });
-  const pastCarriedSchema = strictObject({
-    notes: cardNotesSchema.optional(),
-    pictures: array(string().max(120)).optional(),
-    /** The same pictures, each read with `inf:pictures:sent`, when the captain made the choice. */
-    sent: sentPicturesSchema.optional(),
-    /** The text files it sent, by name and size, never their previews (docs/composer.md, "Files you sent"). */
-    files: sentFilesSchema.optional()
   });
   const putOffUntilSchema = discriminatedUnion("kind", [
     object({ kind: literal("close"), task: string().min(1).max(64) }),
@@ -142520,8 +142415,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     /** On a captain's line: sent from his own command, `infinitary-axi`, not the window. */
     through: throughSchema.optional(),
     /** On a captain's line: the pictures it sent, each read with `inf:pictures:sent`. */
-    sent: sentPicturesSchema.optional(),
-    ...sentLineFields
+    sent: sentPicturesSchema.optional()
   });
   strictObject({
     cardId: string(),
@@ -142567,17 +142461,25 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       by: _enum(["captain", "firstmate", "crewmate", "host", "frame"]).optional()
     }),
     answers: cardAnswersSchema,
-    /** What went with the closing choice besides its words; absent when it sent nothing else. */
-    carried: pastCarriedSchema.optional(),
+    /**
+     * What the card's field sent with the closing choice besides its words
+     * (`choice-attachments`): the notes as a sent reply draws them, and the
+     * pictures by name. Absent when it sent nothing else.
+     */
+    carried: strictObject({
+      notes: cardNotesSchema.optional(),
+      pictures: array(string().max(120)).optional(),
+      /** The same pictures, each read with `inf:pictures:sent`, when the captain made the choice. */
+      sent: sentPicturesSchema.optional()
+    }).optional(),
     messages: array(cardMessageSchema)
   });
-  strictObject({
+  const turnImageSchema = strictObject({
     mimeType: _enum(["image/png", "image/jpeg", "image/gif", "image/webp"]),
     data: string().min(1).max(75e5),
     /** The file's display name, when the picture came from a file; text, never markup. */
     name: string().max(120).optional()
   });
-  const TURN_IMAGES_MAX = 4;
   function mergeEffectOf(action) {
     const effect = action.effect;
     if (effect?.kind === "merge") return effect;
@@ -142711,9 +142613,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const choiceCarriedRecordSchema = strictObject({
     notes: cardNotesSchema.optional(),
     files: string().max(64 * 1024).optional(),
-    pictures: array(attachmentRefSchema).max(TURN_IMAGES_MAX).optional(),
-    /** The text files in `files` by name and size alone, drawn as rows; absent from a choice saved before. */
-    sentFiles: sentLineFields.files
+    pictures: array(attachmentRefSchema).optional()
   });
   const cardActionPayloadSchema = strictObject({
     actionId: string(),
@@ -146784,13 +146684,7 @@ ${FRAME_KEYBOARD_SCRIPT}
       /** How the captain sent it: typed here, or replied under a card. */
       via: _enum(["crewmate-tab", "thread", "other"]).optional(),
       /** The pictures the captain sent with it, each read with `inf:pictures:sent`. */
-      sent: sentPicturesSchema.optional(),
-      /**
-       * The text files the captain sent with it, by name and size, and their
-       * words alone (`words`), which a view draws in place of `text`; `text`
-       * then names the files after those words, never their previews.
-       */
-      ...sentLineFields
+      sent: sentPicturesSchema.optional()
     }),
     /** The plan it reported with a progress note. */
     object({
@@ -147878,16 +147772,6 @@ ${FRAME_KEYBOARD_SCRIPT}
   const lastRoundSchema = object({
     /** The captain's words; empty for a message that was only pictures. */
     you: string(),
-    /**
-     * The text files the message sent, by name and size (docs/composer.md,
-     * "Files you sent"), with `words`. Absent from an older core.
-     */
-    files: sentFilesSchema.optional(),
-    /**
-     * With `files`: what the captain typed, without the previews `you` holds
-     * for the Firstmate's reading. A view shows these words and the files.
-     */
-    words: string().optional(),
     /** The Firstmate's reply line, or null while none has been given. */
     reply: lastTurnReplySchema.nullable(),
     /** The message came from the captain's own command, `infinitary-axi`, not the window. */
@@ -151127,13 +151011,7 @@ ${FRAME_KEYBOARD_SCRIPT}
       /** The message's id, which a take back names (src/shared/lastTurn.ts). Absent from an older core. */
       askId: string().optional(),
       /** When the core accepted the message, in ms since the epoch. Absent from an older core. */
-      sentAt: number().optional(),
-      /**
-       * The text files it sent and the captain's own words, as the last turn
-       * reads them back (`LastTurn`'s `files` and `words`); `text` names the
-       * files for a view that draws no row. Absent from an older core.
-       */
-      ...sentLineFields
+      sentAt: number().optional()
     }),
     /**
      * The Firstmate's reply line to the captain's last message, sent as the
@@ -154454,6 +154332,19 @@ ${FRAME_KEYBOARD_SCRIPT}
     object({ ok: literal(true), sites: array(privateSiteSchema) }),
     object({ ok: literal(false), text: string() })
   ]);
+  const MESSAGE_PICTURES_MAX_BYTES = 25 * 1024 * 1024;
+  function base64Bytes(data) {
+    const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+    return Math.max(0, Math.floor(data.length * 3 / 4) - padding);
+  }
+  function picturesBytes(images) {
+    return images.reduce((sum, image) => sum + base64Bytes(image.data), 0);
+  }
+  function picturesFit(images) {
+    return picturesBytes(images) <= MESSAGE_PICTURES_MAX_BYTES;
+  }
+  const PICTURE_SET_REFUSAL = `A message takes pictures up to ${MESSAGE_PICTURES_MAX_BYTES / (1024 * 1024)} MB together.`;
+  array(turnImageSchema).refine(picturesFit, { message: PICTURE_SET_REFUSAL });
   const PASTE_FILE_MAX_BYTES = 5 * 1024 * 1024;
   const PASTE_FILES_MAX = 4;
   array(

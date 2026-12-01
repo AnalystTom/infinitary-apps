@@ -15,7 +15,7 @@ it("keeps the original grant off a replacement across recovery, as required for 
     name: "list_notes",
     label: "List notes",
     description: "List saved notes.",
-    effect: "read",
+    effect: "reads",
     input: z.strictObject({}),
   };
   const connection: IntegrationConnection = {

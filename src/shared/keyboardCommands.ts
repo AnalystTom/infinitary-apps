@@ -1004,7 +1004,7 @@ export const KEYBOARD_COMMANDS = {
     },
   },
   // The update notice's Update now, chosen by name once an update's save
-  // passed its limit and let it go, or while it saves (docs/alpha.md,
+  // passed its limit and let it go, and only then (docs/alpha.md,
   // "Saving work before an update"); a person may give it a key.
   "updates.now": {
     get label() {

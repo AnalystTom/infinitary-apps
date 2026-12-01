@@ -61,23 +61,22 @@ struct CardMediaView: View {
                                      // when pages join before it.
                                      close: { dismiss() }).id(pictures[at]["key"].text ?? String(at))
                     Text(pictures[at]["alt"].text ?? "").font(PhoneFont.caption)
-                    if pictures.count > 1 {
+                    // A list that grows keeps this row's room while it holds one picture, unseen and unread, with no count:
+                    // the row arriving with a second page would shrink the picture's view, and WebKit puts a zoom set in
+                    // code back to the page's own scale when its view changes size, so the picture shown would lose its
+                    // zoom. Held to one line there, the row is as tall with its count as without, at any width or text size.
+                    if pictures.count > 1 || selected != nil {
                         HStack {
                             Button(PhoneMessages.phoneMediaPreviousPicture()) { page(to: at - 1) }.disabled(at == 0)
-                            Text(PhoneMessages.phoneMediaPicturePosition(count: pictures.count, position: String(at + 1)))
-                            // INF-7148: the card's own name for the picture's column or section, such as After.
-                            if let place = pictures[at]["where"].text { Text(place).font(PhoneFont.caption) }
-                            Button(PhoneMessages.phoneMediaNextPicture()) { page(to: at + 1) }.disabled(at == pictures.count - 1)
-                        }.padding()
-                    } else if selected != nil {
-                        // A list that grows keeps the paging row's room while it holds one picture: the row arriving
-                        // with a second page would shrink the picture's view, and WebKit puts a zoom set in code back
-                        // to the page's own scale when its view changes size, so the picture shown would lose its zoom.
-                        // Its buttons alone set the row's height, as in the row itself; hidden, nobody reads or presses them.
-                        HStack {
-                            Button(PhoneMessages.phoneMediaPreviousPicture()) {}
-                            Button(PhoneMessages.phoneMediaNextPicture()) {}
-                        }.padding().hidden().accessibilityHidden(true).disabled(true)
+                            if pictures.count > 1 {
+                                Text(PhoneMessages.phoneMediaPicturePosition(count: pictures.count, position: String(at + 1)))
+                                // INF-7148: the card's own name for the picture's column or section, such as After.
+                                if let place = pictures[at]["where"].text { Text(place).font(PhoneFont.caption) }
+                            }
+                            Button(PhoneMessages.phoneMediaNextPicture()) { page(to: at + 1) }.disabled(at >= pictures.count - 1)
+                        }.lineLimit(selected == nil ? nil : 1).padding()
+                            .opacity(pictures.count > 1 ? 1 : 0).accessibilityHidden(pictures.count < 2)
+                            .allowsHitTesting(pictures.count > 1)
                     }
                 }
             }.background(PhoneTheme.background)

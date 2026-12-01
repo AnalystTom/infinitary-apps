@@ -1065,6 +1065,7 @@ describe("how long a run has waited", () => {
     const home = new ComputerLoads({
       local: { snapshot: () => ({ runs: [] }), taskIds: () => [], reconsider: () => {} },
       overrides: () => [],
+      moving: () => [],
       work: {
         ask: async () => owner.snapshot(),
         inReach: () => true,

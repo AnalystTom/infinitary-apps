@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { hostPlatform } from "../../src/core/platform";
-import { SECRET_COPY_WORDS, SECRET_DEVICE_WORDS } from "../../src/shared/secrets";
+import { formatDate } from "../../src/shared/i18n/format";
+import * as m from "../../src/shared/i18n/messages.generated";
+import { SECRET_COPY_WORDS, SECRET_DEVICE_WORDS, SECRET_STATE_WORDS } from "../../src/shared/secrets";
 import { resizeWindow } from "./layout";
 import { regionShot } from "./pictures";
 import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
@@ -121,7 +123,13 @@ test("an enrolled Mac copies to its own clipboard and the first mate names it in
       expect(
         await mac.page.evaluate((value) => document.body.textContent?.includes(value), VALUE),
       ).toBe(false);
-      await expect(row.locator("summary")).toContainText("Copy authorized on");
+      const [record] = (await home.page.evaluate(() => window.infinitary.secrets.view())).history;
+      if (!record) throw new Error("The home did not record the authorization");
+      await expect(row.locator("summary")).toContainText(
+        m.settingsSecretsCopyAuthorizedDate({
+          when: formatDate(record.requestedAt, { month: "short", day: "numeric" }),
+        }),
+      );
       await regionShot(row, testInfo.outputPath("copy-row-after.png"));
 
       await resizeWindow(home.app, home.page, { width: 1180, height: 780 });
@@ -129,9 +137,10 @@ test("an enrolled Mac copies to its own clipboard and the first mate names it in
       await secretsArea(home.page, "history");
       const item = homeSection.locator("[data-secret-history-item]").filter({ hasText: LABEL });
       await expect(item).toHaveCount(1);
-      await expect(item).toContainText("Authorized ·");
-      await expect(item).toContainText(`Copy authorized on ${MAC}`);
-      await expect(item).not.toContainText("Completed");
+      const authorizedOn = m.settingsSecretsCopyAuthorizedOn({ computer: MAC });
+      await expect(item).toContainText(m.settingsSecretsCopyAuthorized());
+      await expect(item).toContainText(authorizedOn);
+      await expect(item).not.toContainText(SECRET_STATE_WORDS.completed);
       await regionShot(item, testInfo.outputPath("copy-history-after.png"));
 
       await pressKey(clear, "Enter");
@@ -157,10 +166,13 @@ test("an enrolled Mac copies to its own clipboard and the first mate names it in
           return { empty: clipboard.held === null, writes: clipboard.writes };
         }),
       ).toEqual({ empty: true, writes: 2 });
-      await pressKey(homeSection.getByRole("button", { name: "Refresh", exact: true }), "Enter");
+      await pressKey(
+        homeSection.getByRole("button", { name: m.settingsSecretsRefresh(), exact: true }),
+        "Enter",
+      );
       await expect(item).toHaveCount(2);
-      await expect(item.first()).toContainText(`Copy authorized on ${MAC}`);
-      await expect(item.first()).not.toContainText("Completed");
+      await expect(item.first()).toContainText(authorizedOn);
+      await expect(item.first()).not.toContainText(SECRET_STATE_WORDS.completed);
     } finally {
       await mac.close();
     }

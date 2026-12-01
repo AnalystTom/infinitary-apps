@@ -266,7 +266,8 @@ In a paired Mac window set up to approve, each copy needs that Mac's own Touch I
 The home makes a single-use challenge for the shown version and revision, verifies it against the current key enrolled for that pairing, and journals the copy before opening the value.
 Only the signed request's reply carries the value, over the paired connection to the requesting Mac's main process; there is no renderer or command reply with the value.
 That Mac uses its concealed, current-host-only writer, not the home clipboard, and owns the 90-second clear and Clear now.
-The row records when the copy was authorized. Use history says Copy authorized on and names the Mac that signed the copy.
+The row records when the copy was authorized.
+Use history says Copy authorized on and names the Mac that signed the copy.
 The journal's completion records the home preparing the reply, not confirmation that the value reached the Mac's clipboard.
 A paired window without Touch ID, enrollment, or a home that supports signed copy cannot copy there.
 

@@ -102896,34 +102896,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Copied by you`;
   }
-  function settingsSecretsCopiedByYouOn(input2) {
-    const computer = input2.computer;
-    switch (currentLanguage()) {
-      case "ar":
-        return `نسختها أنت على ${computer}`;
-      case "de":
-        return `Von dir auf ${computer} kopiert`;
-      case "es":
-        return `Copiado por ti en ${computer}`;
-      case "fr":
-        return `Copiée par vous sur ${computer}`;
-      case "ja":
-        return `${computer} であなたがコピー`;
-      case "ko":
-        return `${computer}에서 직접 복사함`;
-      case "pt-BR":
-        return `Copiado por você em ${computer}`;
-      case "zh-Hans":
-        return `由你在 ${computer} 上复制`;
-      case "zh-Hant":
-        return `由你在 ${computer} 上複製`;
-      case "en-XA":
-        return `[Çöþîéð ƀý ýöû öñ ${computer} ~~~~~~]`;
-      case "ar-XB":
-        return `‮Copied by you on ‬${computer}`;
-    }
-    return `Copied by you on ${computer}`;
-  }
   function settingsSecretsCopiedOn(input2) {
     const when = input2.when;
     switch (currentLanguage()) {
@@ -103007,6 +102979,89 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Copied. It leaves the clipboard at ‬${time2}‮. A clipboard history tool may still keep it.‬`;
     }
     return `Copied. It leaves the clipboard at ${time2}. A clipboard history tool may still keep it.`;
+  }
+  function settingsSecretsCopyAuthorized() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مصرّح به`;
+      case "de":
+        return `Autorisiert`;
+      case "es":
+        return `Autorizada`;
+      case "fr":
+        return `Autorisée`;
+      case "ja":
+        return `承認済み`;
+      case "ko":
+        return `승인됨`;
+      case "pt-BR":
+        return `Autorizada`;
+      case "zh-Hans":
+        return `已授权`;
+      case "zh-Hant":
+        return `已授權`;
+      case "en-XA":
+        return `[Åûţĥöŕîžéð ~~~~]`;
+      case "ar-XB":
+        return `‮Authorized‬`;
+    }
+    return `Authorized`;
+  }
+  function settingsSecretsCopyAuthorizedDate(input2) {
+    const when = input2.when;
+    switch (currentLanguage()) {
+      case "ar":
+        return `صُرّح بالنسخ في ${when}`;
+      case "de":
+        return `Kopie am ${when} autorisiert`;
+      case "es":
+        return `Copia autorizada el ${when}`;
+      case "fr":
+        return `Copie autorisée le ${when}`;
+      case "ja":
+        return `${when} にコピーを承認`;
+      case "ko":
+        return `${when}에 복사 승인됨`;
+      case "pt-BR":
+        return `Cópia autorizada em ${when}`;
+      case "zh-Hans":
+        return `于 ${when} 授权复制`;
+      case "zh-Hant":
+        return `於 ${when} 授權複製`;
+      case "en-XA":
+        return `[Çöþý áûţĥöŕîžéð öñ ${when} ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Copy authorized on ‬${when}`;
+    }
+    return `Copy authorized on ${when}`;
+  }
+  function settingsSecretsCopyAuthorizedOn(input2) {
+    const computer = input2.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `صُرّح بالنسخ على ${computer}`;
+      case "de":
+        return `Kopie auf ${computer} autorisiert`;
+      case "es":
+        return `Copia autorizada en ${computer}`;
+      case "fr":
+        return `Copie autorisée sur ${computer}`;
+      case "ja":
+        return `${computer} でコピーを承認`;
+      case "ko":
+        return `${computer}에서 복사 승인됨`;
+      case "pt-BR":
+        return `Cópia autorizada em ${computer}`;
+      case "zh-Hans":
+        return `在 ${computer} 上授权复制`;
+      case "zh-Hant":
+        return `在 ${computer} 上授權複製`;
+      case "en-XA":
+        return `[Çöþý áûţĥöŕîžéð öñ ${computer} ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Copy authorized on ‬${computer}`;
+    }
+    return `Copy authorized on ${computer}`;
   }
   function settingsSecretsCopyCannotConfirm() {
     switch (currentLanguage()) {
@@ -103143,6 +103198,62 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮No confirmation was accepted. Nothing was copied.‬`;
     }
     return `No confirmation was accepted. Nothing was copied.`;
+  }
+  function settingsSecretsCopyRequestedDate(input2) {
+    const when = input2.when;
+    switch (currentLanguage()) {
+      case "ar":
+        return `طُلب النسخ في ${when}`;
+      case "de":
+        return `Kopie am ${when} angefragt`;
+      case "es":
+        return `Copia solicitada el ${when}`;
+      case "fr":
+        return `Copie demandée le ${when}`;
+      case "ja":
+        return `${when} にコピーをリクエスト`;
+      case "ko":
+        return `${when}에 복사 요청됨`;
+      case "pt-BR":
+        return `Cópia solicitada em ${when}`;
+      case "zh-Hans":
+        return `于 ${when} 请求复制`;
+      case "zh-Hant":
+        return `於 ${when} 請求複製`;
+      case "en-XA":
+        return `[Çöþý ŕéǫûéšţéð öñ ${when} ~~~~~~]`;
+      case "ar-XB":
+        return `‮Copy requested on ‬${when}`;
+    }
+    return `Copy requested on ${when}`;
+  }
+  function settingsSecretsCopyRequestedOn(input2) {
+    const computer = input2.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `طُلب النسخ على ${computer}`;
+      case "de":
+        return `Kopie auf ${computer} angefragt`;
+      case "es":
+        return `Copia solicitada en ${computer}`;
+      case "fr":
+        return `Copie demandée sur ${computer}`;
+      case "ja":
+        return `${computer} でコピーをリクエスト`;
+      case "ko":
+        return `${computer}에서 복사 요청됨`;
+      case "pt-BR":
+        return `Cópia solicitada em ${computer}`;
+      case "zh-Hans":
+        return `在 ${computer} 上请求复制`;
+      case "zh-Hant":
+        return `在 ${computer} 上請求複製`;
+      case "en-XA":
+        return `[Çöþý ŕéǫûéšţéð öñ ${computer} ~~~~~~]`;
+      case "ar-XB":
+        return `‮Copy requested on ‬${computer}`;
+    }
+    return `Copy requested on ${computer}`;
   }
   function settingsSecretsCopyUnavailable() {
     switch (currentLanguage()) {
@@ -132565,15 +132676,19 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsSecretsCancelRequest,
     settingsSecretsClearNow,
     settingsSecretsCopiedByYou,
-    settingsSecretsCopiedByYouOn,
     settingsSecretsCopiedOn,
     settingsSecretsCopiedUntil,
     settingsSecretsCopiedUntilVisible,
+    settingsSecretsCopyAuthorized,
+    settingsSecretsCopyAuthorizedDate,
+    settingsSecretsCopyAuthorizedOn,
     settingsSecretsCopyCannotConfirm,
     settingsSecretsCopyChanged,
     settingsSecretsCopyCleared,
     settingsSecretsCopyReason,
     settingsSecretsCopyRefused,
+    settingsSecretsCopyRequestedDate,
+    settingsSecretsCopyRequestedOn,
     settingsSecretsCopyUnavailable,
     settingsSecretsCopyUnknown,
     settingsSecretsCopyValue,
@@ -136739,15 +136854,19 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsSecretsCancelRequest": [],
     "settingsSecretsClearNow": [],
     "settingsSecretsCopiedByYou": [],
-    "settingsSecretsCopiedByYouOn": ["computer"],
     "settingsSecretsCopiedOn": ["when"],
     "settingsSecretsCopiedUntil": ["time"],
     "settingsSecretsCopiedUntilVisible": ["time"],
+    "settingsSecretsCopyAuthorized": [],
+    "settingsSecretsCopyAuthorizedDate": ["when"],
+    "settingsSecretsCopyAuthorizedOn": ["computer"],
     "settingsSecretsCopyCannotConfirm": [],
     "settingsSecretsCopyChanged": [],
     "settingsSecretsCopyCleared": [],
     "settingsSecretsCopyReason": ["name"],
     "settingsSecretsCopyRefused": [],
+    "settingsSecretsCopyRequestedDate": ["when"],
+    "settingsSecretsCopyRequestedOn": ["computer"],
     "settingsSecretsCopyUnavailable": [],
     "settingsSecretsCopyUnknown": [],
     "settingsSecretsCopyValue": [],

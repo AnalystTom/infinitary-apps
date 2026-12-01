@@ -282,12 +282,12 @@ Settings → Secrets opens in every window that controls the first mate, at the 
 `inf:secrets:shown`, `inf:secrets:view`, `inf:secrets:entry`, `inf:secrets:action` and `inf:secrets:history` reach views (the contract change `secrets-from-a-view`), and `SecretsSettings` checks which window asked through the connection's `askingView`, never a value the window sends.
 The connection answers those five only to a computer's window that lists the change: a phone keeps its own approval requests and is refused them, as an older window is.
 The window hears `inf:secrets:changed` as the first mate's computer does, and reads the page again each time its link comes back, since a change made while the link was down sends nothing.
-The controller refuses, from another window, what only the first mate's own window does (`ONLY_IN_ITS_OWN_WINDOW`): Unlock, which shows that computer's system dialog; Copy value and Clear now, which use that computer's clipboard; Backup, Restore and Start over; and Remove on a saved decision, Stop approvals and a phone's Approves secret uses, which change who may approve.
+The controller refuses, from another window, what only the first mate's own window does (`ONLY_IN_ITS_OWN_WINDOW`): Unlock, which shows that computer's system dialog; Copy value and Clear now, which use that computer's clipboard; Backup, Restore and Start over; and a phone's Approves secret uses, which can add authority.
 Each answers with one status line naming the first mate's computer and changes nothing, and the window's page shows those buttons off with the same line.
 Add secret from another window never sets storage up: setting it up asks that computer's own system, so it answers with the same line until Secrets is set up there.
 Typed values cross only inside the request, as on the first mate's computer, and nothing logs them.
 The question open on a row and the status line under the list are kept for each window, so a Forget asked in one window never shows, or answers, in another.
-Each change a window on another computer makes - adding, replacing or forgetting a secret, ending access, cancelling a waiting use and deleting history - adds one feed line naming that computer and the secret (`secretChangeLine`), and End access from there writes no Activity line of its own beside it; a change from the first mate's own window adds no such line.
+Each secret or use-history change a window on another computer makes - adding, replacing or forgetting a secret, ending access, cancelling a waiting use and deleting history - adds one feed line naming that computer and the secret (`secretChangeLine`), and End access from there writes no Activity line of its own beside it; a change from the first mate's own window adds no such line.
 A window whose first mate's computer does not list the change shows the Secrets tab with one line saying to update Infinitary there and sends none of the five requests (`secretsNeedUpdateThere`, `viewBackend.ts`).
 The first mate's card for a page or a row of Secrets opens it in the window it was pressed in; an older window still refuses it there.
 
@@ -565,7 +565,8 @@ Secrets stays on there, because its storage also keeps the app's own sign-ins, w
 - A new ask to keep a secret, from a crewmate, a computer that runs work or the first mate's `ask_secret`, and a new bring answer `unavailable` with words to say so in a report (`SECRET_ASK_WORDS.cannotConfirm`, `SECRET_BRING_WORDS.cannotConfirm`), and raise no card; asking again for one already waiting answers that it waits, since its card can still finish.
 - Settings -> Devices turns off Approves secret uses with the same note, and Remove on a saved decision and Stop approvals are off too, because each saves under this computer's own confirmation; a phone's offered key raises no code card (`enroll`).
 
-With an enrolled phone or Mac, such as one a move carried over, every use can still be allowed once from that device: Settings names it in a quieter line, and Add secret, Move from another tool and the crew's asks stay on, while Remove, Stop approvals and Approves secret uses stay off, since each saves under this computer's own confirmation.
+With an enrolled phone or Mac, such as one a move carried over, every use can still be allowed once from that device: Settings names it in a quieter line, and Add secret, Move from another tool and the crew's asks stay on, while Approves secret uses stays off.
+Remove and Stop approvals stay off in this computer's own window, but are available in an enrolled Mac window that can confirm the person itself.
 The use card that offers only Not now ("Saved decisions") remains for a computer that stops confirming while a card waits.
 
 ## On a computer that runs work
@@ -636,7 +637,18 @@ A paired view reaches this through three channels, each answered in `SecretsSett
 - `inf:secrets:decide` carries one signed Allow or one Deny.
 
 A computer that controls a first mate asks these three, `inf:secrets:bring` with the picked rows and any signed decision ("Bringing secrets from another tool"), `inf:secrets:keep`, which carries the values typed on an ask's card with its one-time pass ("Asking to keep a secret"), and Settings → Secrets' own requests ("From a window on another computer"); a use's rehearsal stays on the home (`docs/view.md`, "What the window asks").
-Unlock, Copy value, recovery and Start over stay on the home, and so do new approvers: Remove on a saved decision, Stop approvals and a phone's switch.
+Unlock, Copy value, recovery, Start over and enrolling new approvers stay on the home.
+
+### Signed removals
+
+In Settings → Secrets, an enrolled Mac window offers Remove on saved decisions and Stop approvals on approving devices even when the first mate's computer cannot confirm locally.
+Keep has focus first; confirming asks the Mac window's own Touch ID or password.
+Windows, Linux and Mac windows without a current approval key leave both buttons off.
+
+The home holds the exact next authority revision with the row's one-time question and offers its digest and a random challenge for 300 seconds (`signed-secret-removals`).
+The Mac signs the home, its device and generation, request, digest, nonce and expiry using the same signed format as a use, with a separate authority request and challenge store.
+The home checks the revision and its current approval key for that paired window, spends the code once and saves under the authority writer's lock.
+The proposal can remove one decision or device, never add or edit one; stale or cancelled attempts change nothing.
 
 Enrollment is the captain's on this computer.
 It is set up where the phone is listed: Settings → Devices shows a switch, Approves secret uses, on each paired phone's row while Secrets are set up and open (`PhoneApprovals.tsx`).

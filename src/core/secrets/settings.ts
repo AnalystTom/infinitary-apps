@@ -39,7 +39,7 @@ import type {
   PlacedSecretUseAnswer,
   PlacedSecretUseInput,
 } from "@shared/workSecrets";
-import { askingView } from "../askedFromAView";
+import { askingView, askingViewLists } from "../askedFromAView";
 import type { HostSecretsRecovery } from "../host";
 import { escapeCardText } from "../orchestrator/cardText";
 import { hostPlatform } from "../platform";
@@ -66,6 +66,7 @@ import {
   fromAnotherWindow,
   ONLY_IN_ITS_OWN_WINDOW,
   type SecretChangeElsewhere,
+  SIGNED_SECRET_REMOVALS,
 } from "./fromAWindow";
 import type { HistoryItem } from "./journal";
 import type { ProtectedSecrets, ProtectedSecretsOptions, RecoveryRestore } from "./protected";
@@ -141,7 +142,7 @@ type Owner = { protected: ProtectedSecrets; requests: SecretRequests };
  */
 type Offer = {
   group: string;
-  run: () => Promise<void>;
+  run: (proof?: RemoteDecision) => Promise<void>;
   place: "card" | "settings" | "keep";
   kind?: SecretUseAnswer;
   ask?: string;
@@ -679,10 +680,16 @@ export class SecretsSettings {
 
   async action(action: SecretAction): Promise<SecretsView> {
     if (action.kind === "answer") {
-      await this.decide(action.pass, "settings");
+      await this.decide(action.pass, "settings", action.proof);
       return this.view();
     }
-    if (fromAnotherWindow() && ONLY_IN_ITS_OWN_WINDOW.has(action.kind)) {
+    const remote = askingView();
+    const removal = action.kind === "save-rules" || action.kind === "forget-device";
+    if (
+      remote &&
+      (ONLY_IN_ITS_OWN_WINDOW.has(action.kind) ||
+        (removal && !askingViewLists(SIGNED_SECRET_REMOVALS)))
+    ) {
       this.message = this.onlyThere();
       return this.view();
     }
@@ -693,6 +700,14 @@ export class SecretsSettings {
     this.dropQuestion();
     const owner = await this.ready();
     if (!owner) return this.view();
+    if (
+      remote &&
+      removal &&
+      !owner.protected.authority()?.devices.some(({ paired }) => paired === remote)
+    ) {
+      this.message = this.onlyThere();
+      return this.view();
+    }
     switch (action.kind) {
       case "backup-recovery":
       case "restore-recovery":
@@ -807,10 +822,14 @@ export class SecretsSettings {
         break;
       }
       case "forget-device": {
-        const device = owner.protected
-          .authority()
-          ?.devices.find((one) => one.device === action.device);
-        if (!device) break;
+        const authority = owner.protected.authority();
+        const device = authority?.devices.find((one) => one.device === action.device);
+        if (!authority || !device) break;
+        const devices = authority.devices.filter((one) => one.device !== device.device);
+        const signed = remote
+          ? this.signedRemoval(owner, authority.rules, devices, remote)
+          : undefined;
+        if (remote && !signed) break;
         this.askInPlace(
           `forget-device-${device.device}`,
           { kind: "device", device: device.device },
@@ -819,18 +838,23 @@ export class SecretsSettings {
           {
             confirm: {
               label: SECRETS_WORDS.stopApprovals,
-              run: async () => {
-                const saved = await this.saveDevices(
-                  owner,
-                  (devices) => devices.filter((one) => one.device !== device.device),
-                  `Stop Secrets approvals from ${device.label}.`,
-                );
+              run: async (proof) => {
+                const saved = signed
+                  ? await signed.save(proof)
+                  : await this.saveAuthority(
+                      owner,
+                      authority.rules,
+                      devices,
+                      `Stop Secrets approvals from ${device.label}.`,
+                      authority.revision,
+                    );
                 this.message = saved
                   ? SECRET_DEVICE_WORDS.stopped(device.label)
                   : SECRET_DEVICE_WORDS.unchanged;
               },
             },
             keep: SECRET_DEVICE_WORDS.keep,
+            removal: signed?.challenge,
           },
         );
         break;
@@ -1391,6 +1415,12 @@ export class SecretsSettings {
       this.message = words.onlyRemove;
       return;
     }
+    const remote = askingView();
+    const remaining = authority.rules.filter((saved) => saved.id !== rule.id);
+    const signed = remote
+      ? this.signedRemoval(owner, remaining, authority.devices, remote)
+      : undefined;
+    if (remote && !signed) return;
     this.askInPlace(
       "rules",
       { kind: "rule", rule: rule.id },
@@ -1399,19 +1429,30 @@ export class SecretsSettings {
       {
         confirm: {
           label: words.removeConfirm,
-          run: async () => {
-            const saved = await this.saveAuthority(
-              owner,
-              next,
-              authority.devices,
-              "Confirm the exact change to your saved Secrets decisions shown in Infinitary.",
-              authority.revision,
-            );
+          run: async (proof) => {
+            const saved = signed
+              ? await signed.save(proof)
+              : await this.saveAuthority(
+                  owner,
+                  next,
+                  authority.devices,
+                  "Confirm the exact change to your saved Secrets decisions shown in Infinitary.",
+                  authority.revision,
+                );
             this.message = saved ? words.saved : words.unchanged;
           },
         },
         keep: words.keep,
+        removal: signed?.challenge,
       },
+    );
+  }
+
+  private signedRemoval(owner: Owner, rules: Rule[], devices: ApprovalDevice[], paired: string) {
+    return owner.protected.proposeAuthorityRemoval(
+      { rules, devices },
+      paired,
+      this.now() + SECRET_REQUEST_LIFETIME_MS,
     );
   }
 
@@ -1471,7 +1512,11 @@ export class SecretsSettings {
     about: Question["about"],
     title: string,
     lines: readonly string[],
-    answers: { confirm: { label: string; run: () => Promise<void> }; keep: string },
+    answers: {
+      confirm: { label: string; run: Offer["run"] };
+      keep: string;
+      removal?: Question["removal"];
+    },
   ): void {
     this.dropQuestion();
     // Each window asks its own: the same row's question in another window keeps its passes.
@@ -1494,6 +1539,7 @@ export class SecretsSettings {
       lines: [...lines],
       confirm: { label: answers.confirm.label, pass: confirm },
       keep: { label: answers.keep, pass: keep },
+      ...(answers.removal ? { removal: answers.removal } : {}),
     };
   }
 
@@ -1509,7 +1555,7 @@ export class SecretsSettings {
    * Settings page answers its own question (`place`). A stale pass after
    * restart, one already spent, or one from the other place is inert.
    */
-  async decide(id: string, place: Offer["place"] = "card"): Promise<void> {
+  async decide(id: string, place: Offer["place"] = "card", proof?: RemoteDecision): Promise<void> {
     const offer = this.offers.get(id);
     if (!offer || offer.place !== place) return;
     // A question asked in one window never answers from another.
@@ -1522,7 +1568,7 @@ export class SecretsSettings {
       if (sibling.group === offer.group) this.offers.delete(key);
     if (this.question?.group === offer.group) this.question = null;
     this.message = null;
-    const running = offer.run().catch(() => {
+    const running = offer.run(proof).catch(() => {
       this.message = SECRETS_WORDS.unavailable;
     });
     this.deciding.set(offer.group, running);

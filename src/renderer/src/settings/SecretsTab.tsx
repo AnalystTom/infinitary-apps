@@ -1042,8 +1042,8 @@ function Decisions({ rules, at, asking }: { rules: readonly Rule[]; at: string; 
   const there = useThere();
   if (rules.length === 0) return <p className="fm-secrets-muted">{SECRETS_WORDS.noDecisions}</p>;
   const writable = view.availability === "available";
-  // Removing a decision saves under this computer's own confirmation.
-  const confirms = (view.allows ?? "here") === "here";
+  const confirms =
+    there !== null ? view.signedRemovalsHere === true : (view.allows ?? "here") === "here";
   return (
     <ul className="fm-secrets-decisions">
       {rules.map((rule) => (
@@ -1065,9 +1065,9 @@ function Decisions({ rules, at, asking }: { rules: readonly Rule[]; at: string; 
                 <Button
                   variant="ghost"
                   pending={busy}
-                  off={there !== null || !writable || !confirms}
+                  off={!writable || !confirms}
                   note={
-                    there !== null
+                    there !== null && !confirms
                       ? onlyThere(there)
                       : !writable
                         ? SECRETS_WORDS.unavailable
@@ -1225,8 +1225,8 @@ function SecureEntry({
 function ApprovalDevices({ asking }: { asking: Asking }) {
   const { view, busy } = asking;
   const there = useThere();
-  // Stopping a device's approvals saves under this computer's own confirmation.
-  const confirms = (view.allows ?? "here") === "here";
+  const confirms =
+    there !== null ? view.signedRemovalsHere === true : (view.allows ?? "here") === "here";
   return (
     <section className="fm-secrets-area" aria-label={SECRETS_WORDS.devicesRegion}>
       {view.devices.length === 0 ? (
@@ -1248,9 +1248,9 @@ function ApprovalDevices({ asking }: { asking: Asking }) {
                 <Button
                   variant="ghost"
                   pending={busy}
-                  off={there !== null || !confirms}
+                  off={!confirms}
                   note={
-                    there !== null
+                    there !== null && !confirms
                       ? onlyThere(there)
                       : confirms
                         ? undefined

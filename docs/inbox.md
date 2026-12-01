@@ -171,7 +171,7 @@ Nothing routes on the kept copy: it wakes nobody, closes nothing and is not the 
 ## A lane of a started task in the backlog
 
 A started task that went back to the backlog (INF-2062; `docs/task-board.md`, "A started task in the backlog") keeps its lane until Start (`CrewFacts.inBacklog`).
-The host's own rows - a job's result, a check's, a timed wait's end, a closed dependency, a cut turn's carry-on - wait there: a host steer answers `recorded-held`, the sweep skips the lane, and the reopen does not announce or carry its turn on.
+The host's own rows - a job's result, a check's, a timed wait's end, a closed dependency, a cut turn's carry-on - wait there: a host steer answers `recorded-held`, the sweep serves the lane only up to what a send let through (`CrewFacts.admit`), and the reopen does not announce or carry its turn on.
 A steer the captain or the first mate sends still goes out, as a turn that opens with a line that the task waits in the backlog, and carries what waited with it.
 Start delivers what waited, with one line that the task left the backlog, in the same conversation.
 

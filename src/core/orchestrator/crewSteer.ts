@@ -291,9 +291,9 @@ export class CrewSteer {
    * A hand-over ended: its lane goes on, and what waited on it is read now
    * as any message on the lane is - by the idle crewmate, steered into the
    * turn running, or by the crewmate resumed for it (`sweepTaskLane`). A
-   * started task in the backlog, whose lane the sweep leaves, is resumed
-   * for it as for any first mate message. A task that has not started
-   * reads it after its brief.
+   * started task in the backlog is resumed for it as for any first mate
+   * message, reading only what a send let through (`CrewFacts.admit`). A
+   * task that has not started reads it after its brief.
    */
   private handOverEnded(taskId: string, crossing: Promise<void>): void {
     if (this.handing.get(taskId) !== crossing) return;

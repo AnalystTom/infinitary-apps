@@ -547,7 +547,10 @@ export class CrewSteer {
     return recorded;
   }
 
-  /** The feed's one line when some of an accepted steer's pictures did not reach its task's folder. */
+  /**
+   * The feed's one line when some of an accepted steer's pictures did not reach its task's folder.
+   * It says the message is kept, not read: the lane may still hold it.
+   */
   private tellPicturesMissing(taskId: string, missing: number): void {
     const crewmate =
       this.core.tasks.get(taskId)?.crewmate || this.core.options.tasks.get(taskId)?.key || taskId;
@@ -691,6 +694,15 @@ export class CrewSteer {
           const queued = enqueue();
           task.queuedSteers.push({ inboxId: queued, since: this.core.now() });
           this.recordSteer(taskId, message, source, "queued-next-turn", queued);
+          return "queued-next-turn";
+        }
+        // Older rows still due on the lane, such as those one model request's pictures left for
+        // the next, go first: this one waits behind them, and the lane's sweep steers them in order.
+        if (this.core.facts.deliverableRows(taskId, this.core.now()).length > 0) {
+          const behindRows = enqueue();
+          task.queuedSteers.push({ inboxId: behindRows, since: this.core.now() });
+          this.recordSteer(taskId, message, source, "queued-next-turn", behindRows);
+          void this.core.watch.sweepTaskLane(taskId, this.core.now());
           return "queued-next-turn";
         }
         const id = enqueue();

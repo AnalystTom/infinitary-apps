@@ -914,11 +914,11 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>one</key>
-      <string>%2$@ a reçu le message, mais %1$ld image après les quatre premières n’a pas atteint son dossier. Renvoyez-la si elle est utile.</string>
+      <string>Le message pour %2$@ est conservé, mais %1$ld image après les quatre premières n’a pas atteint son dossier. Renvoyez-la si elle est utile.</string>
       <key>many</key>
-      <string>%2$@ a reçu le message, mais %1$ld d’images après les quatre premières n’ont pas atteint son dossier. Renvoyez-les si elles sont utiles.</string>
+      <string>Le message pour %2$@ est conservé, mais %1$ld d’images après les quatre premières n’ont pas atteint son dossier. Renvoyez-les si elles sont utiles.</string>
       <key>other</key>
-      <string>%2$@ a reçu le message, mais %1$ld images après les quatre premières n’ont pas atteint son dossier. Renvoyez-les si elles sont utiles.</string>
+      <string>Le message pour %2$@ est conservé, mais %1$ld images après les quatre premières n’ont pas atteint son dossier. Renvoyez-les si elles sont utiles.</string>
     </dict>
   </dict>
   <key>devicesCarryStayed</key>

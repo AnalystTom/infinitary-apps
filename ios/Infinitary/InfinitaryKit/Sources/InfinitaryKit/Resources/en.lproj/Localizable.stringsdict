@@ -814,9 +814,9 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
       <key>one</key>
-      <string>%2$@ got the message, but %1$ld picture past the first four did not reach its folder. Send it again if it is needed.</string>
+      <string>The message to %2$@ is kept, but %1$ld picture past the first four did not reach its folder. Send it again if it is needed.</string>
       <key>other</key>
-      <string>%2$@ got the message, but %1$ld pictures past the first four did not reach its folder. Send them again if they are needed.</string>
+      <string>The message to %2$@ is kept, but %1$ld pictures past the first four did not reach its folder. Send them again if they are needed.</string>
     </dict>
   </dict>
   <key>devicesCarryStayed</key>

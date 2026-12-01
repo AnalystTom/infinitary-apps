@@ -266,7 +266,7 @@ Its reads and changes follow the same per-action rule ("The rules").
 Every page of the tool and resource lists is kept, without a total-action row cutoff, on addition and refresh.
 Existing tools keep their action names and approval rules when the list grows; new actions start by asking.
 The list is read again each time the program starts, and Check now starts it again.
-A local server's expanded row offers Edit command, which checks the new program and lists its actions before replacing the old command.
+A local server’s three-dot menu offers Edit command, which checks the new program and lists its actions before replacing the old command.
 The connection keeps its row ID, name, pause state, action switches and saved keys; a new value for a variable goes to Secrets and replaces its earlier key.
 A successful edit rotates the connection authority reference, which ends the old program's Always allow grants, place and task allowances, and waiting approvals, even on an older build.
 A Settings draft and a queued first mate edit are tied to the saved command and its key assignments when the request was prepared.

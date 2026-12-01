@@ -149,7 +149,7 @@ Der Server bekommt den Schlüssel bei jedem Start, ohne dich zu fragen.
 Dein erster Offizier und deine Crew sehen ihn nie.
 Wenn du den Server entfernst, vergisst Infinitary seine Schlüssel.
 
-Um den Befehl eines lokalen Servers zu ändern, öffne seine Zeile, wähle **Befehl bearbeiten** und dann **Speichern**.
+Um den Befehl eines lokalen Servers zu ändern, öffne das Drei-Punkte-Menü in seiner Zeile, wähle **Befehl bearbeiten** und dann **Speichern**.
 Infinitary behält die gespeicherten Schlüssel, prüft die Aktionen des neuen Programms und widerruft frühere Freigaben erst, wenn das neue Programm antwortet.
 Kann das neue Programm keine Verbindung herstellen, bleibt der gespeicherte Befehl unverändert.
 Du kannst auch deinen ersten Offizier darum bitten; gib ihm den neuen Befehl ohne Schlüssel.

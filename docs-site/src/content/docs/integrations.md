@@ -148,7 +148,7 @@ The server gets the key each time it starts, without asking you.
 Your first mate and your crew never see it.
 Removing the server forgets its keys.
 
-To change a local server’s command, open its row, choose **Edit command**, then **Save**.
+To change a local server’s command, open its three-dot menu, choose **Edit command**, then **Save**.
 Infinitary keeps the saved keys, checks the new program’s actions, and clears previous approvals only once the new program answers.
 If the new program cannot connect, the saved command stays in place.
 You can also ask your first mate to make the change; give it the new command without the keys.

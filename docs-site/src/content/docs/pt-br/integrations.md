@@ -149,7 +149,7 @@ O servidor recebe a chave toda vez que é iniciado, sem perguntar a você.
 Seu imediato e sua tripulação nunca a veem.
 Remover o servidor esquece as chaves dele.
 
-Para mudar o comando de um servidor local, abra a linha dele, escolha **Editar comando** e depois **Salvar**.
+Para mudar o comando de um servidor local, abra o menu de três pontos na linha dele, escolha **Editar comando** e depois **Salvar**.
 O Infinitary mantém as chaves salvas, verifica as ações do novo programa e só remove as aprovações anteriores quando ele responde.
 Se o novo programa não conseguir se conectar, o comando salvo permanece.
 Você também pode pedir ao imediato que faça a mudança; dê a ele o novo comando sem as chaves.

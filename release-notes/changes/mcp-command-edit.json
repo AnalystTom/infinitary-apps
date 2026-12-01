@@ -5,7 +5,7 @@
       "kind": "improvement",
       "area": "settings",
       "title": "Edit a local MCP command without re-entering keys",
-      "body": "Open a local MCP connection in Settings → Integrations and choose Edit command. Infinitary keeps the saved keys, checks the new program's actions, and clears previous approvals. You can also ask your first mate to change the command.",
+      "body": "Open a local MCP connection’s three-dot menu in Settings → Integrations and choose Edit command. Infinitary keeps the saved keys, checks the new program's actions, and clears previous approvals. You can also ask your first mate to change the command.",
       "picture": {
         "dark": "mcp-command-edit-dark.webp",
         "light": "mcp-command-edit-light.webp",

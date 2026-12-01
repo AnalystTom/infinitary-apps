@@ -430,10 +430,6 @@
   padding-inline-start: calc(var(--space-4) + 20px);
 }
 
-.fm-integrations-command form {
-  margin-block-start: var(--space-2);
-}
-
 .fm-integrations-command .fm-forges-field {
   max-width: none;
 }

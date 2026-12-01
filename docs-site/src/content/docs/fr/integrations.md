@@ -149,7 +149,7 @@ Le serveur reçoit la clé à chaque démarrage, sans vous demander.
 Votre second et votre équipage ne la voient jamais.
 Retirer le serveur oublie ses clés.
 
-Pour changer la commande d’un serveur local, ouvrez sa ligne, choisissez **Modifier la commande**, puis **Enregistrer**.
+Pour changer la commande d’un serveur local, ouvrez le menu à trois points de sa ligne, choisissez **Modifier la commande**, puis **Enregistrer**.
 Infinitary conserve les clés, vérifie les actions du nouveau programme et ne retire les autorisations précédentes qu’après sa réponse.
 Si le nouveau programme ne peut pas se connecter, la commande enregistrée reste inchangée.
 Vous pouvez aussi demander à votre second de la modifier en lui donnant la nouvelle commande sans les clés.

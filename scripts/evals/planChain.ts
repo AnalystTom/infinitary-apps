@@ -299,22 +299,9 @@ export function scoreKeptChain(run: EvalRun): string[] {
     failures.push("The plan card kept no parts");
     return failures;
   }
+  // Careful review is asked by the app's ticks on the part rows; emit_card refuses a card that
+  // asks it itself (INF-7994), so a kept card never does and the scorer leaves it alone.
   const questions = cardQuestions(kept.body ?? "");
-  const ids = new Set(kept.parts.map((part) => part.id));
-  const gating = new Set(kept.parts.flatMap((part) => (part.when ? [part.when.question] : [])));
-  // The card contract asks a plan of more than one part for one careful question listing each
-  // part every answer builds; a part with a when asks its careful review in its own question.
-  const always = new Set(kept.parts.flatMap((part) => (part.when ? [] : [part.id])));
-  if (kept.parts.length > 1 && always.size > 0) {
-    const careful = [...questions].find(
-      ([name, values]) => !gating.has(name) && [...always].every((id) => values.has(id)),
-    );
-    if (!careful) failures.push("No careful question lists every part each answer builds by its id");
-    else if ([...careful[1]].some((value) => !always.has(value) && value !== "other"))
-      failures.push(
-        `The careful question ${careful[0]} offers a value that is no part every answer builds`,
-      );
-  }
   for (const part of kept.parts) {
     if (!part.when) continue;
     const values = questions.get(part.when.question);

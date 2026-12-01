@@ -49,8 +49,10 @@ export const planPartSchema = z.object({
   kind: z.enum(["implement", "plan"]).optional(),
   /**
    * Filed only when the captain's answer to this question holds one of these
-   * values; filed at Careful when it holds one of `careful`, so a part only
-   * some answers build asks its careful review in its own question.
+   * values. `careful` is read only on cards saved before careful review moved
+   * to each part's row (`review`): such a card filed the part at Careful when
+   * its answer held one of these values, and still does. emit_card refuses
+   * it on a new card (`checkPlanDeclaration`).
    */
   when: z
     .object({
@@ -64,6 +66,12 @@ export const planPartSchema = z.object({
     })
     .optional(),
   needs: z.array(planNeedSchema).max(20),
+  /**
+   * The planner's reason to recommend a careful review of this part: on a
+   * card of two or more parts, its row's careful tick arrives ticked and
+   * marked recommended, with these words under it (`planPartsStrip`).
+   */
+  review: z.string().trim().min(1).max(300).optional(),
   /** The part starts only once this event came, and its needs are met. */
   waits_for: planEventSchema.optional(),
 });

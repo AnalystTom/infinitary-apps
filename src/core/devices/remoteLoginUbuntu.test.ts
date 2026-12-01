@@ -141,6 +141,130 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     return dir;
   }
 
+  /**
+   * An Ubuntu worker already joined to a home, whose system package is at
+   * 0.12.0 while the home's release is 0.13.0, and the address check already
+   * answered, so each update below goes straight to the package route.
+   */
+  async function joinedWorker(label: string) {
+    const sshd = await server();
+    const them = otherUser();
+    const record = scratchDir(`infinitary-ubuntu-${label}-record-`);
+    const program = standInProgram(standInFirstmate(join(record, "started"), THEIR_UID));
+    const there = ubuntu(record, "on");
+    writeFileSync(join(there.bin, "dpkg-query"), "#!/bin/sh\necho 0.12.0\n");
+    const deb = randomBytes(64_000);
+    const builds = new FarBuilds({
+      own: () => null,
+      chip: "arm64",
+      published: new PublishedBuilds({
+        version: "0.13.0",
+        dir: scratchDir(`infinitary-ubuntu-${label}-builds-`),
+        fetchImpl: standInTapFetch(debRelease(deb, "0.13.0")),
+      }),
+    });
+    const ssh = sshd.ssh({
+      remote: { ...them.env, PATH: there.path },
+      programs: {
+        "/etc/os-release": there.osRelease,
+        [UBUNTU_PACKAGE_BIN]: program,
+        [`${shellWord("sudo")} ${shellWord("-n")}`]: `${shellWord(there.sudo)} ${shellWord("-n")}`,
+        [`${shellWord("sudo")} ${shellWord("-S")}`]: `${shellWord(there.sudo)} ${shellWord("-S")}`,
+      },
+    });
+    const at = await home({ ssh, bundle: null, builds });
+    const { link } = at.pairing.invite({ kind: "work", at: `127.0.0.1:${at.port}` });
+    await at.settled();
+    const grant = await claimLink(link, {
+      kind: "work",
+      name: "Ubuntu worker",
+      user: { name: "builder", uid: THEIR_UID },
+    });
+    const joined = new JoinedHome(them.work, () => {});
+    joined.join(grant, Date.now());
+    // Its crew's work is saved there before the package is sent and installed.
+    const installedWhenSaved: boolean[] = [];
+    const pause = vi.fn(async () => {
+      installedWhenSaved.push(readdirSync(record).includes("installed.deb"));
+    });
+    const options = { address: sshd.address, pause };
+    const check = await at.remote.update(grant.deviceId, options);
+    if (!("asks" in check) || check.asks !== "confirm")
+      throw new Error("Expected the address check before installing.");
+    const confirmed = { ...options, confirm: check.line };
+    const caughtUp = new Error("It runs this Mac's version now.");
+    /** Brought to this Mac's version once `now` holds, as by an install by hand there. */
+    const caughtUpOnce = (now: () => boolean) => () => {
+      if (now()) throw caughtUp;
+    };
+    const refusedSince = (heard: number) =>
+      at.said.slice(heard).filter((event) => event.stage === "refused");
+    const named = at.pairing.list()[0] ?? { name: "Ubuntu worker" };
+    return {
+      sshd,
+      them,
+      record,
+      there,
+      deb,
+      builds,
+      at,
+      grant,
+      joined,
+      installedWhenSaved,
+      pause,
+      options,
+      check,
+      confirmed,
+      caughtUp,
+      caughtUpOnce,
+      refusedSince,
+      named,
+    };
+  }
+
+  /**
+   * Every folder made there is written down, root's staging one included, and
+   * the account's own cache, with an earlier staged folder of its own, is
+   * read before and after, so a check can show it was never touched.
+   */
+  function watchStaging(worker: Awaited<ReturnType<typeof joinedWorker>>) {
+    const made = join(scratchDir("infinitary-ubuntu-made-"), "made");
+    writeFileSync(made, "");
+    writeFileSync(
+      join(worker.there.bin, "mktemp"),
+      `#!/bin/sh\nd="$(/usr/bin/mktemp "$@")" || exit 1\nprintf '%s\\n' "$d" >> ${shellWord(made)}\nprintf '%s\\n' "$d"\n`,
+      { mode: 0o755 },
+    );
+    const stagingFolders = () =>
+      readFileSync(made, "utf8")
+        .split("\n")
+        .filter((dir) => dir.includes("infinitary-stage-"));
+    const stagedNow = () => stagingFolders().some((dir) => existsSync(join(dir, "infinitary.deb")));
+    const cache = join(worker.them.home, ".cache");
+    mkdirSync(join(cache, "firstmate-earlier"), { recursive: true });
+    writeFileSync(join(cache, "firstmate-earlier", "infinitary.deb"), "another installer");
+    writeFileSync(join(cache, "notes"), "kept");
+    const cacheNow = () =>
+      readdirSync(cache, { recursive: true, encoding: "utf8" })
+        .sort()
+        .map((name) =>
+          name.endsWith(".deb") || name === "notes"
+            ? `${name}: ${readFileSync(join(cache, name), "utf8")}`
+            : name,
+        );
+    return {
+      made,
+      stagingFolders,
+      stagedNow,
+      cacheNow,
+      cacheBefore: cacheNow(),
+      forget: () => writeFileSync(made, ""),
+    };
+  }
+
+  /** sudo's prompt as the real one writes it from `-p`, with `%%` as `%`. */
+  const SUDO_PROMPT = `printf '%s' "$(printf '%s' "$3" | sed 's/%%/%/g')" >&2`;
+
   it("updates an already joined Ubuntu worker in place after checking its address and identity", async () => {
     const sshd = await server();
     const them = otherUser();
@@ -164,7 +288,6 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
         "/etc/os-release": there.osRelease,
         [UBUNTU_PACKAGE_BIN]: program,
         [`${shellWord("sudo")} ${shellWord("-n")}`]: `${shellWord(there.sudo)} ${shellWord("-n")}`,
-        [`${shellWord("sudo")} ${shellWord("-S")}`]: `${shellWord(there.sudo)} ${shellWord("-S")}`,
       },
     });
     const at = await home({ ssh, bundle: null, builds });
@@ -215,48 +338,30 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     });
     expect(readdirSync(record)).not.toContain("installed.deb");
     writeInstalled(them.work, { app: null, service: null });
-    // Every folder made there is written down, root's staging one included.
-    const made = join(scratchDir("infinitary-ubuntu-made-"), "made");
-    writeFileSync(made, "");
-    writeFileSync(
-      join(there.bin, "mktemp"),
-      `#!/bin/sh\nd="$(/usr/bin/mktemp "$@")" || exit 1\nprintf '%s\\n' "$d" >> ${shellWord(made)}\nprintf '%s\\n' "$d"\n`,
-      { mode: 0o755 },
-    );
-    const stagingFolders = () =>
-      readFileSync(made, "utf8")
-        .split("\n")
-        .filter((dir) => dir.includes("infinitary-stage-"));
-    const stagedNow = () => stagingFolders().some((dir) => existsSync(join(dir, "infinitary.deb")));
-    // The account's own cache, with an earlier staged folder of its own, is never touched.
-    const cache = join(them.home, ".cache");
-    mkdirSync(join(cache, "firstmate-earlier"), { recursive: true });
-    writeFileSync(join(cache, "firstmate-earlier", "infinitary.deb"), "another installer");
-    writeFileSync(join(cache, "notes"), "kept");
-    const cacheNow = () =>
-      readdirSync(cache, { recursive: true, encoding: "utf8" })
-        .sort()
-        .map((name) =>
-          name.endsWith(".deb") || name === "notes"
-            ? `${name}: ${readFileSync(join(cache, name), "utf8")}`
-            : name,
-        );
-    const cacheBefore = cacheNow();
-    /** Brought to this Mac's version once `now` holds, as by an install by hand there. */
-    const caughtUpOnce = (now: () => boolean) => () => {
-      if (now()) throw caughtUp;
-    };
-    const pausedSoFar = () => pause.mock.calls.length;
-    const sinceThisPause = (paused: number) => () => pause.mock.calls.length > paused;
-    const refusedSince = (heard: number) =>
-      at.said.slice(heard).filter((event) => event.stage === "refused");
+    expect(await at.remote.update(grant.deviceId, confirmed)).toMatchObject({ id: grant.deviceId });
+    expect(installedWhenSaved).toEqual([false]);
+    expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
+    expect(readFileSync(join(record, "started"), "utf8")).toContain("work update --from-home");
+    expect(joined.read()?.grant).toEqual(grant);
+    expect(at.pairing.list()).toEqual([expect.objectContaining({ id: grant.deviceId })]);
+    expect(at.pairing.list()[0]?.remoteLogin).toBeUndefined();
+    expect(at.pairing.list()[0]?.packageUpdateAt).toBe(sshd.address);
+  });
+
+  it("sends nothing to a joined Ubuntu worker brought to this Mac's version while its package was looked up or before it arrived whole", async () => {
+    const worker = await joinedWorker("caught-up-early");
+    const { at, grant, record, there, confirmed, caughtUp, caughtUpOnce, refusedSince } = worker;
+    const staging = watchStaging(worker);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warned.mockRestore());
+    const sinceThisPause = (paused: number) => () => worker.pause.mock.calls.length > paused;
     const sendingSince = (heard: number) =>
       at.said.slice(heard).filter((event) => event.copy?.state === "sending");
     // Brought there after its pause, while its package was looked up: the
     // lookup's own refusal is not said.
-    const lookup = vi.spyOn(builds, "for").mockResolvedValueOnce({ refusal: "no-build" });
+    const lookup = vi.spyOn(worker.builds, "for").mockResolvedValueOnce({ refusal: "no-build" });
     let heardNow = at.said.length;
-    const afterPause = caughtUpOnce(sinceThisPause(pausedSoFar()));
+    const afterPause = caughtUpOnce(sinceThisPause(worker.pause.mock.calls.length));
     await expect(
       at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: afterPause }),
     ).rejects.toBe(caughtUp);
@@ -264,28 +369,25 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     expect(refusedSince(heardNow)).toEqual([]);
     // Brought there while its package was looked up: nothing is sent.
     heardNow = at.said.length;
-    const lookedUp = caughtUpOnce(sinceThisPause(pausedSoFar()));
+    const lookedUp = caughtUpOnce(sinceThisPause(worker.pause.mock.calls.length));
     await expect(
       at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: lookedUp }),
     ).rejects.toBe(caughtUp);
     expect(lookup).toHaveBeenCalledTimes(2);
     expect(sendingSince(heardNow)).toEqual([]);
-    expect(stagingFolders()).toEqual([]);
-    const named = at.pairing.list()[0] ?? { name: "Ubuntu worker" };
-    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
-    onTestFinished(() => warned.mockRestore());
+    expect(staging.stagingFolders()).toEqual([]);
     // Brought there while sudo let root's step run: nothing is sent, and root's
     // step removes its empty folder.
     heardNow = at.said.length;
     await expect(
       at.remote.update(grant.deviceId, {
         ...confirmed,
-        stillNeeded: caughtUpOnce(() => stagingFolders().length > 0),
+        stillNeeded: caughtUpOnce(() => staging.stagingFolders().length > 0),
       }),
     ).rejects.toBe(caughtUp);
     expect(sendingSince(heardNow)).toEqual([]);
-    await expect.poll(() => stagingFolders().filter((dir) => existsSync(dir))).toEqual([]);
-    writeFileSync(made, "");
+    await expect.poll(() => staging.stagingFolders().filter((dir) => existsSync(dir))).toEqual([]);
+    staging.forget();
     // Brought there while its package did not arrive whole: nothing was
     // installed, so the failure is not said.
     const headFailed = join(record, "head-failed");
@@ -303,9 +405,17 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     ).rejects.toBe(caughtUp);
     expect(refusedSince(heardNow)).toEqual([]);
     expect(readdirSync(record)).not.toContain("installed.deb");
-    rmSync(join(there.bin, "head"));
-    rmSync(headFailed);
-    writeFileSync(made, "");
+    expect(staging.cacheNow()).toEqual(staging.cacheBefore);
+    expect(warned).not.toHaveBeenCalled();
+    expect(worker.installedWhenSaved).toEqual([false, false, false, false]);
+  });
+
+  it("installs nothing on a joined Ubuntu worker brought to this Mac's version once its package arrived, and logs a staging folder root could not remove", async () => {
+    const worker = await joinedWorker("caught-up-staged");
+    const { at, grant, record, there, confirmed, caughtUp, caughtUpOnce } = worker;
+    const staging = watchStaging(worker);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warned.mockRestore());
     // Brought there once its package arrived: it installs nothing, its end
     // waits for no cleanup, and root's step removes its staging folder after.
     const held = join(record, "rm-held");
@@ -318,40 +428,48 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     // A failed check below still lets the held cleanup go.
     onTestFinished(() => writeFileSync(release, ""));
     await expect(
-      at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: caughtUpOnce(stagedNow) }),
+      at.remote.update(grant.deviceId, {
+        ...confirmed,
+        stillNeeded: caughtUpOnce(staging.stagedNow),
+      }),
     ).rejects.toBe(caughtUp);
     expect(readdirSync(record)).not.toContain("installed.deb");
     expect(existsSync(release)).toBe(false);
     await expect.poll(() => existsSync(held)).toBe(true);
-    expect(stagedNow()).toBe(true);
+    expect(staging.stagedNow()).toBe(true);
     writeFileSync(release, "");
-    await expect.poll(() => stagingFolders().filter((dir) => existsSync(dir))).toEqual([]);
-    expect(cacheNow()).toEqual(cacheBefore);
+    await expect.poll(() => staging.stagingFolders().filter((dir) => existsSync(dir))).toEqual([]);
+    expect(staging.cacheNow()).toEqual(staging.cacheBefore);
     rmSync(join(there.bin, "rm"));
     rmSync(held);
     rmSync(release);
-    writeFileSync(made, "");
+    staging.forget();
     // A staging folder root's step could not remove is logged, after the update let go.
     writeFileSync(join(there.bin, "rm"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
     // The folder left behind is removed here, even after a failed check below.
     onTestFinished(() => {
-      for (const dir of stagingFolders()) rmSync(dir, { recursive: true, force: true });
+      for (const dir of staging.stagingFolders()) rmSync(dir, { recursive: true, force: true });
     });
     await expect(
-      at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: caughtUpOnce(stagedNow) }),
+      at.remote.update(grant.deviceId, {
+        ...confirmed,
+        stillNeeded: caughtUpOnce(staging.stagedNow),
+      }),
     ).rejects.toBe(caughtUp);
-    const couldNot = `[devices] could not confirm the package sent to ${deviceLabel(named)} was removed.`;
+    const couldNot = `[devices] could not confirm the package sent to ${deviceLabel(worker.named)} was removed.`;
     await expect.poll(() => warned.mock.calls.map((call) => String(call[0]))).toEqual([couldNot]);
-    rmSync(join(there.bin, "rm"));
-    for (const dir of stagingFolders()) rmSync(dir, { recursive: true, force: true });
-    writeFileSync(made, "");
-    /** sudo's prompt as the real one writes it from `-p`, with `%%` as `%`. */
-    const prompt = `printf '%s' "$(printf '%s' "$3" | sed 's/%%/%/g')" >&2`;
+    expect(worker.installedWhenSaved).toEqual([false, false]);
+  });
+
+  it("neither says nor asks again for a wrong password once a joined Ubuntu worker runs this Mac's version, and installs with one taken at sudo's first prompt", async () => {
+    const worker = await joinedWorker("password");
+    const { at, grant, record, there, deb, confirmed, caughtUp, caughtUpOnce, refusedSince } =
+      worker;
+    const staging = watchStaging(worker);
     // Brought there once sudo refused its password: nothing was sent or
     // installed, so no wrong password is said or asked again. sudo asks again
     // on its input, as the real one does, here in another language, and is
     // given nothing more.
-    const sudo = readFileSync(there.sudo);
     const rejected = join(record, "sudo-rejected");
     writeFileSync(
       there.sudo,
@@ -359,7 +477,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
         "#!/bin/sh",
         'if [ "$1 $2" = "-n true" ]; then echo "sudo: a password is required" >&2; exit 1; fi',
         "n=0",
-        `while [ "$n" -lt 3 ]; do ${prompt}; IFS= read -r _ || break; printf 'tried\\n' >> ${shellWord(rejected)}; echo "Désolé, essayez de nouveau." >&2; n=$((n + 1)); done`,
+        `while [ "$n" -lt 3 ]; do ${SUDO_PROMPT}; IFS= read -r _ || break; printf 'tried\\n' >> ${shellWord(rejected)}; echo "Désolé, essayez de nouveau." >&2; n=$((n + 1)); done`,
         'echo "sudo: $n saisies de mots de passe incorrectes" >&2',
         "exit 1",
         "",
@@ -370,7 +488,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       stillNeeded: caughtUpOnce(() => existsSync(rejected)),
     });
     expect(question).toMatchObject({ asks: "password", for: "update" });
-    heardNow = at.said.length;
+    const heardNow = at.said.length;
     await expect(
       at.remote.update(grant.deviceId, {
         ...confirmed,
@@ -380,9 +498,36 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     ).rejects.toBe(caughtUp);
     expect(readFileSync(rejected, "utf8")).toBe("tried\n");
     expect(refusedSince(heardNow)).toEqual([]);
-    expect(stagingFolders()).toEqual([]);
-    expect(cacheNow()).toEqual(cacheBefore);
-    writeFileSync(there.sudo, sudo);
+    expect(staging.stagingFolders()).toEqual([]);
+    expect(staging.cacheNow()).toEqual(staging.cacheBefore);
+    // A password sudo takes at its first prompt, with SSH's own notes beside
+    // it, installs: one prompt is never read as sudo asking again.
+    const typed = join(record, "typed");
+    writeFileSync(
+      there.sudo,
+      [
+        "#!/bin/sh",
+        'if [ "$1 $2" = "-n true" ]; then echo "sudo: a password is required" >&2; exit 1; fi',
+        SUDO_PROMPT,
+        `IFS= read -r p; printf '%s\\n' "$p" >> ${shellWord(typed)}`,
+        'while [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done',
+        "shift",
+        'SUDO_USER="$(id -un)"; export SUDO_USER',
+        'exec "$@"',
+        "",
+      ].join("\n"),
+    );
+    expect(
+      await at.remote.update(grant.deviceId, { ...confirmed, password: "the-password" }),
+    ).toMatchObject({ id: grant.deviceId });
+    expect(readFileSync(typed, "utf8")).toBe("the-password\n");
+    expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
+    expect(worker.installedWhenSaved).toEqual([false, false]);
+  });
+
+  it("says what the installer answered on a joined Ubuntu worker brought to this Mac's version once it ran, and that its work stops at logout", async () => {
+    const worker = await joinedWorker("installer-ran");
+    const { at, grant, record, there, confirmed, caughtUp, caughtUpOnce, refusedSince } = worker;
     // Brought there once its installer ran: what the installer answered is said.
     const aptGet = readFileSync(join(there.bin, "apt-get"));
     writeFileSync(
@@ -390,7 +535,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       `#!/bin/sh\nprintf '%s\\n' "$*" >> ${shellWord(join(record, "apt-get"))}\nexit 1\n`,
     );
     const installerRan = caughtUpOnce(() => existsSync(join(record, "apt-get")));
-    heardNow = at.said.length;
+    let heardNow = at.said.length;
     const failed = await at.remote
       .update(grant.deviceId, { ...confirmed, stillNeeded: installerRan })
       .catch((error: unknown) => error);
@@ -401,7 +546,6 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     rmSync(join(record, "apt-get"));
     // Brought there once its install could not keep its work running after
     // logout: that is still said, with nothing restarted there.
-    const loginctl = readFileSync(join(there.bin, "loginctl"));
     writeFileSync(join(there.bin, "loginctl"), "#!/bin/sh\nexit 1\n");
     heardNow = at.said.length;
     const installed = caughtUpOnce(() => existsSync(join(record, "installed.deb")));
@@ -409,42 +553,10 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: installed }),
     ).rejects.toBe(caughtUp);
     expect(at.said.slice(heardNow).map((event) => event.text)).toEqual(
-      expect.arrayContaining(remoteLoginWords.afterLogout(named, "builder")),
+      expect.arrayContaining(remoteLoginWords.afterLogout(worker.named, "builder")),
     );
     expect(existsSync(join(record, "started"))).toBe(false);
-    writeFileSync(join(there.bin, "loginctl"), loginctl);
-    rmSync(join(record, "installed.deb"));
-    expect(await at.remote.update(grant.deviceId, confirmed)).toMatchObject({ id: grant.deviceId });
-    expect(installedWhenSaved).toEqual(Array.from({ length: 10 }, () => false));
-    expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
-    expect(readFileSync(join(record, "started"), "utf8")).toContain("work update --from-home");
-    expect(joined.read()?.grant).toEqual(grant);
-    expect(at.pairing.list()).toEqual([expect.objectContaining({ id: grant.deviceId })]);
-    expect(at.pairing.list()[0]?.remoteLogin).toBeUndefined();
-    expect(at.pairing.list()[0]?.packageUpdateAt).toBe(sshd.address);
-    // A password sudo takes at its first prompt, with SSH's own notes beside
-    // it, installs: one prompt is never read as sudo asking again.
-    const typed = join(record, "typed");
-    writeFileSync(
-      there.sudo,
-      [
-        "#!/bin/sh",
-        'if [ "$1 $2" = "-n true" ]; then echo "sudo: a password is required" >&2; exit 1; fi',
-        prompt,
-        `IFS= read -r p; printf '%s\\n' "$p" >> ${shellWord(typed)}`,
-        'while [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done',
-        "shift",
-        'SUDO_USER="$(id -un)"; export SUDO_USER',
-        'exec "$@"',
-        "",
-      ].join("\n"),
-    );
-    rmSync(join(record, "installed.deb"));
-    expect(
-      await at.remote.update(grant.deviceId, { ...confirmed, password: "the-password" }),
-    ).toMatchObject({ id: grant.deviceId });
-    expect(readFileSync(typed, "utf8")).toBe("the-password\n");
-    expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
+    expect(worker.installedWhenSaved).toEqual([false, false]);
   });
 
   it("gives the send and the install each the time limit", { timeout: 40_000 }, async () => {

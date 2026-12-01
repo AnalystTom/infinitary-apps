@@ -50,6 +50,7 @@
   "taskReleaseCheckClosed": "リリース確認が報告しました",
   "taskReleaseCheckReported": "リリース確認が見つけた内容を報告しました。",
   "taskReleaseCheckTitle": "マージ済みの作業を最初に含んだリリースを探す",
+  "taskReviewPickPremiumOnly": "判断モデルはあなたの方針の一つを {model} を求めるものと読みましたが、{model} はプレミアムにしか置かれていないため、代わりに {instead} がレビューします。レビューがプレミアムのモデルで動くのは、あなたか一等航海士がそのモデルを指定したときだけです。",
   "taskStartWaitsTag": "{task} はまだ開始できません。待っているマージ済みの作業すべてをプロジェクトのいずれかのタグが含んだときに開始します。",
   "taskStatusComputerRestarting": "{computer} は再起動中",
   "taskStatusComputerUpdating": "{computer} は更新中",

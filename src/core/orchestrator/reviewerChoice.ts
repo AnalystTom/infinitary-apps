@@ -311,10 +311,6 @@ export type ReviewerModelsReading = {
   models: { ref: { provider: string; id: string }; slots: Slot[]; miss?: string }[];
 };
 
-/** Why a pick placed only at premium does not take the review. */
-export const PREMIUM_ONLY =
-  "it is placed only at premium, and a review runs on a premium model only when one is named for it";
-
 /**
  * A pick with its model's name and the usual pick's key. `premiumOnly` marks
  * a model placed only at premium, which the review never prefers.
@@ -368,7 +364,6 @@ export async function chooseReviewModel(args: {
     return {
       mode: "prefer",
       key: pick.key,
-      why: PREMIUM_ONLY,
       premiumOnly: true,
       ...(pick.source ? { source: pick.source } : {}),
       name: named.name,

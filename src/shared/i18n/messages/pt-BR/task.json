@@ -50,6 +50,7 @@
   "taskReleaseCheckClosed": "a verificação de versões informou",
   "taskReleaseCheckReported": "A verificação de versões informou o que encontrou.",
   "taskReleaseCheckTitle": "Encontrar a primeira versão com o trabalho mesclado",
+  "taskReviewPickPremiumOnly": "O modelo de decisões leu uma das suas diretrizes como pedindo {model}, que está só em Premium, então {instead} revisa no lugar dele. Uma revisão só roda em um modelo Premium quando você ou seu imediato o indicam.",
   "taskStartWaitsTag": "Ainda não é possível iniciar {task}: ela começa quando uma das tags do projeto contém todo o trabalho mesclado que ela aguarda.",
   "taskStatusComputerRestarting": "{computer} está reiniciando",
   "taskStatusComputerUpdating": "{computer} está atualizando",

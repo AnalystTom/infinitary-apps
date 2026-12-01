@@ -1,3 +1,4 @@
+import { type Said, said, saidLine } from "@shared/i18n/said";
 import type { WorkShape } from "@shared/routingPolicy";
 import type { RouteOptions, RouteResult, Router } from "../routing/router";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -81,14 +82,39 @@ export function reviewPickLine(
   pick: ReviewPick,
   routed: RouteResult | undefined,
   router: Pick<Router, "modelLabel"> | undefined,
-): string {
+): { text: string; said?: Said } {
+  const took = routed?.choice;
+  const instead = took ? (router?.modelLabel(took) ?? took.id) : "the usual pick";
+  if (pick.premiumOnly)
+    return saidLine(said("taskReviewPickPremiumOnly", { model: pick.name, instead }));
   const by = pick.source
     ? `the decision model's pick, answered by ${pick.source}`
     : "the decision model's pick";
-  const took = routed?.choice;
   if (took && `${took.provider}/${took.id}` === pick.key)
-    return `${pick.name} reviews: a standing direction calls for it (${by})`;
+    return { text: `${pick.name} reviews: a standing direction calls for it (${by})` };
   const why = routed?.preferPassed ?? pick.why ?? "it could not take the review when it started";
-  const instead = took ? (router?.modelLabel(took) ?? took.id) : "the usual pick";
-  return `${pick.name}, the model a standing direction calls for (${by}), did not review: ${why}; ${instead} reviews instead`;
+  return {
+    text: `${pick.name}, the model a standing direction calls for (${by}), did not review: ${why}; ${instead} reviews instead`,
+  };
+}
+
+/** Puts the review's pick line on its timeline, as news. */
+export function noteReviewPick(
+  tasks: {
+    note(
+      id: string,
+      text: string,
+      options: { news: boolean; data?: Record<string, unknown> },
+    ): void;
+  },
+  taskId: string,
+  pick: ReviewPick,
+  routed: RouteResult | undefined,
+  router: Pick<Router, "modelLabel"> | undefined,
+): void {
+  const line = reviewPickLine(pick, routed, router);
+  tasks.note(taskId, line.text, {
+    news: true,
+    ...(line.said ? { data: { said: line.said } } : {}),
+  });
 }

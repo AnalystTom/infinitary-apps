@@ -4838,6 +4838,7 @@
 "taskReleaseCheckClosed" = "la vérification des versions a répondu";
 "taskReleaseCheckReported" = "La vérification des versions a indiqué ce qu’elle a trouvé.";
 "taskReleaseCheckTitle" = "Trouver la première version contenant le travail fusionné";
+"taskReviewPickPremiumOnly" = "Le modèle de décision a lu une de vos consignes comme demandant %2$@, qui n’est placé qu’en Premium, donc %1$@ relit à sa place. Une relecture n’utilise un modèle Premium que lorsque vous ou votre second le nommez.";
 "taskStartWaitsTag" = "Impossible de démarrer %1$@ pour l’instant : elle démarre dès qu’un des tags de son projet contient tout le travail fusionné qu’elle attend.";
 "taskStatusComputerRestarting" = "%1$@ redémarre";
 "taskStatusComputerUpdating" = "%1$@ se met à jour";

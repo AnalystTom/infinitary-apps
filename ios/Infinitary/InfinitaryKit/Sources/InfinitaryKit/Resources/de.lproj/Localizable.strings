@@ -4838,6 +4838,7 @@
 "taskReleaseCheckClosed" = "die Versionsprüfung hat gemeldet";
 "taskReleaseCheckReported" = "Die Versionsprüfung hat gemeldet, was sie gefunden hat.";
 "taskReleaseCheckTitle" = "Erste Version mit der zusammengeführten Arbeit finden";
+"taskReviewPickPremiumOnly" = "Das Entscheidungsmodell hat eine deiner Vorgaben so gelesen, dass sie %2$@ verlangt, das nur auf Premium liegt, daher prüft stattdessen %1$@. Eine Prüfung läuft nur dann auf einem Premium-Modell, wenn du oder dein erster Offizier es nennt.";
 "taskStartWaitsTag" = "%1$@ kann noch nicht starten: Sie startet, sobald eines der Tags ihres Projekts die gesamte zusammengeführte Arbeit enthält, auf die sie wartet.";
 "taskStatusComputerRestarting" = "%1$@ wird neu gestartet";
 "taskStatusComputerUpdating" = "%1$@ wird aktualisiert";

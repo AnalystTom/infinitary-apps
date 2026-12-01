@@ -5028,6 +5028,7 @@ public enum PhoneMessages {
     public static func `taskReleaseCheckClosed`() -> String { PhoneWords.format("taskReleaseCheckClosed", []) }
     public static func `taskReleaseCheckReported`() -> String { PhoneWords.format("taskReleaseCheckReported", []) }
     public static func `taskReleaseCheckTitle`() -> String { PhoneWords.format("taskReleaseCheckTitle", []) }
+    public static func `taskReviewPickPremiumOnly`(`instead`: String, `model`: String) -> String { PhoneWords.format("taskReviewPickPremiumOnly", [`instead`, `model`]) }
     public static func `taskStartWaitsTag`(`task`: String) -> String { PhoneWords.format("taskStartWaitsTag", [`task`]) }
     public static func `taskStatusComputerRestarting`(`computer`: String) -> String { PhoneWords.format("taskStatusComputerRestarting", [`computer`]) }
     public static func `taskStatusComputerUpdating`(`computer`: String) -> String { PhoneWords.format("taskStatusComputerUpdating", [`computer`]) }
@@ -10282,6 +10283,7 @@ extension PhoneWords {
         "taskReleaseCheckClosed": [],
         "taskReleaseCheckReported": [],
         "taskReleaseCheckTitle": [],
+        "taskReviewPickPremiumOnly": ["instead", "model"],
         "taskStartWaitsTag": ["task"],
         "taskStatusComputerRestarting": ["computer"],
         "taskStatusComputerUpdating": ["computer"],

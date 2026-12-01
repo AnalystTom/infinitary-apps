@@ -50,6 +50,7 @@
   "taskReleaseCheckClosed": "the release check reported",
   "taskReleaseCheckReported": "The release check reported what it found.",
   "taskReleaseCheckTitle": "Find the first release of merged work",
+  "taskReviewPickPremiumOnly": "The decision model read one of your directions as calling for {model}, which is placed only at Premium, so {instead} reviews instead. A review runs on a Premium model only when you or your first mate name it.",
   "taskStartWaitsTag": "Cannot start {task} yet: it starts once one of its project's tags holds all the merged work it waits on.",
   "taskStatusComputerRestarting": "{computer} is restarting",
   "taskStatusComputerUpdating": "{computer} is updating",

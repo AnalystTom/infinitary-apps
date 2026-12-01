@@ -45,7 +45,7 @@ import {
   type SpawnIntent,
 } from "./intentBrief";
 import { storeFilesTree } from "./reviewCarry";
-import { reviewModelOf, reviewPick, reviewPickLine } from "./reviewPick";
+import { noteReviewPick, reviewModelOf, reviewPick } from "./reviewPick";
 import type { Reviews } from "./reviews";
 import type { SettleOwners } from "./settleOwners";
 import { describeStatus } from "./settleService";
@@ -644,10 +644,7 @@ export class TaskIntake {
         storeFilesTree(this.options.tasks, builder.id, headSha, facts.filesTree);
       },
     );
-    if (pick)
-      this.options.tasks.note(taskId, reviewPickLine(pick, routed, this.options.router), {
-        news: true,
-      });
+    if (pick) noteReviewPick(this.options.tasks, taskId, pick, routed, this.options.router);
     // No hold: the parent edge is the one join, a child out of the close
     // gate holds nothing, and whether a merge waits for the verdict is the
     // care runbook's guidance, never a host edge (INF-1876).

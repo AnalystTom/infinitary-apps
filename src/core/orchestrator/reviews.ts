@@ -44,7 +44,7 @@ import {
 import type { ReviewVerdictFacts } from "./reportWakes";
 import { sameFilesOf } from "./reviewCarry";
 import { earlierHistory, isCaptainAnswer, reviewHistory } from "./reviewHistory";
-import { type ReviewPick, reviewModelOf, reviewPick, reviewPickLine } from "./reviewPick";
+import { type ReviewPick, noteReviewPick, reviewModelOf, reviewPick } from "./reviewPick";
 import type { SettleOwners } from "./settleOwners";
 import type { TypedWake } from "./wakes";
 import { withBasisVerdict } from "./workShape";
@@ -422,11 +422,7 @@ export class Reviews {
         this.preparingAssessments.delete(assessorId);
       }
       if (preferred)
-        this.options.tasks.note(
-          assessorId,
-          reviewPickLine(preferred, routed, this.options.router),
-          { news: true },
-        );
+        noteReviewPick(this.options.tasks, assessorId, preferred, routed, this.options.router);
       this.options.tasks.note(
         builder.id,
         `An independent assessment of the repair to ${undecided.toHead} started: ${title}.`,

@@ -4838,6 +4838,7 @@
 "taskReleaseCheckClosed" = "the release check reported";
 "taskReleaseCheckReported" = "The release check reported what it found.";
 "taskReleaseCheckTitle" = "Find the first release of merged work";
+"taskReviewPickPremiumOnly" = "The decision model read one of your directions as calling for %2$@, which is placed only at Premium, so %1$@ reviews instead. A review runs on a Premium model only when you or your first mate name it.";
 "taskStartWaitsTag" = "Cannot start %1$@ yet: it starts once one of its project's tags holds all the merged work it waits on.";
 "taskStatusComputerRestarting" = "%1$@ is restarting";
 "taskStatusComputerUpdating" = "%1$@ is updating";

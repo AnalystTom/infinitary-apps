@@ -4192,6 +4192,7 @@
   {"said":{"m":"taskReleaseCheckClosed"},"words":"the release check reported"},
   {"said":{"m":"taskReleaseCheckReported"},"words":"The release check reported what it found."},
   {"said":{"m":"taskReleaseCheckTitle"},"words":"Find the first release of merged work"},
+  {"said":{"m":"taskReviewPickPremiumOnly","a":{"instead":"‹instead›","model":"‹model›"}},"words":"The decision model read one of your directions as calling for ‹model›, which is placed only at Premium, so ‹instead› reviews instead. A review runs on a Premium model only when you or your first mate name it."},
   {"said":{"m":"taskStartWaitsTag","a":{"task":"‹task›"}},"words":"Cannot start ‹task› yet: it starts once one of its project's tags holds all the merged work it waits on."},
   {"said":{"m":"taskStatusComputerRestarting","a":{"computer":"‹computer›"}},"words":"‹computer› is restarting"},
   {"said":{"m":"taskStatusComputerUpdating","a":{"computer":"‹computer›"}},"words":"‹computer› is updating"},

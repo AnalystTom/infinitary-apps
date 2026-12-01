@@ -38,7 +38,7 @@ import { readChangeReading } from "../workspace/workspaceService";
 import type { CrewmateSpec } from "./crewSession";
 import { BUILDER_HANDOFF_WORDS, REVIEW_FIX_RULES, renderRigorSection } from "./intentBrief";
 import { REVIEW_CARD_RULES, REVIEW_HANDOFF_NEXT } from "./reportWakes";
-import { PREMIUM_ONLY, type ReviewerChooser, type ReviewerPick } from "./reviewerChoice";
+import type { ReviewerChooser, ReviewerPick } from "./reviewerChoice";
 import { renderWake } from "./wakes";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -720,7 +720,7 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
           expect(h.decided.at(-1)).toMatchObject({ kind: "review" });
           expect(h.decided.at(-1)?.review_model).toBeUndefined();
           expect(h.tasks.timeline(review.taskId).map((event) => event.text)).toContain(
-            `${FABLE.id}, the model a standing direction calls for (the decision model's pick, answered by jev/jev-1), did not review: ${PREMIUM_ONLY}; ${USUAL.id} reviews instead`,
+            `The decision model read one of your directions as calling for ${FABLE.id}, which is placed only at Premium, so ${USUAL.id} reviews instead. A review runs on a Premium model only when you or your first mate name it.`,
           );
         } finally {
           h.repo.dispose();

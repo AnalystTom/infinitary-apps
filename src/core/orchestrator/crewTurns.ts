@@ -1517,14 +1517,13 @@ export class CrewTurns {
     // A runtime let go as its turn ended takes no more turns.
     if (this.core.tasks.get(task.id) !== task) return;
     if (task.turn.closing || !task.session || task.turn.busy) return;
-    const sent = options.sent === true || task.sentRest === true;
-    if (task.turn.stage === "stopped" && !sent) return;
+    // In the backlog or stopped, only rows a send let through go (`TaskRuntime.sentRest`), none after.
+    const admitted = this.core.facts.admitted(task.id, options.sent || task.sentRest);
     if (this.core.facts.laneHeld(task.id)) return;
     // A started task in the backlog (INF-2062) takes a turn only for words sent to it, told so.
     const backlog = this.core.facts.inBacklog(task.id);
-    if (backlog && !sent) return;
-    const rows = this.core.facts.deliverableRows(task.id, this.core.now());
-    if (rows.length === 0) task.sentRest = false;
+    const through = backlog || task.turn.stage === "stopped" ? (admitted ?? -1) : undefined;
+    const rows = this.core.facts.deliverableRows(task.id, this.core.now(), through);
     if (rows.length === 0) return;
     const pictures = this.core.facts.rowPictures(task.id, rows);
     if (pictures.blocked) return;
@@ -1535,11 +1534,11 @@ export class CrewTurns {
     // goes there as its first turn.
     if (task.contextSpent) {
       if (announce) this.noteQueuedGuidance(task.id, true, []);
-      void this.recoverContext(task, { sent });
+      void this.recoverContext(task, { sent: admitted !== undefined });
       return;
     }
     const ids = this.deliverRows(task.id, rows);
-    task.sentRest = sent && this.core.facts.deliverableRows(task.id, this.core.now()).length > 0;
+    task.sentRest = this.core.facts.admitted(task.id, admitted);
     const text = laneTurnText(rows);
     void this.runTurn(
       task,

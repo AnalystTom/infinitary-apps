@@ -1,3 +1,4 @@
+import { WORK_RELEASE_ORDER } from "@shared/workUpdate";
 import { describe, expect, it, vi } from "vitest";
 import {
   api,
@@ -369,72 +370,78 @@ describe("a computer that runs work saving its crew's work before its update", (
   });
 
   // Review INF-8024: a release there that answers late never outlives the
-  // save's limit - Update now waiting on it is let go with nothing paused,
-  // cut or held, and the turn goes on there as if never asked.
-  it("lets Update now go at its limit while the last save's release there has not answered, pausing nothing", async () => {
+  // save's limit. The Update now its limit offered waits on that release, is
+  // let go at its own limit with nothing cut or held, and the turn goes on
+  // there as if never asked once the release answers.
+  it("lets an offered Update now go at its limit while the last save's release there has not answered, cutting nothing", async () => {
     const progress = holdingProgress();
-    const at = await world(undefined, { tools: progress.tools });
-    model([
-      { tools: [{ name: "note_progress", args: { text: "Checking the footer." } }] },
-      { text: "Fixed the footer." },
-    ]);
-    const requests = api.requests.length;
-    await at.start("t-late");
-    await progress.reached;
-    const home = at.home();
-    const device = at
-      .pairing()
-      .list()
-      .find((entry) => entry.id === at.deviceId);
-    if (!device) throw new Error("The computer is not on the list.");
-    const there = saveThereFor(home.devices, at.deviceId);
-    if (!there) throw new Error("The computer does not save its own work.");
     const answers = gate();
-    const later = new AbortController();
-    const saving = home.supervisor.updates.pauseForUpdate(at.deviceId, {
-      signal: later.signal,
-      there: {
-        ...there,
-        release: async () => {
-          await answers.held;
-          return there.release();
+    try {
+      const at = await world(undefined, { tools: progress.tools });
+      model([
+        { tools: [{ name: "note_progress", args: { text: "Checking the footer." } }] },
+        { text: "Fixed the footer." },
+      ]);
+      const requests = api.requests.length;
+      await at.start("t-late");
+      await progress.reached;
+      const home = at.home();
+      const device = at
+        .pairing()
+        .list()
+        .find((entry) => entry.id === at.deviceId);
+      if (!device) throw new Error("The computer is not on the list.");
+      // The computer's connection, whose answer to the release order comes late.
+      const link: Parameters<typeof pauseTasksFor>[0] = {
+        ask: async (deviceId, order, args, options) => {
+          if (order === WORK_RELEASE_ORDER) await answers.held;
+          return home.devices.ask(deviceId, order, args, options);
         },
-      },
-    });
-    await expect
-      .poll(() => home.inbox.allFor("t-late").map((row) => row.facts?.kind))
-      .toEqual(["turn-resumed"]);
-    later.abort();
-    expect(await saving).toBe("withdrawn");
-    home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+        inReach: (deviceId) => home.devices.inReach(deviceId),
+        onWorkDevice: (deviceId) => home.devices.onWorkDevice(deviceId),
+        version: (deviceId) => home.devices.version(deviceId),
+      };
+      const limits: (() => void)[] = [];
+      const saves = new ComputerWorkSaves({
+        pauseTasks: pauseTasksFor(link, home.supervisor.updates),
+        now: Date.now,
+        schedule: (_ms, run) => {
+          limits.push(run);
+          return () => {};
+        },
+        timer: () => () => {},
+        changed: () => {},
+        restarting: () => false,
+        updating: () => false,
+      });
 
-    const limits: (() => void)[] = [];
-    const saves = new ComputerWorkSaves({
-      pauseTasks: pauseTasksFor(home.devices, home.supervisor.updates),
-      now: Date.now,
-      schedule: (_ms, run) => {
-        limits.push(run);
-        return () => {};
-      },
-      timer: () => () => {},
-      changed: () => {},
-      restarting: () => false,
-      updating: () => false,
-    });
-    const now = saves.save(device, undefined, { now: true, target: "1.2" });
-    await expect.poll(() => limits.length).toBe(1);
-    limits[0]?.();
-    expect(await now).toEqual({ letGo: [] });
+      const first = saves.save(device, undefined, { target: "1.2" });
+      await expect
+        .poll(() => home.inbox.allFor("t-late").map((row) => row.facts?.kind))
+        .toEqual(["turn-resumed"]);
+      limits[0]?.();
+      expect(await first).toEqual({ letGo: [home.tasks.get("t-late")?.title] });
+      // The update ends as `Computers.update` ends it; its release there is not answered yet.
+      home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+      const now = saves.save(device, undefined, { now: true, target: "1.2" });
+      await expect.poll(() => limits.length).toBe(2);
+      limits[1]?.();
+      expect(await now).toEqual({ letGo: [] });
+      expect(home.supervisor.updates.isUpdating(at.deviceId)).toBe(false);
 
-    // The release answers late: the save it let go takes its row, and nothing new holds the turn.
-    answers.open();
-    await expect.poll(() => home.inbox.allFor("t-late")).toEqual([]);
-    expect(home.supervisor.updates.isUpdating(at.deviceId)).toBe(false);
-    progress.open();
-    await expect.poll(() => home.tasks.get("t-late")?.outcome).toBe("Fixed the footer.");
-    // The same turn went on: no second turn, and nothing said it stopped.
-    expect(api.requests.length - requests).toBe(2);
-    expect(said(api.requests.at(-1))).not.toContain("turn-resumed");
+      // The release answers late: the save it let go takes its row, and nothing new holds the turn.
+      answers.open();
+      await expect.poll(() => home.inbox.allFor("t-late")).toEqual([]);
+      expect(home.supervisor.updates.isUpdating(at.deviceId)).toBe(false);
+      progress.open();
+      await expect.poll(() => home.tasks.get("t-late")?.outcome).toBe("Fixed the footer.");
+      // The same turn went on, never cut: no carry-on turn, and nothing said it stopped.
+      expect(api.requests.length - requests).toBe(2);
+      expect(said(api.requests.at(-1))).not.toContain("turn-resumed");
+    } finally {
+      answers.open();
+      progress.open();
+    }
   });
 
   // Review INF-8024: a computer that caught up while the last save's release

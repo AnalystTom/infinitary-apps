@@ -698,7 +698,6 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         // An older desktop reads a thread line strictly; a phone gets the pictures once it lists them.
         sent: listsChange(hello.changes, SENT_PICTURES),
         sentFiles: listsChange(hello.changes, SENT_FILES),
-        // An older desktop or phone draws the steps lead itself, so it reads the body without the host's.
         planSteps: listsChange(hello.changes, PLAN_STEPS_IN_BODY),
       };
       client.sharedCards =

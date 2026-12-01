@@ -1163,13 +1163,12 @@ export class CrewSessions {
     // A start that runs behind the first mate's answer (INF-3060) has no
     // crewmate to stop until it has run: the stop or cancel waits for it,
     // then reaches the crewmate it started, or the record it left.
-    const behind = this.core.starts.startingBehind(
-      this.core.options.tasks.resolve(taskId)?.id ?? taskId,
-    );
+    const id = this.core.options.tasks.resolve(taskId)?.id ?? taskId;
+    // What an earlier send let through waits for Start or the next send (`CrewFacts.admit`).
+    this.core.facts.revokeSends(id);
+    const behind = this.core.starts.startingBehind(id);
     if (behind && !this.core.tasks.get(taskId)) await behind.catch(() => undefined);
     const task = this.core.tasks.get(taskId);
-    // The stopped turn's end must not take what an earlier send left (`TaskRuntime.sentRest`).
-    if (task) task.sentRest = undefined;
     // A stop or a cancel reaches the crewmate: its spark flies first.
     this.core.steer.announceReach(taskId);
     if (!task) {

@@ -76,6 +76,7 @@ export class CrewFacts {
    * row does not move with the jitter of each reading (INF-1712).
    */
   private readonly lineSince = new Map<string, { hold: string; since: number }>();
+  private readonly sendBounds = new Map<string, number>();
 
   constructor(private readonly core: CrewCore) {}
 
@@ -85,13 +86,24 @@ export class CrewFacts {
   }
 
   /**
-   * The newest due row a send lets through (`TaskRuntime.sentRest`): every row due now for the
-   * send itself (`true`), or a continuation's own bound while a row it let through is still due.
+   * A send recorded its row on the task's lane: the task's next turns take it and every row before
+   * it, in the backlog or stopped too, and no row after it, until a stop or a move to the backlog
+   * (`revokeSends`). Kept by task, so a hand-over's wait or a reopened conversation keeps the bound
+   * the send set, never a newer one.
    */
-  admitted(taskId: string, through: true | number | undefined): number | undefined {
+  admit(taskId: string, rowId: number): void {
+    this.sendBounds.set(taskId, Math.max(rowId, this.sendBounds.get(taskId) ?? rowId));
+  }
+
+  revokeSends(taskId: string): void {
+    this.sendBounds.delete(taskId);
+  }
+
+  /** The newest row a send let through (`admit`), while a row up to it is still due. */
+  admitted(taskId: string): number | undefined {
+    const through = this.sendBounds.get(taskId);
     if (through === undefined) return undefined;
     const due = this.dueRows(taskId, this.core.now());
-    if (through === true) return due.at(-1)?.id;
     return due.some((row) => row.id <= through) ? through : undefined;
   }
 

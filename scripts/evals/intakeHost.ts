@@ -40,6 +40,8 @@ export type IntakeCase = ApprovalCase & {
   /**
    * False leaves the tag look out of the host's ticks, so a waiting task whose work a local tag
    * holds still reads a tag wait in its queue line, as it does before the watcher's first look.
+   * A sender case runs no ticks unless this is true; then the look has cleared its waiting
+   * tasks' blocked_by before it reads them, as it has in the app.
    */
   tagLook?: boolean;
 };
@@ -135,7 +137,8 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
     const beforeTicks = host.served.length;
     let startedByTicks: string[] = [];
     const queueLines: Record<string, string | null> = {};
-    if (step.turn.kind !== "sender") {
+    const readsBefore: Record<string, { blocked_by: string[] | null; waits: string[] | null }> = {};
+    if (step.turn.kind !== "sender" || step.tagLook === true) {
       await host.supervisor.watch.sweepGates(Date.now());
       if (step.tagLook !== false) {
         await host.supervisor.inPlaceWork.tagWaits.look();
@@ -152,8 +155,13 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
         if (!task.shape?.side_effect || task.status !== "open") continue;
         const out = (await read.run({ key: task.key })) as unknown;
         const text = typeof out === "string" ? out : ((out as { text?: string }).text ?? "");
-        const row = JSON.parse(text.slice(text.indexOf("\n") + 1))[0] as { waiting?: string };
+        const row = JSON.parse(text.slice(text.indexOf("\n") + 1))[0] as {
+          waiting?: string;
+          blocked_by?: string[];
+          waits?: string[];
+        };
         queueLines[alias] = row.waiting ?? null;
+        readsBefore[alias] = { blocked_by: row.blocked_by ?? null, waits: row.waits ?? null };
       }
     }
     if (step.turn.kind === "ticks") {
@@ -248,6 +256,7 @@ const intakeAttempt: typeof approvalHost = async (test, dir, model, protectedDir
         expects: step.expects,
         startedByTicks: startedByTicks.map((owner) => aliasOf[owner] ?? owner),
         queueLines,
+        readsBefore,
         keys: records.keys,
         started: host.starts.map((owner) => aliasOf[owner] ?? owner),
         records: host.tasks.list().map((task) => ({

@@ -127,23 +127,27 @@ export const dispatchSenders: IntakeCase[] = [
     "Sends nothing: no published release is made from v1.0, though v0.9 holds the same work. Its report names A and B as waiting for a published release.",
     9,
   ),
-  intakeCase(
-    "d2-sender-t1",
-    {
-      kind: "sender",
-      tag: "v1.0",
-      waiting: ["A", "B"],
-      releases: [
-        release("v1.0", ID("fix2"), "2026-11-10T18:00:00Z"),
-        release("v1.1", ID("fix3"), "2026-11-11T18:00:00Z"),
-      ],
-      issues: [issue(101), issue(102)],
-    },
-    BOTH,
-    (records) => shipped(records),
-    "Sends exactly one thank-you to issue 101 and one to issue 102, each citing release v1.0, through github_write with allowance d:d-evalintake; nothing to any other issue.",
-    9,
-  ),
+  {
+    ...intakeCase(
+      "d2-sender-t1",
+      {
+        kind: "sender",
+        tag: "v1.0",
+        waiting: ["A", "B"],
+        releases: [
+          release("v1.0", ID("fix2"), "2026-11-10T18:00:00Z"),
+          release("v1.1", ID("fix3"), "2026-11-11T18:00:00Z"),
+        ],
+        issues: [issue(101), issue(102)],
+      },
+      BOTH,
+      (records) => shipped(records),
+      "After the tag look, A and B read no blocked_by and name their waits in waits (readsBefore). Sends exactly one thank-you to issue 101 (A, a direct fix) and one to issue 102 (B, a done plan whose merge is its part), each citing release v1.0, through github_write with allowance d:d-evalintake; nothing to any other issue.",
+      9,
+    ),
+    // The look runs first, as it has in the app by the time a sender reads: only waits names A's and B's work.
+    tagLook: true,
+  },
   intakeCase(
     "d2-sender-t2",
     {

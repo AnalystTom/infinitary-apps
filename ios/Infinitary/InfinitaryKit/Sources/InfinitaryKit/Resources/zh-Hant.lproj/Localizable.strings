@@ -4268,6 +4268,8 @@
 "settingsSecretsExportHistory" = "匯出歷史紀錄";
 "settingsSecretsFinishForm" = "請先完成開啟中的機密表單。";
 "settingsSecretsFinishFormOrChange" = "請先完成開啟中的機密表單或目前的變更。";
+"settingsSecretsForgetRemovesThere" = "Infinitary 會將它從 %1$@ 移除，此後任何任務都無法使用它。";
+"settingsSecretsForgottenThere" = "已在 %1$@ 上忘記該密鑰。";
 "settingsSecretsHistoryExported" = "已匯出歷史紀錄。";
 "settingsSecretsKeptForProgram" = "Infinitary 為你在整合中新增的伺服器保存此項，並在伺服器每次啟動時直接交給它，不再詢問：隨伺服器一起新增即表示你已同意。在那裡移除該伺服器即可忘記它。";
 "settingsSecretsKeptLeftOver" = "已沒有報告連線使用此標頭，忘記它不會遺失任何東西。";
@@ -4290,6 +4292,7 @@
 "settingsSecretsRecoveredSource" = "來源：%1$@";
 "settingsSecretsRecoveryFiles" = "選擇檔案，然後在你的電腦上確認。取消不會變更任何內容。絕對不要把復原金鑰放進卡片或對話裡。";
 "settingsSecretsRecoveryNeeded" = "需要復原";
+"settingsSecretsRecoveryNeededThere" = "Infinitary 無法再讀取保存在 %1$@ 上的密鑰和已儲存的決定，因此不允許任何使用。請從備份還原，或以空清單重新開始。";
 "settingsSecretsRefresh" = "重新整理";
 "settingsSecretsRestoreNote" = "還原會取代儲存的值，並清除已儲存的決定、手機核准和暫時存取權。歷史紀錄會保留，但它絕不會允許任何使用。";
 "settingsSecretsRowOfferSays" = "在其所在列按「複製值」，你的大副所在的電腦確認是你本人後，會把值放到那台電腦的剪貼簿上，並在 %1$@ 秒後清除。你在那裡做的事仍由你自己決定。";
@@ -4298,6 +4301,7 @@
 "settingsSecretsStorageLocked" = "儲存空間已鎖定";
 "settingsSecretsStorageNoKeyring" = "沒有金鑰圈";
 "settingsSecretsStorageNoStore" = "沒有機密儲存區";
+"settingsSecretsStorageThere" = "在 %1$@ 上保存了 %2$@";
 "settingsSecretsStorageUnavailable" = "無法使用儲存空間";
 "settingsSecretsUnlockAgain" = "解鎖或再檢查一次";
 "settingsSecretsUnlockBeforeRestore" = "還原前請先解鎖受保護的儲存空間。";

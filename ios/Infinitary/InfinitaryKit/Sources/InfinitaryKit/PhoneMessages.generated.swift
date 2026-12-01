@@ -4449,6 +4449,8 @@ public enum PhoneMessages {
     public static func `settingsSecretsExportHistory`() -> String { PhoneWords.format("settingsSecretsExportHistory", []) }
     public static func `settingsSecretsFinishForm`() -> String { PhoneWords.format("settingsSecretsFinishForm", []) }
     public static func `settingsSecretsFinishFormOrChange`() -> String { PhoneWords.format("settingsSecretsFinishFormOrChange", []) }
+    public static func `settingsSecretsForgetRemovesThere`(`mac`: String) -> String { PhoneWords.format("settingsSecretsForgetRemovesThere", [`mac`]) }
+    public static func `settingsSecretsForgottenThere`(`mac`: String) -> String { PhoneWords.format("settingsSecretsForgottenThere", [`mac`]) }
     public static func `settingsSecretsHistoryExported`() -> String { PhoneWords.format("settingsSecretsHistoryExported", []) }
     public static func `settingsSecretsKeptForProgram`() -> String { PhoneWords.format("settingsSecretsKeptForProgram", []) }
     public static func `settingsSecretsKeptLeftOver`() -> String { PhoneWords.format("settingsSecretsKeptLeftOver", []) }
@@ -4471,6 +4473,7 @@ public enum PhoneMessages {
     public static func `settingsSecretsRecoveredSource`(`source`: String) -> String { PhoneWords.format("settingsSecretsRecoveredSource", [`source`]) }
     public static func `settingsSecretsRecoveryFiles`() -> String { PhoneWords.format("settingsSecretsRecoveryFiles", []) }
     public static func `settingsSecretsRecoveryNeeded`() -> String { PhoneWords.format("settingsSecretsRecoveryNeeded", []) }
+    public static func `settingsSecretsRecoveryNeededThere`(`mac`: String) -> String { PhoneWords.format("settingsSecretsRecoveryNeededThere", [`mac`]) }
     public static func `settingsSecretsRefresh`() -> String { PhoneWords.format("settingsSecretsRefresh", []) }
     public static func `settingsSecretsRestoreNote`() -> String { PhoneWords.format("settingsSecretsRestoreNote", []) }
     public static func `settingsSecretsRowOfferSays`(`seconds`: String) -> String { PhoneWords.format("settingsSecretsRowOfferSays", [`seconds`]) }
@@ -4479,6 +4482,7 @@ public enum PhoneMessages {
     public static func `settingsSecretsStorageLocked`() -> String { PhoneWords.format("settingsSecretsStorageLocked", []) }
     public static func `settingsSecretsStorageNoKeyring`() -> String { PhoneWords.format("settingsSecretsStorageNoKeyring", []) }
     public static func `settingsSecretsStorageNoStore`() -> String { PhoneWords.format("settingsSecretsStorageNoStore", []) }
+    public static func `settingsSecretsStorageThere`(`mac`: String, `size`: String) -> String { PhoneWords.format("settingsSecretsStorageThere", [`mac`, `size`]) }
     public static func `settingsSecretsStorageUnavailable`() -> String { PhoneWords.format("settingsSecretsStorageUnavailable", []) }
     public static func `settingsSecretsUnlockAgain`() -> String { PhoneWords.format("settingsSecretsUnlockAgain", []) }
     public static func `settingsSecretsUnlockBeforeRestore`() -> String { PhoneWords.format("settingsSecretsUnlockBeforeRestore", []) }
@@ -9783,6 +9787,8 @@ extension PhoneWords {
         "settingsSecretsExportHistory": [],
         "settingsSecretsFinishForm": [],
         "settingsSecretsFinishFormOrChange": [],
+        "settingsSecretsForgetRemovesThere": ["mac"],
+        "settingsSecretsForgottenThere": ["mac"],
         "settingsSecretsHistoryExported": [],
         "settingsSecretsKeptForProgram": [],
         "settingsSecretsKeptLeftOver": [],
@@ -9805,6 +9811,7 @@ extension PhoneWords {
         "settingsSecretsRecoveredSource": ["source"],
         "settingsSecretsRecoveryFiles": [],
         "settingsSecretsRecoveryNeeded": [],
+        "settingsSecretsRecoveryNeededThere": ["mac"],
         "settingsSecretsRefresh": [],
         "settingsSecretsRestoreNote": [],
         "settingsSecretsRowOfferSays": ["seconds"],
@@ -9813,6 +9820,7 @@ extension PhoneWords {
         "settingsSecretsStorageLocked": [],
         "settingsSecretsStorageNoKeyring": [],
         "settingsSecretsStorageNoStore": [],
+        "settingsSecretsStorageThere": ["mac", "size"],
         "settingsSecretsStorageUnavailable": [],
         "settingsSecretsUnlockAgain": [],
         "settingsSecretsUnlockBeforeRestore": [],

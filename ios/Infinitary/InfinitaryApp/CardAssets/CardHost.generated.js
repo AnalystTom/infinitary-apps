@@ -102105,6 +102105,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Cancel`;
   }
+  function settingsSecretsCancelRequest() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إلغاء الطلب`;
+      case "de":
+        return `Anfrage abbrechen`;
+      case "es":
+        return `Cancelar solicitud`;
+      case "fr":
+        return `Annuler la demande`;
+      case "ja":
+        return `リクエストを取り消す`;
+      case "ko":
+        return `요청 취소`;
+      case "pt-BR":
+        return `Cancelar pedido`;
+      case "zh-Hans":
+        return `取消请求`;
+      case "zh-Hant":
+        return `取消請求`;
+      case "en-XA":
+        return `[Çáñçéļ ŕéǫûéšţ ~~~~~]`;
+      case "ar-XB":
+        return `‮Cancel request‬`;
+    }
+    return `Cancel request`;
+  }
   function settingsSecretsClearNow() {
     switch (currentLanguage()) {
       case "ar":
@@ -102976,6 +103003,62 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Finish the open secret form or current change first.`;
   }
+  function settingsSecretsForgetRemovesThere(input2) {
+    const mac = input2.mac;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يزيله Infinitary من ${mac}، ولا يمكن لأي مهمة استخدامه بعد ذلك.`;
+      case "de":
+        return `Infinitary entfernt es von ${mac}, und danach kann keine Aufgabe es mehr nutzen.`;
+      case "es":
+        return `Infinitary lo quita de ${mac} y, después, ninguna tarea podrá usarlo.`;
+      case "fr":
+        return `Infinitary le retire de ${mac}, et aucune tâche ne peut plus l’utiliser ensuite.`;
+      case "ja":
+        return `Infinitary は ${mac} からこれを削除し、以後どのタスクも使えなくなります。`;
+      case "ko":
+        return `Infinitary가 ${mac}에서 이를 제거하며, 이후 어떤 작업도 사용할 수 없습니다.`;
+      case "pt-BR":
+        return `O Infinitary o remove de ${mac}, e nenhuma tarefa poderá usá-lo depois disso.`;
+      case "zh-Hans":
+        return `Infinitary 会将它从 ${mac} 移除，此后任何任务都无法使用它。`;
+      case "zh-Hant":
+        return `Infinitary 會將它從 ${mac} 移除，此後任何任務都無法使用它。`;
+      case "en-XA":
+        return `[Îñƒîñîţáŕý ŕéɱöṽéš îţ ƒŕöɱ ${mac}, áñð ñö ţášķ çáñ ûšé îţ áƒţéŕ ţĥîš. ~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Infinitary removes it from ‬${mac}‮, and no task can use it after this.‬`;
+    }
+    return `Infinitary removes it from ${mac}, and no task can use it after this.`;
+  }
+  function settingsSecretsForgottenThere(input2) {
+    const mac = input2.mac;
+    switch (currentLanguage()) {
+      case "ar":
+        return `نُسي السر على ${mac}.`;
+      case "de":
+        return `Secret auf ${mac} vergessen.`;
+      case "es":
+        return `Secreto olvidado en ${mac}.`;
+      case "fr":
+        return `Secret oublié sur ${mac}.`;
+      case "ja":
+        return `${mac} でシークレットを削除しました。`;
+      case "ko":
+        return `${mac}에서 시크릿을 삭제했습니다.`;
+      case "pt-BR":
+        return `Segredo esquecido em ${mac}.`;
+      case "zh-Hans":
+        return `已在 ${mac} 上忘记该密钥。`;
+      case "zh-Hant":
+        return `已在 ${mac} 上忘記該密鑰。`;
+      case "en-XA":
+        return `[Šéçŕéţ ƒöŕĝöţţéñ öñ ${mac}. ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Secret forgotten on ‬${mac}‮.‬`;
+    }
+    return `Secret forgotten on ${mac}.`;
+  }
   function settingsSecretsHistoryExported() {
     switch (currentLanguage()) {
       case "ar":
@@ -103573,6 +103656,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Recovery needed`;
   }
+  function settingsSecretsRecoveryNeededThere(input2) {
+    const mac = input2.mac;
+    switch (currentLanguage()) {
+      case "ar":
+        return `لم يعد بإمكان Infinitary قراءة الأسرار والقرارات المحفوظة على ${mac}، لذا لا يُسمح بأي استخدام. استعدها من نسخة احتياطية، أو ابدأ من جديد بقائمة فارغة.`;
+      case "de":
+        return `Infinitary kann die auf ${mac} aufbewahrten Secrets und gespeicherten Entscheidungen nicht mehr lesen, daher ist keine Nutzung erlaubt. Stelle sie aus einer Sicherung wieder her oder beginne neu mit einer leeren Liste.`;
+      case "es":
+        return `Infinitary ya no puede leer los secretos y las decisiones guardadas en ${mac}, así que no se permite ningún uso. Restáuralos desde una copia de seguridad o empieza de nuevo con una lista vacía.`;
+      case "fr":
+        return `Infinitary ne peut plus lire les secrets et les décisions enregistrées conservés sur ${mac}, aucune utilisation n’est donc autorisée. Restaurez-les depuis une sauvegarde ou recommencez avec une liste vide.`;
+      case "ja":
+        return `Infinitary は ${mac} に保管されたシークレットと保存済みの判断を読み取れなくなったため、使用は許可されません。バックアップから復元するか、空のリストからやり直してください。`;
+      case "ko":
+        return `Infinitary가 ${mac}에 보관된 시크릿과 저장된 결정을 더 이상 읽을 수 없어 사용이 허용되지 않습니다. 백업에서 복원하거나 빈 목록으로 다시 시작하세요.`;
+      case "pt-BR":
+        return `O Infinitary não consegue mais ler os segredos e as decisões salvas guardados em ${mac}, então nenhum uso é permitido. Restaure-os de um backup ou recomece com uma lista vazia.`;
+      case "zh-Hans":
+        return `Infinitary 无法再读取保存在 ${mac} 上的密钥和已保存的决定，因此不允许任何使用。请从备份恢复，或以空列表重新开始。`;
+      case "zh-Hant":
+        return `Infinitary 無法再讀取保存在 ${mac} 上的密鑰和已儲存的決定，因此不允許任何使用。請從備份還原，或以空清單重新開始。`;
+      case "en-XA":
+        return `[Îñƒîñîţáŕý çáñ ñö ļöñĝéŕ ŕéáð ţĥé šéçŕéţš áñð šáṽéð ðéçîšîöñš ķéþţ öñ ${mac}, šö ñö ûšé îš áļļöŵéð. Ŕéšţöŕé ţĥéɱ ƒŕöɱ á ƀáçķûþ, öŕ šţáŕţ öṽéŕ ŵîţĥ áñ éɱþţý ļîšţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Infinitary can no longer read the secrets and saved decisions kept on ‬${mac}‮, so no use is allowed. Restore them from a backup, or start over with an empty list.‬`;
+    }
+    return `Infinitary can no longer read the secrets and saved decisions kept on ${mac}, so no use is allowed. Restore them from a backup, or start over with an empty list.`;
+  }
   function settingsSecretsRefresh() {
     switch (currentLanguage()) {
       case "ar":
@@ -103631,29 +103742,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const seconds = input2.seconds;
     switch (currentLanguage()) {
       case "ar":
-        return `«نسخ القيمة» في صفه يضع القيمة في حافظة هذا الحاسوب بعد أن يتأكد حاسوبك من أنك أنت، ويمسحها بعد ${seconds} ثانية. ما تفعله هناك يبقى قرارك.`;
+        return `«نسخ القيمة» في صفه يضع القيمة في حافظة الحاسوب الذي يعمل عليه نائب القبطان بعد أن يتأكد ذلك الحاسوب من أنك أنت، ويمسحها بعد ${seconds} ثانية. ما تفعله هناك يبقى قرارك.`;
       case "de":
-        return `„Wert kopieren“ in seiner Zeile legt den Wert in die Zwischenablage dieses Computers, sobald dein Computer bestätigt, dass du es bist, und entfernt ihn ${seconds} Sekunden später. Was du dort tust, bleibt deine Sache.`;
+        return `„Wert kopieren“ in seiner Zeile legt den Wert in die Zwischenablage des Computers, auf dem dein erster Offizier lebt, sobald dieser Computer bestätigt, dass du es bist, und entfernt ihn ${seconds} Sekunden später. Was du dort tust, bleibt deine Sache.`;
       case "es":
-        return `Copiar valor en su fila pone el valor en el portapapeles de esta computadora cuando tu computadora confirma que eres tú, y lo borra ${seconds} segundos después. Lo que hagas allí es solo tuyo.`;
+        return `Copiar valor en su fila pone el valor en el portapapeles de la computadora donde vive tu primer oficial cuando esa computadora confirma que eres tú, y lo borra ${seconds} segundos después. Lo que hagas allí es solo tuyo.`;
       case "fr":
-        return `Copier la valeur, sur sa ligne, met la valeur dans le presse-papiers de cet ordinateur dès que votre ordinateur confirme que c’est vous, et l’efface ${seconds} secondes plus tard. Ce que vous y faites reste à vous.`;
+        return `Copier la valeur, sur sa ligne, met la valeur dans le presse-papiers de l’ordinateur où vit votre second dès que cet ordinateur confirme que c’est vous, et l’efface ${seconds} secondes plus tard. Ce que vous y faites reste à vous.`;
       case "ja":
-        return `行の「値をコピー」は、コンピュータがあなた本人であることを確認すると値をこのコンピュータのクリップボードに置き、${seconds} 秒後に消去します。そこでの操作はあなただけのものです。`;
+        return `行の「値をコピー」は、一等航海士がいるコンピュータがあなた本人であることを確認すると値をそのコンピュータのクリップボードに置き、${seconds} 秒後に消去します。そこでの操作はあなただけのものです。`;
       case "ko":
-        return `행의 값 복사는 컴퓨터가 본인임을 확인하면 값을 이 컴퓨터의 클립보드에 넣고, ${seconds}초 뒤에 지웁니다. 그곳에서 하는 일은 직접 하는 일로 남습니다.`;
+        return `행의 값 복사는 일등항해사가 있는 컴퓨터가 본인임을 확인하면 값을 그 컴퓨터의 클립보드에 넣고, ${seconds}초 뒤에 지웁니다. 그곳에서 하는 일은 직접 하는 일로 남습니다.`;
       case "pt-BR":
-        return `Copiar valor, na linha dele, coloca o valor na área de transferência deste computador assim que seu computador confirma que é você, e o limpa ${seconds} segundos depois. O que você faz lá continua sendo só seu.`;
+        return `Copiar valor, na linha dele, coloca o valor na área de transferência do computador onde vive seu imediato assim que esse computador confirma que é você, e o limpa ${seconds} segundos depois. O que você faz lá continua sendo só seu.`;
       case "zh-Hans":
-        return `在其所在行点按“复制值”，你的电脑确认是你本人后，会把值放到这台电脑的剪贴板上，并在 ${seconds} 秒后清除。你在那里做的事仍由你自己决定。`;
+        return `在其所在行点按“复制值”，你的大副所在的电脑确认是你本人后，会把值放到那台电脑的剪贴板上，并在 ${seconds} 秒后清除。你在那里做的事仍由你自己决定。`;
       case "zh-Hant":
-        return `在其所在列按「複製值」，你的電腦確認是你本人後，會把值放到這台電腦的剪貼簿上，並在 ${seconds} 秒後清除。你在那裡做的事仍由你自己決定。`;
+        return `在其所在列按「複製值」，你的大副所在的電腦確認是你本人後，會把值放到那台電腦的剪貼簿上，並在 ${seconds} 秒後清除。你在那裡做的事仍由你自己決定。`;
       case "en-XA":
-        return `[Çöþý ṽáļûé öñ îţš ŕöŵ þûţš ţĥé ṽáļûé öñ ţĥîš çöɱþûţéŕ'š çļîþƀöáŕð öñçé ýöûŕ çöɱþûţéŕ çöñƒîŕɱš îţ îš ýöû, áñð çļéáŕš îţ ${seconds} šéçöñðš ļáţéŕ. Ŵĥáţ ýöû ðö ţĥéŕé šţáýš ýöûŕš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Çöþý ṽáļûé öñ îţš ŕöŵ þûţš ţĥé ṽáļûé öñ ţĥé çļîþƀöáŕð öƒ ţĥé çöɱþûţéŕ ŵĥéŕé ýöûŕ ƒîŕšţ ɱáţé ļîṽéš, öñçé ţĥáţ çöɱþûţéŕ çöñƒîŕɱš îţ îš ýöû, áñð çļéáŕš îţ ${seconds} šéçöñðš ļáţéŕ. Ŵĥáţ ýöû ðö ţĥéŕé šţáýš ýöûŕš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Copy value on its row puts the value on this computer's clipboard once your computer confirms it is you, and clears it ‬${seconds}‮ seconds later. What you do there stays yours.‬`;
+        return `‮Copy value on its row puts the value on the clipboard of the computer where your first mate lives, once that computer confirms it is you, and clears it ‬${seconds}‮ seconds later. What you do there stays yours.‬`;
     }
-    return `Copy value on its row puts the value on this computer's clipboard once your computer confirms it is you, and clears it ${seconds} seconds later. What you do there stays yours.`;
+    return `Copy value on its row puts the value on the clipboard of the computer where your first mate lives, once that computer confirms it is you, and clears it ${seconds} seconds later. What you do there stays yours.`;
   }
   function settingsSecretsRowOfferTitle(input2) {
     const secret = input2.secret;
@@ -103790,6 +103901,35 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮No secret store‬`;
     }
     return `No secret store`;
+  }
+  function settingsSecretsStorageThere(input2) {
+    const mac = input2.mac;
+    const size = input2.size;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${size} محفوظة على ${mac}`;
+      case "de":
+        return `${size} auf ${mac} aufbewahrt`;
+      case "es":
+        return `${size} guardados en ${mac}`;
+      case "fr":
+        return `${size} conservés sur ${mac}`;
+      case "ja":
+        return `${mac} に ${size} を保管`;
+      case "ko":
+        return `${mac}에 ${size} 보관됨`;
+      case "pt-BR":
+        return `${size} guardados em ${mac}`;
+      case "zh-Hans":
+        return `在 ${mac} 上保存了 ${size}`;
+      case "zh-Hant":
+        return `在 ${mac} 上保存了 ${size}`;
+      case "en-XA":
+        return `[${size} ķéþţ öñ ${mac} ~~~]`;
+      case "ar-XB":
+        return `${size}‮ kept on ‬${mac}`;
+    }
+    return `${size} kept on ${mac}`;
   }
   function settingsSecretsStorageUnavailable() {
     switch (currentLanguage()) {
@@ -131426,6 +131566,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsSecretsBackupNote,
     settingsSecretsBroughtFrom,
     settingsSecretsCancel,
+    settingsSecretsCancelRequest,
     settingsSecretsClearNow,
     settingsSecretsCopiedByYou,
     settingsSecretsCopiedOn,
@@ -131458,6 +131599,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsSecretsExportHistory,
     settingsSecretsFinishForm,
     settingsSecretsFinishFormOrChange,
+    settingsSecretsForgetRemovesThere,
+    settingsSecretsForgottenThere,
     settingsSecretsHistoryExported,
     settingsSecretsKeptForProgram,
     settingsSecretsKeptLeftOver,
@@ -131480,6 +131623,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsSecretsRecoveredSource,
     settingsSecretsRecoveryFiles,
     settingsSecretsRecoveryNeeded,
+    settingsSecretsRecoveryNeededThere,
     settingsSecretsRefresh,
     settingsSecretsRestoreNote,
     settingsSecretsRowOfferSays,
@@ -131488,6 +131632,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsSecretsStorageLocked,
     settingsSecretsStorageNoKeyring,
     settingsSecretsStorageNoStore,
+    settingsSecretsStorageThere,
     settingsSecretsStorageUnavailable,
     settingsSecretsUnlockAgain,
     settingsSecretsUnlockBeforeRestore,
@@ -135562,6 +135707,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsSecretsBackupNote": [],
     "settingsSecretsBroughtFrom": ["tool"],
     "settingsSecretsCancel": [],
+    "settingsSecretsCancelRequest": [],
     "settingsSecretsClearNow": [],
     "settingsSecretsCopiedByYou": [],
     "settingsSecretsCopiedOn": ["when"],
@@ -135594,6 +135740,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsSecretsExportHistory": [],
     "settingsSecretsFinishForm": [],
     "settingsSecretsFinishFormOrChange": [],
+    "settingsSecretsForgetRemovesThere": ["mac"],
+    "settingsSecretsForgottenThere": ["mac"],
     "settingsSecretsHistoryExported": [],
     "settingsSecretsKeptForProgram": [],
     "settingsSecretsKeptLeftOver": [],
@@ -135616,6 +135764,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsSecretsRecoveredSource": ["source"],
     "settingsSecretsRecoveryFiles": [],
     "settingsSecretsRecoveryNeeded": [],
+    "settingsSecretsRecoveryNeededThere": ["mac"],
     "settingsSecretsRefresh": [],
     "settingsSecretsRestoreNote": [],
     "settingsSecretsRowOfferSays": ["seconds"],
@@ -135624,6 +135773,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsSecretsStorageLocked": [],
     "settingsSecretsStorageNoKeyring": [],
     "settingsSecretsStorageNoStore": [],
+    "settingsSecretsStorageThere": ["mac", "size"],
     "settingsSecretsStorageUnavailable": [],
     "settingsSecretsUnlockAgain": [],
     "settingsSecretsUnlockBeforeRestore": [],

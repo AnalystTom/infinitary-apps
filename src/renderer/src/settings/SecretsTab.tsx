@@ -374,7 +374,7 @@ function SecretsPage() {
           {view.message && (canWrite || recoveryNeeded) && <p role="status">{view.message}</p>}
           {recoveryNeeded ? (
             <div className="fm-secrets-notice">
-              <p>{SECRETS_RECOVERY_WORDS.needed}</p>
+              <p>{SECRETS_RECOVERY_WORDS.needed(there)}</p>
               <div className="fm-secrets-actions">
                 <Button
                   variant="secondary"
@@ -1272,11 +1272,14 @@ function ApprovalDevices({ asking }: { asking: Asking }) {
 
 function History({ asking, refresh }: { asking: Asking; refresh: () => Promise<void> }) {
   const { view, busy } = asking;
+  const there = useThere();
   const [message, setMessage] = useState<string | null>(null);
   return (
     <section className="fm-secrets-area" aria-label={SECRETS_WORDS.historyRegion}>
       <p>{SECRETS_WORDS.history}</p>
-      <p className="fm-secrets-muted">{SECRETS_WORDS.storageUse(sizeOf(view.historyBytes))}</p>
+      <p className="fm-secrets-muted">
+        {SECRETS_WORDS.storageUse(sizeOf(view.historyBytes), there)}
+      </p>
       {view.question?.about.kind === "history" ? (
         <SecretQuestion question={view.question} answering={busy} onAnswer={asking.answer} />
       ) : (

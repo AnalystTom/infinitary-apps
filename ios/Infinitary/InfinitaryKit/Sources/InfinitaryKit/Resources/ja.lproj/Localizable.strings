@@ -4268,6 +4268,8 @@
 "settingsSecretsExportHistory" = "履歴を書き出す";
 "settingsSecretsFinishForm" = "開いているシークレットのフォームを先に完了してください。";
 "settingsSecretsFinishFormOrChange" = "開いているシークレットのフォームか、現在の変更を先に完了してください。";
+"settingsSecretsForgetRemovesThere" = "Infinitary は %1$@ からこれを削除し、以後どのタスクも使えなくなります。";
+"settingsSecretsForgottenThere" = "%1$@ でシークレットを削除しました。";
 "settingsSecretsHistoryExported" = "履歴を書き出しました。";
 "settingsSecretsKeptForProgram" = "Infinitary は連携で追加したサーバーのためにこれを保管し、サーバーが起動するたびに確認せずに渡します。サーバーと一緒に追加したことが同意です。忘れるには連携でサーバーを削除してください。";
 "settingsSecretsKeptLeftOver" = "このヘッダーを使うレポート接続はもうないため、削除しても失われるものはありません。";
@@ -4290,6 +4292,7 @@
 "settingsSecretsRecoveredSource" = "取得元：%1$@";
 "settingsSecretsRecoveryFiles" = "ファイルを選んでから、コンピューターで確認してください。キャンセルしても何も変わりません。復元キーは決してカードや会話に入れないでください。";
 "settingsSecretsRecoveryNeeded" = "復元が必要です";
+"settingsSecretsRecoveryNeededThere" = "Infinitary は %1$@ に保管されたシークレットと保存済みの判断を読み取れなくなったため、使用は許可されません。バックアップから復元するか、空のリストからやり直してください。";
 "settingsSecretsRefresh" = "更新";
 "settingsSecretsRestoreNote" = "復元すると、保存された値が置き換えられ、保存済みの判断、スマートフォンでの承認、一時的なアクセスが消去されます。履歴は残りますが、履歴によって使用が許可されることはありません。";
 "settingsSecretsRowOfferSays" = "行の「値をコピー」は、一等航海士がいるコンピュータがあなた本人であることを確認すると値をそのコンピュータのクリップボードに置き、%1$@ 秒後に消去します。そこでの操作はあなただけのものです。";
@@ -4298,6 +4301,7 @@
 "settingsSecretsStorageLocked" = "ストレージはロック中";
 "settingsSecretsStorageNoKeyring" = "キーリングなし";
 "settingsSecretsStorageNoStore" = "保管場所なし";
+"settingsSecretsStorageThere" = "%1$@ に %2$@ を保管";
 "settingsSecretsStorageUnavailable" = "ストレージを利用できません";
 "settingsSecretsUnlockAgain" = "ロック解除または再確認";
 "settingsSecretsUnlockBeforeRestore" = "復元する前に、保護されたストレージのロックを解除してください。";

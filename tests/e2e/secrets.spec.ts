@@ -818,7 +818,7 @@ test("items a removed data folder left in custody start Secrets over by keys aft
     app.evaluate(() => (globalThis as SecretsJourneyGlobal).secretsJourney.confirmations);
   try {
     await runFromSearch(app, page, "settings.secrets");
-    await expect(section.getByText(SECRETS_RECOVERY_WORDS.needed, { exact: true })).toBeVisible();
+    await expect(section.getByText(SECRETS_RECOVERY_WORDS.needed(), { exact: true })).toBeVisible();
     const options = section.getByRole("button", {
       name: SECRETS_RECOVERY_WORDS.options,
       exact: true,
@@ -844,7 +844,7 @@ test("items a removed data folder left in custody start Secrets over by keys aft
     await confirm(false);
     await pressKey(startOver, "Enter");
     await expect(section.getByRole("status")).toHaveText(SECRETS_RECOVERY_WORDS.startOver.refused);
-    await expect(section.getByText(SECRETS_RECOVERY_WORDS.needed, { exact: true })).toBeVisible();
+    await expect(section.getByText(SECRETS_RECOVERY_WORDS.needed(), { exact: true })).toBeVisible();
     expect(await confirmations()).toBe(1);
 
     await confirm(true);

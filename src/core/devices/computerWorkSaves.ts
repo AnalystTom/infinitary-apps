@@ -53,24 +53,11 @@ export class ComputerWorkSaves {
    * Computers whose last update's save passed its limit and let the update
    * go, each with the tasks it still waited for and what that update brought
    * it to (`target`): the row offers Update now for that same target until
-   * that computer's next update starts.
+   * that computer's next update's save starts, or it no longer needs that update.
    */
   private readonly letGo = new Map<string, { tasks: string[]; target: string | undefined }>();
 
   constructor(private readonly host: WorkSavesHost) {}
-
-  /**
-   * A new update of the computer starts: its row no longer offers Update now.
-   * True when the last one was let go at its limit while bringing it to this
-   * same `target`, the only update Update now may cut the work for.
-   */
-  starting(deviceId: string, target: string | undefined): boolean {
-    const letGo = this.letGo.get(deviceId);
-    if (!letGo) return false;
-    this.letGo.delete(deviceId);
-    this.host.changed();
-    return letGo.target === target;
-  }
 
   /**
    * Its crew's work is saved before anything there stops: once the
@@ -84,8 +71,11 @@ export class ComputerWorkSaves {
    * the computer runs, even when it never hears its stop: an update's save
    * (`UPDATE_SAVE_LIMIT_MS`) is let go there, answering the tasks it still
    * waited for, and its row offers Update now; a restart's (`RESTART_SAVE_MS`)
-   * goes on. With `now` (Update now) the turns there are cut from here, as
-   * for a computer that does not save its own work, with no wait. Once
+   * goes on. An update's save ends the row's Update now; with `now` (Update
+   * now) it cuts the turns there from here, as for a computer that does not
+   * save its own work, with no wait - only when the last save let go an
+   * update to this same `target`, which is taken here, past every question
+   * the update asked first. Any other save waits as Update does. Once
    * `caughtUp` reads true the computer runs this Mac's version: it is saved.
    */
   async save(
@@ -102,6 +92,12 @@ export class ComputerWorkSaves {
   ): Promise<WorkSave> {
     const pause = this.host.pauseTasks;
     if (!pause) return "saved";
+    const offer = how.atLimit === "go-on" ? undefined : this.letGo.get(device.id);
+    if (offer) {
+      this.letGo.delete(device.id);
+      this.host.changed();
+    }
+    const cut = how.now === true && offer !== undefined && offer.target === how.target;
     const limitMs = how.limitMs ?? UPDATE_SAVE_LIMIT_MS;
     const own = {
       controller: new AbortController(),
@@ -126,7 +122,7 @@ export class ComputerWorkSaves {
           this.saving.set(device.id, own);
           this.host.changed();
         },
-        ...(how.now ? { now: true } : {}),
+        ...(cut ? { now: true } : {}),
       });
       const outcome = await Promise.race([saving, limit]);
       if (outcome === "saved") return "saved";
@@ -193,7 +189,7 @@ export class ComputerWorkSaves {
    * What the crew's work is doing around the computer's update, for its row:
    * saving before it, naming the tasks it waits for, resuming after it until
    * each turn it stopped has started again, or let go at its limit - offered
-   * only while it is still behind that same `target`.
+   * only while it is still behind that same `target`, and retired otherwise.
    */
   workOf(
     deviceId: string,
@@ -211,7 +207,9 @@ export class ComputerWorkSaves {
       };
     if (this.host.updating(deviceId)) return {};
     const kept = this.letGo.get(deviceId);
-    const letGo = kept && target.behind && kept.target === target.target ? kept.tasks : undefined;
+    // Caught up by other means, or behind another target: that update is not needed.
+    if (kept && (!target.behind || kept.target !== target.target)) this.letGo.delete(deviceId);
+    const letGo = this.letGo.get(deviceId)?.tasks;
     const tasks = resuming.get(deviceId) ?? [];
     return {
       ...(tasks.length > 0 ? { updateWork: { state: "resuming", tasks: [...tasks] } } : {}),

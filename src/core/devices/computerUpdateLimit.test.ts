@@ -127,6 +127,47 @@ describe("a computer whose update its save let go", () => {
   });
 });
 
+describe("a computer added by its address, whose update over Remote Login asks a password", () => {
+  // Review INF-8024: Update now is taken at the save, past the questions its
+  // update asks first, so the password it asked for is answered with Update now still on.
+  it("keeps Update now through the password question, and cuts at the save that follows", async () => {
+    const { limits, schedule } = heldLimit();
+    const asked: (boolean | undefined)[] = [];
+    const at = await world({
+      kept: true,
+      remoteLogin: "sam@mini.local",
+      asksPassword: true,
+      schedule,
+      pauseTasks: (_deviceId, { signal, waiting, now }) => {
+        asked.push(now);
+        if (now) return Promise.resolve("saved");
+        return new Promise((resolve) => {
+          waiting(["Fix the footer"]);
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    at.start({ appVersion: "0.1.20" });
+    await expect.poll(() => at.view()?.otherVersion).toBeDefined();
+    const password = "correct horse";
+
+    const letGo = at.computers.update(at.deviceId, { password });
+    await expect.poll(() => limits.length).toBe(1);
+    limits[0]?.();
+    await letGo;
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+
+    // Update now asks the password again before anything there stops: its offer stands.
+    expect(await at.computers.update(at.deviceId, { now: true })).toMatchObject({
+      asks: "password",
+    });
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+    await at.computers.update(at.deviceId, { now: true, password });
+    expect(asked).toEqual([undefined, true]);
+    expect(at.view()?.updateLetGo).toBeUndefined();
+  });
+});
+
 describe("a computer that connects on an older version than the home's", () => {
   // INF-7992's approved plan: an update by itself is let go at its limit,
   // never cut, and its card then says why and offers Update now.

@@ -412,10 +412,10 @@ export class Computers {
     const doing = this.restarts.has(deviceId) ? "restarted" : "updated";
     if (this.updating.has(deviceId) || this.restarts.has(deviceId))
       throw new Error(`${deviceLabel(device)} is being ${doing} already.`);
-    // Update now cuts its running turns from here rather than waiting for them, only
-    // for the target whose save its limit let go; any other press saves as Update does.
+    // Update now: its save, past every question this update asks first, cuts the
+    // running turns only for the target whose save its limit let go (`ComputerWorkSaves.save`).
     const target = this.homeTarget();
-    const now = this.workSaves.starting(deviceId, target) && options?.now === true;
+    const now = options?.now === true;
     // This Mac's commit, built there from its source over the connection (docs/devices.md,
     // "Matching the home's build"), whichever way it was added: a home run from source has
     // no release for Remote Login. Only an address the order names takes that route.

@@ -17,7 +17,8 @@ Infinitary never reads the program's saved sign-in, never calls Google itself, n
 It names itself `infinitary` in the protocol's `initialize`.
 It offers Gemini models only: a session moves off a non-Gemini default to a Gemini model the sign-in offers, and refuses a non-Gemini model asked for by name.
 A program that lists no models keeps its own model only when that one is Gemini.
-A model selector's answer names its current model, and a session whose selector answer names another model sends no prompt and is refused with the Gemini-only words.
+Startup ends by confirming the model: the model the program said last, by a reply or a model update while the conversation opened, must be the chosen Gemini one, or no prompt is sent.
+A model selector's answer names its current model, so one that names another model is refused with the Gemini-only words, and one that names none confirms nothing and is refused as unconfirmed; `session/set_model` answers nothing, and its success is the switch.
 When the program moves a conversation to another model on its own, the session ends a running turn at once with the Gemini-only words and stops the program, so the next prompt starts it again and chooses a Gemini model or refuses.
 An unsafe data reader never runs on Antigravity: its session must be fenced to reads (`docs/agents-reach.md`), which the program's own tools cannot be, so routing leaves Antigravity's models out for a reader (`providerFencesReaders`) and the factory refuses a fenced session before the program starts.
 Tests use scripted stand-ins for the program (`tests/helpers/agyStandIn.ts` for `agy acp`, `tests/helpers/agyCommandStandIn.ts` for its sign-in and usage report), never a real Google sign-in.
@@ -87,7 +88,7 @@ The app opens that link in the browser, also shows it in the sign-in's aside, an
 Stopping the sign-in stops the program.
 The program keeps one sign-in for the whole user, so the vault keeps one Antigravity account at most and runs one sign-in at a time (`MachineLogins`, `src/core/pi/machineLogins.ts`), as it does for Claude.
 Removing the account never signs the program out.
-Nothing asks Google whether the sign-in still holds: a session that meets the protocol's sign-in error, whether while its conversation opens or reopens or during a turn, records the typed `signed_out` cut-off (`onCutOff` when no turn exists yet to carry it), which withholds the account until its row's Sign in runs the program's sign-in again (`docs/quota.md`, "Typed cut-offs").
+Nothing asks Google whether the sign-in still holds: a session that meets the protocol's sign-in error, at any step while its conversation opens or reopens or during a turn, records the typed `signed_out` cut-off (`onCutOff` when no turn exists yet to carry it), which withholds the account until its row's Sign in runs the program's sign-in again (`docs/quota.md`, "Typed cut-offs").
 
 ## The model list
 
@@ -102,9 +103,9 @@ It runs every five minutes while any crewmate turn runs on the program, and once
 It also runs on the person's press: opening Settings → Intelligence (`inf:quota:opened`), pressing Recheck allowance (the first mate's recheck) or finishing a sign-in, which asks for the same recheck.
 It never runs while no turn runs and nobody pressed, and never while the account is signed out, since a signed-out program opens a browser to sign in.
 It never reads the program's saved sign-in.
-It runs with the program's automatic update off (`AGY_CLI_DISABLE_AUTO_UPDATE`) and its account line hidden (`AGY_CLI_HIDE_ACCOUNT_INFO`); a report that takes longer than thirty seconds is stopped, and killed two seconds later if it lingers.
+It runs with the program's automatic update off (`AGY_CLI_DISABLE_AUTO_UPDATE`) and its account line hidden (`AGY_CLI_HIDE_ACCOUNT_INFO`); a report that takes longer than thirty seconds is stopped, and two seconds later it is killed and the read ends, even while a program it started still holds its output open.
 Its JSON names each model group (`command.data.groups`) with its limits (`buckets`), each a `window` ("weekly"), a `remaining_fraction` and a `reset_time`.
-The Gemini group's weekly limit becomes the account's `seven_day` window in the pushed quota store (`usageReport.ts`, `docs/quota.md`), shown with its age like any pushed reading; the other group (Claude and GPT models) and a limit of any other length are left out, and with no reading the row says nothing was read rather than drawing a meter.
+The Gemini group's weekly limit becomes the account's `seven_day` window in the pushed quota store (`usageReport.ts`, `docs/quota.md`), shown with its age like any pushed reading; the other group (Claude and GPT models) and a limit with any other window name are left out, and with no reading the row says nothing was read rather than drawing a meter.
 A report whose groups or limits are not lists reads as nothing, so the last reading stays.
 A running session is never asked: the report is a separate run of the program.
 A spent plan stops work through the typed `refusal` stop, above.

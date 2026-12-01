@@ -225,6 +225,12 @@ export class AntigravitySession implements ModelSession {
   private instructionsHeld = false;
   /** The config option that chooses the model, when the program offers one. */
   private modelConfigId: string | undefined;
+  /**
+   * The model the program last said, while an attachment is starting and no
+   * turn listens yet: its replies and its model updates, in the order they
+   * arrive. `chooseModel` confirms it at the end of startup.
+   */
+  private startup: { acp: AcpConnection; current: string | undefined } | undefined;
   private loading = false;
   private staging: StagingFolder | undefined;
   /** The runbook skills staged beside the record, by name and folder. */
@@ -424,11 +430,17 @@ export class AntigravitySession implements ModelSession {
     );
     acp.onNotification((method, params) => this.onNotification(acp, method, params));
     acp.onExit(() => this.onExit(acp));
+    this.startup = { acp, current: undefined };
     try {
       return await this.handshake(acp);
     } catch (caught) {
       await acp.close(500);
+      // Any startup exchange may answer that the sign-in is gone; each
+      // becomes the typed refusal `open` and a turn report as a cut-off.
+      if (caught instanceof AcpError && caught.code === ACP_AUTH_REQUIRED) throw signedOut();
       throw caught;
+    } finally {
+      if (this.startup?.acp === acp) this.startup = undefined;
     }
   }
 
@@ -510,12 +522,7 @@ export class AntigravitySession implements ModelSession {
       this.resumeId = undefined;
     }
     if (!sessionId) {
-      try {
-        opened = await acp.request("session/new", { cwd, mcpServers }, this.openWaitMs);
-      } catch (caught) {
-        if (caught instanceof AcpError && caught.code === ACP_AUTH_REQUIRED) throw signedOut();
-        throw caught;
-      }
+      opened = await acp.request("session/new", { cwd, mcpServers }, this.openWaitMs);
       sessionId = isRecord(opened) && typeof opened.sessionId === "string" ? opened.sessionId : "";
       if (!sessionId) throw new Error("Antigravity opened no conversation.");
       this.instructionsHeld = false;
@@ -523,6 +530,8 @@ export class AntigravitySession implements ModelSession {
     if (!advertised && !this.toolServer.takeListed()) throw new Error(ANTIGRAVITY_WORDS.noTools);
     const live: Live = { acp, sessionId };
     await this.chooseModel(live, opened);
+    // No await from here to `this.live`: the model `chooseModel` confirmed is
+    // the one the first prompt runs on.
     if (this.id !== sessionId || !this.record) {
       this.id = sessionId;
       this.record = new AntigravityRecord(
@@ -548,15 +557,18 @@ export class AntigravitySession implements ModelSession {
     const chosen = chooseGeminiModel(choice, wanted);
     if (typeof chosen === "string") throw new Error(chosen);
     this.modelConfigId = choice.configId;
+    const said = this.startup?.acp === live.acp ? this.startup : { current: undefined };
+    if (choice.current !== undefined) said.current = choice.current;
     if (chosen.id !== choice.current) {
-      // A model selector answers with its options' current values: one that
-      // names another model has not switched, and no prompt goes out on it.
-      // `session/set_model` answers nothing, and its success is the switch.
-      const now = modelChoiceOf(await this.setModel(live, chosen.id));
-      if (now.current !== undefined && now.current !== chosen.id) {
-        const name = now.offered.find((model) => model.id === now.current)?.name ?? now.current;
-        throw new Error(m.accountsAntigravityNotGemini({ model: name }));
-      }
+      // A model selector answers with its options' current values, which
+      // confirm the switch; until it or a model update says, no model is
+      // confirmed. `session/set_model` answers nothing, and its success is
+      // the switch.
+      said.current = undefined;
+      const reply = await this.setModel(live, chosen.id);
+      said.current = this.modelConfigId
+        ? (modelChoiceOf(reply).current ?? said.current)
+        : chosen.id;
     }
     const thinking = openingThinking(
       thinkingChoiceOf(opened),
@@ -565,10 +577,26 @@ export class AntigravitySession implements ModelSession {
     );
     const choiceOfThinking = thinkingChoiceOf(opened);
     if (thinking.value !== undefined && choiceOfThinking) {
-      await live.acp.request(
+      const reply = await live.acp.request(
         "session/set_config_option",
         { sessionId: live.sessionId, configId: choiceOfThinking.configId, value: thinking.value },
         this.openWaitMs,
+      );
+      said.current = modelChoiceOf(reply).current ?? said.current;
+    }
+    // Gemini only: the model the program said last, by any reply or update
+    // during startup, is the one the prompt runs on; anything else sends none.
+    if (said.current !== chosen.id) {
+      const other = said.current
+        ? (choice.offered.find((model) => model.id === said.current) ?? {
+            id: said.current,
+            name: said.current,
+          })
+        : undefined;
+      throw new Error(
+        other && !isGeminiModel(other)
+          ? m.accountsAntigravityNotGemini({ model: other.name })
+          : m.accountsAntigravityModelUnconfirmed(),
       );
     }
     this.opened = thinking.reasoning;
@@ -634,6 +662,10 @@ export class AntigravitySession implements ModelSession {
 
   private onNotification(acp: AcpConnection, method: string, params: unknown): void {
     if (method !== "session/update" || !isRecord(params) || this.loading) return;
+    if (this.startup?.acp === acp && isRecord(params.update)) {
+      this.startup.current = currentModelOf(params.update) ?? this.startup.current;
+      return;
+    }
     if (this.live?.acp !== acp || params.sessionId !== this.live.sessionId) return;
     const turn = this.turn;
     const update = isRecord(params.update) ? params.update : undefined;
@@ -695,12 +727,8 @@ export class AntigravitySession implements ModelSession {
 
   /** The program said which model answers now; a non-Gemini one is never asked for. */
   private noteModel(update: Record<string, unknown>): void {
-    const choice = modelChoiceOf(
-      update.sessionUpdate === "current_model_update"
-        ? { models: { currentModelId: update.currentModelId, availableModels: [] } }
-        : { configOptions: update.configOptions },
-    );
-    if (!choice.current) return;
+    const choice = updatedModelChoice(update);
+    if (!choice?.current) return;
     const known = choice.offered.find((model) => model.id === choice.current) ?? {
       id: choice.current,
       name: this.model?.id === choice.current ? this.model.name : choice.current,
@@ -942,6 +970,23 @@ function skillLine(skill: { name: string; dir: string }): string {
 /** A turn's cut, read fresh: an abort can arrive while the turn awaits its answer. */
 function cutOf(turn: Running): string | undefined {
   return (turn as { cancel?: { cut?: string } }).cancel?.cut;
+}
+
+/** The model choice a session update carries, when it is a model update. */
+function updatedModelChoice(update: Record<string, unknown>): ModelChoice | undefined {
+  if (update.sessionUpdate === "current_model_update") {
+    return modelChoiceOf({
+      models: { currentModelId: update.currentModelId, availableModels: [] },
+    });
+  }
+  if (update.sessionUpdate === "config_option_update") {
+    return modelChoiceOf({ configOptions: update.configOptions });
+  }
+  return undefined;
+}
+
+function currentModelOf(update: Record<string, unknown>): string | undefined {
+  return updatedModelChoice(update)?.current;
 }
 
 function signedOut(): AntigravityRefusal {

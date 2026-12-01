@@ -8,7 +8,8 @@ import type { SessionFactory } from "../session/session";
 import type { OfferedModel } from "./acpReading";
 import { AntigravityAuthBackend } from "./antigravityAuth";
 import { AntigravityOffers } from "./antigravityModels";
-import { AntigravityAllowance, antigravityAccounts } from "./antigravityUsage";
+import type { AgyLaunch, AntigravitySessionDeps } from "./antigravitySession";
+import { AntigravityAllowance, antigravityAccounts, type UsageRead } from "./antigravityUsage";
 import { createAntigravitySessionFactory } from "./session";
 
 /**
@@ -26,6 +27,15 @@ export class AntigravityHome {
   private quota: Pick<QuotaService, "latest" | "refresh"> | undefined;
   private noteCutOff: ((accountId: string, cutOff: CutOff) => void) | undefined;
 
+  /** Stand-ins for the program a test plays: its conversations and its usage report. */
+  constructor(
+    private readonly standIns: {
+      launch?: AgyLaunch;
+      home?: AntigravitySessionDeps["home"];
+      readUsage?: () => Promise<UsageRead>;
+    } = {},
+  ) {}
+
   connect(
     vault: AccountVault,
     pushed: Pick<PushedQuotaStore, "record">,
@@ -41,6 +51,7 @@ export class AntigravityHome {
       ),
       record: (accountId, window) => pushed.record(accountId, window),
       onWorkingRead: () => void quota.refresh("pushed"),
+      ...(this.standIns.readUsage ? { read: this.standIns.readUsage } : {}),
     });
   }
 
@@ -51,6 +62,8 @@ export class AntigravityHome {
   sessions(clientVersion: string, served: Pick<ServedModels, "refresh">): SessionFactory {
     return createAntigravitySessionFactory({
       clientVersion,
+      ...(this.standIns.launch ? { launch: this.standIns.launch } : {}),
+      ...(this.standIns.home ? { home: this.standIns.home } : {}),
       log: (line) => console.warn(`[antigravity-session] ${line}`),
       onOffered: (accountId: string, models: readonly OfferedModel[]) => {
         if (this.offers.note(accountId, models)) void served.refresh(accountId);

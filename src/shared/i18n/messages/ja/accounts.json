@@ -13,6 +13,7 @@
   "accountsAntigravityLoginUnfinished": "Antigravity のサインインが完了しませんでした。もう一度お試しください。",
   "accountsAntigravityMissing": "{here} に Antigravity がインストールされていません。ここで Google AI のプランを使うにはインストールしてください。",
   "accountsAntigravityModelNotOffered": "このサインインでは、Antigravity はモデル {model} を提供していません。",
+  "accountsAntigravityModelUnconfirmed": "Antigravity が Gemini モデルを確認しなかったため、Infinitary は作業を送りませんでした。",
   "accountsAntigravityNoGemini": "このサインインでは、Antigravity は Gemini モデルを提供していません。",
   "accountsAntigravityNoModel": "Antigravity が選べるモデルを提示しませんでした。",
   "accountsAntigravityNoReader": "Antigravity では、外部のデータを読む乗組員は動かせません。そのツールを読み取りだけに制限できないためです。",

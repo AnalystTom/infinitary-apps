@@ -13,6 +13,7 @@
 "accountsAntigravityLoginUnfinished" = "Antigravity 登录未完成。请重试。";
 "accountsAntigravityMissing" = "%1$@ 上未安装 Antigravity。安装后即可在这里使用你的 Google AI 套餐。";
 "accountsAntigravityModelNotOffered" = "此登录下 Antigravity 不提供模型 %1$@。";
+"accountsAntigravityModelUnconfirmed" = "Antigravity 没有确认 Gemini 模型，所以 Infinitary 没有给它发送任何工作。";
 "accountsAntigravityNoGemini" = "此登录下 Antigravity 不提供任何 Gemini 模型。";
 "accountsAntigravityNoModel" = "Antigravity 没有提供可选的模型。";
 "accountsAntigravityNoReader" = "Antigravity 无法运行读取外部数据的船员，因为它的工具无法限制为只读。";

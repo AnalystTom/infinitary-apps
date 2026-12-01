@@ -13,6 +13,7 @@
 "accountsAntigravityLoginUnfinished" = "La connexion à Antigravity n’a pas abouti. Réessayez.";
 "accountsAntigravityMissing" = "Antigravity n’est pas installé sur %1$@. Installez-le pour utiliser votre forfait Google AI ici.";
 "accountsAntigravityModelNotOffered" = "Antigravity ne propose pas le modèle %1$@ avec cette connexion.";
+"accountsAntigravityModelUnconfirmed" = "Antigravity n’a pas confirmé le modèle Gemini, donc Infinitary ne lui a envoyé aucun travail.";
 "accountsAntigravityNoGemini" = "Antigravity ne propose aucun modèle Gemini avec cette connexion.";
 "accountsAntigravityNoModel" = "Antigravity n’a proposé aucun modèle à choisir.";
 "accountsAntigravityNoReader" = "Antigravity ne peut pas exécuter un équipier qui lit des données extérieures, car ses outils ne peuvent pas être limités à la lecture.";

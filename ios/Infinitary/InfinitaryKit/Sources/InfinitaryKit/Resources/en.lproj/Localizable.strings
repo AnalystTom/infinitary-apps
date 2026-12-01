@@ -13,6 +13,7 @@
 "accountsAntigravityLoginUnfinished" = "The Antigravity sign-in did not finish. Try again.";
 "accountsAntigravityMissing" = "Antigravity isn't installed on %1$@. Install it to use your Google AI plan here.";
 "accountsAntigravityModelNotOffered" = "Antigravity does not offer the model %1$@ on this sign-in.";
+"accountsAntigravityModelUnconfirmed" = "Antigravity did not confirm the Gemini model, so Infinitary sent it no work.";
 "accountsAntigravityNoGemini" = "Antigravity offers no Gemini model on this sign-in.";
 "accountsAntigravityNoModel" = "Antigravity offered no model to choose.";
 "accountsAntigravityNoReader" = "Antigravity cannot run a crewmate that reads outside data, because its tools cannot be limited to reading.";

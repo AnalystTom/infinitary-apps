@@ -13,6 +13,7 @@
   {"said":{"m":"accountsAntigravityLoginUnfinished"},"words":"The Antigravity sign-in did not finish. Try again."},
   {"said":{"m":"accountsAntigravityMissing","a":{"here":"‹here›"}},"words":"Antigravity isn't installed on ‹here›. Install it to use your Google AI plan here."},
   {"said":{"m":"accountsAntigravityModelNotOffered","a":{"model":"‹model›"}},"words":"Antigravity does not offer the model ‹model› on this sign-in."},
+  {"said":{"m":"accountsAntigravityModelUnconfirmed"},"words":"Antigravity did not confirm the Gemini model, so Infinitary sent it no work."},
   {"said":{"m":"accountsAntigravityNoGemini"},"words":"Antigravity offers no Gemini model on this sign-in."},
   {"said":{"m":"accountsAntigravityNoModel"},"words":"Antigravity offered no model to choose."},
   {"said":{"m":"accountsAntigravityNoReader"},"words":"Antigravity cannot run a crewmate that reads outside data, because its tools cannot be limited to reading."},

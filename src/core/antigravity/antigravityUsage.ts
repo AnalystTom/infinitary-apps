@@ -25,7 +25,7 @@ const REPORT_WAIT_MS = 30_000;
 const PRINT_TIMEOUT = "20s";
 
 /** How long a stopped report may take to exit before it is killed. */
-const STOP_GRACE_MS = 2_000;
+export const STOP_GRACE_MS = 2_000;
 
 /** More output than a usage report ever prints: the read stops there. */
 const REPORT_OUTPUT_MAX_BYTES = 1024 * 1024;
@@ -75,11 +75,17 @@ export async function readUsageReport(options: {
     const child = spawn(launch.command, launch.args, { env, stdio: ["ignore", "pipe", "ignore"] });
     let stdout = "";
     let bytes = 0;
-    // A program that ignores SIGTERM is killed, so the read always ends.
+    // A program that ignores SIGTERM is killed, and the read ends then even
+    // when a program it started still holds its output open: "close" waits
+    // for every holder of the pipe, so the pipe is let go here.
     let hard: NodeJS.Timeout | undefined;
     const stop = () => {
       child.kill("SIGTERM");
-      hard ??= setTimeout(() => child.kill("SIGKILL"), STOP_GRACE_MS);
+      hard ??= setTimeout(() => {
+        child.kill("SIGKILL");
+        child.stdout?.destroy();
+        resolve({ code: null, stdout });
+      }, STOP_GRACE_MS);
       hard.unref?.();
     };
     const timer = setTimeout(stop, options.waitMs ?? REPORT_WAIT_MS);

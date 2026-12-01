@@ -13,6 +13,7 @@
   "accountsAntigravityLoginUnfinished": "El inicio de sesión en Antigravity no terminó. Vuelve a intentarlo.",
   "accountsAntigravityMissing": "Antigravity no está instalado en {here}. Instálalo para usar tu plan de Google AI aquí.",
   "accountsAntigravityModelNotOffered": "Antigravity no ofrece el modelo {model} con este inicio de sesión.",
+  "accountsAntigravityModelUnconfirmed": "Antigravity no confirmó el modelo Gemini, así que Infinitary no le envió trabajo.",
   "accountsAntigravityNoGemini": "Antigravity no ofrece ningún modelo Gemini con este inicio de sesión.",
   "accountsAntigravityNoModel": "Antigravity no ofreció ningún modelo para elegir.",
   "accountsAntigravityNoReader": "Antigravity no puede ejecutar un tripulante que lee datos de fuera, porque sus herramientas no se pueden limitar a leer.",

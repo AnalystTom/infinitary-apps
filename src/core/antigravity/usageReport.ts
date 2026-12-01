@@ -47,14 +47,18 @@ function parse(stdout: string): UsageReport | undefined {
   }
 }
 
-/** The program's window names, as the plan windows the app reads. */
-const WINDOWS: Readonly<Record<string, string>> = { weekly: "seven_day" };
+/**
+ * The program's window names, as the plan windows the app reads. A Map, so
+ * a name such as "constructor" finds nothing rather than an object's own
+ * inherited member.
+ */
+const WINDOWS: ReadonlyMap<string, string> = new Map([["weekly", "seven_day"]]);
 
 function readBucket(value: unknown, now: number): PushedWindow | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const bucket = value as Bucket;
   if (typeof bucket.window !== "string") return undefined;
-  const windowId = WINDOWS[bucket.window];
+  const windowId = WINDOWS.get(bucket.window);
   const remaining = bucket.remaining_fraction;
   if (!windowId || typeof remaining !== "number" || !Number.isFinite(remaining)) return undefined;
   const utilization = Math.min(1, Math.max(0, 1 - remaining));

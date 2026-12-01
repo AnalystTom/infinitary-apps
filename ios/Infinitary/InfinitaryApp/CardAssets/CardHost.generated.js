@@ -6875,6 +6875,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Antigravity does not offer the model ${model} on this sign-in.`;
   }
+  function accountsAntigravityModelUnconfirmed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لم يؤكد Antigravity نموذج Gemini، لذلك لم يرسل إليه Infinitary أي عمل.`;
+      case "de":
+        return `Antigravity hat das Gemini-Modell nicht bestätigt, deshalb hat Infinitary ihm keine Arbeit geschickt.`;
+      case "es":
+        return `Antigravity no confirmó el modelo Gemini, así que Infinitary no le envió trabajo.`;
+      case "fr":
+        return `Antigravity n’a pas confirmé le modèle Gemini, donc Infinitary ne lui a envoyé aucun travail.`;
+      case "ja":
+        return `Antigravity が Gemini モデルを確認しなかったため、Infinitary は作業を送りませんでした。`;
+      case "ko":
+        return `Antigravity가 Gemini 모델을 확인하지 않아서 Infinitary는 작업을 보내지 않았어요.`;
+      case "pt-BR":
+        return `O Antigravity não confirmou o modelo Gemini, então o Infinitary não enviou trabalho a ele.`;
+      case "zh-Hans":
+        return `Antigravity 没有确认 Gemini 模型，所以 Infinitary 没有给它发送任何工作。`;
+      case "zh-Hant":
+        return `Antigravity 沒有確認 Gemini 模型，所以 Infinitary 沒有傳送任何工作給它。`;
+      case "en-XA":
+        return `[Åñţîĝŕáṽîţý ðîð ñöţ çöñƒîŕɱ ţĥé Ĝéɱîñî ɱöðéļ, šö Îñƒîñîţáŕý šéñţ îţ ñö ŵöŕķ. ~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Antigravity did not confirm the Gemini model, so Infinitary sent it no work.‬`;
+    }
+    return `Antigravity did not confirm the Gemini model, so Infinitary sent it no work.`;
+  }
   function accountsAntigravityNoGemini() {
     switch (currentLanguage()) {
       case "ar":
@@ -127580,6 +127607,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     accountsAntigravityLoginUnfinished,
     accountsAntigravityMissing,
     accountsAntigravityModelNotOffered,
+    accountsAntigravityModelUnconfirmed,
     accountsAntigravityNoGemini,
     accountsAntigravityNoModel,
     accountsAntigravityNoReader,
@@ -131693,6 +131721,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "accountsAntigravityLoginUnfinished": [],
     "accountsAntigravityMissing": ["here"],
     "accountsAntigravityModelNotOffered": ["model"],
+    "accountsAntigravityModelUnconfirmed": [],
     "accountsAntigravityNoGemini": [],
     "accountsAntigravityNoModel": [],
     "accountsAntigravityNoReader": [],

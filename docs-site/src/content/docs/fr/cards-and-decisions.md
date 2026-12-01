@@ -169,6 +169,7 @@ Sa carte la liste sous « Étapes que vous seul pouvez faire », et une fois le 
 Un plan en plusieurs parties affiche « Quand chaque partie et chaque étape démarre » sous forme de graphique après son propre texte et ses questions, avec ces étapes juste après ; tout autre plan liste ses étapes en haut.
 Dans le graphique, chaque partie et chaque étape est une barre placée là où elle démarre, par exemple quand vous approuvez le plan ou quand une partie précédente est fusionnée, avec une ligne pointillée depuis chaque chose qu’elle attend.
 Chaque barre a la même longueur : l’app connaît l’ordre de démarrage des parties, pas leur durée.
+Une légende sous le graphique nomme chaque marque qu’il dessine, et la case de revue minutieuse d'une partie se trouve sur sa ligne.
 La carte d’une étape n’arrive qu’une fois que l’équipage a fini le travail dont elle a besoin.
 
 La carte qui annonce l’étape et la carte de l’étape elle-même expliquent pourquoi l’équipage ne peut pas la faire à votre place.

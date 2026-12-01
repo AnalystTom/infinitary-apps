@@ -1,4 +1,6 @@
 import { type DeviceView, deviceViewSchema } from "@shared/devices";
+import { invokeContract } from "@shared/ipc";
+import { remoteLoginUpdateOptionsSchema } from "@shared/remoteLogin";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { connectClient } from "../../../tests/helpers/connectionClient";
@@ -70,4 +72,23 @@ it("leaves a device's updateLetGo out of the list for a view without the change"
   expect(await current.invoke("inf:devices:list", [])).toEqual([mini]);
   await older.close();
   await current.close();
+});
+
+// Review INF-8024: an older home reads `inf:devices:update`'s options strictly,
+// as this contract does without `now`, so it refuses Update now before anything
+// runs there rather than taking it as an ordinary Update; that Update's request,
+// which carries no `now`, reads there as before.
+it("is refused Update now by an older home, which still takes an ordinary Update", () => {
+  const current = invokeContract["inf:devices:update"].request;
+  const olderOptions = remoteLoginUpdateOptionsSchema.omit({ now: true });
+  const older = z.tuple([current.def.items[0], olderOptions.optional()]);
+  const password = { password: "correct horse" };
+  expect(older.safeParse(["mini", { ...password, now: true }]).success).toBe(false);
+  expect(older.safeParse(["mini", { now: true }]).success).toBe(false);
+  expect(older.parse(["mini", password])).toEqual(["mini", password]);
+  expect(older.parse(["mini"])).toEqual(["mini"]);
+  expect(current.parse(["mini", { ...password, now: true }])).toEqual([
+    "mini",
+    { ...password, now: true },
+  ]);
 });

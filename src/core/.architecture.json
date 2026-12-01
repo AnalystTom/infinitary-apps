@@ -1100,7 +1100,7 @@
     {
       "from": "placed",
       "to": "storage",
-      "why": "reads timelines and session calls"
+      "why": "reads timelines and session calls, and keeps resource warnings from repeating"
     },
     {
       "from": "placed",

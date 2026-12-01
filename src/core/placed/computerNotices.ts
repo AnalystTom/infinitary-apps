@@ -2,6 +2,7 @@ import type { FmEvent } from "@shared/events";
 import { said, saidLine } from "@shared/i18n/said";
 import type { ComputerResourcesView } from "@shared/resources";
 import type { TypedWake } from "../orchestrator/wakes";
+import type { InboxStore } from "../storage/inboxStore";
 import type { LeftBehindHere } from "../tasks/leftBehind";
 import type { TaskService } from "../tasks/taskService";
 import type { ComputerResources } from "./computerResources";
@@ -20,22 +21,22 @@ export function attachComputerNotices(
       observe: (view: ComputerResourcesView) => void,
       disk: (sample: DiskComputerSample) => void,
     ) => void;
+    computerResourceFeed: { snapshot: () => ComputerResourcesView };
+    computerResources: Pick<ComputerResources, "acknowledgeDisk">;
   },
-  now: ComputerResourcesView,
   options: {
     tasks: Pick<TaskService, "get" | "resolve" | "leftoverNotes" | "resolveLeftoverNote">;
     here: Pick<LeftBehindHere, "list">;
     work: Pick<WorkDevices, "ask" | "inReach" | "takesCurrentWork">;
     /** Queues a first mate wake; answers null when nothing new was queued. */
     notify: (wake: TypedWake) => unknown;
-    /** The once-names already queued that start with a prefix, read back after a restart. */
-    heard?: (prefix: string) => string[];
-    remember?: (name: string) => void;
-    resources: Pick<ComputerResources, "acknowledgeDisk">;
+    inbox: Pick<InboxStore, "wokenNames" | "recordOnce">;
     broadcast: (event: FmEvent) => void;
   },
 ): void {
-  const { tasks } = options;
+  const { tasks, inbox } = options;
+  const now = feed.computerResourceFeed.snapshot();
+  const heard = (prefix: string) => inbox.wokenNames("", prefix);
   const finished = finishedTask((id) => tasks.get(id));
   const leftBehind = leftBehindReader({
     here: options.here,
@@ -48,7 +49,7 @@ export function attachComputerNotices(
     leftovers: (computerId) => recordedPressureLeftovers(tasks, computerId),
     leftBehind,
     notify: options.notify,
-    heard: options.heard,
+    heard,
     activity: (fact) =>
       options.broadcast({
         type: "firstmate_note",
@@ -57,10 +58,10 @@ export function attachComputerNotices(
       }),
   });
   const diskWarning = new DiskWarning({
-    acknowledge: (id, receipt) => options.resources.acknowledgeDisk(id, receipt),
+    acknowledge: (id, receipt) => feed.computerResources.acknowledgeDisk(id, receipt),
     notify: options.notify,
-    heard: options.heard,
-    remember: options.remember,
+    heard,
+    remember: (name) => inbox.recordOnce("", name),
     openTask: (id) => {
       const task = tasks.get(id);
       return task?.status === "open" || task?.status === "active";

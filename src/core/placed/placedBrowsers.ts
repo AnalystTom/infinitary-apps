@@ -97,7 +97,7 @@ export type PlacedBrowsersOptions = {
   onReturned: (taskId: string, returned: BrowserReturned) => void;
   /** Nothing answers at a task's page there: its crewmate's one wake for that outage. */
   onUnanswered?: (taskId: string, unanswered: PageUnanswered) => void;
-  /** A browser stopped there while a task waited for room: its crewmate's one wake for that stop. */
+  /** Room came free there while a task waited for it: its crewmate's one wake for that. */
   onSlotFree?: (taskId: string, free: BrowserSlotFree) => void;
   now?: () => number;
   log?: (line: string) => void;

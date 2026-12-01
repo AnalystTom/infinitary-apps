@@ -58,7 +58,7 @@ export function startTaskBrowsers(options: {
     // wake for that outage (docs/task-browser.md, "When nothing answers").
     onUnanswered: (taskId, unanswered) =>
       cardStack()?.cardActions.pageUnanswered(taskId, unanswered),
-    // A browser stopped here: each crewmate the limit refused is woken once
+    // Room came free here: each crewmate the limit refused is woken once
     // (docs/task-browser.md, "What a crewmate has"), unless its task has
     // since moved to a computer that runs work, where this room is no use.
     onSlotFree: (taskId, free) => {

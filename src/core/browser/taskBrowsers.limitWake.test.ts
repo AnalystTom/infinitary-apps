@@ -112,6 +112,47 @@ describe("a browser open refused at the four-browser limit", () => {
     expect(again.text).toContain("Opened");
   });
 
+  it("wakes a crewmate when a browser stops the moment another's start becomes open", async () => {
+    let stopped = false;
+    const h: ReturnType<typeof harness> = harness({
+      session: "run-1",
+      // As t4's browser is told open, t1 stops: the room it frees must count.
+      onChange: (task) => {
+        if (task !== "t4" || stopped || !h.browsers.isOpen("t4")) return;
+        stopped = true;
+        h.browsers.stopByCaptain("t1");
+      },
+    });
+    for (const task of ["t1", "t2", "t3"]) await h.browsers.forTask(task).navigate(PAGE);
+    const [fourth, fifth] = await Promise.all([
+      h.browsers.forTask("t4").navigate(PAGE),
+      h.browsers.forTask("t5").navigate(PAGE),
+    ]);
+    expect([fourth.text.includes("Opened"), fifth.text]).toEqual([true, REFUSAL]);
+    expect(h.slotFree).toEqual([{ taskId: "t5", free: { once: "browser-slot-free:run-1:t1:1" } }]);
+  });
+
+  it("wakes nobody when a start fails after the app began to quit", async () => {
+    let quitDuringStart = false;
+    const h: ReturnType<typeof harness> = harness({
+      session: "run-1",
+      // t4's browser cannot start, and the app quits while it tries.
+      refuseOpen: () => {
+        if (!quitDuringStart) return false;
+        h.browsers.closeAll();
+        return true;
+      },
+    });
+    for (const task of ["t1", "t2", "t3"]) await h.browsers.forTask(task).navigate(PAGE);
+    quitDuringStart = true;
+    const [fourth, fifth] = await Promise.all([
+      h.browsers.forTask("t4").navigate(PAGE),
+      h.browsers.forTask("t5").navigate(PAGE),
+    ]);
+    expect([fourth.text.includes("Opened"), fifth.text]).toEqual([false, REFUSAL]);
+    expect(h.slotFree).toEqual([]);
+  });
+
   it("wakes nobody for a refused task that closed before the slot freed", async () => {
     const { h } = await fillAndRefuseFifth();
     h.browsers.closeTask("t5");

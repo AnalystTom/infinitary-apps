@@ -140,7 +140,7 @@ export class ComputerBrowsers {
         if (!listsChange(options.homeChanges?.() ?? null, PAGE_UNANSWERED)) return;
         this.event(task, { kind: "unanswered", ...unanswered });
       },
-      // A browser stopped here while a task waited for room: its crewmate's
+      // Room came free here while a task waited for it: its crewmate's
       // one wake, from a home that hears it; an older one hears nothing.
       onSlotFree: (task, free) => {
         if (!listsChange(options.homeChanges?.() ?? null, BROWSER_SLOT_FREE)) return;

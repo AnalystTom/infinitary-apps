@@ -92,9 +92,10 @@ export type TaskBrowsersOptions = {
    */
   onUnanswered?: (taskId: string, unanswered: PageUnanswered) => void;
   /**
-   * A browser on this computer stopped while a task's crewmate waited for
-   * room under the limit (docs/task-browser.md, "What a crewmate has"):
-   * that crewmate's one wake for this stop, named by `once`.
+   * Room came free on this computer, as a browser stopped or a start
+   * failed, while a task's crewmate waited for it under the limit
+   * (docs/task-browser.md, "What a crewmate has"): that crewmate's one
+   * wake for it, named by `once`.
    */
   onSlotFree?: (taskId: string, free: BrowserSlotFree) => void;
   /**
@@ -120,9 +121,9 @@ export type PageUnanswered = {
   start?: { command: string; exit?: number | null; ranOut?: true; log: string };
 };
 
-/** A browser stopped and left room for one a task was refused: what its crewmate's one wake says. */
+/** Room came free for a browser a task was refused: what its crewmate's one wake says. */
 export type BrowserSlotFree = {
-  /** The stop's own name: the run, the stopped browser's task and its generation; each recipient's inbox keys it apart. */
+  /** What freed the room: a stopped browser's run, task and generation, or a failed start's own name; each recipient's inbox keys it apart. */
   once: string;
 };
 

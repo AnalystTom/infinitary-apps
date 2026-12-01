@@ -207,6 +207,8 @@ export class TaskBrowsers {
   private readonly waiting = new Set<string>();
   /** Browsers whose start has claimed room under the limit and not yet opened or failed. */
   private starting = 0;
+  /** The app quits: no room it frees is offered to anyone, since nothing opens again in this run. */
+  private quitting = false;
   /** A task's last browser, stopped, as the captain reads it until the app quits. */
   private readonly ended = new Map<string, Extract<TaskBrowserFact, { state: "stopped" }>>();
   /** The project folder a task's stopped browser served, so Open again serves it afresh. */
@@ -1046,6 +1048,7 @@ export class TaskBrowsers {
    * again starts it there (docs/task-browser.md, "After a restart").
    */
   closeAll(): void {
+    this.quitting = true;
     for (const [taskId, browser] of [...this.browsers]) {
       const fact = this.fact(taskId);
       // A page the captain's own click opened holds none of the task's sign-ins; the task keeps them.
@@ -1088,15 +1091,16 @@ export class TaskBrowsers {
     // racing for the last room under the limit never both take it.
     if (this.full()) return undefined;
     this.starting += 1;
-    let browser: Browser | undefined;
+    const claim = { held: true };
     try {
-      browser = await this.startClaimed(taskId, url, opened, options);
-      return browser;
+      return await this.startClaimed(taskId, url, opened, options, claim);
     } finally {
-      this.starting -= 1;
       // A start that failed gives its room back, so a crewmate refused while
-      // it held the room is woken as by a stop; it has no browser to name it.
-      if (!browser) this.wakeWaiting(`${this.session}:failed-start:${randomUUID()}`);
+      // it held the room is woken; it has no browser to name the wake by.
+      if (claim.held) {
+        this.starting -= 1;
+        this.wakeWaiting(`${this.session}:failed-start:${randomUUID()}`);
+      }
     }
   }
 
@@ -1110,6 +1114,7 @@ export class TaskBrowsers {
     url: string,
     opened: string,
     options: { captains?: boolean; kept?: boolean },
+    claim: { held: boolean },
   ): Promise<Browser | undefined> {
     const allowed = this.allowanceOf(taskId);
     // A page the captain's own click opens is his, signed in to nothing of the task's.
@@ -1161,6 +1166,9 @@ export class TaskBrowsers {
     if (options.captains) page.allowCopies();
     this.generations.set(taskId, browser.generation);
     this.browsers.set(taskId, browser);
+    // The claim becomes the open browser in the same step, so no check sees it counted twice.
+    this.starting -= 1;
+    claim.held = false;
     this.waiting.delete(taskId);
     // A view maximized or restored while it opened: the page follows.
     if (!sameSize(browser.size, this.pageSize(taskId))) this.resizePages(taskId);
@@ -1590,13 +1598,13 @@ export class TaskBrowsers {
   }
 
   /**
-   * A browser stopped for a reason, so there is room again: every crewmate
+   * A browser stopped for a reason, or a start failed, so there is room again: every crewmate
    * the limit refused is woken once, and the first to open again takes the
    * room; one refused again waits for the next stop. The app's quit wakes
    * nobody, since no browser opens again in this run.
    */
   private wakeWaiting(stopped: string): void {
-    if (this.full()) return;
+    if (this.quitting || this.full()) return;
     const woken = [...this.waiting];
     this.waiting.clear();
     for (const taskId of woken) {

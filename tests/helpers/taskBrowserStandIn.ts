@@ -358,6 +358,8 @@ export function harness(
     session?: string;
     /** The pages' saved starts; none, so `--start` is refused, when absent. */
     starts?: TaskBrowsersOptions["starts"];
+    /** Runs as each change is told, after it is recorded, so a test can act at that moment. */
+    onChange?: (taskId: string) => void;
   } = {},
 ) {
   const pages: FakePage[] = [];
@@ -402,7 +404,10 @@ export function harness(
     ...(options.workingCopy ? { workingCopy: () => options.workingCopy } : {}),
     evidenceDir: (taskId) => join(evidence, taskId),
     note: (taskId, text) => notes.push(`${taskId}: ${text}`),
-    onChange: (taskId) => changes.push(taskId),
+    onChange: (taskId) => {
+      changes.push(taskId);
+      options.onChange?.(taskId);
+    },
     onReturned: (taskId, wake) => returned.push({ taskId, returned: wake }),
     onUnanswered: (taskId, wake) => unanswered.push({ taskId, unanswered: wake }),
     onSlotFree: (taskId, wake) => slotFree.push({ taskId, free: wake }),

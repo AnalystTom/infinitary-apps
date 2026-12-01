@@ -830,10 +830,10 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
   ],
   "browser-slot-free": [
     {
-      name: "a browser stopped while the task waited for room",
+      name: "room came free while the task waited for it",
       wake: { facts: { kind: "browser-slot-free" } },
       words:
-        "A task browser stopped on the computer that runs this task, so there is room again for the browser your earlier `infinitary-browser-axi open <url>` was refused at the limit. If you still need it, run that same open again, with the address and every option you gave it, such as --start and --within; another task may take the room first, and then a refused open wakes you again at the next stop. If you no longer need it, carry on without it.",
+        "There is room again for a task browser on the computer that runs this task, for the browser your earlier `infinitary-browser-axi open <url>` was refused at the limit. If you still need it, run that same open again, with the address and every option you gave it, such as --start and --within; another task may take the room first, and then a refused open wakes you again at the next stop. If you no longer need it, carry on without it.",
     },
   ],
   "page-unanswered": [

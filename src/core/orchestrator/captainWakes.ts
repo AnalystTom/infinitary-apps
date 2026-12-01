@@ -217,9 +217,9 @@ export type CaptainFacts =
     }
   | {
       /**
-       * A browser stopped on the computer that runs the task, whose
+       * Room came free on the computer that runs the task, whose
        * crewmate's open the limit refused (docs/task-browser.md, "What a
-       * crewmate has"): its one steer for that stop, to open it again.
+       * crewmate has"): its one steer for that, to open it again.
        */
       kind: "browser-slot-free";
     }

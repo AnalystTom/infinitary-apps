@@ -263,9 +263,9 @@ export class CardBrowserClicks {
   }
 
   /**
-   * A browser stopped on the computer that runs a task whose crewmate's
-   * open the limit refused (docs/task-browser.md, "What a crewmate has"):
-   * its crewmate's one steer for that stop, through the task's durable lane.
+   * Room came free on the computer that runs a task whose crewmate's open
+   * the limit refused (docs/task-browser.md, "What a crewmate has"): its
+   * crewmate's one steer for that, through the task's durable lane.
    */
   browserSlotFree(taskId: string, free: BrowserSlotFree): void {
     const tasks = this.core.options.tasks;

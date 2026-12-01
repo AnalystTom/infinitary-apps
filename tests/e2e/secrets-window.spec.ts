@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
 import {
   SECRET_COPY_WORDS,
@@ -103,9 +103,31 @@ test("Secrets opens in a window on another computer: add, forget and the row car
       ).toBeVisible();
     });
 
-    await test.step("Copy value is off on the window, and a copy sent anyway is refused", async () => {
+    await test.step("Replace from the window keeps the new version there and adds a feed line", async () => {
       const row = rowOf(ADDED);
-      await pressKey(row.locator(":scope > details > summary"), "Enter");
+      await openRow(row);
+      await pressKey(
+        row.getByRole("button", { name: SECRETS_WORDS.replace, exact: true }),
+        "Enter",
+      );
+      const value = section.getByLabel(SECRETS_WORDS.value, { exact: true });
+      await value.fill("https://invented-replacement@example.invalid/2");
+      await pressKey(
+        section.getByRole("button", { name: SECRETS_WORDS.save, exact: true }),
+        "Enter",
+      );
+      // The status already says saved from Add secret, so the form closing marks this save.
+      await expect(value).toHaveCount(0);
+      await expect(section.getByRole("status")).toHaveText(SECRETS_WORDS.saved);
+      await expect(
+        feedLine(pro.page, m.secretsWindowReplaced({ computer: "MacBook Air", secret: ADDED })),
+      ).toBeVisible();
+      expect((await homeView()).entries.find((entry) => entry.label === ADDED)?.version).toBe(2);
+    });
+
+    await test.step("Copy value is off on the window, and a copy or backup sent anyway is refused", async () => {
+      const row = rowOf(ADDED);
+      await openRow(row);
       const copy = row.getByRole("button", { name: SECRET_COPY_WORDS.copy, exact: true });
       await expect(copy).toHaveAttribute("aria-disabled", "true");
       await expect(copy).toHaveAttribute(
@@ -124,6 +146,10 @@ test("Secrets opens in a window on another computer: add, forget and the row car
       const held = await pro.app.evaluate(
         () => (globalThis as SecretsJourneyGlobal).secretsJourney.clipboard,
       );
+      const backup = await page.evaluate(() =>
+        window.infinitary.secrets.action({ kind: "backup-recovery" }),
+      );
+      expect(backup.message).toBe(m.settingsSecretsOnlyThere({ mac: "MacBook Pro" }));
       expect(held).toEqual({ held: null, writes: 0, clears: 0 });
       expect(
         await pro.app.evaluate(
@@ -134,7 +160,7 @@ test("Secrets opens in a window on another computer: add, forget and the row car
 
     await test.step("Forget asks only in the window, with Keep focused, and adds a feed line", async () => {
       const row = rowOf(KEPT);
-      await pressKey(row.locator(":scope > details > summary"), "Enter");
+      await openRow(row);
       const forget = row.getByRole("button", { name: SECRETS_WORDS.forget, exact: true });
       await focusOn(forget);
       await pressKey(forget, "Enter");
@@ -181,4 +207,12 @@ async function openSecrets(page: Page): Promise<void> {
   await expect(
     settingsSection(page, "secrets").locator("li[data-secret-row]").first(),
   ).toBeVisible();
+}
+
+/** Opens a secret's row by its summary, unless it is open already. */
+async function openRow(row: Locator): Promise<void> {
+  const details = row.locator(":scope > details");
+  if ((await details.getAttribute("open")) === null)
+    await pressKey(details.locator(":scope > summary"), "Enter");
+  await expect(details).toHaveAttribute("open", "");
 }

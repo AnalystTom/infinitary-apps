@@ -1,9 +1,22 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { appearanceSchema, DEFAULT_APPEARANCE, DEFAULT_LAYOUT } from "@shared/preferences";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { JoinedHome } from "./joinedHome";
+
+// A full or read-only disk, standing in where a test sets it.
+const disk = vi.hoisted(() => ({ full: false }));
+vi.mock("./identity", async (original) => {
+  const real = await original<typeof import("./identity")>();
+  return {
+    ...real,
+    writePrivate: (...args: Parameters<typeof real.writePrivate>) => {
+      if (disk.full) throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
+      real.writePrivate(...args);
+    },
+  };
+});
 
 // The color themes plan (INF-6888, part 1): a window that controls another
 // computer keeps its own look, color theme included, and an older version
@@ -112,6 +125,36 @@ it.each([
     expect(new JoinedHome(dir).look()?.appearance.washStrength).toBe(0);
   },
 );
+
+// A look that read as none would let the next connection seed the other
+// computer's keyboard, layout and look over this window's own.
+it("keeps reading an older 0% look when the move cannot be saved, and moves it on a later read", () => {
+  const dir = scratchDir("joined-wash-full-");
+  const older = {
+    version: 1,
+    appearance: { theme: "light", size: 110, washStrength: 0, showCrewModelNames: false },
+    layout: DEFAULT_LAYOUT,
+  };
+  writeFileSync(join(dir, "appearance.json"), JSON.stringify(older));
+
+  disk.full = true;
+  try {
+    const look = new JoinedHome(dir).look();
+    expect(look?.appearance).toMatchObject({ theme: "light", size: 110, washStrength: 40 });
+    expect(
+      JSON.parse(readFileSync(join(dir, "appearance.json"), "utf8")).appearance.washStrength,
+    ).toBe(0);
+    expect(existsSync(join(dir, "wash-default-forty.json"))).toBe(false);
+  } finally {
+    disk.full = false;
+  }
+
+  expect(new JoinedHome(dir).look()?.appearance.washStrength).toBe(40);
+  expect(
+    JSON.parse(readFileSync(join(dir, "appearance.json"), "utf8")).appearance.washStrength,
+  ).toBe(40);
+  expect(existsSync(join(dir, "wash-default-forty.json"))).toBe(true);
+});
 
 it("keeps a 0% wash on a look this version seeded", () => {
   const dir = scratchDir("joined-wash-seeded-");

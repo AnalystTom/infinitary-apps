@@ -403,14 +403,7 @@ export class JoinedHome {
     try {
       const read = lookSchema.parse(JSON.parse(readFileSync(path, "utf8")));
       const { layout, keyboard } = read;
-      let saved = read.appearance;
-      if (!existsSync(join(this.dir, WASH_MOVED_FILE))) {
-        if (saved.washStrength === 0) {
-          saved = { ...saved, washStrength: 40 };
-          this.write(LOOK_FILE, { ...read, appearance: saved });
-        }
-        this.write(WASH_MOVED_FILE, { version: 1 });
-      }
+      const saved = this.washMoved(read);
       const colorTheme = this.colorTheme(saved.theme);
       const ownColorThemes = this.ownThemes();
       const appearance = {
@@ -427,13 +420,41 @@ export class JoinedHome {
   setLook(look: OwnLook): void {
     const { colorTheme, ownColorThemes, ...appearance } = look.appearance;
     this.write(LOOK_FILE, { version: 1, ...look, appearance });
-    this.write(WASH_MOVED_FILE, { version: 1 });
+    this.markWashMoved();
     if (colorTheme === undefined) rmSync(join(this.dir, COLOR_THEME_FILE), { force: true });
     else this.write(COLOR_THEME_FILE, { version: 1, theme: colorTheme, base: appearance.theme });
     // A look without them keeps the saved ones, as the home's own store does.
     if (ownColorThemes === undefined) return;
     if (ownColorThemes.length === 0) rmSync(join(this.dir, OWN_THEMES_FILE), { force: true });
     else this.write(OWN_THEMES_FILE, { version: 1, themes: ownColorThemes });
+  }
+
+  /**
+   * The saved appearance with an older version's 0% wash moved to 40% once.
+   * A failed write still answers the moved look, since a look that reads as
+   * none lets a later connection seed over it, and leaves the marker unwritten
+   * so the next read tries the move again.
+   */
+  private washMoved(read: z.infer<typeof lookSchema>): z.infer<typeof lookSchema>["appearance"] {
+    if (existsSync(join(this.dir, WASH_MOVED_FILE))) return read.appearance;
+    if (read.appearance.washStrength !== 0) {
+      this.markWashMoved();
+      return read.appearance;
+    }
+    const appearance = { ...read.appearance, washStrength: 40 };
+    try {
+      this.write(LOOK_FILE, { ...read, appearance });
+      this.write(WASH_MOVED_FILE, { version: 1 });
+    } catch {}
+    return appearance;
+  }
+
+  /** Writes the marker when it is missing; a failed write is tried again by the next read or save. */
+  private markWashMoved(): void {
+    if (existsSync(join(this.dir, WASH_MOVED_FILE))) return;
+    try {
+      this.write(WASH_MOVED_FILE, { version: 1 });
+    } catch {}
   }
 
   /** The saved own color themes; a file that cannot be read is none. */

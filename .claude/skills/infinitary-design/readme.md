@@ -361,6 +361,6 @@ This package is fully self-contained; nothing loads from a CDN at runtime.
   Regeneration instructions are in the header of that file.
 - Mock runtime: the click-through pages (`ui_kits/`, `components/*.card.html`) load React 18.3.1, ReactDOM, and Babel standalone 7.29.0 from `vendor/` (verified against the upstream SRI hashes).
   This runtime is for the mock only - production code bundles its own dependencies.
-  The Settings mock and the quota card load components the prebuilt `_ds_bundle.js` carries stale from their sources, which the browser reads only over HTTP, so serve the skill directory rather than opening those pages from disk.
+  The app mock and the quota and voice cards load components the prebuilt `_ds_bundle.js` carries stale from their sources, which the browser reads only over HTTP, so serve the skill directory rather than opening those pages from disk.
 - Icons: components draw their icons inline; nothing loads Lucide at runtime.
   Production code should depend on the `lucide-react` npm package (bundled at build time), never the CDN.

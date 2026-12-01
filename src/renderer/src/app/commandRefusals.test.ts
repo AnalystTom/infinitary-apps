@@ -56,6 +56,41 @@ const HOME: RefusalState = {
 const CLEAR: WindowFacts = { dialogOpen: false };
 
 describe("why a window command cannot run now", () => {
+  // INF-7928, approved part 2: the selection does not take per-card commands before it arrives.
+  it("refuses commands on the arriving card but keeps stack navigation available", () => {
+    const arriving = { ...CLEAR, cardArriving: true };
+    const state = { ...HOME, unreadCardIds: ["b"] };
+    for (const command of [
+      "cards.choice-1",
+      "cards.choice-2",
+      "cards.choice-3",
+      "cards.choice-4",
+      "cards.done",
+      "cards.decline",
+      "cards.minimize",
+      "cards.maximize",
+      "cards.thread",
+      "cards.thread-new",
+      "cards.show-info",
+      "cards.show-cards",
+      "cards.show-activity",
+      "cards.show-crewmate",
+      "cards.show-browser",
+      "cards.next-tab",
+      "cards.previous-tab",
+      "cards.find",
+      "cards.find-next",
+      "cards.find-previous",
+      "focus.card-reply",
+    ] as const) {
+      expect(commandRefusal(command, state, arriving)).toBe("The card is still coming up");
+    }
+    for (const command of ["cards.next", "cards.next-new", "cards.minimize-all"] as const)
+      expect(commandRefusal(command, state, arriving)).toBeNull();
+    expect(commandRefusal("cards.previous", { ...state, cardIndex: 1 }, arriving)).toBeNull();
+    expect(commandRefusal("cards.maximize", state, CLEAR)).toBeNull();
+  });
+
   // INF-1228, the captain's answer control=all: of a first mate started by a
   // command, the tabs nobody could open there open here. INF-1352's plan, piece 2
   // (INF-1339): Automation and Pause all automations run from a view too.

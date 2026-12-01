@@ -314,6 +314,10 @@ The main process's own commands, the size keys, are never refused by the page.
 - `regions.next` and `regions.previous`, Go to the next or previous part of the window, move focus between the window's parts ("Parts of the window"); they refuse only while a recording runs.
   The four directional part commands go the same way by where each part is drawn, and refuse only while a recording runs too.
 - The movement commands and Cancel press ←, ↓, ↑, →, Home, End, Page Up, Page Down or Escape where focus is ("Moving by a key of your own").
+- Choices, Done, Decline, the card's shared Close or Hide command, Maximize, thread and tab commands, Find and Go to the card's reply wait until the selected card has drawn and finished its incoming move.
+  A key pressed before then does nothing, including Escape that would hide a held entry or restore a maximized card; command search shows why a command cannot run yet.
+  With reduced motion the move is a cut, so there is no wait after the card appears.
+  The pager's arrows, New jump and Put every card aside do not wait.
 - `cards.previous` and `cards.next` are the pager's own arrows, with the same slide; `cards.minimize` puts any shown card away without ending work or asking about retained drafts.
 - `cards.minimize`, Put card aside (⇧⌘M), puts a decision aside, reads a note or hides a window panel through its shared corner; it never ends work.
 - `cards.minimize-all`, Put every card aside or bring them back (⌥⇧⌘M, INF-4002), puts every card in the stack aside in one move while a card is shown, each through its own corner as `cards.minimize` would, and lands focus in the main message.

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "card-command-arrival",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Card shortcuts wait for the card to appear",
+      "body": "When you page to another card, shortcuts that answer it, put it aside or change its view wait until it finishes appearing. You can still page again while it comes in.",
+      "noPicture": "A still cannot show whether an early shortcut acted on the arriving card.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

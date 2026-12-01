@@ -107,18 +107,20 @@ export function App() {
           return;
         }
         const stage = cardStage();
+        const shown = shownEntry(store);
         if (
           store.view === "home" &&
           stage?.maximized &&
           !event.defaultPrevented &&
           !store.recording
         ) {
+          if (shown?.id !== store.readyCardId || stage.shownId !== store.readyCardId) return;
           if (escapeToMaximizedCard(event)) return;
           stage.toggleSize();
           return;
         }
-        const shown = shownEntry(store);
         if (store.view === "home" && isHeldEntry(shown)) {
+          if (shown?.id !== store.readyCardId) return;
           // A panel's card hides on an Escape nothing in it used
           // (docs/ui-plugins.md, "A panel's cards"); one its own field took stays.
           if (shown?.panelCard && event.defaultPrevented) return;

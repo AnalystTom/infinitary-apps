@@ -65,9 +65,18 @@ const PANELS_ROW = '[data-panels-settings] [data-panels-row][tabindex="0"]';
 /** Usage's unit switch, its first control, where Open Usage puts focus. */
 const USAGE_UNIT = '[data-settings-section="usage"] [data-usage-unit] input:checked';
 
-function onShownCard(act: (stage: NonNullable<ReturnType<typeof cardStage>>) => void): void {
+function onShownCard(
+  act: (stage: NonNullable<ReturnType<typeof cardStage>>) => void,
+  allowArrival = false,
+): void {
   const stage = cardStage();
-  if (stage && stage.shownId === shownEntry(useShellStore.getState())?.id) act(stage);
+  const s = useShellStore.getState();
+  if (
+    stage &&
+    stage.shownId === shownEntry(s)?.id &&
+    (allowArrival || stage.shownId === s.readyCardId)
+  )
+    act(stage);
 }
 
 /** A tab command on the shown task card's strip, while the store still shows that card. */
@@ -204,8 +213,9 @@ const cardButton = (cardId: string) =>
  * would make, saying that `command` pressed it and how it came (./pressInput).
  */
 function pressCardChoice(index: number, command: ShellCommandId, via: CommandVia): void {
-  const entryId = shownEntry(useShellStore.getState())?.id;
-  if (!entryId) return;
+  const s = useShellStore.getState();
+  const entryId = shownEntry(s)?.id;
+  if (!entryId || entryId !== s.readyCardId) return;
   const button = shownPart(entryId, `[data-card-actions] [data-card-choice="${index}"]`);
   if (button) pressForCommand(button, command, via);
 }
@@ -219,16 +229,21 @@ function pressCardChoice(index: number, command: ShellCommandId, via: CommandVia
 function toShownPart(
   find: (entryId: string) => HTMLElement | null,
   enter: (place: HTMLElement) => void,
+  waitForReveal = false,
 ): void {
   const s = useShellStore.getState();
   const entryId = shownEntry(s)?.id;
   if (!entryId) return;
   if (s.view !== "home") s.setView("home");
   const stillShown = () => shownEntry(useShellStore.getState())?.id === entryId;
+  const part = () =>
+    stillShown() && (!waitForReveal || useShellStore.getState().readyCardId === entryId)
+      ? find(entryId)
+      : null;
   whenReady(
-    () => !stillShown() || find(entryId) !== null,
+    () => !stillShown() || part() !== null,
     () => {
-      const place = stillShown() ? find(entryId) : null;
+      const place = part();
       if (place) enter(place);
     },
   );
@@ -318,7 +333,7 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
     const id = shownEntry(useShellStore.getState())?.id;
     if (id && replyField(id) === null && (foldedRequest(id) !== null || chatOpens(id) !== null))
       onShownCard((stage) => stage.thread?.());
-    toShownPart(replyField, (field) => field.focus());
+    toShownPart(replyField, (field) => field.focus(), true);
   },
   "focus.card-body": () => toShownPart(cardBody, enterBody),
   // Focus only: the button is pressed by its own key, through the click's checks.
@@ -338,9 +353,9 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
   "computers.next": () => crewOrbit().setPage(crewOrbit().page + 1),
   "project-focus.open": () => projectFocus.askOpen(),
   "project-focus.clear": () => projectFocus.pick(null),
-  "cards.previous": () => onShownCard((stage) => stage.page(-1)),
-  "cards.next": () => onShownCard((stage) => stage.page(1)),
-  "cards.next-new": () => onShownCard((stage) => stage.showNew()),
+  "cards.previous": () => onShownCard((stage) => stage.page(-1), true),
+  "cards.next": () => onShownCard((stage) => stage.page(1), true),
+  "cards.next-new": () => onShownCard((stage) => stage.showNew(), true),
   "cards.minimize": () => onShownCard((stage) => stage.minimize?.()),
   // INF-4002: every entry aside, or on an empty stage every card put aside back.
   "cards.minimize-all": () => {
@@ -534,8 +549,10 @@ function openUsage(): void {
   openSettingsAt("usage", USAGE_UNIT);
 }
 
-function windowFacts(): WindowFacts {
+function windowFacts(s: ShellState): WindowFacts {
+  const entryId = shownEntry(s)?.id;
   return {
+    cardArriving: entryId !== undefined && entryId !== s.readyCardId,
     dialogOpen: modalOpen(),
     viewerPointAt: viewerPointAt() !== null,
     viewerOpen: document.querySelector("[data-picture-viewer]") !== null,
@@ -610,7 +627,7 @@ export function windowCommandRefusal(
   id: WindowCommandId | PanelCommandId,
   s: ShellState = useShellStore.getState(),
 ): string | null {
-  return commandRefusal(id, s, windowFacts());
+  return commandRefusal(id, s, windowFacts(s));
 }
 
 /**

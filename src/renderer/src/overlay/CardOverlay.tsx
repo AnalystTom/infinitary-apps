@@ -161,7 +161,9 @@ export function CardOverlay() {
       }
       const stage = cardStage();
       if (stage?.maximized) {
-        stage.toggleSize();
+        const s = useShellStore.getState();
+        if (s.readyCardId === stage.shownId && shownEntry(s)?.id === stage.shownId)
+          stage.toggleSize();
         return;
       }
       const card = document.querySelector<HTMLElement>('[data-stage-entry="shown"]');

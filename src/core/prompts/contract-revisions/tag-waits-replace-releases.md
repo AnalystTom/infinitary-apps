@@ -12,6 +12,7 @@ What the first mate is now told:
 - `create_task`'s and `update_task`'s `moment` take `tag` or `merge`; the `moment` description names the tag moment only.
 - The app's own events list "A task closes" and "Work reaches a tag"; "Work ships in a release" (`tasks/task_released`) is gone.
 - A merged task's `tasks` read no longer gives `first_release`.
+- A side-effect task's `tasks` read gives `waits`, every task it waits on, closed ones too, since `blocked_by` names only what still holds it and a tag look that held its work leaves nothing there.
 - The `tasks` query's `skip` no longer mentions recording releases.
 
 What a crewmate is now told:

@@ -148,4 +148,26 @@ describe("a side-effect task whose moment is a tag", () => {
     expect(tasks.graph.waitingOn("reply")).toEqual([]);
     expect(tasks.graph.listReady().map((r) => r.id)).toContain("reply");
   });
+
+  // INF-7756's live intake run: once a tag held a waiting task's merged work, its read named no
+  // wait, so neither the intake wake nor the thank-you sender could find the work it thanks for.
+  it("names every wait of a side-effect task in its read after a tag held them", () => {
+    const { tasks, work, tagHolds } = setup();
+    const fix = work("fix", { repoId: "r1", startPolicy: "on-request" });
+    const plan = work("plan", { repoId: "r1", startPolicy: "on-request" });
+    work("reply", {
+      repoId: "r1",
+      blockedBy: ["fix", "plan"],
+      shape: { kind: "implement", side_effect: true, side_effect_moment: "tag" },
+    });
+    work("plain", { repoId: "r1", blockedBy: ["fix"] });
+    tasks.close(fix.id, { status: "done", reason: "merged", actor: "host" });
+    tasks.close(plan.id, { status: "done", reason: "answered", actor: "firstmate" });
+    tagHolds("reply", [fix]);
+
+    const read = (id: string) => queryTasks(tasks, { key: tasks.get(id)!.key }).rows[0]!;
+    expect(read("reply").blocked_by).toBeUndefined();
+    expect(read("reply").waits).toEqual([fix.key, plan.key]);
+    expect(read("plain").waits).toBeUndefined();
+  });
 });

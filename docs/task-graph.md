@@ -159,6 +159,7 @@ A rule is let go when its part closes or its gate stops naming it, as every held
 
 An outside action that waits on work finishing, such as closing a work item, sending a message or posting an update, is its own task: a side-effect task, marked `side_effect` on its shape (INF-6776 part 1, the captain's pick "Its own task, waiting on every task that does the work").
 The first mate files it with `create_task` `side_effect`, blocked by every task that does the work, and adds each piece filed later to its `blocked_by`; `update_task` sets or clears the mark before it starts, and the tasks reader shows it.
+Its `tasks` read also gives `waits`, every task it waits on, closed ones too, since `blocked_by` names only what still holds it: once its waits closed and a tag held their work, `waits` is how a reader finds the work it waited on.
 The same `create_task` call takes `unsafe_data_reader` beside `side_effect` and `blocked_by`, so a task whose item strangers can write to is filed as a fenced reader in one call; the mark is refused, with nothing filed, on work that is not an answer or on the personal workspace, as `spawn_crewmate` refuses it (`docs/agents-reach.md`, "An unsafe data reader").
 How the first mate links work to an issue, ticket or request kept outside the app, and when the item hears how it ended, is the Outside work items runbook's guide (`docs/runbooks.md`, "Built-ins").
 Whether words ask for such an action is the first mate's judgment (HANDOFF); words that only mention an item ask for nothing, and the builders' briefs carry no closing duty.

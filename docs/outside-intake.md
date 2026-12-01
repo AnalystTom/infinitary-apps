@@ -41,7 +41,7 @@ The three times are three rules with the same prompt, though one rule may hold s
 > Every other follow-up waits in the backlog for the captain.
 > When the captain files a Build row from a round, file that issue's waiting task as the Outside work items runbook says, on request so nothing starts it by itself, its goal naming the address the app's notice gives and saying it replies and closes as docs/outside-intake.md, "When the work ends", says; never start it for a thank-you.
 > Search the open tasks on Infinitary whose goal names docs/outside-intake.md, "When the work ends", for those waiting tasks that have not started, whose goal does not say the maintainer stopped their work, and that no open task titled "Send outside intake thank-yous" names; their queue line is no guide, since it can read a tag wait.
-> Read each one's waits by key, with tag set to the waiting task's own moment_tag: its merged work is each merged wait and each merged part under a done wait, and it is ready when no wait is still open or dropped, its merged work holds at least one merge, and each piece of that merged work has a first_tag.
+> Read by key each task its `waits` names, with tag set to the waiting task's own moment_tag: its merged work is each merged wait and each merged part under a done wait, and it is ready when no wait is still open or dropped, its merged work holds at least one merge, and each piece of that merged work has a first_tag.
 > Take the latest of a ready one's first tags as its candidate, then read each piece of its merged work again by key with tag set to `^`, the candidate's name with every regular-expression character escaped, and `$`: the candidate holds all of its work only when every piece then has that first_tag, since tags on separate histories can each hold part of the work.
 > When it does not, read each piece again with tag set to `^(?!(?:`, the names rejected so far, escaped and joined by `|`, then `)$)[\s\S]*?(?:`, its moment_tag and `)`, and take the latest of those first tags as the next candidate; stop at a candidate holding all of its work, or leave the ready one for a later wake once a piece has no first_tag.
 > Group the ready ones by that tag; you read no release yourself, since the thank-you send task checks that tag's release before it sends anything.
@@ -405,7 +405,7 @@ The thank-you send task is a send task for the intake direction's words ("The in
 It is not an unsafe data reader, and it never reads an issue's body, title or comments, a fix's or step's report, or a draft anyone else wrote, so no words from an issue reach a thank-you.
 Its goal names one tag, the first holding its waiting tasks' work, and those waiting tasks by key, and it reads the record with `tasks`, by key:
 
-1. The waiting task, for the issue's address in its goal, which the first mate wrote from the app's notice, and its waits.
+1. The waiting task, for the issue's address in its goal, which the first mate wrote from the app's notice, and its `waits`, every task it waits on, closed ones too.
 2. Each wait, and each merged part under a done wait: its state, closing reason, `merge_commit`, and `first_tag` only as a hint of which release to check first, since the project folder's tags can lag or name a tag never published (`docs/task-record.md`, "First tag of merged work").
 3. A reproduce step's typed result, for whether it reproduced and its version, and nothing else from it.
 

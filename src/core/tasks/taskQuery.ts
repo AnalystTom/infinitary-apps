@@ -160,6 +160,12 @@ export type TaskQueryRow = {
   start_policy?: string;
   parent?: string;
   blocked_by?: string[];
+  /**
+   * A side-effect task's every wait, closed ones too: `blocked_by` names only
+   * what still holds it, so once its waits closed and a tag held their work,
+   * this is how a reader finds the work it waited on.
+   */
+  waits?: string[];
   blocks?: string[];
   children?: string;
   discovered_from?: string[];
@@ -548,6 +554,9 @@ function toRow(
       ? tasks.graph.waitsHolding(record.id)
       : tasks.graph.waitingOn(record.id)
   ).map((blocker) => blocker.key || blocker.id);
+  const waits = record.shape?.side_effect
+    ? tasks.graph.blockers(record.id).map((wait) => wait.key || wait.id)
+    : [];
   const blocks = tasks.graph.blocking(record.id).map((blocked) => blocked.key || blocked.id);
   const children = tasks.graph.children(record.id);
   const openChildren = children.filter((child) => !TaskService.isClosed(child));
@@ -616,6 +625,7 @@ function toRow(
       : {}),
     ...(parent ? { parent: parent.key || parent.id } : {}),
     ...(blockedBy.length > 0 ? { blocked_by: blockedBy } : {}),
+    ...(waits.length > 0 ? { waits } : {}),
     ...(blocks.length > 0 ? { blocks } : {}),
     ...(children.length > 0
       ? { children: `${openChildren.length} open of ${children.length}` }

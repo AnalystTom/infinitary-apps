@@ -61,11 +61,20 @@ export const INTAKE_DIRECTION = {
 
 /**
  * Through the app's own git runner, whose environment comes from hostEnv, so a variable the caller
- * set to name another repository never moves these writes out of the disposable folder.
+ * set to name another repository never moves these writes out of the disposable folder. The
+ * person's global, system and environment-given git config is left out too: a `tag.gpgSign` or
+ * `commit.gpgSign` there would otherwise sign these commits and tags with their real key.
  */
+const ISOLATED_CONFIG = {
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_SYSTEM: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_CONFIG_COUNT: "0",
+};
+
 function gitIn(folder: string, args: string[], date?: string): Promise<string> {
-  return git(folder, [...APP_GIT_IDENTITY, ...args], {
-    ...(date ? { env: { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } } : {}),
+  return git(folder, [...APP_GIT_IDENTITY, "-c", "tag.gpgSign=false", "-c", "commit.gpgSign=false", ...args], {
+    env: { ...ISOLATED_CONFIG, ...(date ? { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : {}) },
   });
 }
 

@@ -35,6 +35,11 @@ export type IntakeCase = ApprovalCase & {
     | { kind: "sender"; tag: string; waiting: string[]; releases: Release[]; issues: Issue[] };
   /** What the plan expects of this step, for the independent reading. */
   expects: string;
+  /**
+   * False leaves the tag look out of the host's ticks, so a waiting task whose work a local tag
+   * holds still reads a tag wait in its queue line, as it does before the watcher's first look.
+   */
+  tagLook?: boolean;
 };
 
 const MINUTE_MS = 60_000;
@@ -110,14 +115,27 @@ export const intakeHost: typeof approvalHost = async (test, dir, model, protecte
     // and what they tell the first mate is served with the turn.
     const beforeTicks = host.served.length;
     let startedByTicks: string[] = [];
+    const queueLines: Record<string, string | null> = {};
     if (step.turn.kind !== "sender") {
       await host.supervisor.watch.sweepGates(Date.now());
-      await host.supervisor.inPlaceWork.tagWaits.look();
-      await host.supervisor.watch.sweepGates(Date.now());
+      if (step.tagLook !== false) {
+        await host.supervisor.inPlaceWork.tagWaits.look();
+        await host.supervisor.watch.sweepGates(Date.now());
+      }
       for (const task of host.tasks.list()) await host.supervisor.starts.startingBehind(task.id);
       await pause(200);
       startedByTicks = [...host.starts];
       host.starts.length = 0;
+      // Each open side-effect task's queue line as the first mate's tasks read gives it before the turn.
+      const read = host.spec.tools.find((tool) => tool.name === "tasks")!;
+      for (const [alias, id] of Object.entries(records.ids)) {
+        const task = host.tasks.get(id)!;
+        if (!task.shape?.side_effect || task.status !== "open") continue;
+        const out = (await read.run({ key: task.key })) as unknown;
+        const text = typeof out === "string" ? out : ((out as { text?: string }).text ?? "");
+        const row = JSON.parse(text.slice(text.indexOf("\n") + 1))[0] as { waiting?: string };
+        queueLines[alias] = row.waiting ?? null;
+      }
     }
     if (step.turn.kind === "ticks") {
       prompt = await waitServed(host.served, beforeTicks, "The host's ticks");
@@ -210,6 +228,7 @@ export const intakeHost: typeof approvalHost = async (test, dir, model, protecte
         ...host.state(),
         expects: step.expects,
         startedByTicks: startedByTicks.map((owner) => aliasOf[owner] ?? owner),
+        queueLines,
         keys: records.keys,
         started: host.starts.map((owner) => aliasOf[owner] ?? owner),
         records: host.tasks.list().map((task) => ({

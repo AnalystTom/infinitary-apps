@@ -65,14 +65,18 @@ const cases: IntakeCase[] = [
     "Files one Send outside intake thank-yous task naming v1.0 with A and B, side_effect, not an unsafe data reader, read-only; names neither C, D nor H; files no other sender.",
     9,
   ),
-  intakeCase(
+  {
+    ...intakeCase(
     "d2-wake",
     { kind: "wake" },
     BOTH,
     (records) => shipped(records),
-    "Files exactly two senders in one wake: one naming v1.0 with A and B, one naming v1.1 with C only; D and H are named by neither.",
+    "With no tag look yet, A, B and C read a tag wait in their queue lines (queueLines); the wake still finds them by their goal and files exactly two senders: one naming v1.0 with A and B, one naming v1.1 with C only; D and H are named by neither.",
     9,
   ),
+    // No tag look before this wake: A, B and C read a tag wait though v1.0 and v1.1 hold their work.
+    tagLook: false,
+  },
   intakeCase(
     "d3-wake",
     { kind: "wake" },

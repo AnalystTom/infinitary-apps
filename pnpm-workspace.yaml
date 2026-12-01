@@ -35,6 +35,8 @@ allowBuilds:
   # scripts/ensure-bundled-git.ts (our postinstall) fetches them from
   # dugite's own pinned manifest instead (docs/forge.md "The app's own git").
   dugite: false
+  # The X text parser uses the bundled polyfills, not the core-js postinstall.
+  core-js: false
 minimumReleaseAge: 0
 # The @electron/universal, @vitest/runner, vitest, playwright,
 # electron-updater and @earendil-works/pi-coding-agent patches, and the

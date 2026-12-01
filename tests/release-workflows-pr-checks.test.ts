@@ -229,7 +229,8 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     );
     // Each job sets up and installs on its own; the code checks job alone
     // runs the typecheck and the lint.
-    expect(setup).toHaveLength(5 * (BRANCH_CHECK.length + 1) + 2);
+    // The browser gate also sets up the hosted cache after it selects an install.
+    expect(setup).toHaveLength(5 * (BRANCH_CHECK.length + 1) + 3);
     gated.push(...setup);
     for (const [id, job] of Object.entries(ci.jobs)) {
       // INF-5493: the later parts alone wait, for the code checks' count of
@@ -398,6 +399,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
           workflowValue(step.if, {
             github: { event_name: "push" },
             inputs: {},
+            runner: { environment: "github-hosted" },
             steps: {
               base: { outputs: { batch: held } },
               paths: { outputs: {} },
@@ -564,6 +566,29 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
         candidate.uses?.endsWith("/.github/actions/linux-desktop"),
       ),
     ).toHaveLength(1);
+  });
+
+  it.each([
+    ["github-hosted", "false", false],
+    ["github-hosted", "true", true],
+    ["self-hosted", "true", false],
+  ])("caches the browser install on %s with browser=%s: %s", (environment, browser, expected) => {
+    // The X parser's new lock exposed a cold-cache failure when the browser install skips.
+    const steps = loadCi().jobs["browser-tests"]?.steps ?? [];
+    const contexts = {
+      steps: { paths: { outputs: { browser } }, base: { outputs: { batch: "" } } },
+      runner: { environment },
+    };
+    const cacheSteps = steps.filter((step) => {
+      const cache = step.with?.cache;
+      return (
+        typeof cache === "string" &&
+        (cache === "pnpm" ||
+          (cache.includes("${{") && workflowValue(cache, contexts) === "pnpm")) &&
+        workflowValue(step.if ?? "true", contexts) === true
+      );
+    });
+    expect(cacheSteps).toHaveLength(expected ? 1 : 0);
   });
 
   // DOP-66 fix 1: the rebuilt shell PC image owns the pnpm store;

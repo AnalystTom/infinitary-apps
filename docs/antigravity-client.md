@@ -18,6 +18,7 @@ It names itself `infinitary` in the protocol's `initialize`.
 It offers Gemini models only: a session moves off a non-Gemini default to a Gemini model the sign-in offers, and refuses a non-Gemini model asked for by name.
 A program that lists no models keeps its own model only when that one is Gemini.
 Startup ends by confirming the model: the model the program said last, by a reply or a model update for the conversation being opened, counted in the order their lines arrive (`onAnswer` on `AcpConnection.request`), must be the chosen Gemini one, or no prompt is sent.
+Each conversation confirms its own model: what the program said for a conversation it failed to reopen, or for any other, counts for nothing.
 A model selector's answer names its current model, so one that names another model is refused with the Gemini-only words, and one that names none confirms nothing and is refused as unconfirmed; `session/set_model` answers nothing, and its success is the switch.
 When the program moves a conversation to another model on its own, the session ends a running turn at once with the Gemini-only words and stops the program, so the next prompt starts it again and chooses a Gemini model or refuses.
 An unsafe data reader never runs on Antigravity: its session must be fenced to reads (`docs/agents-reach.md`), which the program's own tools cannot be, so routing leaves Antigravity's models out for a reader (`providerFencesReaders`) and the factory refuses a fenced session before the program starts.

@@ -226,15 +226,15 @@ export class AntigravitySession implements ModelSession {
   /** The config option that chooses the model, when the program offers one. */
   private modelConfigId: string | undefined;
   /**
-   * The model the program last said, while an attachment is starting and no
-   * turn listens yet: its replies (each request's `onAnswer`) and its model
-   * updates for the conversation being opened, in the order their lines
+   * The model the program last said for each conversation, by its ID, while
+   * an attachment is starting and no turn listens yet: its replies (each
+   * request's `onAnswer`) and its model updates, in the order their lines
    * arrive. An awaited reply resumes only after every line read with it, so
-   * it is never applied there. `chooseModel` confirms it at the end of startup.
+   * it is never applied there. Keyed by conversation so that one which failed
+   * to reopen, or another the program mentions, never confirms the one
+   * opened; `chooseModel` confirms that one's model at the end of startup.
    */
-  private startup:
-    | { acp: AcpConnection; sessionId: string | undefined; current: string | undefined }
-    | undefined;
+  private startup: { acp: AcpConnection; models: Map<string, string | undefined> } | undefined;
   private loading = false;
   private staging: StagingFolder | undefined;
   /** The runbook skills staged beside the record, by name and folder. */
@@ -434,7 +434,7 @@ export class AntigravitySession implements ModelSession {
     );
     acp.onNotification((method, params) => this.onNotification(acp, method, params));
     acp.onExit(() => this.onExit(acp));
-    this.startup = { acp, sessionId: undefined, current: undefined };
+    this.startup = { acp, models: new Map() };
     try {
       return await this.handshake(acp);
     } catch (caught) {
@@ -505,17 +505,17 @@ export class AntigravitySession implements ModelSession {
       if (method) {
         this.loading = method === "session/load";
         try {
-          if (this.startup?.acp === acp) this.startup.sessionId = reopen;
           opened = await acp.request(
             method,
             { sessionId: reopen, cwd, mcpServers },
             this.openWaitMs,
-            (result) => this.heardModel(acp, modelChoiceOf(result).current),
+            (result) => this.heardModel(acp, reopen, modelChoiceOf(result).current),
           );
           sessionId = reopen;
         } catch (caught) {
           if (caught instanceof AcpError && caught.code === ACP_AUTH_REQUIRED) throw signedOut();
           if (!acp.alive) throw caught;
+          this.startup?.models.delete(reopen);
           // i18n-exempt: a log line for developers
           this.note(`the program could not reopen conversation ${reopen}; starting fresh`);
         } finally {
@@ -529,10 +529,9 @@ export class AntigravitySession implements ModelSession {
     }
     if (!sessionId) {
       opened = await acp.request("session/new", { cwd, mcpServers }, this.openWaitMs, (result) => {
-        if (this.startup?.acp === acp && isRecord(result) && typeof result.sessionId === "string") {
-          this.startup.sessionId = result.sessionId;
+        if (isRecord(result) && typeof result.sessionId === "string") {
+          this.heardModel(acp, result.sessionId, modelChoiceOf(result).current);
         }
-        this.heardModel(acp, modelChoiceOf(result).current);
       });
       sessionId = isRecord(opened) && typeof opened.sessionId === "string" ? opened.sessionId : "";
       if (!sessionId) throw new Error("Antigravity opened no conversation.");
@@ -568,10 +567,18 @@ export class AntigravitySession implements ModelSession {
     const chosen = chooseGeminiModel(choice, wanted);
     if (typeof chosen === "string") throw new Error(chosen);
     this.modelConfigId = choice.configId;
-    const said =
+    const models =
       this.startup?.acp === live.acp
-        ? this.startup
-        : { sessionId: live.sessionId, current: choice.current };
+        ? this.startup.models
+        : new Map([[live.sessionId, choice.current]]);
+    const said = {
+      get current() {
+        return models.get(live.sessionId);
+      },
+      set current(id: string | undefined) {
+        models.set(live.sessionId, id);
+      },
+    };
     if (chosen.id !== said.current) {
       // A model selector answers with its options' current values, which
       // confirm the switch; until it or a model update says, no model is
@@ -638,8 +645,9 @@ export class AntigravitySession implements ModelSession {
   }
 
   /** A model the program named while this attachment starts, in wire order. */
-  private heardModel(acp: AcpConnection, current: string | undefined): void {
-    if (this.startup?.acp === acp && current !== undefined) this.startup.current = current;
+  private heardModel(acp: AcpConnection, sessionId: string, current: string | undefined): void {
+    if (this.startup?.acp === acp && current !== undefined)
+      this.startup.models.set(sessionId, current);
   }
 
   /** The model the conversation runs on now, said to the owner inside a turn. */
@@ -685,12 +693,11 @@ export class AntigravitySession implements ModelSession {
 
   private onNotification(acp: AcpConnection, method: string, params: unknown): void {
     if (method !== "session/update" || !isRecord(params)) return;
-    // While starting, including a reopened conversation's replay, only the
-    // opening conversation's model updates count.
+    // While starting, including a reopened conversation's replay, each
+    // model update counts for the conversation it names.
     if (this.startup?.acp === acp) {
-      const opening = this.startup.sessionId;
-      if (isRecord(params.update) && (opening === undefined || params.sessionId === opening)) {
-        this.heardModel(acp, currentModelOf(params.update));
+      if (isRecord(params.update) && typeof params.sessionId === "string") {
+        this.heardModel(acp, params.sessionId, currentModelOf(params.update));
       }
       return;
     }

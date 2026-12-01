@@ -34,7 +34,7 @@ import { commandRefusal, type WindowFacts } from "./commandRefusals";
 import { mainMessageRefusal } from "./composer";
 import { landLostFocus, typingWhereFocusRested } from "./focusLanding";
 import { available, modalOpen } from "./focusRecovery";
-import { pressesSoFar } from "./presses";
+import { noteNativeFocusPress, pressesSoFar } from "./presses";
 import { type CommandVia, pressForCommand } from "./pressInput";
 import { projectFocus } from "./projectFocus";
 import { enterCard, moveToRegion, moveToRegionToward } from "./regions";
@@ -362,20 +362,40 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
           onShownCard((stage) => stage.thread?.());
       },
     ),
-  "focus.card-body": () => toShownPart(cardBody, enterBody),
+  "focus.card-body": (via) =>
+    toShownPart(cardBody, (body) => {
+      if (via === "key") noteNativeFocusPress();
+      enterBody(body);
+    }),
   // Focus only: the button is pressed by its own key, through the click's checks.
-  "focus.card-actions": () => toShownPart(cardButton, (button) => focusWithRing(button)),
+  "focus.card-actions": (via) =>
+    toShownPart(cardButton, (button) => {
+      if (via === "key") noteNativeFocusPress();
+      focusWithRing(button);
+    }),
   // The click itself: unanswered questions, pending and disabled stay the button's.
   "cards.choice-1": (via) => pressCardChoice(0, "cards.choice-1", via),
   "cards.choice-2": (via) => pressCardChoice(1, "cards.choice-2", via),
   "cards.choice-3": (via) => pressCardChoice(2, "cards.choice-3", via),
   "cards.choice-4": (via) => pressCardChoice(3, "cards.choice-4", via),
-  "regions.next": () => moveToRegion(1),
-  "regions.previous": () => moveToRegion(-1),
-  "regions.left": () => moveToRegionToward("left"),
-  "regions.down": () => moveToRegionToward("down"),
-  "regions.up": () => moveToRegionToward("up"),
-  "regions.right": () => moveToRegionToward("right"),
+  "regions.next": (via) => {
+    if (moveToRegion(1) && via === "key") noteNativeFocusPress();
+  },
+  "regions.previous": (via) => {
+    if (moveToRegion(-1) && via === "key") noteNativeFocusPress();
+  },
+  "regions.left": (via) => {
+    if (moveToRegionToward("left") && via === "key") noteNativeFocusPress();
+  },
+  "regions.down": (via) => {
+    if (moveToRegionToward("down") && via === "key") noteNativeFocusPress();
+  },
+  "regions.up": (via) => {
+    if (moveToRegionToward("up") && via === "key") noteNativeFocusPress();
+  },
+  "regions.right": (via) => {
+    if (moveToRegionToward("right") && via === "key") noteNativeFocusPress();
+  },
   "computers.previous": () => crewOrbit().setPage(crewOrbit().page - 1),
   "computers.next": () => crewOrbit().setPage(crewOrbit().page + 1),
   "project-focus.open": () => projectFocus.askOpen(),

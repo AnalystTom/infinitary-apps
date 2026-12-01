@@ -838,5 +838,5 @@ it("keeps the full authoring and handoff sources word for word", () => {
   // Its search reaches closed tasks by several of the ask's words, after the plan fit evaluation's live run missed merged work;
   // How this fits is the first folded part, closed, labeled "How this fits" in English, and names only the closest tasks, as that plan specifies.
   // INF-7716's approved plan, Part 3, retires the release moment: that task waits on a tag, and the first mate answers shipping from first_tag.
-  expect(hash(HANDOFF)).toBe("dd91ee7da4874a4d268651dcbbb5bbc0b3622f133b06ad966e22c0f337d09c01");
+  expect(hash(HANDOFF)).toBe("e1a1159bd96cda5cd313932e8837b3ff0bd88a7abf566739d09b9a64aa061128");
 });

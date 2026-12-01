@@ -177,10 +177,9 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
       await openSecrets(page);
       await expect(add).toHaveAttribute("aria-disabled", "true");
       await expect(add).toHaveAttribute("aria-description", there);
-      await expect(section.locator("[data-secrets-move]")).toHaveAttribute(
-        "aria-description",
-        there,
-      );
+      const move = section.locator("[data-secrets-move]");
+      await expect(move).toHaveAttribute("aria-disabled", "true");
+      await expect(move).toHaveAttribute("aria-description", there);
       // Storage that is not set up yet is not locked: the window offers no Unlock.
       await expect(section).not.toContainText(m.settingsSecretsUnlockToUse());
       await pro.app.evaluate(() => {
@@ -201,6 +200,7 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
       );
       await expect(rowOf(CALENDAR)).toBeVisible();
       await expect(add).not.toHaveAttribute("aria-disabled", "true");
+      await expect(move).not.toHaveAttribute("aria-disabled", "true");
     });
 
     await test.step("a secret added on the first mate's computer shows in the open window without a reload, clearing a failed read's line", async () => {

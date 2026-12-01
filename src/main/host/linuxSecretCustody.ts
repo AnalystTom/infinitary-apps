@@ -504,7 +504,7 @@ function bindLibsecret(): LibsecretService {
   const busClose = gio.func("g_dbus_connection_close_sync", "int", ["void *", "void *", "void *"]);
   // The asynchronous create, not the _sync one on a worker thread: KWallet
   // never answers a cancelled new-wallet prompt, and a _sync call blocked on
-  // it held a libuv worker that the process's exit waits on, so Quit hung.
+  // it would hold a libuv worker the process's exit waits on, so Quit would hang.
   // This call runs on the main thread and completes on the default GLib main
   // context, which Electron's main thread runs; nothing waits on it.
   // i18n-exempt: a C function type, GIO's GAsyncReadyCallback

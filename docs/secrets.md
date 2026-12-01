@@ -114,11 +114,11 @@ Custody's optional `setup()` reads which, without a prompt (`CustodySetup`): `no
 It works from the bus's own facts (`NameHasOwner`, `ListActivatableNames`, `ReadAlias`), never a library message, and a reading it cannot make answers nothing rather than a guess. macOS and Windows answer no reading: their stores always have somewhere to keep a key.
 `ProtectedSecrets.setup()` asks only while the owner reads `uninitialized` or `unavailable`, so a store already holding the root is never asked, and the Secrets view carries the answer as its optional `setup`.
 
-The Linux Unlock gesture makes a missing keyring with libsecret's `secret_collection_create_sync` under the alias `default`, which runs the store's own prompt to choose the new keyring's password on the Linux computer itself.
+The Linux Unlock gesture makes a missing keyring with libsecret's asynchronous `secret_collection_create` under the alias `default`, which runs the store's own prompt to choose the new keyring's password on the Linux computer itself.
 It names the keyring login, the exact id GNOME Keyring's login unlock looks for, so it opens at each login when the person chooses their login password, as the words suggest.
 It answers unlocked only when the alias then names an unlocked keyring; a dismissed prompt leaves it missing.
 The prompt runs outside the custody's queue, and Unlocks pressed while it is open share it rather than opening another.
-The create call is libsecret's asynchronous `secret_collection_create`, made on the main thread and answered on the default GLib main context that Electron's main thread runs, so it holds no worker thread and nothing, Quit included, waits on it.
+The create call is made on the main thread and answered on the default GLib main context that Electron's main thread runs, so it holds no worker thread and nothing, Quit included, waits on it.
 After `KEYRING_PROMPT_LIMIT_MS` (three minutes) Unlock cancels it and stops waiting at once, whether or not the store answers the cancel, because KWallet never answers a cancelled new-wallet prompt; the card then still offers Set up keyring, and the next press opens a fresh prompt.
 With no store it runs nothing and answers no.
 The ask card ("Asking to keep a secret") and Settings then hold Set up keyring, or Check again with words naming what to install (GNOME Keyring, or the Secret Service of KWallet or KeePassXC), in Save's or Unlock's place.

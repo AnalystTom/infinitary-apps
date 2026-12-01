@@ -37,7 +37,10 @@ async function sendX(token: string, draft: XDraft, deps: Deps) {
       const id = uploaded.ok ? await dataId(uploaded) : null;
       if (!id) return { kind: "refused", why: `uploading ${picture.name} answered ${uploaded.status} without a usable id` } as const;
       const metadata = await request("/2/media/metadata", { id, metadata: { alt_text: { text: picture.alt } } });
-      if (!metadata.ok) return { kind: "refused", why: `setting alt text for ${picture.name} answered ${metadata.status}` } as const;
+      const confirmation = (await metadata.json().catch(() => null)) as { data?: { id?: unknown }; errors?: unknown } | null;
+      const errors = confirmation?.errors;
+      if (!metadata.ok || confirmation?.data?.id !== id || (errors !== undefined && (!Array.isArray(errors) || errors.length > 0)))
+        return { kind: "refused", why: `X did not confirm alt text for ${picture.name} (HTTP ${metadata.status})` } as const;
       ids.push(id);
     }
   } catch {

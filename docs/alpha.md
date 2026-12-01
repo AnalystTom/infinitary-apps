@@ -677,7 +677,7 @@ The workflow follows every release run's end, as the docs site's publish does, a
 The two independent jobs run on machines GitHub hosts, in the `release-announcement` environment, limited to main.
 Runs queue one at a time per channel and are never cancelled midway.
 The Discord job uses the environment webhook `INFINITARY_DISCORD_RELEASE_WEBHOOK_URL`.
-Every check comes before the post, and the first that fails stops the run with nothing posted:
+The Discord job follows these checks and steps; the first failed check stops that job without a post:
 
 1. The release run counts only when its latest jobs include one named `Requested stable · …`; otherwise the run ends green as `not_stable`.
 2. The version is the latest release's tag, exactly `vX.Y.Z`, not a draft or prerelease, published between the release run's start and end.

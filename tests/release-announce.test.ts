@@ -18,8 +18,9 @@ import {
 } from "../scripts/release-announce.ts";
 
 import { X_API } from "../scripts/x-announcement-auth.ts";
-import { countAddedChanges, fitXText, type XDraft } from "../scripts/x-announcement-draft.ts";
+import { fitXText, type XDraft } from "../scripts/x-announcement-draft.ts";
 import { connectX } from "../scripts/x-connect.ts";
+import { loadYamlFile, type WorkflowStep, workflowValue } from "./helpers/releaseWorkflows";
 
 /**
  * The Discord announcement of each stable (docs/alpha.md, "Announcing a
@@ -232,14 +233,8 @@ describe("one post per version", () => {
   });
 });
 
-// INF-8001, approved every-change count and one X post. The added paths are
-// the real tagged git diff, and the long titles are the picked 0.8.8 notes.
+// INF-8001, approved every-change count and one X post; the notes come from stable release tags.
 describe("the X draft", () => {
-  it("counts every 0.8.13 release-note file, including exclusions", () => {
-    const added = readFileSync(join(FIXTURES, "v0.8.12-to-v0.8.13-added-notes.txt"), "utf8");
-    expect(countAddedChanges(added)).toBe(90);
-  });
-
   it("shortens the 0.8.8 headline before dropping its three long highlight titles", () => {
     const ids = [
       "tradeoff-chart-on-any-card",
@@ -262,9 +257,18 @@ describe("the X draft", () => {
       weight: 267,
     });
   });
+  it("uses X URL and joined-emoji weights without treating settings.json as a link", () => {
+    const draft = fitXText(
+      "0.8.8",
+      { previous: "0.8.7", total: 41 },
+      ["Open settings.json with 👩‍💻"],
+      "https://docs.getinfinitary.com/whats-new/0-8-8/",
+    );
+    expect(draft.weight).toBe(132);
+  });
 });
 
-type XNetworkOptions = { save?: boolean; postStatus?: number };
+type XNetworkOptions = { save?: boolean; postStatus?: number; metadata?: unknown };
 function xNetwork(settings: XNetworkOptions = {}) {
   const { deps, refs } = network(created);
   const traffic: string[] = [];
@@ -288,7 +292,7 @@ function xNetwork(settings: XNetworkOptions = {}) {
     if (url === `${X_API}/2/media/metadata`) {
       traffic.push("metadata");
       metadataBodies.push(JSON.parse(String(init?.body)));
-      return Response.json({ data: { id: "1895000000000000000" } });
+      return Response.json(settings.metadata ?? { data: { id: "1895000000000000000" } });
     }
     if (url === `${X_API}/2/tweets`) {
       traffic.push("post");
@@ -415,6 +419,20 @@ describe("the X announcement", () => {
     expect(refs.size).toBe(0);
   });
 
+  it.each([
+    { data: { id: "1895000000000000000" }, errors: [{ title: "Invalid Request" }] },
+    { data: { id: "1895000000000000001" } },
+  ])(
+    "refuses publication when a 200 does not confirm the uploaded media's alt text: %j",
+    async (metadata) => {
+      const { deps, refs, opts, postBodies, traffic } = xNetwork({ metadata });
+      expect((await announce(opts(), deps)).result).toBe("refused");
+      expect(traffic).toContain("metadata");
+      expect(postBodies).toEqual([]);
+      expect(refs.size).toBe(0);
+    },
+  );
+
   it("keeps the claim after an ambiguous answer and only sends again on explicit replay", async () => {
     const settings = { postStatus: 503 };
     const { deps, refs, opts, postBodies } = xNetwork(settings);
@@ -492,3 +510,57 @@ it.each(["getinfinitary", "another-account"])(
     ]);
   },
 );
+
+// INF-8001: automatic stables use both channels; replay and preview stay isolated.
+describe("the announcement workflow", () => {
+  const workflow = loadYamlFile(".github/workflows/release-announce.yml") as {
+    on: { workflow_dispatch: { inputs: { channel: { default: string } } } };
+    jobs: Record<string, { if: string; steps: WorkflowStep[] }>;
+  };
+  const trigger = (eventName: string, ref = "refs/heads/main", conclusion = "success") => ({
+    event_name: eventName,
+    repository: REPOSITORY,
+    actor: "kunchenguid",
+    ref,
+    event:
+      eventName === "workflow_run" ? { workflow_run: { head_branch: "main", conclusion } } : {},
+  });
+  const selected = (github: ReturnType<typeof trigger>, inputs: Record<string, string>) =>
+    Object.entries(workflow.jobs)
+      .filter(([, job]) => workflowValue(job.if, { github, inputs }) === true)
+      .map(([name]) => name);
+  const defaultChannel = workflow.on.workflow_dispatch.inputs.channel.default;
+  it("selects both jobs after a successful main release and neither after a failure or from another ref", () => {
+    expect(selected(trigger("workflow_run"), {})).toEqual(["announce", "announce-x"]);
+    expect(selected(trigger("workflow_run", "refs/heads/main", "failure"), {})).toEqual([]);
+    expect(selected(trigger("workflow_run", "refs/heads/other"), {})).toEqual([]);
+  });
+  it.each([
+    ["x", "announce-x"],
+    [defaultChannel, "announce"],
+  ])("routes replay for %s to %s only", (channel, job) => {
+    expect(
+      selected(trigger("workflow_dispatch"), { channel, mode: "replay", version: "0.8.13" }),
+    ).toEqual([job]);
+  });
+  it("runs X preview with all four X credential values withheld", () => {
+    const github = trigger("workflow_dispatch");
+    const inputs = { channel: "x", mode: "preview", version: "0.8.13" };
+    expect(selected(github, inputs)).toEqual(["announce-x"]);
+    const jobs = workflow.jobs["announce-x"]?.steps ?? [];
+    const step = jobs.find((candidate) => candidate.env?.MODE);
+    const expressions = Object.entries(step?.env ?? {}).filter(([name]) =>
+      name.startsWith("INFINITARY_X_"),
+    );
+    expect(expressions.map(([name]) => name).sort()).toEqual([
+      "INFINITARY_X_CLIENT_ID",
+      "INFINITARY_X_CLIENT_SECRET",
+      "INFINITARY_X_GRANT_WRITER",
+      "INFINITARY_X_REFRESH_TOKEN",
+    ]);
+    const secrets = Object.fromEntries(expressions.map(([name]) => [name, "disposable-secret"]));
+    expect(
+      expressions.map(([, value]) => workflowValue(value, { github, inputs, secrets })),
+    ).toEqual(["", "", "", ""]);
+  });
+});

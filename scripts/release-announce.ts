@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { printErrors } from "./github-errors.ts";
 import { announceOnX, type XChannel } from "./x-announcement.ts";
 import { saveXGrant } from "./x-announcement-auth.ts";
-import { buildXDraft, writeXPreview } from "./x-announcement-draft.ts";
 
 /**
  * Announces each stable release in the project's Discord and X channels, once
@@ -24,8 +23,7 @@ import { buildXDraft, writeXPreview } from "./x-announcement-draft.ts";
  * error, a lost connection) keeps the claim and is never retried on its own:
  * a person checks the channel, then replays.
  *
- * Plain Node type stripping and node:* only, so the workflow runs it with
- * nothing installed.
+ * Discord runs with plain Node type stripping. X loads the weighted-text parser only in its own job.
  *
  *   node scripts/release-announce.ts --release-run <id>              after a release run
  *   node scripts/release-announce.ts --mode normal --version 0.8.7   the newest stable, by hand
@@ -600,18 +598,18 @@ async function main(): Promise<void> {
   const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? "";
   const source = JSON.parse(readFileSync(join(ROOT, "packaging/release-source.json"), "utf8")) as { repository: string };
   const repository = process.env.GITHUB_REPOSITORY || source.repository;
-  const isX = args.channel === "x";
-  const channelName = isX ? "X" : "Discord";
+  const x = args.channel === "x" ? await import("./x-announcement-draft.ts") : undefined;
+  const channelName = x ? "X" : "Discord";
   const outcome = await announce(
     {
       ...args,
       repository,
       apiUrl: process.env.GITHUB_API_URL || "https://api.github.com",
       token,
-      ...(isX ? { x: (version, publishedAt, highlights) => ({
-        draft: () => buildXDraft(ROOT, version, publishedAt, highlights, whatsNewPage(version), process.env.X_ANNOUNCE_CHROME || "google-chrome"),
+      ...(x ? { x: (version, publishedAt, highlights) => ({
+        draft: () => x.buildXDraft(ROOT, version, publishedAt, highlights, whatsNewPage(version), process.env.X_ANNOUNCE_CHROME || "google-chrome"),
         preview: (draft) => {
-          writeXPreview(process.env.X_ANNOUNCE_PREVIEW_DIR || "x-announcement-preview", draft);
+          x.writeXPreview(process.env.X_ANNOUNCE_PREVIEW_DIR || "x-announcement-preview", draft);
           const report = `${draft.text}\n\nWeight: ${draft.weight}/280\n`;
           console.log(report);
           if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n\`\`\`text\n${report}\`\`\`\n`);

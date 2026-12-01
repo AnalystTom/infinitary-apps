@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import twitterText from "twitter-text";
 import type { LedgerEntry } from "./release-announce.ts";
 
 export type StableChanges = { previous: string; total: number };
@@ -20,35 +21,16 @@ export function stableChanges(root: string, version: string): StableChanges {
   const previous = at < 0 ? undefined : stable[at + 1];
   if (!previous) throw new Error(`No earlier stable tag is available for ${tag}.`);
   const added = git("diff", "--no-renames", "--diff-filter=A", "--name-only", previous, tag, "--", "release-notes/changes/*.json");
-  return { previous: previous.slice(1), total: countAddedChanges(added) };
-}
-
-export function countAddedChanges(paths: string): number {
-  return paths.split("\n").filter(Boolean).length;
-}
-
-// X counts the known release link as 23 separately. Bound title text conservatively:
-// emoji sequences can compress, and even a very short recognized domain can expand to 23.
-function textWeight(text: string): number {
-  return [...text.normalize("NFC")].reduce((sum, character) => {
-    const n = character.codePointAt(0)!;
-    return sum + (n <= 4351 || (n >= 8192 && n <= 8205) || (n >= 8208 && n <= 8223) || (n >= 8242 && n <= 8247) ? 1 : 2);
-  }, 0);
+  return { previous: previous.slice(1), total: added ? added.split("\n").length : 0 };
 }
 
 export function fitXText(version: string, { previous, total }: StableChanges, titles: readonly string[], link: string) {
   const headline = `Infinitary ${version} is out: ${total} changes shipped since ${previous}.`;
   const short = `Infinitary ${version}: ${total} changes since ${previous}.`;
-  const lines = titles.map((title) => {
-    const line = `– ${title.replace(/\s+/g, " ").trim()}`;
-    const urlAllowance = [...line.matchAll(/(?:[\p{L}\p{N}-]+\.)+[\p{L}][\p{L}\p{N}-]*/gu)]
-      .reduce((sum, [host]) => sum + Math.max(0, 23 - textWeight(host)), 0);
-    return { line, urlAllowance };
-  });
+  const lines = titles.map((title) => `– ${title.replace(/\s+/g, " ").trim()}`);
   const attempt = (head: string, count: number, lead: string) => {
-    const kept = lines.slice(0, count);
-    const prefix = [head, kept.map(({ line }) => line).join("\n")].filter(Boolean).join("\n\n") + `\n\n${lead}`;
-    return { text: prefix + link, weight: textWeight(prefix) + 23 + kept.reduce((sum, { urlAllowance }) => sum + urlAllowance, 0) };
+    const text = [head, lines.slice(0, count).join("\n"), lead + link].filter(Boolean).join("\n\n");
+    return { text, weight: twitterText.parseTweet(text).weightedLength };
   };
   for (const draft of [attempt(headline, lines.length, `What's new in ${version}: `), attempt(headline, lines.length, "")]) {
     if (draft.weight <= 280) return draft;

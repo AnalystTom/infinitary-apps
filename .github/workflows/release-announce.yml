@@ -115,6 +115,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
+      - uses: ./.github/actions/pnpm
+      - name: Install the release text parser
+        run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Announce the stable on X
         env:
           GH_TOKEN: ${{ github.token }}

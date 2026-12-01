@@ -1324,7 +1324,8 @@ Every route of `Computers.update` - over Remote Login, over the connection and M
 - **Update now.**
   Update now on the row (which `devices.update-now` in command search focuses) or on that card updates that one computer with no wait (`inf:devices:update` with `now: true`): this Mac stops the turns there from here, as for a computer without `work-update-saving`, and they carry on after as below.
   Its offer is taken at the save itself, after every question the update asks first - an address, a host to confirm, a password - so each reply carries Update now to that save (`ComputerWorkSaves.save`).
-  An Update now pressed while this Mac still lets the last save go there waits for that release first, so the turn that save held is cut from here and keeps its row (`CrewUpdates.pauseForUpdate`). That wait ends with nothing paused once the save's limit or Update later lets the update go first.
+  An Update now pressed while this Mac still lets the last save go there waits for that release first, so the turn that save held is cut from here and keeps its row (`CrewUpdates.pauseForUpdate`).
+  That wait ends with nothing paused once the save's limit or Update later lets the update go first.
   A computer read on this Mac's release as the save starts, or once that release is answered, needs no update: nothing there is cut, and its row says it already runs this version.
 - **What saving does here.**
   Each task with a turn running there gets one `turn-resumed` row on its lane, which says its last turn stopped part way while Infinitary there was updated and asks it to check what already took effect before it repeats a step.

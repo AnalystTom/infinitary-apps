@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type CpuInfo, cpus } from "node:os";
 import { setTimeout as wait } from "node:timers/promises";
+import type { DiskReceipt } from "@shared/diskResources";
 import {
   RESOURCE_MAX_SAMPLE_MS,
   RESOURCE_SAMPLE_MS,
@@ -66,7 +67,8 @@ export class ResourceSampler {
   }
 
   /** Simultaneous readers share one bounded window, not independent CPU baselines. */
-  read(): Promise<ResourceObservation> {
+  read(receipt?: DiskReceipt): Promise<ResourceObservation> {
+    if (receipt?.epoch === this.epoch) this.disk?.acknowledge(receipt);
     if (this.pending) return this.pending;
     const started = (this.options.now ?? (() => performance.now()))();
     const pending = this.sample()
@@ -203,7 +205,7 @@ export class ResourceSampler {
       this.diskReading = undefined;
       const disk =
         space &&
-        this.disk?.observe(space, diskTasks, now(), {
+        this.disk?.observe(space, diskTasks, now(), stamp.sequence, {
           processes: lastProcesses ?? [],
           owners: diskAndProcessOwners,
         });

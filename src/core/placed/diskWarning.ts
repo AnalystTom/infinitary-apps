@@ -1,4 +1,4 @@
-import type { DiskResources } from "@shared/diskResources";
+import type { DiskReceipt, DiskResources } from "@shared/diskResources";
 import type { ComputerResourcesView } from "@shared/resources";
 import type { TypedWake } from "../orchestrator/wakes";
 
@@ -6,6 +6,7 @@ const WARNING = "disk-warning:";
 const CLEAR = "disk-clear:";
 const CLEAR_MS = 30 * 60_000;
 const MAX_SAMPLE_GAP = 15_000;
+const ONSET_DIAGNOSIS_LIMIT = 120_000;
 
 type Warning = { id: string; since: number; quietSince?: number };
 type Reading = { epoch: string; sequence: number; at: number };
@@ -15,11 +16,16 @@ const clearName = (id: string) => `${CLEAR}${id.slice(WARNING.length)}`;
 /** The home tells one episode per computer, including across a restart. */
 export class DiskWarning {
   private readonly open = new Map<string | null, Warning>();
+  private readonly onset = new Map<
+    string | null,
+    { epoch: string; at: number; volumes: Map<number, DiskWarningVolume> }
+  >();
   private readonly last = new Map<string | null, Reading>();
 
   constructor(
     private readonly options: {
       notify: (wake: TypedWake) => unknown;
+      acknowledge?: (computerId: string | null, receipt: DiskReceipt) => void;
       activity: (fact: { label: string; filling: boolean }) => void;
       heard?: (prefix: string) => string[];
       now?: () => number;
@@ -60,15 +66,49 @@ export class DiskWarning {
       const pressure = sample.disk.volumes
         .map((volume) => (volume.qualifying ? { ...volume, ...volume.qualifying } : volume))
         .filter(({ state }) => state === "low" || state === "filling");
+      const acknowledge = () => {
+        const volumes = sample.disk?.volumes
+          .filter((volume) => volume.qualifying && !volume.diagnosing)
+          .map(({ id }) => id);
+        if (volumes?.length)
+          this.options.acknowledge?.(computerId, {
+            epoch: sample.epoch,
+            through: sample.sequence,
+            volumes,
+          });
+      };
       if (!open) {
-        if (pressure.some(({ diagnosing }) => !diagnosing))
-          this.begin(
-            computerId,
-            label,
-            pressure.filter(({ diagnosing }) => !diagnosing),
-          );
+        let onset = this.onset.get(computerId);
+        if (onset?.epoch !== sample.epoch) onset = undefined;
+        if (!onset && pressure.length) {
+          onset = {
+            epoch: sample.epoch,
+            at,
+            volumes: new Map(pressure.map((volume) => [volume.id, volume])),
+          };
+          this.onset.set(computerId, onset);
+        }
+        if (onset) {
+          const current = new Map(pressure.map((volume) => [volume.id, volume]));
+          for (const [id, volume] of onset.volumes)
+            onset.volumes.set(id, current.get(id) ?? { ...volume, growth: [] });
+          const volumes = [...onset.volumes.values()];
+          if (
+            volumes.every(({ diagnosing }) => !diagnosing) ||
+            at - onset.at >= ONSET_DIAGNOSIS_LIMIT
+          ) {
+            this.begin(
+              computerId,
+              label,
+              volumes.map((volume) => (volume.diagnosing ? { ...volume, growth: [] } : volume)),
+            );
+            this.onset.delete(computerId);
+            acknowledge();
+          }
+        }
         continue;
       }
+      acknowledge();
       if (
         sample.disk.incomplete ||
         !sample.disk.volumes.length ||
@@ -93,6 +133,7 @@ export class DiskWarning {
         this.open.delete(computerId);
       }
     }
+    for (const id of this.onset.keys()) if (!seen.has(id)) this.onset.delete(id);
     for (const id of this.last.keys()) if (!seen.has(id)) this.last.delete(id);
     for (const [id, warning] of this.open) if (!seen.has(id)) warning.quietSince = undefined;
   }
@@ -107,14 +148,17 @@ export class DiskWarning {
         computerId,
         label,
         warningId: id,
-        volumes: volumes.map(({ id, freeBytes, totalBytes, state, growth, location }) => ({
-          id,
-          freeBytes,
-          totalBytes,
-          state,
-          growth,
-          ...(location ? { location } : {}),
-        })),
+        volumes: volumes.map(
+          ({ id, freeBytes, totalBytes, state, growth, location, volumeIdentity }) => ({
+            id,
+            freeBytes,
+            totalBytes,
+            state,
+            growth,
+            ...(location ? { location } : {}),
+            ...(volumeIdentity ? { volumeIdentity } : {}),
+          }),
+        ),
       },
     });
     this.open.set(computerId, { id, since });

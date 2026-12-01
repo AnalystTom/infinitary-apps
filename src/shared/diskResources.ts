@@ -40,10 +40,21 @@ const location = z.discriminatedUnion("kind", [
 ]);
 export type DiskLocation = z.infer<typeof location>;
 
+export const diskReceiptSchema = z.object({
+  epoch: z.uuid(),
+  through: z.number().int().positive(),
+  volumes: z.array(z.number().int().positive()),
+});
+export type DiskReceipt = z.infer<typeof diskReceiptSchema>;
+
 const volume = z
   .object({
     id: z.number().int().positive(),
     location: location.optional(),
+    volumeIdentity: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     freeBytes: bytes,
     totalBytes: bytes.positive(),
     state: z.enum(["unknown", "normal", "low", "filling"]),

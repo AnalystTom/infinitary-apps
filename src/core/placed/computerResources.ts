@@ -1,4 +1,5 @@
 import { speaksResources } from "@shared/contractFeatures";
+import type { DiskReceipt } from "@shared/diskResources";
 import {
   type ComputerResourceReading,
   RESOURCE_MAX_AGE_MS,
@@ -30,6 +31,7 @@ export class ComputerResources {
     { reading: UnknownReading; started: number }
   >();
   private readonly last = new Map<string | null, { epoch: string; sequence: number }>();
+  private readonly diskReceipts = new Map<string | null, DiskReceipt>();
   private readonly pending = new Map<string | null, Pending>();
   private readonly unsubscribe: () => void;
   private stopped = false;
@@ -44,6 +46,7 @@ export class ComputerResources {
     // Every connection transition invalidates both the answer and an old ask.
     // A late result from before reconnect can never populate the new epoch.
     this.unsubscribe = options.work.onWorkDevice(({ deviceId }) => {
+      this.diskReceipts.delete(deviceId);
       this.held.delete(deviceId);
       this.failures.delete(deviceId);
       this.last.delete(deviceId);
@@ -120,9 +123,10 @@ export class ComputerResources {
     void Promise.resolve()
       .then(() => {
         if (expired || this.pending.get(deviceId) !== pending) return undefined;
+        const receipt = this.diskReceipts.get(deviceId);
         return deviceId === null
-          ? this.options.local.read()
-          : this.options.work.ask(deviceId, RESOURCE_ORDER, []);
+          ? this.options.local.read(receipt)
+          : this.options.work.ask(deviceId, RESOURCE_ORDER, receipt ? [receipt] : []);
       })
       .then((raw) => {
         if (expired || this.pending.get(deviceId) !== pending) return;
@@ -159,6 +163,10 @@ export class ComputerResources {
     return result;
   }
 
+  acknowledgeDisk(computerId: string | null, receipt: DiskReceipt): void {
+    this.diskReceipts.set(computerId, receipt);
+  }
+
   dispose(): void {
     this.stopped = true;
     this.unsubscribe();
@@ -167,6 +175,7 @@ export class ComputerResources {
     this.held.clear();
     this.failures.clear();
     this.last.clear();
+    this.diskReceipts.clear();
   }
 
   /** Cached readers see the same refusal as the reader whose refresh failed. */

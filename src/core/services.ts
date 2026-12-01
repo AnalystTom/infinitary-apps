@@ -1357,6 +1357,7 @@ export async function createServices(
   });
   homeDevices.cardAdds.attach((wake) => firstmate.notifyOp(wake, "agent"));
   attachComputerNotices(homeDevices, computerResourceFeed.snapshot(), {
+    resources: homeDevices.computerResources,
     tasks,
     here: leftBehind,
     work: workDevices,

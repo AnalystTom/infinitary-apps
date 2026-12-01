@@ -8,10 +8,10 @@ description: Look into a computer short of disk space after the captain pressed 
 The captain gave permission either by pressing Look for space to free on the move sheet or by accepting the look offered on a disk warning card.
 Confirm the press or accepted choice in the brief along with the reporting computer; if it is missing, ask before looking and start nothing until yes.
 For a move, use the free, needed and short figures in the brief; the short figure is the target.
-For a warning, use its warning ID, the reported free space and the affected volume’s typed location, not a move target.
+For a warning, use its warning ID, the reported free space and the affected volume’s typed location and volume identity, not a move target.
 Permission to look is not permission to delete anything.
 Use the computer named in the brief; a shell on another computer cannot measure it, so report needs_firstmate to coordinate a crewmate there rather than guessing from local readings.
-Keep one look per computer, no project, and reuse its card and task while open.
+Keep one move look per computer and one warning look per computer and volume identity, with no project; reuse only a scope that matches.
 
 ## Read without changing anything
 
@@ -19,6 +19,7 @@ For a move, record the free space on the disk holding the app’s data folder.
 For a warning, resolve only the named root on the reporting computer: `app-data` is the app data folder, `helper-data` is its helper state directory, `work-area` is the app’s worktree area, and `task-area` is the folder that holds task records.
 For `task-root`, read that task’s record and resolve only its `task`, `temp`, `evidence` or `working-copy` root on that computer; never treat a selector or a filename as a shell command.
 If you cannot resolve the root unambiguously, or the task has moved, report the gap and do not substitute another volume.
+For a warning, verify the root before the first measurement and again before any later measurement or removal. Read its bigint `dev`, `ino`, and `birthtimeNs` with Node’s `stat` after resolving the typed location, join their decimal values with `:`, and compare the SHA-256 hex digest locally with the warning’s volume identity. If any field cannot be read or the digest differs, stop and report the mismatch without measuring or removing anything on the replacement disk.
 Record free space for that root with `df -k` or the platform’s equivalent; measure exact folders with `du -sk` or the platform’s equivalent.
 Include only folders on the selected volume; do not follow links or descend into other mounted volumes.
 Read names and sizes only: never open a file’s contents, never use sudo or administrator rights, and never read credentials, environment variables or real keychains.

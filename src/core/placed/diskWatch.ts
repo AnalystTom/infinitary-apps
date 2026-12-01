@@ -1,10 +1,8 @@
-import type { DiskResources } from "@shared/diskResources";
+import type { DiskReceipt, DiskResources } from "@shared/diskResources";
 import { DiskDiagnosis, type DiskProcesses } from "./diskDiagnosis";
 import type { DiskTaskFolders } from "./diskFolders";
 import { DiskRates } from "./diskRates";
 import { type DiskPath, DiskVolumeReader, type VolumeRead } from "./diskVolumes";
-
-const QUALIFYING_NOTICE_LIMIT_MS = 15_000;
 
 export type DiskWatchOptions = {
   roots: readonly DiskPath[];
@@ -23,7 +21,8 @@ export class DiskWatch {
       state: "low" | "filling";
       freeBytes: number;
       rate: number;
-      shownAt?: number;
+      sentAt?: number;
+      delivered?: boolean;
     }
   >();
 
@@ -47,10 +46,25 @@ export class DiskWatch {
     ]);
   }
 
+  acknowledge({ through, volumes }: DiskReceipt): void {
+    const received = new Set(volumes);
+    for (const [device, episode] of this.qualifying) {
+      const volume = this.volumes.get(device);
+      if (
+        volume &&
+        received.has(volume.id) &&
+        episode.sentAt !== undefined &&
+        episode.sentAt <= through
+      )
+        episode.delivered = true;
+    }
+  }
+
   observe(
     space: VolumeRead,
     tasks: readonly DiskTaskFolders[],
     at: number,
+    sequence: number,
     processes: DiskProcesses,
   ): DiskResources {
     const falling = new Map<bigint, number>();
@@ -60,49 +74,52 @@ export class DiskWatch {
         this.volumes.delete(device);
         this.qualifying.delete(device);
       }
-    const reading = space.volumes.map(({ device, freeBytes, totalBytes, location }) => {
-      let volume = this.volumes.get(device);
-      if (!volume) {
-        volume = { id: ++this.nextId, rates: new DiskRates() };
-        this.volumes.set(device, volume);
-      }
-      const { state, fallBytesPerMinute, needsBaseline } = volume.rates.observe({
-        at,
-        freeBytes,
-      });
-      let episode = this.qualifying.get(device);
-      if (episode?.shownAt !== undefined && at - episode.shownAt >= QUALIFYING_NOTICE_LIMIT_MS) {
-        this.qualifying.delete(device);
-        episode = undefined;
-      }
-      if (!episode && fallBytesPerMinute > 0 && (state === "filling" || state === "low")) {
-        episode = { state, freeBytes, rate: fallBytesPerMinute };
-        this.qualifying.set(device, episode);
-      }
-      if (episode) falling.set(device, fallBytesPerMinute || episode.rate);
-      return {
-        device,
-        id: volume.id,
-        state,
-        freeBytes,
-        totalBytes,
-        location,
-        needsBaseline,
-        episode,
-      };
-    });
+    const reading = space.volumes.map(
+      ({ device, freeBytes, totalBytes, location, volumeIdentity }) => {
+        let volume = this.volumes.get(device);
+        if (!volume) {
+          volume = { id: ++this.nextId, rates: new DiskRates() };
+          this.volumes.set(device, volume);
+        }
+        const { state, fallBytesPerMinute, needsBaseline } = volume.rates.observe({
+          at,
+          freeBytes,
+        });
+        let episode = this.qualifying.get(device);
+        if (episode?.delivered && fallBytesPerMinute <= 0) {
+          this.qualifying.delete(device);
+          episode = undefined;
+        }
+        if (!episode && fallBytesPerMinute > 0 && (state === "filling" || state === "low")) {
+          episode = { state, freeBytes, rate: fallBytesPerMinute };
+          this.qualifying.set(device, episode);
+        }
+        if (episode) falling.set(device, fallBytesPerMinute || episode.rate);
+        return {
+          device,
+          id: volume.id,
+          state,
+          freeBytes,
+          totalBytes,
+          location,
+          volumeIdentity,
+          needsBaseline,
+          episode,
+        };
+      },
+    );
     for (const [device, episode] of this.qualifying) {
-      if (!present.has(device) && episode.shownAt === undefined) falling.set(device, episode.rate);
+      if (!present.has(device) && !episode.delivered) falling.set(device, episode.rate);
     }
     this.diagnosis.sample(at, falling, tasks, processes);
     return {
       incomplete: space.incomplete,
       volumes: reading.map(({ device, needsBaseline, episode, ...volume }) => {
         const { ready, growth } = this.diagnosis.read(device, at);
-        if (episode && ready) episode.shownAt ??= at;
+        if (episode && ready) episode.sentAt ??= sequence;
         return {
           ...volume,
-          ...(episode && volume.state !== "filling" && volume.state !== "low"
+          ...(episode && !episode.delivered
             ? { qualifying: { state: episode.state, freeBytes: episode.freeBytes } }
             : {}),
           diagnosing: needsBaseline || !ready,

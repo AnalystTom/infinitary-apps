@@ -1007,8 +1007,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       if (isStandbyOrderChannel(channel)) return standby.answer(channel, args);
       if (isStandbyPeersOrderChannel(channel)) return peers.answer(channel, args);
       if (channel === RESOURCE_ORDER) {
-        resourceOrders[RESOURCE_ORDER].request.parse(args);
-        return resources.read();
+        const [receipt] = resourceOrders[RESOURCE_ORDER].request.parse(args);
+        return resources.read(receipt);
       }
       if (isSignInOrderChannel(channel)) return (await signingIn()).host.answer(channel, args);
       if (isFileOrderChannel(channel)) return files.answer(channel, args);

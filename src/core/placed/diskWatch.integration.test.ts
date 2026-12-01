@@ -30,6 +30,7 @@ it("reports work locations on the same real filesystem once, in bytes", async ()
       {
         device: (await stat(work, { bigint: true })).dev,
         location: { kind: "app-data" },
+        volumeIdentity: expect.stringMatching(/^[a-f0-9]{64}$/),
         totalBytes: Number(after.blocks * after.bsize),
         freeBytes: expect.any(Number),
       },

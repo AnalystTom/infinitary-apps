@@ -89,12 +89,11 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     MAX_GAP: record("a gap longer than ordinary fresh resource observations restarts the rate window; low space still qualifies"),
   },
   "src/core/placed/diskWarning.ts": {
+    ONSET_DIAGNOSIS_LIMIT: record("tell the first warning even if a volume stops returning diagnosis"),
     MAX_SAMPLE_GAP: record("a gap longer than ordinary fresh resource observations restarts the confirmed quiet stretch"),
   },
-  "src/core/placed/diskWatch.ts": {
-    QUALIFYING_NOTICE_LIMIT_MS: physical("keep a completed warning visible across successive resource pulls"),
-  },
   "src/core/placed/diskVolumes.ts": {
+    VOLUME_WORKER_LIMIT: physical("isolate blocked filesystem reads without unbounded worker growth"),
     DISK_READ_BUDGET_MS: physical("leave disk availability unknown on a slow filesystem; other resource facts and placement do not wait for it"),
   },
   "src/core/claude/claudeCostReports.ts": {

@@ -961,7 +961,7 @@
   }
   const duration = /^P(?:(\d+W)|(?!.*W)(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+([.,]\d+)?S)?)?)$/;
   const guid = /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
-  const uuid = (version2) => {
+  const uuid$1 = (version2) => {
     if (!version2)
       return /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/;
     return new RegExp(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-${version2}[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$`);
@@ -1576,9 +1576,9 @@ ${content.join("\n")}
       const v = versionMap[def.version];
       if (v === void 0)
         throw new Error(`Invalid UUID version: "${def.version}"`);
-      def.pattern ?? (def.pattern = uuid(v));
+      def.pattern ?? (def.pattern = uuid$1(v));
     } else
-      def.pattern ?? (def.pattern = uuid());
+      def.pattern ?? (def.pattern = uuid$1());
     $ZodStringFormat.init(inst, def);
   });
   const $ZodEmail = /* @__PURE__ */ $constructor("$ZodEmail", (inst, def) => {
@@ -5741,6 +5741,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     $ZodUUID.init(inst, def);
     ZodStringFormat.init(inst, def);
   });
+  function uuid(params) {
+    return /* @__PURE__ */ _uuid(ZodUUID, params);
+  }
   const ZodURL = /* @__PURE__ */ $constructor("ZodURL", (inst, def) => {
     $ZodURL.init(inst, def);
     ZodStringFormat.init(inst, def);
@@ -149756,9 +149759,15 @@ ${startersHtml()}`;
     object({ kind: _enum(["app-data", "helper-data", "work-area", "task-area"]) }),
     object({ kind: literal("task-root"), taskId, root })
   ]);
+  const diskReceiptSchema = object({
+    epoch: uuid(),
+    through: number().int().positive(),
+    volumes: array(number().int().positive())
+  });
   const volume = object({
     id: number().int().positive(),
     location: location.optional(),
+    volumeIdentity: string().regex(/^[a-f0-9]{64}$/).optional(),
     freeBytes: bytes$1,
     totalBytes: bytes$1.positive(),
     state: _enum(["unknown", "normal", "low", "filling"]),
@@ -150085,7 +150094,7 @@ ${startersHtml()}`;
   const RESOURCE_DEMAND_RENEW_MS = 5e3;
   ({
     [RESOURCE_ORDER]: {
-      request: tuple([])
+      request: union([tuple([]), tuple([diskReceiptSchema])])
     }
   });
   function panelComputerResources(view) {

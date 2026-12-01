@@ -30,7 +30,7 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
   let watch = start();
   const epoch = randomUUID();
   let sequence = 0;
-  const read = (state?: DiskWarningVolume["state"]) => {
+  const read = (state?: DiskWarningVolume["state"], other?: DiskWarningVolume) => {
     const view: ComputerResourcesView = {
       computers: [
         {
@@ -59,6 +59,7 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
                           diagnosing: false,
                           growth: [],
                         },
+                        ...(other ? [other] : []),
                       ],
                     },
                   }
@@ -71,7 +72,22 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
     watch.observe(view);
   };
   try {
-    read("low");
+    // INF-7973: include all volumes already qualifying when the first warning starts.
+    const filling: DiskWarningVolume = {
+      id: 2,
+      state: "filling",
+      freeBytes: 202.5 * GIB,
+      totalBytes: 256 * GIB,
+      diagnosing: true,
+      growth: [],
+    };
+    read("low", filling);
+    expect(wakes).toHaveLength(0);
+    read("low", { ...filling, diagnosing: false });
+    expect(wakes[0]?.facts).toMatchObject({
+      kind: "disk-filling",
+      volumes: [{ id: 1 }, { id: 2 }],
+    });
     watch = start();
     at += 2_000;
     read("low");

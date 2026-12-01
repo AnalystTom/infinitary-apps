@@ -4,6 +4,7 @@ import type { ComputerResourcesView } from "@shared/resources";
 import type { TypedWake } from "../orchestrator/wakes";
 import type { LeftBehindHere } from "../tasks/leftBehind";
 import type { TaskService } from "../tasks/taskService";
+import type { ComputerResources } from "./computerResources";
 import { DiskWarning } from "./diskWarning";
 import { finishedTask, LineBlocked, leftBehindReader } from "./leftBehindNotices";
 import { recordedPressureLeftovers, resolveClearedLeftovers } from "./pressureLeftovers";
@@ -24,6 +25,7 @@ export function attachComputerNotices(
     notify: (wake: TypedWake) => unknown;
     /** The once-names already queued that start with a prefix, read back after a restart. */
     heard?: (prefix: string) => string[];
+    resources: Pick<ComputerResources, "acknowledgeDisk">;
     broadcast: (event: FmEvent) => void;
   },
 ): void {
@@ -49,6 +51,7 @@ export function attachComputerNotices(
       }),
   });
   const diskWarning = new DiskWarning({
+    acknowledge: (id, receipt) => options.resources.acknowledgeDisk(id, receipt),
     notify: options.notify,
     heard: options.heard,
     activity: ({ label, filling }) =>

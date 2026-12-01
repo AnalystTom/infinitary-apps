@@ -34,6 +34,7 @@ import { renderWake } from "../orchestrator/wakes";
 import { crewmatePlacedDir } from "../paths";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 import { answeredReadText } from "../session/openReads";
+import { PlacedLedger } from "./placedLedger";
 
 /**
  * A task that runs on a computer that runs work (`tests/helpers/placedWorld.ts`):
@@ -735,10 +736,19 @@ describe("a task that runs on a computer that runs work", () => {
 
   // Session audit, finding 1: a background continuation must not fail the task
   // or lose a racing message, even if the continuation never reads it.
-  it.each(["reads", "misses", "misses after a home restart"] as const)(
+  it.each([
+    "reads",
+    "misses",
+    "misses after a home restart",
+    "reads before the checkpoint",
+    "misses before the checkpoint",
+  ] as const)(
     "keeps a placed task active when a client continuation %s the racing prompt",
     async (delivery) => {
+      const reads = delivery.startsWith("reads");
+      const checkpoint = delivery.endsWith("the checkpoint");
       const tool = gate();
+      const terminal = gate();
       const claude = await scriptedClaudeWorld({ beforeTool: () => tool.held });
       stops.push(scriptedClaudeCleanup);
       const at = await world(undefined, { claude });
@@ -750,6 +760,25 @@ describe("a task that runs on a computer that runs work", () => {
       await at.start(taskId);
       await expect.poll(() => home.tasks.get(taskId)?.activity).toBe("idle");
 
+      const ledger = new PlacedLedger(crewmatePlacedDir(home.paths, taskId));
+      const lastEnd = ledger.place().ended;
+      let terminalSeq: number | undefined;
+      const answer = home.placed.answer.bind(home.placed);
+      const numbered = vi.spyOn(home.placed, "answer").mockImplementation((async (
+        device,
+        channel,
+        request,
+      ) => {
+        if (!checkpoint || channel !== "inf:work:events") return answer(device, channel, request);
+        const { events, ...rest } = request as { task: string; events: PlacedEventRecord[] };
+        const end = events.find(({ event }) => event.type === "turn_ended");
+        if (!end) return answer(device, channel, request);
+        const prefix = events.filter(({ seq }) => seq < end.seq);
+        if (prefix.length) await answer(device, channel, { ...rest, events: prefix } as never);
+        terminalSeq = end.seq;
+        await terminal.held;
+        return answer(device, channel, request);
+      }) as typeof home.placed.answer);
       let raced = false;
       let received = false;
       const promptIds: string[] = [];
@@ -769,7 +798,7 @@ describe("a task that runs on a computer that runs work", () => {
                 received = true;
               });
               claude.answer(
-                delivery === "reads"
+                reads
                   ? { tool: "tasks", args: { status: "open" }, answer: "The checks passed." }
                   : "hang",
               );
@@ -790,7 +819,7 @@ describe("a task that runs on a computer that runs work", () => {
         const row = home.inbox.inFlight(taskId).find((entry) => entry.text === guidance);
         if (!row) throw new Error("The racing guidance is not in the inbox.");
         const before = claude.served().length;
-        if (delivery !== "reads") {
+        if (!reads) {
           if (delivery === "misses after a home restart") {
             orders.mockRestore();
             await at.restartHome(undefined, (current) => {
@@ -801,23 +830,39 @@ describe("a task that runs on a computer that runs work", () => {
           claude.answer({ text: "The checks passed." });
           claude.finishTurn("The checks passed.");
         } else tool.open();
+        if (checkpoint) {
+          await expect.poll(() => terminalSeq).toBeDefined();
+          const saved = ledger.place();
+          expect(saved.kept).toBeGreaterThan(lastEnd);
+          expect(saved.kept).toBeLessThan(terminalSeq ?? 0);
+          expect(saved.ended).toBe(lastEnd);
+          expect(remote.state(taskId).running).toBeUndefined();
+          orders.mockRestore();
+          await at.restartHome(undefined, (current) => {
+            orders = observe(current);
+          });
+          await expect.poll(() => ledger.place().ended).toBeGreaterThanOrEqual(terminalSeq ?? 0);
+        }
 
         await expect
           .poll(() => at.home().tasks.get(taskId))
           .toMatchObject({
             status: "active",
             activity: "idle",
-            outcome: "The checks passed.",
+            ...(!checkpoint || !reads ? { outcome: "The checks passed." } : {}),
           });
         const requests = claude.served().slice(before);
         expect(requests).toHaveLength(1);
         expect(requests[0]?.said.split(guidance)).toHaveLength(2);
         expect(promptIds.map((id) => id.split(":").slice(0, 2).join(":"))).toEqual(
-          delivery === "reads" ? [`rows:${row.id}`] : [`rows:${row.id}`, `rows:${row.id}`],
+          reads ? [`rows:${row.id}`] : [`rows:${row.id}`, `rows:${row.id}`],
         );
+        expect(at.home().inbox.get(row.id)).toBeUndefined();
         expect(at.home().wakes.find((wake) => wake.facts?.kind === "task-failed")).toBeUndefined();
       } finally {
         orders.mockRestore();
+        numbered.mockRestore();
+        terminal.open();
         tool.open();
         claude.endClient();
       }
@@ -838,6 +883,7 @@ describe("a task that runs on a computer that runs work", () => {
     const send = ClaudeRollingSession.prototype.promptOrJoin;
     const guidance = "Check the header too.";
     const error = "Claude Code stopped while checking the header.";
+    let originalId: number | undefined;
     const racing = vi
       .spyOn(ClaudeRollingSession.prototype, "promptOrJoin")
       .mockImplementation(async function (this: ClaudeRollingSession, text, images) {
@@ -847,6 +893,8 @@ describe("a task that runs on a computer that runs work", () => {
         await expect.poll(() => this.isStreaming()).toBe(true);
         const joined = send.call(this, text, images);
         await received;
+        originalId = home.inbox.inFlight(taskId).find((row) => row.text === guidance)?.id;
+        expect(originalId).toBeDefined();
         claude.endClient(new Error(error));
         return joined;
       });
@@ -861,7 +909,9 @@ describe("a task that runs on a computer that runs work", () => {
         .poll(() => home.tasks.get(taskId))
         .toMatchObject({ status: "active", activity: "idle" });
       expect(home.inbox.outage(taskId).failures).toBe(1);
-      expect(home.inbox.allFor(taskId).some((row) => row.text === guidance)).toBe(true);
+      expect(home.inbox.allFor(taskId)).toContainEqual(
+        expect.objectContaining({ id: originalId, text: guidance, failures: 1, attempts: 0 }),
+      );
     } finally {
       racing.mockRestore();
     }

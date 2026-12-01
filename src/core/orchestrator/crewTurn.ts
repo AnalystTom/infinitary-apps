@@ -76,7 +76,11 @@ export class CrewTurn {
 
   prepare(ids: number[]): void {
     if (isRest(this.phase)) return;
-    this.phase = { ...this.phase, kind: "preparing", batch: { ids, steers: [], prompt: ids } };
+    this.phase = {
+      ...this.phase,
+      kind: "preparing",
+      batch: { ids, steers: [], prompt: ids.slice() },
+    };
   }
 
   begin(ids: number[], continuation = false): void {
@@ -84,7 +88,7 @@ export class CrewTurn {
     // a second copy of it, to the first real prompt. Steers stay on the lane.
     this.phase = {
       kind: continuation ? "continuation" : "prompt",
-      batch: { ids, steers: [], prompt: ids },
+      batch: { ids, steers: [], prompt: ids.slice() },
       ...(isRest(this.phase) ? {} : { end: this.phase.end, move: this.phase.move }),
     };
   }
@@ -138,7 +142,7 @@ export class CrewTurn {
   adoptPrompt(ids: number[]): void {
     if (this.phase.kind !== "continuation" || ids.length === 0) return;
     const batch = this.phase.batch;
-    batch.prompt = ids;
+    batch.prompt = ids.slice();
     batch.ids = [...new Set([...batch.ids, ...ids])];
   }
 

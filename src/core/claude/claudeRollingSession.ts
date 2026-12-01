@@ -1110,7 +1110,14 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       });
       // This prompt owned only the input, not the continuation. Even if the
       // client went idle without reading it, the owner gets the input back.
-      joined?.resolve(joined.input?.acked ? undefined : "unread");
+      if (joined) {
+        if (caught !== undefined || joined.input?.acked || !joined.input)
+          joined.resolve(joined.input?.acked ? undefined : "unread");
+        else {
+          // The SDK can queue the replay acknowledgement immediately behind idle.
+          setImmediate(() => joined.resolve(joined.input?.acked ? undefined : "unread"));
+        }
+      }
     } else {
       this.served = pushed;
       if (pushed.some((entry) => entry.acked)) {

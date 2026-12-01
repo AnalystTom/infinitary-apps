@@ -379,6 +379,7 @@ export const placedEventSchema = z.union([
       unstarted: z.literal(true).optional(),
       undelivered: z.array(z.string()),
       promptUnread: z.literal(true).optional(),
+      orderId: workOrderIdSchema.optional(),
       state: placedStateSchema.optional(),
     }),
   ]),

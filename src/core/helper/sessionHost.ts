@@ -262,8 +262,8 @@ export type OwnAccounts = {
 
 /** The crewmate tools a conversation here serves by asking its home: the app's own (`APP_TOOL_REQUESTS`). */
 const FORWARDED_TOOLS = new Set<string>(Object.keys(APP_TOOL_REQUESTS));
-/** A home that draws an ask's how-to (`secret-ask-how.md`). */
 const JOINED_CREW_PROMPT = contractChange("joined-crew-prompt");
+/** A home that draws an ask's how-to (`secret-ask-how.md`). */
 const SECRET_ASK_HOW = contractChange("secret-ask-how");
 
 /** The provider's retries a crewmate's turn gets when the home names none. */
@@ -1274,7 +1274,8 @@ export class SessionHost {
     promptUnread?: true,
   ): void {
     // Closed, or this computer stopped, first: that turn already ended.
-    if (held.state.running?.turn !== turn || !held.session) return;
+    const running = held.state.running;
+    if (running?.turn !== turn || !held.session) return;
     const undelivered = held.session.takeUndeliveredSteers();
     held.state = { ...held.state, running: undefined };
     // The home told the crewmate why with this turn's prompt, so a home
@@ -1287,6 +1288,9 @@ export class SessionHost {
       ...(error !== undefined ? { error } : {}),
       ...(unstarted ? { unstarted } : {}),
       ...(promptUnread ? { promptUnread } : {}),
+      ...(listsChange(this.options.homeChanges?.(), JOINED_CREW_PROMPT)
+        ? { orderId: running.orderId }
+        : {}),
       undelivered,
       state: this.stateOf(held),
     });

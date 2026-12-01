@@ -133,8 +133,8 @@ const SECRET_BRINGS_ELSEWHERE = contractChange("secret-brings-elsewhere");
 
 /** Jobs the captain asked to keep running past a close (`kept-jobs.md`). */
 const KEPT_JOBS = contractChange("kept-jobs");
-/** The idle form of the detach order (`idle-let-go.md`). */
 const JOINED_CREW_PROMPT = contractChange("joined-crew-prompt");
+/** The idle form of the detach order (`idle-let-go.md`). */
 const IDLE_LET_GO = contractChange("idle-let-go");
 
 /** How long a computer with work is out of reach before the feed says so. */

@@ -281,7 +281,8 @@ describe("the task graph (R1)", () => {
   // Session audit, finding 1: repeated sweeps must not wake the first mate on an unchanged dead edge.
   it("turns a dead gate into one deduped wake, no card and no hold (P0, WI-3)", async () => {
     const crewmate = fakeCrewmate();
-    const { supervisor, tasks, cards, sessions, inbox } = setup(crewmate);
+    let clock = Date.now();
+    const { supervisor, tasks, cards, sessions, inbox } = setup(crewmate, { now: () => clock });
     // The real agent's notifyOp is the inbox's deduped wake path.
     supervisor.setFirstmateHooks({
       notifyOp: (text, origin, ref) => {
@@ -321,7 +322,6 @@ describe("the task graph (R1)", () => {
     expect(wakes()).toHaveLength(1);
     if (!row) throw new Error("The first mate did not receive the dead wait.");
     inbox.ack([row.id]);
-    vi.setSystemTime(Date.now() + 1);
     expect(tasks.graph.unlink(first.taskId, second.taskId, "blocks", "firstmate")).toBe(true);
     expect(supervisor.intake.linkTasks(first.taskId, second.taskId, "blocks")).toMatch(/^Recorded/);
     await supervisor.watch.sweepGates(Date.now());
@@ -329,7 +329,8 @@ describe("the task graph (R1)", () => {
     const recreated = wakes()[0];
     if (!recreated) throw new Error("The first mate did not receive the recreated wait.");
     inbox.ack([recreated.id]);
-    vi.setSystemTime(Date.now() + INBOX_DEDUPE_WINDOW_MS + 60_000);
+    clock += INBOX_DEDUPE_WINDOW_MS + 60_000;
+    vi.setSystemTime(clock);
     await supervisor.watch.sweepGates(Date.now());
     expect(wakes()).toEqual([]);
     expect(legacyStateOf(tasks.get(second.taskId))).toBe("queued");
@@ -343,6 +344,20 @@ describe("the task graph (R1)", () => {
       `Cannot start ${dependent?.key} "Dependent" now: it waits on ${doomed} "Doomed"`,
     );
     expect(refusal).toContain(`remove the dead edge blocks ${doomed} -> ${dependent?.key}`);
+    const other = seedTask(tasks, {
+      id: "other-blocker",
+      title: "Unavailable check",
+      status: "failed",
+    });
+    expect(tasks.graph.link(other.id, second.taskId, "blocks", "firstmate")).toBe(true);
+    await supervisor.watch.sweepGates(Date.now());
+    expect(wakes().map((entry) => entry.facts)).toEqual([
+      expect.objectContaining({ blocker: expect.objectContaining({ id: other.id }) }),
+    ]);
+    inbox.ack(wakes().map((entry) => entry.id));
+    await supervisor.watch.sweepGates(Date.now());
+    expect(wakes()).toEqual([]);
+    expect(tasks.graph.unlink(other.id, second.taskId, "blocks", "firstmate")).toBe(true);
     // Removing the edge is the way out the wake named; the sweep starts it.
     expect(supervisor.intake.unlinkTasks(first.taskId, second.taskId, "blocks")).toMatch(
       /^Removed/,

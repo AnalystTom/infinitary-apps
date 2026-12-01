@@ -483,6 +483,7 @@ export class PlacedSession implements ModelSession {
     event: Extract<PlacedEvent, { type: "turn_ended" }>,
     unheard = false,
   ): Promise<void> {
+    if (event.orderId && !this.running) this.started(event.turn, event.orderId);
     if (event.state) this.state = event.state;
     // What the turn there never took in, then the steers that came after it ended.
     this.undelivered = [...event.undelivered, ...this.undelivered];

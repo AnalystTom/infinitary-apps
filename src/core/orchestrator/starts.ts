@@ -1720,14 +1720,15 @@ export class CrewStarts {
       .linksTo(record.id)
       .find((link) => link.type === "blocks" && link.fromId === dead.id);
     if (!edge) return;
+    const generation = edge.generation ?? edge.createdAt;
     this.core.hooks().notifyOp(
       {
-        once: `dead-gate:${dead.id}:${edge.createdAt}`,
+        once: `dead-gate:${dead.id}:${generation}`,
         facts: {
           kind: "dead-gate",
           task: { id: record.id, key: record.key || record.id, title: record.title },
           blocker: { id: dead.id, key: dead.key || dead.id, title: dead.title },
-          edgeCreatedAt: edge.createdAt,
+          edgeGeneration: generation,
           closed: dead.closedReason ?? "dropped",
         },
       },

@@ -106423,6 +106423,11 @@
                                   "type": "boolean",
                                   "const": true
                                 },
+                                "orderId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 4096
+                                },
                                 "state": {
                                   "type": "object",
                                   "properties": {

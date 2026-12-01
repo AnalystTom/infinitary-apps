@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { AppDatabase } from "./db";
 import { prepared } from "./statements";
 import type { TaskEventActor } from "./taskEventStore";
@@ -24,6 +25,7 @@ export type TaskLink = {
   type: TaskLinkType;
   actor: TaskEventActor;
   createdAt: number;
+  generation?: string;
   /**
    * Whether the writer promised the close hold; history only, since every
    * blocks edge holds the waiter's close. False on every other type.
@@ -37,6 +39,7 @@ type Row = {
   type: TaskLinkType;
   actor: TaskEventActor;
   created_at: number;
+  generation?: string | null;
   holds_merge: number;
 };
 
@@ -47,11 +50,13 @@ function fromRow(row: Row): TaskLink {
     type: row.type,
     actor: row.actor,
     createdAt: row.created_at,
+    ...(row.generation ? { generation: row.generation } : {}),
     holdsMerge: row.holds_merge === 1,
   };
 }
 
 export class TaskLinkStore {
+  private generations: boolean | undefined;
   constructor(private readonly db: AppDatabase) {}
 
   /**
@@ -60,11 +65,31 @@ export class TaskLinkStore {
    * the edge was new.
    */
   insert(link: TaskLink): boolean {
-    const result = this.db
-      .prepare(
-        "INSERT OR IGNORE INTO task_links (from_id, to_id, type, actor, created_at, holds_merge) VALUES (?, ?, ?, ?, ?, ?)",
-      )
-      .run(link.fromId, link.toId, link.type, link.actor, link.createdAt, link.holdsMerge ? 1 : 0);
+    // Migration fixtures write links through the same owner before upgrading.
+    this.generations ??=
+      // i18n-exempt: SQL, never shown to a person
+      (this.db.prepare("PRAGMA table_info(task_links)").all() as { name: string }[]).some(
+        (column) => column.name === "generation",
+      );
+    const values = [
+      link.fromId,
+      link.toId,
+      link.type,
+      link.actor,
+      link.createdAt,
+      link.holdsMerge ? 1 : 0,
+    ];
+    const result = this.generations
+      ? prepared(
+          this.db,
+          // i18n-exempt: SQL, never shown to a person
+          "INSERT OR IGNORE INTO task_links (from_id, to_id, type, actor, created_at, holds_merge, generation) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ).run(...values, link.type === "blocks" ? randomUUID() : null)
+      : prepared(
+          this.db,
+          // i18n-exempt: SQL, never shown to a person
+          "INSERT OR IGNORE INTO task_links (from_id, to_id, type, actor, created_at, holds_merge) VALUES (?, ?, ?, ?, ?, ?)",
+        ).run(...values);
     if (result.changes === 0 && link.holdsMerge) {
       this.db
         .prepare(

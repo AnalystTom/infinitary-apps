@@ -51,16 +51,25 @@ export class ComputerWorkSaves {
   >();
   /**
    * Computers whose last update's save passed its limit and let the update
-   * go, each with the tasks it still waited for: the row offers Update now
-   * until that computer's next update starts.
+   * go, each with the tasks it still waited for and what that update brought
+   * it to (`target`): the row offers Update now for that same target until
+   * that computer's next update starts.
    */
-  private readonly letGo = new Map<string, string[]>();
+  private readonly letGo = new Map<string, { tasks: string[]; target: string | undefined }>();
 
   constructor(private readonly host: WorkSavesHost) {}
 
-  /** A new update of the computer starts: its row no longer offers Update now. */
-  starting(deviceId: string): void {
-    if (this.letGo.delete(deviceId)) this.host.changed();
+  /**
+   * A new update of the computer starts: its row no longer offers Update now.
+   * True when the last one was let go at its limit while bringing it to this
+   * same `target`, the only update Update now may cut the work for.
+   */
+  starting(deviceId: string, target: string | undefined): boolean {
+    const letGo = this.letGo.get(deviceId);
+    if (!letGo) return false;
+    this.letGo.delete(deviceId);
+    this.host.changed();
+    return letGo.target === target;
   }
 
   /**
@@ -87,6 +96,8 @@ export class ComputerWorkSaves {
       atLimit?: "go-on" | "let-go";
       now?: boolean;
       caughtUp?: () => boolean;
+      /** What this update brings the computer to: a let-go offers Update now for it alone. */
+      target?: string | undefined;
     } = {},
   ): Promise<WorkSave> {
     const pause = this.host.pauseTasks;
@@ -123,7 +134,7 @@ export class ComputerWorkSaves {
       saving.catch(() => {});
       if (how.atLimit === "go-on") return "saved";
       const tasks = [...own.tasks];
-      this.letGo.set(device.id, tasks);
+      this.letGo.set(device.id, { tasks, target: how.target });
       return { letGo: tasks };
     } catch (caught) {
       console.warn(`[devices] could not save the work on ${deviceLabel(device)}:`, caught);
@@ -181,11 +192,13 @@ export class ComputerWorkSaves {
   /**
    * What the crew's work is doing around the computer's update, for its row:
    * saving before it, naming the tasks it waits for, resuming after it until
-   * each turn it stopped has started again, or let go at its limit.
+   * each turn it stopped has started again, or let go at its limit - offered
+   * only while it is still behind that same `target`.
    */
   workOf(
     deviceId: string,
     resuming: ReadonlyMap<string, readonly string[]>,
+    target: { behind: boolean; target: string | undefined },
   ): Pick<DeviceView, "updateWork" | "updateLetGo"> {
     const saving = this.saving.get(deviceId);
     if (saving)
@@ -197,7 +210,8 @@ export class ComputerWorkSaves {
         },
       };
     if (this.host.updating(deviceId)) return {};
-    const letGo = this.letGo.get(deviceId);
+    const kept = this.letGo.get(deviceId);
+    const letGo = kept && target.behind && kept.target === target.target ? kept.tasks : undefined;
     const tasks = resuming.get(deviceId) ?? [];
     return {
       ...(tasks.length > 0 ? { updateWork: { state: "resuming", tasks: [...tasks] } } : {}),

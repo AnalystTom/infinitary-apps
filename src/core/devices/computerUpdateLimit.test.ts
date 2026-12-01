@@ -91,6 +91,42 @@ describe("a computer that runs work on another version of Firstmate", () => {
   });
 });
 
+describe("a computer whose update its save let go", () => {
+  // INF-8000's review: Update now belongs to the update its limit let go,
+  // and goes once the computer no longer needs that update.
+  it("saves as Update does on Update now before any let-go, and offers nothing once it runs the home's version", async () => {
+    const { limits, schedule } = heldLimit();
+    const asked: (boolean | undefined)[] = [];
+    const at = await world({
+      kept: true,
+      schedule,
+      pauseTasks: (_deviceId, { signal, waiting, now }) => {
+        asked.push(now);
+        return new Promise((resolve) => {
+          waiting(["Fix the footer"]);
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    const before = at.start({ appVersion: "0.1.20" });
+    await expect.poll(() => at.view()?.otherVersion?.updateBy).toBe("connection");
+
+    // Update now with no let-go behind it waits for the running work as Update does.
+    const letGo = at.computers.update(at.deviceId, { now: true });
+    await expect.poll(() => at.view()?.updateWork?.tasks).toEqual(["Fix the footer"]);
+    expect(asked).toEqual([undefined]);
+    limits[0]?.();
+    await letGo;
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+
+    // It comes back on the home's version by another way: nothing is left to update now.
+    await before.stop();
+    at.start({ appVersion: HOME_APP });
+    await expect.poll(() => at.view()?.otherVersion).toBeUndefined();
+    expect(at.view()?.updateLetGo).toBeUndefined();
+  });
+});
+
 describe("a computer that connects on an older version than the home's", () => {
   // INF-7992's approved plan: an update by itself is let go at its limit,
   // never cut, and its card then says why and offers Update now.

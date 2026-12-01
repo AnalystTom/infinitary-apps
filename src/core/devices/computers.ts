@@ -324,7 +324,10 @@ export class Computers {
           ? { carriesOn: movable }
           : {}),
         ...(carrying ? { carrying } : {}),
-        ...this.workSaves.workOf(device.id, resuming),
+        ...this.workSaves.workOf(device.id, resuming, {
+          behind: !!otherVersion,
+          target: this.homeTarget(),
+        }),
         ...(ssh ? { ssh } : {}),
         // A Mac that also controls this Firstmate says so while Firstmate is open there.
         ...(deviceControls(device.kind) ? { controlling: work.controlling(device.id) } : {}),
@@ -409,9 +412,10 @@ export class Computers {
     const doing = this.restarts.has(deviceId) ? "restarted" : "updated";
     if (this.updating.has(deviceId) || this.restarts.has(deviceId))
       throw new Error(`${deviceLabel(device)} is being ${doing} already.`);
-    // Update now cuts its running turns from here rather than waiting for them.
-    const now = options?.now === true;
-    this.workSaves.starting(deviceId);
+    // Update now cuts its running turns from here rather than waiting for them, only
+    // for the target whose save its limit let go; any other press saves as Update does.
+    const target = this.homeTarget();
+    const now = this.workSaves.starting(deviceId, target) && options?.now === true;
     // This Mac's commit, built there from its source over the connection (docs/devices.md,
     // "Matching the home's build"), whichever way it was added: a home run from source has
     // no release for Remote Login. Only an address the order names takes that route.
@@ -434,7 +438,7 @@ export class Computers {
         stillNeeded();
         paused = true;
         this.follow(deviceId);
-        const saved = await this.workSaves.save(device, lost, { caughtUp, now });
+        const saved = await this.workSaves.save(device, lost, { caughtUp, now, target });
         if (saved !== "saved") throw new UpdateLetGo(saved);
         stillNeeded();
       };
@@ -932,6 +936,7 @@ export class Computers {
       const saved = await this.workSaves.save(device, () => refuse("out-of-reach"), {
         caughtUp,
         now,
+        target: this.homeTarget(),
       });
       if (saved !== "saved") {
         this.workSaves.sayLetGo(device, saved);
@@ -1120,7 +1125,7 @@ export class Computers {
             doing: "update",
           }),
         );
-      const saved = await this.workSaves.save(device, lost, { now });
+      const saved = await this.workSaves.save(device, lost, { now, target: this.homeTarget() });
       if (saved !== "saved") {
         this.workSaves.sayLetGo(device, saved);
         return this.viewOf(device.id) ?? device;

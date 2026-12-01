@@ -1318,7 +1318,7 @@ Every route of `Computers.update` - over Remote Login, over the connection and M
   A computer without the change has its running turns stopped from here, and the update waits for those turns to end there at most `QUIT_SETTLE_MS`.
 - **Its limit.**
   This Mac counts `UPDATE_SAVE_LIMIT_MS` (30 minutes, `src/shared/workUpdate.ts`) from the save's start on every route, whatever version the computer runs: a save still waiting then lets the update go as Update later does, nothing there is replaced, and the work carries on.
-  The feed says the computer was not updated, naming the tasks whose work still ran, and its row offers Update now until its next update starts (`updateLetGo`, kept only in memory).
+  The feed says the computer was not updated, naming the tasks whose work still ran, and its row offers Update now until its next update starts, while the computer is still behind the version or commit that update was for (`updateLetGo`, kept only in memory); Update now pressed for any other update saves as Update does.
   An update this Mac starts by itself (below, "Updating by itself") is let go the same way and never cuts; the computer's card then says why and offers Update now (`DeviceUpdateNudge`).
   A restart's minute (`RESTART_SAVE_MS`) goes on at its limit instead.
 - **Update now.**

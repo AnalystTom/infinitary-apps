@@ -6,7 +6,19 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { JoinedHome } from "./joinedHome";
 
 // A full or read-only disk, standing in where a test sets it.
-const disk = vi.hoisted(() => ({ fails: null as ((path: string) => boolean) | null }));
+const disk = vi.hoisted(() => ({
+  fails: null as ((path: string) => boolean) | null,
+  unreadable: null as ((path: string) => boolean) | null,
+}));
+vi.mock("node:fs", async (original) => {
+  const real = await original<typeof import("node:fs")>();
+  const readFileSync = ((...args: Parameters<typeof real.readFileSync>) => {
+    if (typeof args[0] === "string" && disk.unreadable?.(args[0]))
+      throw Object.assign(new Error("input/output error"), { code: "EIO" });
+    return real.readFileSync(...args);
+  }) as typeof real.readFileSync;
+  return { ...real, default: { ...real, readFileSync }, readFileSync };
+});
 vi.mock("./identity", async (original) => {
   const real = await original<typeof import("./identity")>();
   return {
@@ -232,6 +244,33 @@ it("keeps an older 0% look unmarked when a later 0% save cannot move it", () => 
     ).toThrow();
     expect(existsSync(join(dir, "wash-default-forty.json"))).toBe(false);
   } finally {
+    disk.fails = null;
+  }
+
+  expect(new JoinedHome(dir).look()?.appearance.washStrength).toBe(40);
+});
+
+it("leaves an older 0% look unmarked when a later 0% save cannot read it, and moves it once reads recover", () => {
+  const dir = scratchDir("joined-wash-unreadable-");
+  const older = {
+    version: 1,
+    appearance: { theme: "dark", size: 100, washStrength: 0, showCrewModelNames: true },
+    layout: DEFAULT_LAYOUT,
+  };
+  writeFileSync(join(dir, "appearance.json"), JSON.stringify(older));
+
+  disk.unreadable = (path) => path.endsWith("appearance.json");
+  disk.fails = (path) => path.endsWith("appearance.json");
+  try {
+    expect(() =>
+      new JoinedHome(dir).setLook({
+        appearance: { ...DEFAULT_APPEARANCE, washStrength: 0 },
+        layout: DEFAULT_LAYOUT,
+      }),
+    ).toThrow();
+    expect(existsSync(join(dir, "wash-default-forty.json"))).toBe(false);
+  } finally {
+    disk.unreadable = null;
     disk.fails = null;
   }
 

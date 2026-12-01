@@ -439,12 +439,16 @@ export class JoinedHome {
     else this.write(OWN_THEMES_FILE, { version: 1, themes: ownColorThemes });
   }
 
-  /** The look file as saved, or null when there is none or it cannot be read. */
+  /**
+   * The look file as saved, or null when there is none or it holds no look.
+   * A failed read throws: it may hide an older 0% the marker must not pass.
+   */
   private savedLook(): z.infer<typeof lookSchema> | null {
     const path = join(this.dir, LOOK_FILE);
     if (!existsSync(path)) return null;
+    const text = readFileSync(path, "utf8");
     try {
-      return lookSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+      return lookSchema.parse(JSON.parse(text));
     } catch {
       return null;
     }

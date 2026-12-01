@@ -151240,7 +151240,12 @@ ${startersHtml()}`;
      * (`package-install-order`), not over Remote Login: `address` is then its
      * name, which the question's words name.
      */
-    connection: literal(true).optional()
+    connection: literal(true).optional(),
+    /**
+     * A password asked again past a save Update now cut: its answer sends this
+     * back (`continues`), and only that answer cuts again with no wait.
+     */
+    continues: string().min(1).max(64).optional()
   });
   strictObject({
     refused: remoteLoginRefusalSchema,
@@ -151298,7 +151303,9 @@ ${startersHtml()}`;
      * running turns are cut from here, as for a computer that does not save its
      * own work, instead of waiting for them.
      */
-    now: literal(true).optional()
+    now: literal(true).optional(),
+    /** The answer to the password question asked again that named it (`continues` on that question). */
+    continues: string().min(1).max(64).optional()
   });
   const remoteLoginDoingSchema = _enum(["add", "update", "remove", "address"]);
   const batchChangeSchema = object({

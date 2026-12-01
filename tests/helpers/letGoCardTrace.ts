@@ -102,19 +102,29 @@ export async function startTrace(
   });
   await before;
   let crew: Crew | undefined;
-  // The line is freed whatever setup or cleanup throws, so the next page's trace still starts.
+  // Every stop is tried, in order, whatever an earlier one throws, so the helper's
+  // run, connection and databases still close; the line is freed for the next
+  // page's trace, and only then is the first failure thrown.
   const end = async () => {
     current = undefined;
-    try {
-      await crew?.supervisor.disposeAll();
-      for (const stop of releaseStops.splice(0).reverse()) await stop();
-      for (const stop of sourceStops.splice(0).reverse()) stop();
-    } finally {
-      // No test file's cleanup runs in this process: the trace removes its own folders,
-      // the only ones a command here makes with `scratchDir`.
-      removeScratchDirs();
-      free();
-    }
+    const failed: unknown[] = [];
+    const attempt = async (step: () => unknown) => {
+      try {
+        await step();
+      } catch (caught) {
+        failed.push(caught);
+      }
+    };
+    await attempt(() => crew?.supervisor.disposeAll());
+    for (const stop of releaseStops.splice(0).reverse()) await attempt(stop);
+    for (const stop of sourceStops.splice(0).reverse()) await attempt(stop);
+    // No test file's cleanup runs in this process: the trace removes its own folders,
+    // the only ones a command here makes with `scratchDir`.
+    await attempt(removeScratchDirs);
+    free();
+    if (failed.length === 1) throw failed[0];
+    if (failed.length > 1)
+      throw new AggregateError(failed, "The let-go card trace's cleanup failed");
   };
   try {
     crew = setup(fakeCrewmate());
@@ -127,7 +137,11 @@ export async function startTrace(
     current = { page, trace: { ...trace, end } };
     return { deviceId, card };
   } catch (caught) {
-    await end();
+    try {
+      await end();
+    } catch (cleanup) {
+      throw new AggregateError([caught, cleanup], "The let-go card trace failed to start");
+    }
     throw caught;
   }
 }

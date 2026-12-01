@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AttachmentRef } from "@shared/attachments";
-import type { CardMutation, TurnImage } from "@shared/cards";
+import { type CardMutation, TURN_IMAGES_MAX, type TurnImage } from "@shared/cards";
 import { deviceUpdateCardOfOffer } from "@shared/deviceUpdateNudge";
 import type { HostReplyEmote } from "@shared/emotes";
 import { cardWordsMark, saidMark } from "@shared/i18n/said";
@@ -1067,19 +1067,34 @@ function filingOperations<Tool extends BoundTool>(
 /**
  * The pictures of every message a steer names, in order and each once, for the
  * crewmate to see what the captain showed (`docs/task-capture.md`, "Pictures
- * stay with the task"). A copy that is gone leaves the guidance to go as words.
+ * stay with the task"). Only those that ride are read here; one whose saved
+ * copy cannot be read is left out and counted, and the next takes its place.
  */
 function steeredPictures(asks: AskCapture): {
   images?: TurnImage[];
   attachments?: AttachmentRef[];
+  gone?: number;
 } {
-  const attachments = asks.actionPictures();
-  if (attachments.length === 0) return {};
-  try {
-    return { images: loadImages(attachments), attachments };
-  } catch {
-    return {};
+  const refs = asks.actionPictures();
+  const images: TurnImage[] = [];
+  const attachments: AttachmentRef[] = [];
+  let gone = 0;
+  for (const ref of refs) {
+    if (images.length === TURN_IMAGES_MAX) {
+      attachments.push(ref);
+      continue;
+    }
+    try {
+      images.push(...loadImages([ref]));
+      attachments.push(ref);
+    } catch {
+      gone += 1;
+    }
   }
+  return {
+    ...(attachments.length ? { images, attachments } : {}),
+    ...(gone ? { gone } : {}),
+  };
 }
 
 type OperationDescription = { title: string; repoId?: string | null; projectId?: string };

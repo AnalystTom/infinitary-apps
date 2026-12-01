@@ -186,6 +186,7 @@ A failed hand-over leaves the line as it is and wakes the first mate once (`hand
 
 A steer whose message carried more pictures than ride with it crosses the same way (`CrewSteer.steerInternal`): it is recorded when it is accepted, with its place on the lane and any mark that holds the captain's kept merge, saying its other pictures did not reach the hand-over folder, and it holds the lane while their copies cross.
 Once they cross, its row is revised to name each copy that arrived by its path and to count those that did not (`withHandedNamed`); the send stays accepted, and the feed says once that the message is kept and how many did not arrive.
+A first mate steer naming the captain's messages to a task not yet placed for its start crosses nothing and holds nothing: its row counts the pictures past those that ride as the brief's, which delivers them on the computer the task starts on (`docs/task-capture.md`, "Pictures stay with the task").
 While any hand-over holds the lane, every steer to the task is recorded behind it and read after it, whoever sent it.
 
 ## A lane on a withheld account
@@ -373,6 +374,7 @@ The inbox row stores the references (id, name, type, size, SHA-256 and a path un
 When the row is served - a prompt, a steer, a resumed task, a drained parked turn - the host reads each copy back and rides it as a Pi `PromptOptions.images` / steer image or a Claude image block.
 A crewmate's brief row keeps the captain's pictures its task came with the same way (`docs/task-capture.md`, "Pictures stay with the task").
 A row rides at most `TURN_IMAGES_MAX` pictures; a steer's pictures past them are delivered into the task's hand-over folder while the row holds the lane, and named on it by path once they arrive, so a queued or retried row carries them as words.
+A first mate steer to a task not yet placed for its start leaves those to the task's brief instead, and its row says so.
 One turn or steer serves the lane's due rows in order only as far as their pictures fit one model request (`oneRequestOfRows`, read by `CrewFacts.deliverableRows`); the rest wait, in order, for the next turn or the lane's sweep.
 A send admits its row and every row before it when it is recorded (`CrewFacts.admit`): a task in the backlog or stopped takes turns for those rows, across the bound's batches, a hand-over's wait and a reopened conversation, and for no row added after them, such as the host's own wake.
 A newer send extends what is admitted, and a stop or a move to the backlog ends it, leaving the rows for Start.

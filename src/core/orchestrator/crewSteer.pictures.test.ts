@@ -154,6 +154,9 @@ describe("a first mate steer's pictures past the riding count", () => {
     );
     const h = await placed({ sourceFile, takesHandover: () => false });
     const lane = h.inbox.allFor(h.taskId).length;
+    const unstick = vi.spyOn(h.inbox, "unstick");
+    const handSource = vi.spyOn(h.supervisor.sessions, "handSource");
+    seedTask(h.tasks, { id: "t-source", title: "Draw the mockups", status: "idle" });
 
     await expect(
       h.supervisor.steer.steerCrewmate(h.taskId, "compare these", "firstmate", {
@@ -161,7 +164,16 @@ describe("a first mate steer's pictures past the riding count", () => {
         ...shown(sixPictures()),
       }),
     ).rejects.toThrow("Update Infinitary on the work computer before it can receive");
+    await expect(
+      h.supervisor.steer.steerAfterFiles("t-source", h.taskId, "compare these", {
+        response: { mode: "guidance-only" },
+        ...shown(sixPictures()),
+      }),
+    ).rejects.toThrow("Update Infinitary on the work computer before it can receive");
 
+    // Refused before the lane changes: no stuck message is released, no files line is written.
+    expect(unstick).not.toHaveBeenCalled();
+    expect(handSource).not.toHaveBeenCalled();
     expect(sourceFile).not.toHaveBeenCalled();
     expect(h.inbox.allFor(h.taskId)).toHaveLength(lane);
     expect(h.crewmate.steer).not.toHaveBeenCalled();
@@ -241,6 +253,30 @@ describe("a first mate steer's pictures past the riding count", () => {
     ).toBe(true);
     expect(existsSync(handoverIn(h, h.taskId))).toBe(false);
     expect(h.tasks.capture.pictures(h.taskId)).toEqual(pictures);
+    // Once the brief's turn ends, the steer reaches the crewmate on the Mac mini: four ride, and
+    // the other two are named by their paths there, in order.
+    h.crewmate.emit({ type: "turn_end", taskId: h.taskId });
+    h.crewmate.finishPrompt();
+    const delivered = () =>
+      [
+        ...h.crewmate.promptImageCalls.map((call, n) => ({
+          text: h.crewmate.promptCalls[n] ?? "",
+          images: call,
+        })),
+        ...h.crewmate.steer.mock.calls.map(([text, images]) => ({ text, images })),
+      ].find((call) => call.text.includes("compare these"));
+    await vi.waitFor(() => expect(delivered()).toBeDefined());
+    const steer = delivered();
+    expect(steer?.images?.map((image) => image.data)).toEqual(
+      pictures.slice(0, 4).map((ref) => readFileSync(attachmentPath(ref)).toString("base64")),
+    );
+    const named = [...(steer?.text ?? "").matchAll(/^- .+: (\/.+)$/gm)].map(
+      (line) => line[1] ?? "",
+    );
+    for (const path of named) expect(path.startsWith(h.mini)).toBe(true);
+    expect(named.map((path) => readFileSync(path).toString("base64"))).toEqual(
+      pictures.slice(4).map((ref) => readFileSync(attachmentPath(ref)).toString("base64")),
+    );
   });
 
   it("keeps its messages off the task when its row cannot be written", async () => {

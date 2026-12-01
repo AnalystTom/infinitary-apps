@@ -86,7 +86,11 @@ export type SteerSource = {
   /** How long the captain's own words are before their files' previews (`steerCrewmate`). */
   typedLength?: number;
   /** The captain's messages a first mate steer names, accepted on the task as its row is recorded (`TaskCapture.acceptAsks`). */
-  named?: { asks: readonly string[] };
+  named?: {
+    asks: readonly string[];
+    /** How many of their pictures' saved copies could not be read, said on its row as not arrived. */
+    gone?: number;
+  };
 };
 
 export const SUPERVISOR_STEER: SteerSource = {

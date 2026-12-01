@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { deferred } from "../../../tests/helpers/deferred";
@@ -10,7 +10,7 @@ import {
   toolsOf,
 } from "../../../tests/helpers/firstmateHarness";
 import { solidPng } from "../../../tests/helpers/images";
-import { keepImages } from "../attachments";
+import { attachmentPath, keepImages } from "../attachments";
 import { crewmateTempDir } from "../paths";
 import { InboxStore } from "../storage/inboxStore";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
@@ -103,6 +103,39 @@ describe("work that names several messages carries all their pictures", () => {
       taskId,
       taskId,
     ]);
+    await finish(f);
+  });
+
+  it("a steer whose message lost one saved copy still carries every other picture, and says one did not arrive", async () => {
+    const f = setup({ silent: true });
+    const taskId = await runningCrewmate(f);
+    const pictures = Array.from({ length: 6 }, (_, n) => solidPng(30 * n, 200 - 30 * n, 60));
+    await f.agent.converse({ text: "here is the whole flow", images: pictures });
+    const [ask] = f.tasks.capture.listAsks().slice(-1);
+    // The second picture's saved copy is gone, as after a cleanup outside the app.
+    const lost = f.tasks.capture.getAsk(ask?.id ?? "")?.attachments[1];
+    expect(lost).toBeDefined();
+    if (lost) rmSync(attachmentPath(lost));
+    await run(f, "steer_crewmate", {
+      task_id: taskId,
+      message: "Walk through this flow.",
+      response_mode: "guidance-only",
+      ask_id: [ask?.id],
+    });
+    let steer: ReturnType<typeof handed>[number] | undefined;
+    await vi.waitFor(() => {
+      steer = handed(f, taskId).find((input) => input.text.includes("Walk through this flow"));
+      expect(steer?.text).toContain("- ");
+    });
+    // The next intact picture takes the lost one's place among those that ride.
+    expect(steer?.images?.map((image) => image.data)).toEqual(
+      [pictures[0], pictures[2], pictures[3], pictures[4]].map((picture) => picture?.data),
+    );
+    const named = [...(steer?.text ?? "").matchAll(/^- .+: (\/.+)$/gm)].map(
+      (line) => line[1] ?? "",
+    );
+    expect(named.map((path) => readFileSync(path).toString("base64"))).toEqual([pictures[5]?.data]);
+    expect(steer?.text).toContain("1 more of its pictures did not reach your hand-over folder.");
     await finish(f);
   });
 

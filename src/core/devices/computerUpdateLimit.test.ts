@@ -174,10 +174,22 @@ describe("a computer added by its address, whose update over Remote Login asks a
   it("keeps Update now through the password question, and cuts at the save that follows", async () => {
     const { limits, schedule } = heldLimit();
     const asked: (boolean | undefined)[] = [];
+    /** The computers the installer stand-in went on to install, once the pause before it returned. */
+    const installed: string[] = [];
     const at = await world({
       kept: true,
       remoteLogin: "sam@mini.local",
-      asksPassword: true,
+      updateByAddress: async (deviceId, question) => {
+        if (!question?.password)
+          return { asks: "password", address: "sam@mini.local", for: "update", deviceId };
+        await question.pause?.(() => {
+          throw new Error("That computer is out of reach.");
+        });
+        installed.push(deviceId);
+        const device = at.view();
+        if (!device) throw new Error("The computer is not on the list.");
+        return device;
+      },
       schedule,
       pauseTasks: (_deviceId, { signal, waiting, now }) => {
         asked.push(now);
@@ -203,11 +215,13 @@ describe("a computer added by its address, whose update over Remote Login asks a
       asks: "password",
     });
     expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
-    // With the password, the update goes ahead there, past its save with no wait.
-    const updated = await at.computers.update(at.deviceId, { now: true, password });
+    // With the password, the update goes ahead there: its pause cuts with no wait,
+    // and only then does the installer go on to install.
+    const updating = at.computers.update(at.deviceId, { now: true, password });
+    await expect.poll(() => asked).toEqual([undefined, true]);
+    const updated = await updating;
     if ("asks" in updated) throw new Error("Update asked a question again.");
-    expect(updated.id).toBe(at.deviceId);
-    expect(asked).toEqual([undefined, true]);
+    expect(installed).toEqual([at.deviceId]);
     expect(at.view()?.updateLetGo).toBeUndefined();
   });
 });
@@ -266,7 +280,7 @@ describe("a computer paired over Remote Login whose update its save let go", () 
 describe("a computer that connects on an older version than the home's", () => {
   // INF-7992's approved plan: an update by itself is let go at its limit,
   // never cut, and its card then says why and offers Update now.
-  it("whose update by itself passes its save's limit is let go, never cut, and gets the card offering Update now", async () => {
+  it("whose update by itself passes its save's limit is let go, never cut, and its card's Update now retries it with no wait", async () => {
     const { limits, schedule } = heldLimit();
     const asked: (boolean | undefined)[] = [];
     const at = await world({
@@ -302,15 +316,17 @@ describe("a computer that connects on an older version than the home's", () => {
       effect: { kind: "open", target: "devices", updateNow: at.deviceId },
     });
 
-    // Its press reaches Devices' Update now for that computer (DevicesTab's `deviceArrival`),
-    // which updates it with no wait: the work its save waited for is cut, and it updates.
+    // This test stops at the card's action: the press itself is the host's card reply
+    // (updateSaveLimit.test.ts) and Devices' `deviceArrival`, and the crew's cut is
+    // the pause stand-in here. What it shows is the computer's update retried with no
+    // wait for the computer the action names, and the copy there replaced.
     const updateNow = (pressed as { effect: { updateNow: string } }).effect.updateNow;
     const updating = at.computers.update(updateNow, { now: true });
+    await expect.poll(() => asked).toEqual([undefined, true]);
     expect(await before.ended).toBe("updated");
     at.start({ appVersion: HOME_APP });
     const updated = await updating;
     if ("asks" in updated) throw new Error("Update asked a question.");
     expect(updated.otherVersion).toBeUndefined();
-    expect(asked).toEqual([undefined, true]);
   });
 });

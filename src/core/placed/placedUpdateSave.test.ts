@@ -319,66 +319,83 @@ describe("a computer that runs work saving its crew's work before its update", (
     "cuts the turn on Update now pressed %s its let-go save's release there answers",
     async (_when, released) => {
       const progress = holdingProgress();
-      const at = await world(undefined, { tools: progress.tools });
-      model([
-        { tools: [{ name: "note_progress", args: { text: "Checking the footer." } }] },
-        { text: "Picked the footer up again." },
-      ]);
-      const requests = api.requests.length;
-      await at.start("t-race");
-      await progress.reached;
-      const home = at.home();
-      const device = at
-        .pairing()
-        .list()
-        .find((entry) => entry.id === at.deviceId);
-      if (!device) throw new Error("The computer is not on the list.");
-      const limits: (() => void)[] = [];
-      const saves = new ComputerWorkSaves({
-        pauseTasks: pauseTasksFor(home.devices, home.supervisor.updates),
-        now: Date.now,
-        schedule: (_ms, run) => {
-          limits.push(run);
-          return () => {};
-        },
-        timer: () => () => {},
-        changed: () => {},
-        restarting: () => false,
-        updating: () => false,
-      });
+      try {
+        const at = await world(undefined, { tools: progress.tools });
+        model([
+          { tools: [{ name: "note_progress", args: { text: "Checking the footer." } }] },
+          { text: "Picked the footer up again." },
+        ]);
+        const requests = api.requests.length;
+        await at.start("t-race");
+        await progress.reached;
+        const home = at.home();
+        const device = at
+          .pairing()
+          .list()
+          .find((entry) => entry.id === at.deviceId);
+        if (!device) throw new Error("The computer is not on the list.");
+        // The computer's connection, which refuses a second save there: Update now
+        // cuts from here, so a second save asked there is the failure, said at once.
+        let saveOrders = 0;
+        const link: Parameters<typeof pauseTasksFor>[0] = {
+          ask: async (deviceId, order, args, options) => {
+            if (order === WORK_SAVE_ORDER && ++saveOrders > 1)
+              throw new Error("Update now asked the computer to save its work again.");
+            return home.devices.ask(deviceId, order, args, options);
+          },
+          inReach: (deviceId) => home.devices.inReach(deviceId),
+          onWorkDevice: (deviceId) => home.devices.onWorkDevice(deviceId),
+          version: (deviceId) => home.devices.version(deviceId),
+        };
+        const limits: (() => void)[] = [];
+        const saves = new ComputerWorkSaves({
+          pauseTasks: pauseTasksFor(link, home.supervisor.updates),
+          now: Date.now,
+          schedule: (_ms, run) => {
+            limits.push(run);
+            return () => {};
+          },
+          timer: () => () => {},
+          changed: () => {},
+          restarting: () => false,
+          updating: () => false,
+        });
 
-      const first = saves.save(device, undefined, { target: "1.2" });
-      await expect
-        .poll(() => home.inbox.allFor("t-race").map((row) => row.facts?.kind))
-        .toEqual(["turn-resumed"]);
-      limits[0]?.();
-      expect(await first).toEqual({ letGo: [home.tasks.get("t-race")?.title] });
-      // The update ends as `Computers.update` ends it, which releases the save there.
-      home.supervisor.updates.resumeAfterUpdate(at.deviceId);
-      // Answered, the release lets the held turn go on there: its row goes.
-      if (released) await expect.poll(() => home.inbox.allFor("t-race")).toEqual([]);
-      expect(await saves.save(device, undefined, { now: true, target: "1.2" })).toBe("saved");
-      expect(home.inbox.allFor("t-race").map((row) => row.facts?.kind)).toEqual(["turn-resumed"]);
+        const first = saves.save(device, undefined, { target: "1.2" });
+        await expect
+          .poll(() => home.inbox.allFor("t-race").map((row) => row.facts?.kind))
+          .toEqual(["turn-resumed"]);
+        limits[0]?.();
+        expect(await first).toEqual({ letGo: [home.tasks.get("t-race")?.title] });
+        // The update ends as `Computers.update` ends it, which releases the save there.
+        home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+        // Answered, the release lets the held turn go on there: its row goes.
+        if (released) await expect.poll(() => home.inbox.allFor("t-race")).toEqual([]);
+        expect(await saves.save(device, undefined, { now: true, target: "1.2" })).toBe("saved");
+        expect(home.inbox.allFor("t-race").map((row) => row.facts?.kind)).toEqual(["turn-resumed"]);
 
-      // An app tool's call takes no abort: the cut turn ends once that call returns, as a pause.
-      progress.open();
-      await expect.poll(() => home.tasks.get("t-race")?.activity).toBe("idle");
-      expect(api.requests.length - requests).toBe(1);
-      expect(home.tasks.get("t-race")?.outcome).toBeNull();
-      // The cut turn's lane row stands: the computer is updated, and it carries the turn on once.
-      expect(
-        home.inbox.allFor("t-race").filter((row) => row.facts?.kind === "turn-resumed"),
-      ).toHaveLength(1);
-      await at.restartComputer();
-      await at.inReach("t-race");
-      home.supervisor.updates.resumeAfterUpdate(at.deviceId);
-      await expect
-        .poll(() => home.tasks.get("t-race")?.outcome)
-        .toBe("Picked the footer up again.");
-      expect(api.requests.length - requests).toBe(2);
-      expect(said(api.requests.at(-1))).toContain(
-        renderWake({ facts: { kind: "turn-resumed", stopped: "update", computer: device.name } }),
-      );
+        // An app tool's call takes no abort: the cut turn ends once that call returns, as a pause.
+        progress.open();
+        await expect.poll(() => home.tasks.get("t-race")?.activity).toBe("idle");
+        expect(api.requests.length - requests).toBe(1);
+        expect(home.tasks.get("t-race")?.outcome).toBeNull();
+        // The cut turn's lane row stands: the computer is updated, and it carries the turn on once.
+        expect(
+          home.inbox.allFor("t-race").filter((row) => row.facts?.kind === "turn-resumed"),
+        ).toHaveLength(1);
+        await at.restartComputer();
+        await at.inReach("t-race");
+        home.supervisor.updates.resumeAfterUpdate(at.deviceId);
+        await expect
+          .poll(() => home.tasks.get("t-race")?.outcome)
+          .toBe("Picked the footer up again.");
+        expect(api.requests.length - requests).toBe(2);
+        expect(said(api.requests.at(-1))).toContain(
+          renderWake({ facts: { kind: "turn-resumed", stopped: "update", computer: device.name } }),
+        );
+      } finally {
+        progress.open();
+      }
     },
   );
 

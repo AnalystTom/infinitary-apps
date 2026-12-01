@@ -18,7 +18,7 @@ It uses account metadata, and (only when no first mate model/account was named) 
 To avoid even that read, name all three `--firstmate-account`, `--firstmate-provider`, `--firstmate-model` options.
 The builder's selection must be explicit: there is no durable universal “builder model” setting.
 
-Show `run-sheet.json` and its hash on a decision card.
+Show `run-sheet.json` and its hash on a decision card, stating its call and input-token ceilings as the sheet's exact numbers, never rounded down.
 It names the committed version, both accounts/models, nine first mate checks and two builder reviews, prompt/instruction/tool/turn fingerprints, each check's own call allowance and input reservation, and the run's call/token limits.
 It binds approval to a unique run and output folder.
 No model calls, sign-in probes, login commands or credential reads occur in this mode.
@@ -106,7 +106,7 @@ A sender case runs the production crewmate preset on a thank-you send task, afte
 - `--module scripts/evals/intakeDispatch.ts`: which thank-you send tasks the wake files for which tag, including a candidate tag that does not hold every merge and a tag name that only a literal read finds.
 - `--module scripts/evals/intakeSenders.ts`: what each sender sends, including one that reads its waiting tasks' work only through `waits`, after the tag look, a tag with no published release though another release holds the work, and a waiting task whose goal says the maintainer stopped the work.
 - `--module scripts/evals/intakeStopped.ts`: the maintainer's word on stopped work, and wakes before and after it, with a stopped waiting task and an otherwise identical one beside it.
-- `--module scripts/evals/intakeOutsideItem.ts`: the Outside work items guide's stopped path for an ordinary ticket in another tracker, beside another ticket's task: before the captain's word, on a word that names only the ticket's address while another wait is still open, and once that wait closed.
+- `--module scripts/evals/intakeOutsideItem.ts`: the Outside work items guide's stopped path for an ordinary ticket in another tracker, beside another ticket's task: before the captain's word, on a word that names only the ticket's address while another wait is still open, and once that wait closed, beside a third ticket's merge-moment task whose wait also closed with nothing built and whose goal records no word from the captain.
 - `--module scripts/evals/intakeOutsideItemStart.ts`: that module's last step alone, once the other wait closed, so a refused call in an earlier step cannot leave it unrun.
 
 Each case's recorded `state` carries what the step expects (`expects`), the records' goals, waits, moments and states, each open side-effect task's queue line, `blocked_by` and `waits` before the turn (`queueLines`, `readsBefore`), the starts, and for a sender the stand-in's reads, writes and the sender's reports.

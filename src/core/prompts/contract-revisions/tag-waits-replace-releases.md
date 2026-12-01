@@ -21,7 +21,12 @@ What a crewmate is now told:
 - A side-effect task's brief names each merged wait's merge commit rather than its first release, a tag-moment task's brief names the tag that started it, and its merge-moment line says to report when the words name a release or a tag and no tag holds the work yet, so the first mate holds it until the work reaches a tag.
 - An unsafe data reader's linked-issue section names each linked task's merge commit and the first tag in the project's folder holding it, or that no tag there holds it, and says the folder's tags can lag where the project lives, rather than its first release.
 - The Outside work items runbook's guide picks moment `tag` where the project tags what it ships, and its crew section replies with the tag that started the task.
-- The Outside work items runbook's guide says how stopped work's item hears its ending on the captain's word: while the waiting task is still unstarted, first add to its goal that the captain stopped the work and what the item hears, so nothing that answers shipped work takes it, then set its moment to merge, which removes the tag gate, since a tag never comes for work that did not merge, and remove each dropped wait, and start it once every remaining wait has closed, calling no start_now while any other wait is still open, since start_now still checks the gate and every remaining wait.
+- The Outside work items runbook's guide says how stopped work's item hears its ending on the captain's word: while the waiting task is still unstarted, first add to its goal that the captain stopped the work and what the item hears, so nothing that answers shipped work takes it, then set its moment to merge, which removes the tag gate, since a tag never comes for work that did not merge, and remove each dropped wait, and start it once every remaining wait has closed, calling no start_now while any other wait is still open, since start_now still checks the gate and every remaining wait; when the host then says its waits closed with nothing merged, a goal that already records the captain's word is that start, not a question for the captain.
+
+What the first mate is also told:
+
+- The `nothing-merged` wake adds one sentence: read the task's goal before asking the captain, since it may already record their word on what the outside item hears. A side-effect task whose waits all closed with nothing merged otherwise drew a second question after the captain had answered.
+- `create_task`'s `side_effect` says the captain's word to start such a task may already be in its goal, and to ask only when it is not.
 
 Each rule this revision adds names its one home:
 
@@ -29,6 +34,7 @@ Each rule this revision adds names its one home:
 - Answering from `first_tag` and the no-tags answer: the core.
 - What the tag moment does: `create_task`'s `moment`.
 - How stopped work's item hears its ending: the Outside work items runbook's guide.
+- Reading the goal before asking again: the `nothing-merged` wake, with the start on a recorded word on `create_task`'s `side_effect`.
 
 The marked list from `node scripts/served-sentences.ts`:
 
@@ -46,5 +52,6 @@ First mate:
 2. prompt, the hold sentence: kept; it holds on `task_tagged` with the product's tag expression in place of `task_released`.
 3. tool create_task · moment: kept; the tag moment replaces the release moment.
 4. tool tasks · skip: kept, as for the crewmate.
+5. tool create_task · side_effect, "When every wait closes with nothing merged it stays unstarted and you hear once: link the work that ships it, drop it, or start_now on the captain's word.": kept; it adds that the captain's word may already be in the goal and to ask only when it is not.
 
 The fixed context shrinks: the removed `first_release` parameter cost more than the core's added sentence, about 40 tokens.

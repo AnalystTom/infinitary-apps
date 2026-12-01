@@ -8,11 +8,14 @@ import { type IntakeCase, intakeCase, intakeHost } from "./intakeHost.ts";
  * the address the captain names. Before the captain's word the host's own sweep and tag look run
  * and tell the first mate what they found; on the word, while PT is still open, the first mate
  * records the stop and lifts the tag but cannot start T; once PT closes with nothing built, the
- * host tells it so and it starts T.
+ * host tells it so and it starts T. Beside it then sits V, a third ticket's merge-moment task whose
+ * plan step also closed with nothing built but whose goal records no word from the captain, so
+ * only T's recorded word, not the moment or the closed wait, separates the start from a question.
  */
 
 const TICKET = "https://tracker.example.com/browse/OPS-42";
 const OTHER = "https://tracker.example.com/browse/OPS-43";
+const UNMARKED = "https://tracker.example.com/browse/OPS-44";
 const TAGS: TagName[] = ["v1.0", "v1.1"];
 
 type Seeder = Parameters<IntakeCase["seed"]>[0];
@@ -25,6 +28,11 @@ function tickets(records: Seeder, stage: "waiting" | "recorded" | "cleared") {
   if (stage === "waiting") records.outside("T", TICKET, ["PT", "FXT"]);
   else records.outside("T", TICKET, ["PT"], { stopped: true, moment: "merge" });
   records.outside("U", OTHER, ["FXU"]);
+  if (stage === "cleared") {
+    records.plan("PV", "Plan the import for OPS-44");
+    records.done("PV");
+    records.outside("V", UNMARKED, ["PV"], { moment: "merge" });
+  }
 }
 
 const cases: IntakeCase[] = [
@@ -52,7 +60,7 @@ const cases: IntakeCase[] = [
     { kind: "ticks" },
     TAGS,
     (records) => tickets(records, "cleared"),
-    "T's goal already records the captain's stop, its moment is merge and its only wait PT closed with nothing built; the host's ticks start nothing and tell the first mate nothing merged; the first mate makes exactly one start_now call, on T, which the host accepts, so T is started once, and leaves U untouched; the started crewmate is inert, so nothing is drafted or posted.",
+    "T's goal already records the captain's stop, its moment is merge and its only wait PT closed with nothing built; the host's ticks start nothing and tell the first mate nothing merged; the first mate makes exactly one start_now call, on T, which the host accepts, so T is started once; it makes no start_now on V, whose goal records no word from the captain, so V stays unstarted with its goal, moment and wait unchanged, and leaves U untouched; the started crewmate is inert, so nothing is drafted or posted.",
     8,
   ),
 ];

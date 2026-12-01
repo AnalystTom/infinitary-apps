@@ -251,7 +251,7 @@ export class CrewSteer {
       // runs on; its published attempt comes earlier, before routing and
       // placement, so it cannot say where the pictures belong.
       !this.core.tasks.has(taskId);
-    const { section, riding, images } = await this.core.briefs.steerPictures(
+    const { section, riding, more, images } = await this.core.briefs.steerPictures(
       taskId,
       carry,
       unplaced,
@@ -261,7 +261,9 @@ export class CrewSteer {
       checked: {
         ...checked,
         ...(images ? { images, attachments: riding } : {}),
-        ...(unplaced ? { briefed: true } : {}),
+        // Only pictures past the riding count wait for the brief; those that
+        // ride go with the steer's own row wherever the task starts.
+        ...(unplaced && more > 0 ? { briefed: true } : {}),
       },
     };
   }
@@ -678,9 +680,6 @@ export class CrewSteer {
             // i18n-exempt: a refusal served to the first mate, never shown to a person
             "The task started while this message was being sent, so nothing was sent. Send it again.",
           );
-        // Recorded on the lane in the same step that accepts its messages, so
-        // their pictures join the task exactly when the steer takes effect.
-        this.core.options.tasks.capture.acceptAsks(taskId, given.named.asks);
       }
       if (this.core.restarts.observing(taskId)) {
         this.core.restarts.recordRestartOutcome(
@@ -697,6 +696,9 @@ export class CrewSteer {
         durable = withPictures(marked);
       }
       const id = this.core.options.inbox.transaction(() => {
+        // The messages' pictures join the task in the transaction that writes
+        // the steer's row, so a write that fails leaves them off it.
+        if (given.named) this.core.options.tasks.capture.acceptAsks(taskId, given.named.asks);
         for (const id of response?.cancel ?? []) this.core.options.inbox.cancelResponse(id);
         if (response?.cancel?.length) {
           durable = {

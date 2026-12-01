@@ -279,4 +279,53 @@ describe("a first mate steer's pictures past the riding count", () => {
     expect(h.sourceFile).toHaveBeenCalledTimes(2);
     expect(h.tasks.capture.pictures(h.taskId)).toEqual(carry);
   });
+
+  it("keeps its messages off the task when its row cannot be written", async () => {
+    const h = await waitingTask();
+    const carry = sixPictures();
+    h.steerAsk("ask-dialog", carry);
+    h.tasks.starts.queueForStart(h.taskId);
+    vi.spyOn(h.inbox, "enqueue").mockImplementationOnce(() => {
+      throw new Error("database is locked");
+    });
+
+    await expect(
+      h.supervisor.steer.steerCrewmate(h.taskId, "compare these", "firstmate", {
+        response: { mode: "guidance-only" },
+        carry,
+        asks: ["ask-dialog"],
+      }),
+    ).rejects.toThrow("database is locked");
+    expect(h.tasks.capture.pictures(h.taskId)).toEqual([]);
+    expect(h.inbox.pending(h.taskId)).toEqual([]);
+  });
+
+  it("lands with its riding pictures when the task starts while it is being sent", async () => {
+    const h = await waitingTask();
+    const carry = sixPictures().slice(0, 3);
+    h.steerAsk("ask-dialog", carry);
+    const briefs = (h.supervisor as unknown as { briefs: CrewBrief }).briefs;
+    const split = briefs.steerPictures.bind(briefs);
+    vi.spyOn(briefs, "steerPictures").mockImplementationOnce(async (...args) => {
+      await h.startOnMini();
+      return split(...args);
+    });
+
+    await h.supervisor.steer.steerCrewmate(h.taskId, "compare these", "firstmate", {
+      response: { mode: "guidance-only" },
+      carry,
+      asks: ["ask-dialog"],
+    });
+    // Every picture rode the steer itself, so none waited on the brief it missed.
+    expect(h.tasks.capture.pictures(h.taskId)).toEqual(carry);
+    h.crewmate.emit({ type: "turn_end", taskId: h.taskId });
+    h.crewmate.finishPrompt();
+    const delivered = () =>
+      [
+        ...h.crewmate.promptCalls.map((text, n) => [text, h.crewmate.promptImageCalls[n]] as const),
+        ...h.crewmate.steer.mock.calls.map(([text, images]) => [text, images] as const),
+      ].find(([text]) => text.includes("compare these"));
+    await vi.waitFor(() => expect(delivered()).toBeDefined());
+    expect(delivered()?.[1]).toHaveLength(3);
+  });
 });

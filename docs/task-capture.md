@@ -272,7 +272,7 @@ A row an older build saved holds the types alone and has no copies to name.
 Whatever task the message attaches to, by a tool or by the fallback, holds its pictures, with one exception below: `TaskService.capture.pictures` reads them from every `ask` event on the task that carries no `refused` mark, in the order the messages attached, so a message about two tasks lands on both.
 The exception is a steer's messages, which attach marked `refused` before the steer's checks.
 Being attached keeps them about the task; it does not make their pictures eligible for the brief.
-Only the steer's record on the task's lane clears the mark (`TaskCapture.acceptAsks`, in the step that writes the row), so a message whose steers were all refused never reaches the task.
+Only the steer's record on the task's lane clears the mark (`TaskCapture.acceptAsks`, in the transaction that writes the row, so a failed write leaves the mark), so a message whose steers were all refused never reaches the task.
 Another tool attaching the same message never clears it, since those tools attach before their own checks.
 The `tasks` query by key lists them by name and copy (`pictures`).
 
@@ -299,7 +299,7 @@ As many as one turn takes (`TURN_IMAGES_MAX`) ride with the first mate's guidanc
 The split runs after every check of the steer, so a refused steer copies nothing (`CrewSteer.carryPictures`).
 A task that waits to start and whose start has not yet read the computer it runs on (its live entry, made just before that read) has no computer yet.
 The steer copies nothing and says the rest are named in the brief, which reads the pictures of every message attached without a `refused` mark and delivers them where it starts.
-The steer's own record clears its messages' marks; if a start made its live entry after the steer left the pictures to the brief, that brief may already have read them, so the record refuses the steer and nothing is sent.
+The steer's own record clears its messages' marks; if a start made its live entry after the steer left pictures past the riding count to the brief, that brief may already have read them, so the record refuses the steer and nothing is sent.
 A work computer that cannot receive hand-over files refuses such a steer with an update request, and nothing is sent.
 A reply under a crewmate's card already goes straight to that crewmate with its copies (`docs/card-threads.md`), and a reply under a first mate card is a captain message like any other.
 

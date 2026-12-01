@@ -140644,6 +140644,13 @@
                     "type": "string",
                     "minLength": 1
                   }
+                },
+                "moving": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
                 }
               },
               "required": [

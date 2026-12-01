@@ -156,6 +156,8 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
   private wantedEffort: ThinkingLevel | "off";
   private turn: Turn = { kind: "idle", pushed: [] };
   private life: Life = "open";
+  private joinedInput: { input?: Pushed } | undefined;
+  private afterJoined: (() => void)[] | undefined;
   /** Steers that arrived while no prompt could take them, for the next one. */
   private held: string[] = [];
   /** The client reports its session state; without it a result settles. */
@@ -248,6 +250,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       return Promise.reject(new Error("This session is still working on its current turn."));
     }
     this.served = undefined;
+    this.joinedInput = undefined;
     return new Promise<void>((resolve, reject) => {
       const mine: Starting = { kind: "starting", completion: { resolve, reject }, early: [] };
       this.turn = mine;
@@ -256,6 +259,12 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
   }
 
   promptOrJoin(text: string, images?: SessionImage[]): Promise<undefined | "unread"> {
+    if (this.afterJoined)
+      return new Promise((resolve, reject) => {
+        this.afterJoined?.push(() => {
+          void this.promptOrJoin(text, images).then(resolve, reject);
+        });
+      });
     const turn = this.turn;
     if (
       this.life !== "open" ||
@@ -271,6 +280,7 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
           ? this.push(connection, "steer", text, images)
           : undefined;
       turn.joined = { input, resolve };
+      this.joinedInput = turn.joined;
     });
   }
 
@@ -416,6 +426,25 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       this.held.push(text);
     }
     return Promise.resolve();
+  }
+
+  hasUnreadPrompt(): boolean {
+    return this.joinedInput !== undefined && !this.joinedInput.input?.acked;
+  }
+
+  protected override apply(message: unknown): void {
+    if (this.afterJoined) {
+      const event = message as { type?: string; isReplay?: boolean; uuid?: string } | null;
+      if (
+        event?.type !== "user" ||
+        !event.isReplay ||
+        event.uuid !== this.joinedInput?.input?.uuid
+      ) {
+        this.afterJoined.push(() => super.apply(message));
+        return;
+      }
+    }
+    super.apply(message);
   }
 
   takeUndeliveredSteers(): string[] {
@@ -1002,6 +1031,10 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
   }
 
   protected streamFailed(caught: unknown, stream: AsyncIterable<unknown>): void {
+    if (this.afterJoined) {
+      this.afterJoined.push(() => this.streamFailed(caught, stream));
+      return;
+    }
     const connection = this.connection;
     if (!connection || connection.query !== stream || connection.closing) return;
     const message = caught instanceof Error ? caught.message : String(caught);
@@ -1016,6 +1049,10 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
   }
 
   protected streamEnded(stream: AsyncIterable<unknown>): void {
+    if (this.afterJoined) {
+      this.afterJoined.push(() => this.streamEnded(stream));
+      return;
+    }
     const connection = this.connection;
     if (!connection || connection.query !== stream) return;
     this.connection = undefined;
@@ -1111,12 +1148,17 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       // This prompt owned only the input, not the continuation. Even if the
       // client went idle without reading it, the owner gets the input back.
       if (joined) {
-        if (caught !== undefined || joined.input?.acked || !joined.input)
+        // Drain the SDK's replay behind idle before the owner settles. A new
+        // boundary and its events must follow that settlement, not replace it.
+        this.afterJoined = [];
+        setImmediate(() => {
           joined.resolve(joined.input?.acked ? undefined : "unread");
-        else {
-          // The SDK can queue the replay acknowledgement immediately behind idle.
-          setImmediate(() => joined.resolve(joined.input?.acked ? undefined : "unread"));
-        }
+          setImmediate(() => {
+            const pending = this.afterJoined;
+            this.afterJoined = undefined;
+            for (const apply of pending ?? []) apply();
+          });
+        });
       }
     } else {
       this.served = pushed;

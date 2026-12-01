@@ -358,6 +358,15 @@ describe("the task graph (R1)", () => {
     await supervisor.watch.sweepGates(Date.now());
     expect(wakes()).toEqual([]);
     expect(tasks.graph.unlink(other.id, second.taskId, "blocks", "firstmate")).toBe(true);
+    expect(tasks.graph.link(other.id, second.taskId, "blocks", "firstmate")).toBe(true);
+    await supervisor.watch.sweepGates(Date.now());
+    expect(wakes().map((entry) => entry.facts)).toEqual([
+      expect.objectContaining({ blocker: expect.objectContaining({ id: other.id }) }),
+    ]);
+    inbox.ack(wakes().map((entry) => entry.id));
+    await supervisor.watch.sweepGates(Date.now());
+    expect(wakes()).toEqual([]);
+    expect(tasks.graph.unlink(other.id, second.taskId, "blocks", "firstmate")).toBe(true);
     // Removing the edge is the way out the wake named; the sweep starts it.
     expect(supervisor.intake.unlinkTasks(first.taskId, second.taskId, "blocks")).toMatch(
       /^Removed/,

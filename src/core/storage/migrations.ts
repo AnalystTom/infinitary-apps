@@ -1654,9 +1654,6 @@ export const MIGRATIONS: readonly Migration[] = [
   // Release waits move to tags once (docs/saved-data-compatibility.md,
   // "Release waits moved to tags"); its own comment says what and how to undo it.
   moveReleaseWaitsToTags,
-  // A recreated dependency needs a new wake even within the same clock tick.
-  // Existing edges fall back to their creation time. Dropping the column reverses it.
-  (db) => addColumn(db, "task_links", "generation", "TEXT"),
 ];
 
 /**

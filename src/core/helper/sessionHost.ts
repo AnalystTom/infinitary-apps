@@ -331,6 +331,7 @@ type Held = {
   chain: Promise<unknown>;
   /** Settles once the prompt's turn running here has ended and its end is written. */
   turnOver: Promise<void> | undefined;
+  turnFailure?: Extract<SessionEvent, { type: "turn_failed" }>;
   /** The working copy's orders being done now, by id: one asked again waits for the same. */
   copying: Map<string, Promise<unknown>>;
   /** Its folder was removed (`inf:session:remove`): nothing of it is written again. */
@@ -1024,8 +1025,11 @@ export class SessionHost {
             }
             // A cut-off is a fact about the account that served the turn: this
             // computer's own, kept in its own store and never the home's.
-            if (event.type === "turn_failed" && event.cutOff && held.account)
-              this.options.accounts?.noteCutOff(held.account, event.cutOff);
+            if (event.type === "turn_failed") {
+              if (held.state.running) held.turnFailure = event;
+              if (event.cutOff && held.account)
+                this.options.accounts?.noteCutOff(held.account, event.cutOff);
+            }
             if (event.type === "background_work_changed") {
               // The home hears the count, as before; the tasks stay here.
               this.record(held, { type: "background_work_changed", count: event.count });
@@ -1229,6 +1233,7 @@ export class SessionHost {
     const session = this.conversation(held);
     if (held.state.running) throw new Error("A turn is already running here.");
     const turn = held.state.turn + 1;
+    held.turnFailure = undefined;
     held.state = {
       ...held.state,
       turn,
@@ -1289,7 +1294,7 @@ export class SessionHost {
       ...(unstarted ? { unstarted } : {}),
       ...(promptUnread ? { promptUnread } : {}),
       ...(listsChange(this.options.homeChanges?.(), JOINED_CREW_PROMPT)
-        ? { orderId: running.orderId }
+        ? { orderId: running.orderId, failure: held.turnFailure }
         : {}),
       undelivered,
       state: this.stateOf(held),

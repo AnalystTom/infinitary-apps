@@ -261,31 +261,45 @@ it("still reports a prompt acknowledgement arriving after idle", async () => {
 it("keeps a joined prompt read when its replay follows idle", async () => {
   const guidance = "Check the navigation too.";
   let continueWork: (() => void) | undefined;
+  let finishWork: (() => void) | undefined;
   const { factory } = scriptedClaudeQuery({
     onInput: (message, emit) => {
       if (message.message.content !== guidance) {
         continueWork = () =>
           emit({ type: "system", subtype: "session_state_changed", state: "running" });
+        finishWork = () =>
+          emit({ type: "system", subtype: "session_state_changed", state: "idle" });
         continueWork();
         emit({ type: "user", isReplay: true, uuid: message.uuid, message: message.message });
       }
       emit({ type: "result", subtype: "success", is_error: false, result: "The checks passed." });
       emit({ type: "system", subtype: "session_state_changed", state: "idle" });
-      if (message.message.content === guidance)
+      if (message.message.content === guidance) {
+        continueWork?.();
         emit({ type: "user", isReplay: true, uuid: message.uuid, message: message.message });
+      }
     },
   });
   const session = await scriptedClaudeFactory({
     configDir: "/accounts/joined-late-ack",
     query: factory,
   }).open(codingSpec({ binding: { backend: "claude", accountId: "claude" }, cwd: "/worktree" }));
+  const starts: boolean[] = [];
+  let settled = false;
+  session.subscribe((event) => {
+    if (event.type === "continuation_started") starts.push(settled);
+  });
   try {
     await session.prompt("Check the footer.");
     continueWork?.();
     await vi.waitFor(() => expect(session.isStreaming()).toBe(true));
     expect(session.promptOrJoin).toBeDefined();
-    await expect(session.promptOrJoin?.(guidance)).resolves.toBeUndefined();
+    const disposition = await session.promptOrJoin?.(guidance);
+    settled = true;
+    expect(disposition).toBeUndefined();
+    await vi.waitFor(() => expect(starts).toEqual([false, true]));
   } finally {
+    finishWork?.();
     session.dispose();
     await session.closed();
   }

@@ -145,6 +145,8 @@ const lingering: { stores: SessionRecordStore[]; mcps: Promise<Client | undefine
 export async function scriptedClaudeWorld(
   controls: {
     beforeTool?: () => Promise<void>;
+    beforeInterruptResult?: () => Promise<void>;
+    failAfterTool?: string;
     beforeToolRecord?: () => Promise<void>;
     /**
      * Holds a call's result out of the transcript while the client streams
@@ -160,7 +162,7 @@ export async function scriptedClaudeWorld(
     listBackgroundTasks: (tasks: { id: string; type?: string; description: string }[]) => void;
     fold: () => void;
     endClient: (error?: Error) => void;
-    finishTurn: (text: string) => void;
+    finishTurn: (text: string, next?: "running-before-replay") => void;
     /** The stand-in client's own folder, where its config and transcripts live. */
     clientDir: string;
   }
@@ -424,6 +426,17 @@ export async function scriptedClaudeWorld(
       });
     }
     if (playing === "hang") return;
+    if (turn?.toolDone && controls.failAfterTool) {
+      emit(
+        result("", {
+          subtype: "error_during_execution",
+          is_error: true,
+          errors: [controls.failAfterTool],
+        }),
+      );
+      endTurn(client);
+      return;
+    }
     if (playing === "loop") {
       if (!turn || !mcp) return;
       await callTool(client, turn, mcp, CONTRACT_TOOL);
@@ -539,14 +552,18 @@ export async function scriptedClaudeWorld(
     onInterrupt: (emit) => {
       const attachment = attachments.find((entry) => entry.emit === emit);
       const client = attachment ? clients.get(attachment) : undefined;
-      emit(
-        result("", {
-          subtype: "error_during_execution",
-          is_error: true,
-          terminal_reason: "aborted_streaming",
-        }),
-      );
-      if (client) endTurn(client);
+      const settle = () => {
+        emit(
+          result("", {
+            subtype: "error_during_execution",
+            is_error: true,
+            terminal_reason: "aborted_streaming",
+          }),
+        );
+        if (client) endTurn(client);
+      };
+      if (controls.beforeInterruptResult) void controls.beforeInterruptResult().then(settle);
+      else settle();
     },
   });
   const clock = manualClock();
@@ -602,7 +619,7 @@ export async function scriptedClaudeWorld(
         session_id: clientOf(attachment).sessionId,
       });
     },
-    finishTurn: (text) => {
+    finishTurn: (text, next) => {
       const attachment = attachments.at(-1);
       if (!attachment) throw new Error("No client is attached.");
       const client = clientOf(attachment);
@@ -612,7 +629,17 @@ export async function scriptedClaudeWorld(
         type: "assistant",
         message: { role: "assistant", content: [{ type: "text", text }] },
       });
+      const pending = client.turn?.steers ?? [];
       endTurn(client);
+      if (next === "running-before-replay") {
+        client.turn = { steers: [], toolDone: false, requests: 0 };
+        attachment.emit(says.running);
+        for (const input of pending) {
+          attachment.emit(says.ack(input));
+          client.history.push(textOf(input));
+        }
+        void request(client);
+      }
     },
     endClient: (error) => {
       const attachment = attachments.at(-1);

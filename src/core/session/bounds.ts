@@ -235,6 +235,10 @@ class WatchedSession implements ModelSession {
       : this.inner.steer(text, images);
   }
 
+  hasUnreadPrompt(): boolean {
+    return this.inner.hasUnreadPrompt?.() ?? false;
+  }
+
   takeUndeliveredSteers(): string[] {
     return this.inner.takeUndeliveredSteers();
   }

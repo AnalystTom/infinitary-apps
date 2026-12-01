@@ -741,15 +741,34 @@ describe("a task that runs on a computer that runs work", () => {
     "misses",
     "misses after a home restart",
     "reads before the checkpoint",
+    "reads then fails before the checkpoint",
     "misses before the checkpoint",
+    "starts again before replaying",
+    "is cancelled before the home settles",
   ] as const)(
     "keeps a placed task active when a client continuation %s the racing prompt",
     async (delivery) => {
       const reads = delivery.startsWith("reads");
       const checkpoint = delivery.endsWith("the checkpoint");
+      const consecutive = delivery === "starts again before replaying";
+      const cancelled = delivery === "is cancelled before the home settles";
+      const failure = delivery.includes("fails")
+        ? "Claude Code could not complete the provider request."
+        : undefined;
       const tool = gate();
       const terminal = gate();
-      const claude = await scriptedClaudeWorld({ beforeTool: () => tool.held });
+      let interruptReceived = false;
+      let abortAnswered = false;
+      const claude = await scriptedClaudeWorld({
+        beforeTool: () => tool.held,
+        failAfterTool: failure,
+        ...(cancelled && {
+          beforeInterruptResult: () => {
+            interruptReceived = true;
+            return terminal.held;
+          },
+        }),
+      });
       stops.push(scriptedClaudeCleanup);
       const at = await world(undefined, { claude });
       const home = at.home();
@@ -763,15 +782,27 @@ describe("a task that runs on a computer that runs work", () => {
       const ledger = new PlacedLedger(crewmatePlacedDir(home.paths, taskId));
       const lastEnd = ledger.place().ended;
       let terminalSeq: number | undefined;
+      let nextStarted: number | undefined;
+      let joinedEnded: number | undefined;
+      let finishingJoined = false;
       const answer = home.placed.answer.bind(home.placed);
       const numbered = vi.spyOn(home.placed, "answer").mockImplementation((async (
         device,
         channel,
         request,
       ) => {
-        if (!checkpoint || channel !== "inf:work:events") return answer(device, channel, request);
+        if (channel !== "inf:work:events") return answer(device, channel, request);
         const { events, ...rest } = request as { task: string; events: PlacedEventRecord[] };
-        const end = events.find(({ event }) => event.type === "turn_ended");
+        if (consecutive && finishingJoined) {
+          const accepted = await answer(device, channel, request);
+          for (const { seq, event } of events) {
+            if (event.type === "turn_ended") joinedEnded ??= seq;
+            if (event.type === "continuation_started") nextStarted ??= seq;
+          }
+          return accepted;
+        }
+        if (!checkpoint) return answer(device, channel, request);
+        const end = events.find(({ seq, event }) => event.type === "turn_ended" && seq > lastEnd);
         if (!end) return answer(device, channel, request);
         const prefix = events.filter(({ seq }) => seq < end.seq);
         if (prefix.length) await answer(device, channel, { ...rest, events: prefix } as never);
@@ -806,7 +837,9 @@ describe("a task that runs on a computer that runs work", () => {
               await expect.poll(() => remote.state(taskId).continuing).toBe(true);
             }
           }
-          return ask(device, channel, args);
+          const reply = await ask(device, channel, args);
+          if (channel === "inf:session:abort") abortAnswered = true;
+          return reply;
         }) as typeof home.devices.ask);
       };
       let orders = observe(home);
@@ -819,6 +852,30 @@ describe("a task that runs on a computer that runs work", () => {
         const row = home.inbox.inFlight(taskId).find((entry) => entry.text === guidance);
         if (!row) throw new Error("The racing guidance is not in the inbox.");
         const before = claude.served().length;
+        if (cancelled) {
+          await home.supervisor.sessions.interruptCrewmate(taskId, "cancel");
+          expect(interruptReceived).toBe(true);
+          expect(abortAnswered).toBe(true);
+          expect(ledger.place().ended).toBe(lastEnd);
+          expect(home.tasks.get(taskId)?.closedReason).toBe("cancelled");
+          expect(home.tasks.timeline(taskId).map((event) => event.text)).toContainEqual(
+            expect.stringMatching(/never delivered.*Check the header too/s),
+          );
+          return;
+        }
+        if (consecutive) {
+          finishingJoined = true;
+          claude.finishTurn("The checks passed.", "running-before-replay");
+          await expect.poll(() => nextStarted).toBeDefined();
+          expect(joinedEnded).toBeLessThan(nextStarted ?? 0);
+          expect(ledger.place().ended).toBe(joinedEnded);
+          expect(home.tasks.get(taskId)?.activity).toBe("running");
+          expect(home.inbox.get(row.id)).toBeUndefined();
+          claude.finishTurn("The background check passed too.");
+          await expect.poll(() => home.tasks.get(taskId)?.activity).toBe("idle");
+          expect(promptIds).toHaveLength(1);
+          return;
+        }
         if (!reads) {
           if (delivery === "misses after a home restart") {
             orders.mockRestore();
@@ -851,6 +908,16 @@ describe("a task that runs on a computer that runs work", () => {
             activity: "idle",
             ...(!checkpoint || !reads ? { outcome: "The checks passed." } : {}),
           });
+        if (failure) {
+          expect(claude.served().slice(before)[0]?.said).toContain(guidance);
+          expect(at.home().inbox.get(row.id)).toMatchObject({
+            attempts: 0,
+            failures: 1,
+            deliveredAt: null,
+          });
+          expect(at.home().inbox.outage(taskId).failures).toBe(1);
+          return;
+        }
         const requests = claude.served().slice(before);
         expect(requests).toHaveLength(1);
         expect(requests[0]?.said.split(guidance)).toHaveLength(2);
@@ -864,58 +931,69 @@ describe("a task that runs on a computer that runs work", () => {
         numbered.mockRestore();
         terminal.open();
         tool.open();
-        claude.endClient();
+        if (!cancelled) claude.endClient();
       }
     },
   );
 
   // Session audit, finding 1: a local race is harmless, but a real client exit still retries.
-  it("retries the original guidance when a local continuation crashes after joining", async () => {
-    const claude = await scriptedClaudeWorld();
-    stops.push(scriptedClaudeCleanup);
-    const at = await world(undefined, { claude, runsHere: true });
-    const home = at.home();
-    const taskId = "t-local-racing-guidance";
-    claude.answer({ text: "The background check started." });
-    await at.start(taskId, "Fix the footer.", undefined, "here");
-    await expect.poll(() => home.tasks.get(taskId)?.activity).toBe("idle");
+  it.each(["crashes", "is cancelled"] as const)(
+    "keeps the original unread guidance when a local continuation %s after joining",
+    async (ending) => {
+      const claude = await scriptedClaudeWorld();
+      stops.push(scriptedClaudeCleanup);
+      const at = await world(undefined, { claude, runsHere: true });
+      const home = at.home();
+      const taskId = "t-local-racing-guidance";
+      claude.answer({ text: "The background check started." });
+      await at.start(taskId, "Fix the footer.", undefined, "here");
+      await expect.poll(() => home.tasks.get(taskId)?.activity).toBe("idle");
 
-    const send = ClaudeRollingSession.prototype.promptOrJoin;
-    const guidance = "Check the header too.";
-    const error = "Claude Code stopped while checking the header.";
-    let originalId: number | undefined;
-    const racing = vi
-      .spyOn(ClaudeRollingSession.prototype, "promptOrJoin")
-      .mockImplementation(async function (this: ClaudeRollingSession, text, images) {
-        const received = claude.receivedInput(text);
-        claude.answer("hang");
-        claude.continueTurn();
-        await expect.poll(() => this.isStreaming()).toBe(true);
-        const joined = send.call(this, text, images);
-        await received;
-        originalId = home.inbox.inFlight(taskId).find((row) => row.text === guidance)?.id;
-        expect(originalId).toBeDefined();
-        claude.endClient(new Error(error));
-        return joined;
-      });
-    try {
-      await home.supervisor.steer.steerCrewmate(taskId, guidance);
-      await expect
-        .poll(() =>
-          home.events.find((event) => event.type === "turn_failed" && event.error === error),
-        )
-        .toBeDefined();
-      await expect
-        .poll(() => home.tasks.get(taskId))
-        .toMatchObject({ status: "active", activity: "idle" });
-      expect(home.inbox.outage(taskId).failures).toBe(1);
-      expect(home.inbox.allFor(taskId)).toContainEqual(
-        expect.objectContaining({ id: originalId, text: guidance, failures: 1, attempts: 0 }),
-      );
-    } finally {
-      racing.mockRestore();
-    }
-  });
+      const send = ClaudeRollingSession.prototype.promptOrJoin;
+      const guidance = "Check the header too.";
+      const error = "Claude Code stopped while checking the header.";
+      let originalId: number | undefined;
+      const racing = vi
+        .spyOn(ClaudeRollingSession.prototype, "promptOrJoin")
+        .mockImplementation(async function (this: ClaudeRollingSession, text, images) {
+          const received = claude.receivedInput(text);
+          claude.answer("hang");
+          claude.continueTurn();
+          await expect.poll(() => this.isStreaming()).toBe(true);
+          const joined = send.call(this, text, images);
+          await received;
+          originalId = home.inbox.inFlight(taskId).find((row) => row.text === guidance)?.id;
+          expect(originalId).toBeDefined();
+          if (ending === "crashes") claude.endClient(new Error(error));
+          else void home.supervisor.sessions.interruptCrewmate(taskId, "cancel");
+          return joined;
+        });
+      try {
+        await home.supervisor.steer.steerCrewmate(taskId, guidance);
+        if (ending === "is cancelled") {
+          await expect.poll(() => home.tasks.get(taskId)?.closedReason).toBe("cancelled");
+          expect(home.tasks.timeline(taskId).map((event) => event.text)).toContainEqual(
+            expect.stringMatching(/never delivered.*Check the header too/s),
+          );
+          return;
+        }
+        await expect
+          .poll(() =>
+            home.events.find((event) => event.type === "turn_failed" && event.error === error),
+          )
+          .toBeDefined();
+        await expect
+          .poll(() => home.tasks.get(taskId))
+          .toMatchObject({ status: "active", activity: "idle" });
+        expect(home.inbox.outage(taskId).failures).toBe(1);
+        expect(home.inbox.allFor(taskId)).toContainEqual(
+          expect.objectContaining({ id: originalId, text: guidance, failures: 1, attempts: 0 }),
+        );
+      } finally {
+        racing.mockRestore();
+      }
+    },
+  );
 
   // Session audit, finding 1: an older worker cannot report unread input safely.
   it("keeps Claude guidance waiting until the older worker updates", async () => {

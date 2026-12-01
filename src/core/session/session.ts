@@ -381,6 +381,8 @@ export type ModelSession = {
    * however often it is asked (src/core/placed/); a session here ignores it.
    */
   prompt(text: string, images?: SessionImage[], order?: string): Promise<void>;
+  /** Cancellation can finish before the prompt promise settles. */
+  hasUnreadPrompt?(): boolean;
   /** A crewmate prompt that may join a client-started turn; returns unread when it did not read the prompt. */
   promptOrJoin?(
     text: string,

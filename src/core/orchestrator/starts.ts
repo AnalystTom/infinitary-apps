@@ -1716,11 +1716,8 @@ export class CrewStarts {
    * the edge's once-name lasts as long as this wait does.
    */
   wakeDeadGate(record: TaskRecord, dead: TaskRecord): void {
-    const edge = this.core.options.tasks.graph
-      .linksTo(record.id)
-      .find((link) => link.type === "blocks" && link.fromId === dead.id);
-    if (!edge) return;
-    const generation = edge.generation ?? edge.createdAt;
+    const generation = this.core.options.tasks.graph.deadWaitGeneration(record.id, dead.id);
+    if (!generation) return;
     this.core.hooks().notifyOp(
       {
         once: `dead-gate:${dead.id}:${generation}`,

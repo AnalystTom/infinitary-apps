@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { HERE } from "@shared/deviceNames";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
@@ -68,6 +68,8 @@ export type PlacedSessionLink = {
 type Asked = {
   orderId: string;
   turn: number | undefined;
+  unread: boolean;
+  sha: string;
   resolve: (read: undefined | "unread") => void;
   reject: (error: Error) => void;
 };
@@ -104,6 +106,8 @@ export class PlacedSession implements ModelSession {
   /** The newest turn that ended there. */
   private lastEnded = 0;
   private undelivered: string[] = [];
+  private heardFailure: string | undefined;
+  private unreadPrompt = false;
   /** Orders the computer could not be reached for, asked again in order once it is back. */
   private waiting: Waiting[] = [];
   /** What runs once its first listener heard what it said before. */
@@ -198,7 +202,15 @@ export class PlacedSession implements ModelSession {
     if (this.disposed) return Promise.reject(new Error(ENDED_TEXT));
     const orderId = order ?? `prompt:${randomUUID()}`;
     return new Promise<undefined | "unread">((resolve, reject) => {
-      const asked: Asked = { orderId, turn: undefined, resolve, reject };
+      this.unreadPrompt = false;
+      const asked: Asked = {
+        orderId,
+        turn: undefined,
+        unread: this.link.backend === "claude",
+        sha: createHash("sha256").update(text).digest("hex"),
+        resolve,
+        reject,
+      };
       this.prompts.set(orderId, asked);
       this.send("inf:session:prompt", [
         { orderId, task: this.link.task, text, ...(images?.length ? { images } : {}) },
@@ -244,6 +256,10 @@ export class PlacedSession implements ModelSession {
     } finally {
       this.steering.delete(asked);
     }
+  }
+
+  hasUnreadPrompt(): boolean {
+    return this.unreadPrompt || [...this.prompts.values()].some((prompt) => prompt.unread);
   }
 
   takeUndeliveredSteers(): string[] {
@@ -335,6 +351,15 @@ export class PlacedSession implements ModelSession {
         return;
       case "turn_ended":
         await this.ended(event);
+        return;
+      case "input_read":
+        for (const asked of this.prompts.values())
+          if (asked.sha === event.textSha256) asked.unread = false;
+        this.emit(event);
+        return;
+      case "turn_failed":
+        this.heardFailure = event.error;
+        this.emit(event);
         return;
       case "background_work_changed":
         this.emit({
@@ -484,6 +509,8 @@ export class PlacedSession implements ModelSession {
     unheard = false,
   ): Promise<void> {
     if (event.orderId && !this.running) this.started(event.turn, event.orderId);
+    if (event.failure && this.heardFailure !== event.failure.error) this.emit(event.failure);
+    this.heardFailure = undefined;
     if (event.state) this.state = event.state;
     // What the turn there never took in, then the steers that came after it ended.
     this.undelivered = [...event.undelivered, ...this.undelivered];
@@ -513,7 +540,8 @@ export class PlacedSession implements ModelSession {
       // A turn cut off by a quit there is its task's failed turn, whose words go again.
       if (event.outcome === "interrupted")
         this.emit({ type: "turn_failed", taskId: this.link.task, error: error as string });
-      asked.resolve(event.promptUnread ? "unread" : undefined);
+      this.unreadPrompt = event.promptUnread === true;
+      asked.resolve(this.unreadPrompt ? "unread" : undefined);
       return;
     }
     const report = this.continuing === "report";
@@ -574,6 +602,7 @@ export function working(entry: PlacedRosterTask): boolean {
 }
 
 export function metCutOff(event: PlacedEvent): boolean {
+  if (event.type === "turn_ended") return event.failure?.cutOff !== undefined;
   return (
     (event.type === "turn_failed" || event.type === "continuation_ended") &&
     "cutOff" in event &&

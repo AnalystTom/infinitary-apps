@@ -110,12 +110,14 @@ export class ComputerWorkSaves {
     let offer: { tasks: string[]; target: string | undefined } | undefined;
     if (how.atLimit !== "go-on") {
       const asked = this.asked.get(device.id);
-      offer =
-        this.letGo.get(device.id) ??
-        (asked && how.answering === asked.id ? asked.offer : undefined);
+      // An answer to a question asked again (`answering`) takes only the cut
+      // that question kept: a let-go since is no one's click yet, and stays offered.
+      if (how.answering === undefined) {
+        offer = this.letGo.get(device.id);
+        if (this.letGo.delete(device.id)) this.host.changed();
+      } else if (asked?.id === how.answering) offer = asked.offer;
       this.asked.delete(device.id);
       this.cut.delete(device.id);
-      if (this.letGo.delete(device.id)) this.host.changed();
     }
     // A computer that caught up meanwhile (`caughtUp`) needs no update: its turns are never cut.
     const cut =

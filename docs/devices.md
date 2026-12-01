@@ -1414,6 +1414,7 @@ Devices lists it with `packageOrder`, and its row says Match "asks for the passw
    The save is let go at its limit and offers Update now as on every route ("Saving work before an update"); Devices sends `now` with each password Update now's update asks for.
    A password asked again past a save that cut - one sudo did not take, or one asked after a drop left that computer on its old version - keeps that cut for its answer alone: the question names it (`continues`), Devices sends that name back with the answer, and only a save naming it cuts again with no wait (`ComputerWorkSaves.askAgain`).
    Any other update's save there waits as Update does and drops it, whether Update now by its address, another window's answer to a password question asked before, or an answer to a question that save dropped.
+   An answer to a question asked again never takes the row's Update now: a let-go since then stays offered, and only a fresh Update now cuts for it.
 3. That computer gets the deb from this Mac at `/firstmate` with its own key (`package: "deb"`), counted as "Sending Infinitary to Mac mini…", and installs it under `sudo -S` with root's staging and install steps (`docs/helper.md`, "Installing its package").
 4. It answers `{ restarts: true }` and its run ends, so its user service starts the new program; the home waits for it back on this Mac's version, as above.
    `{ restarts: false }` says it was updated and starts again once started there.

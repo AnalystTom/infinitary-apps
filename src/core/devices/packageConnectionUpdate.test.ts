@@ -425,6 +425,63 @@ describe("a joined Ubuntu package computer with no SSH server", () => {
     expect(saves).toEqual([undefined, true, true, undefined, undefined]);
   });
 
+  // Review INF-8139: a let-go since a question was asked again is no one's
+  // click yet - that question's late answer saves as Update does and leaves
+  // it offered, and only a fresh Update now cuts for it.
+  it("leaves a let-go since a password was asked again to a fresh Update now, not that question's answer", async () => {
+    const limits: (() => void)[] = [];
+    const saves: (boolean | undefined)[] = [];
+    const { at } = await ubuntuComputer("password", {
+      schedule: (ms, fire) => {
+        if (ms !== UPDATE_SAVE_LIMIT_MS) {
+          const timer = setTimeout(fire, ms);
+          return () => clearTimeout(timer);
+        }
+        limits.push(fire);
+        return () => {};
+      },
+      pauseTasks: async (_deviceId, { signal, waiting, now }) => {
+        saves.push(now);
+        // The first Update and another window's Update wait on running work.
+        if (saves.length !== 1 && saves.length !== 3) return "saved";
+        return new Promise((resolve) => {
+          waiting(["Fix the footer"]);
+          signal.addEventListener("abort", () => resolve("withdrawn"), { once: true });
+        });
+      },
+    });
+    const update = async (now?: true, continues?: string) =>
+      (await at.computers.update(at.deviceId, {
+        password: "not the password",
+        packageFallback: true,
+        connection: true,
+        ...(now ? { now } : {}),
+        ...(continues ? { continues } : {}),
+      })) as RemoteLoginPasswordQuestion;
+    const first = update();
+    await expect.poll(() => limits.length).toBe(1);
+    limits[0]?.();
+    await expect(first).resolves.toMatchObject({ id: at.deviceId });
+    const asked = await update(true);
+    expect(asked).toMatchObject({ wrong: true, continues: expect.any(String) });
+
+    // Meanwhile another window's Update waits, and is let go at its limit.
+    const other = update();
+    await expect.poll(() => saves.length).toBe(3);
+    limits.at(-1)?.();
+    await expect(other).resolves.toMatchObject({ id: at.deviceId });
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+
+    // The question asked before is answered late: it saves as Update does.
+    await expect(update(true, asked.continues)).resolves.toMatchObject({ wrong: true });
+    expect(saves).toEqual([undefined, true, undefined, undefined]);
+    expect(at.view()?.updateLetGo).toEqual({ tasks: ["Fix the footer"] });
+
+    // Update now pressed on that let-go cuts.
+    await update(true);
+    expect(saves).toEqual([undefined, true, undefined, undefined, true]);
+  });
+
   it("asks the password again when sudo did not take it, and installs nothing", async () => {
     const { at, there } = await ubuntuComputer("password");
     const answer = await at.computers.update(at.deviceId, {

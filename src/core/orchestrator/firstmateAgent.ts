@@ -1250,7 +1250,9 @@ export class FirstmateAgent {
       // resume pointer. The normal durable lane owns redelivery, including steers.
       const backend = session.resume()?.backend;
       if (backend === "claude") this.options.settings.setFirstmateClaudeSession(null);
-      else this.options.settings.setFirstmateSessionFile(null);
+      else if (backend === "antigravity") {
+        this.options.settings.setFirstmateAntigravitySession(null);
+      } else this.options.settings.setFirstmateSessionFile(null);
       const recent = digestFor(this.options.settings.getFirstmateSeatDigest(), "");
       this.options.inbox.enqueue(
         FIRSTMATE_RECIPIENT,

@@ -1,5 +1,5 @@
 ---
-source: bf01661660f5d1b2
+source: 234d497f60b3b6d5
 title: Abonnements et allocation
 description: Comment ajouter vos abonnements d’IA, voir ce qui reste de l’allocation de votre forfait, et ce que fait votre équipage quand elle est épuisée.
 ---
@@ -49,10 +49,10 @@ Les conditions d’Anthropic n’autorisent pas le partage d’une connexion, et
 ## Votre forfait Google AI via Antigravity {#your-google-ai-plan-through-antigravity}
 
 Si Antigravity de Google est installé sur votre ordinateur, **Ajouter un compte** propose aussi **Antigravity**, pour que vos équipiers travaillent avec les modèles Gemini de votre forfait Google AI.
-Votre second ne l’utilise pas.
+Votre second peut aussi l’utiliser : choisissez un modèle Gemini sous **Modèle du second**.
 Avant la connexion, Infinitary affiche ce que disent les conditions de Google : elles permettent à une autre app d’exécuter Antigravity sans modification, et si Google estime qu’un usage enfreint ses conditions, il peut suspendre votre accès à Antigravity, ce dont vous pouvez faire appel.
 La connexion Google propre à Antigravity vous connecte, donc Infinitary ne voit jamais votre mot de passe ni vos jetons, et vous pouvez connecter un seul compte Antigravity.
-Son allocation est lue toutes les cinq minutes pendant qu’un équipier y travaille, et quand vous ouvrez **Intelligence**.
+Son allocation est lue toutes les cinq minutes pendant que votre équipage ou votre second y travaille, et quand vous ouvrez **Intelligence**.
 
 ## Lire l’allocation de votre forfait {#read-your-plans-allowance}
 

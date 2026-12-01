@@ -96,7 +96,7 @@ describe("work that names several messages carries all their pictures", () => {
     expect(named.map((path) => readFileSync(path ?? "").toString("base64"))).toEqual(
       pictures.slice(4, 9).map((picture) => picture.data),
     );
-    expect(steer?.text).toContain("carry 9 pictures");
+    expect(steer?.text).toContain("This message carries 5 more pictures than ride with it.");
     // Every named message is about the task.
     expect(asks.map((ask) => f.tasks.capture.getAsk(ask.id)?.taskId)).toEqual([
       taskId,
@@ -261,8 +261,8 @@ describe("work that names several messages carries all their pictures", () => {
     });
     expect(f.tasks.starts.startAttemptOf(taskId)).toBeDefined();
     expect(existsSync(handoverIn(f, taskId))).toBe(false);
-    expect(JSON.stringify(new InboxStore(f.db).pending(taskId).map((row) => row.facts))).toContain(
-      "2 more are named by path in your brief's pictures section",
+    expect(new InboxStore(f.db).pending(taskId).map((row) => row.facts)).toContainEqual(
+      expect.objectContaining({ kind: "attachments-kept", briefed: 2 }),
     );
 
     held.resolve();

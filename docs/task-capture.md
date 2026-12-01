@@ -288,19 +288,16 @@ A task reads those references from its asks and the same source tasks at dispatc
 Both pictures and complete text files go through the existing verified hand-over writer here or the source-file order there, with private file permissions and digest-qualified names.
 A remote computer that cannot receive handed files refuses the start with an update request; a missing or changed text copy refuses the start rather than supplying only its preview.
 No helper task is filed, and unsupported files that the composer enters as ordinary path text are not attachments and are not copied.
-A `steer_crewmate` carries the action's selected message's pictures with the first mate's guidance, kept on its row the same way; a copy that is gone leaves the guidance to go as words, since they are the first mate's own.
+A `steer_crewmate` carries the pictures of every message its `ask_id` names, in order and each once by digest (`AskCapture.actionPictures`), with the first mate's guidance, kept on its row the same way, so a set the captain sent over several messages reaches the crewmate whole; a copy that is gone leaves the guidance to go as words, since they are the first mate's own.
 Every steer splits its pictures the brief's way (`ridingAndMore`, then `handOverMore` in `pictureHandover.ts`): the first `TURN_IMAGES_MAX` ride with the words, and each one past them is delivered into the task's `temp/handover/` folder and named by its path at the end of the guidance - a `steer_crewmate`, a reply under a crewmate's card, a choice and a Crewmate tab line alike.
+The split runs after every check of the steer, so a refused steer copies nothing.
 The row keeps the riding copies and the named paths, so a queued or retried steer carries every picture; the steer's record keeps them all.
 A steer is recorded on the task's lane when it is accepted, and holds the lane while its pictures past those that ride cross, as a hand-over of files does (`docs/inbox.md`, "A lane behind a hand-over of files").
 A remote computer that cannot receive handed files refuses a steer with more than four pictures with the same update request, and nothing is sent.
+A `steer_crewmate` to a task that waits to start and whose start has not yet read the computer it runs on (its live entry, made just before that read) copies nothing past the riding count.
+Its row says how many more there are and that the brief's pictures section names them, since the brief reads the pictures of every message attached without a `refused` mark and delivers them where it starts.
+The steer decides this and records its row in one step, with nothing a start could run between them.
 The first mate's own copy of a message rides the first four and one line saying how many more came: starting or steering a crewmate from that message gives the crewmate every picture.
-A `steer_crewmate` carries the pictures of every message its `ask_id` names, in order and each once by digest (`AskCapture.actionPictures`), so a set the captain sent over several messages reaches the crewmate whole.
-As many as one turn takes (`TURN_IMAGES_MAX`) ride with the first mate's guidance, kept on its row the same way; each one past them is delivered to the task's hand-over folder and named by its path under the guidance (`CrewBrief.steerPictures`), and a copy that is gone is counted there instead of riding.
-The split runs after every check of the steer, so a refused steer copies nothing (`CrewSteer.carryPictures`).
-A task that waits to start and whose start has not yet read the computer it runs on (its live entry, made just before that read) has no computer yet.
-The steer copies nothing and says the rest are named in the brief, which reads the pictures of every message attached without a `refused` mark and delivers them where it starts.
-The steer's own record clears its messages' marks; if a start made its live entry after the steer left pictures past the riding count to the brief, that brief may already have read them, so the record refuses the steer and nothing is sent.
-A work computer that cannot receive hand-over files refuses such a steer with an update request, and nothing is sent.
 A reply under a crewmate's card already goes straight to that crewmate with its copies (`docs/card-threads.md`), and a reply under a first mate card is a captain message like any other.
 
 ## What capture does not do

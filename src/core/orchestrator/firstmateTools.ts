@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { CardMutation } from "@shared/cards";
+import type { AttachmentRef } from "@shared/attachments";
+import type { CardMutation, TurnImage } from "@shared/cards";
 import { deviceUpdateCardOfOffer } from "@shared/deviceUpdateNudge";
 import type { HostReplyEmote } from "@shared/emotes";
 import { cardWordsMark, saidMark } from "@shared/i18n/said";
 import { shortTaskTitle } from "@shared/taskTitle";
+import { loadImages } from "../attachments";
 import type { CoreDispatch } from "../dispatcher";
 import {
   KNOWLEDGE_TOOL,
@@ -47,6 +49,7 @@ import {
 } from "./answerDelivery";
 import type { AnswerDeliveryCheck } from "./answerDeliveryCheck";
 import { withAskAttribution } from "./askAttribution";
+import type { AskCapture } from "./askCapture";
 import { captainWordsIn, heardDirection, OVERRIDE_REFUSED } from "./captainOverrides";
 import { FIRSTMATE_CARD_PREFIX, type OwnCardWrite } from "./cardEmit";
 import { ownCardLineWords } from "./cardMutationText";
@@ -154,9 +157,7 @@ export function buildFirstmateTools(host: FirstmateToolHost) {
     // In a turn that carries the captain's own words, the steer is his
     // guidance: it holds a kept merge until its crewmate declares it (FI3-662).
     captainWords: host.turn.origin === "captain-turn",
-    // The pictures of every message the steer names, each once
-    // (`docs/task-capture.md`, "Pictures stay with the task").
-    carry: host.asks.actionPictures(),
+    ...steeredPictures(host.asks),
     asks: host.asks.actionAsks().map((ask) => ask.id),
   });
   const steered = (taskId: string) => {
@@ -1061,6 +1062,24 @@ function filingOperations<Tool extends BoundTool>(
       },
     };
   });
+}
+
+/**
+ * The pictures of every message a steer names, in order and each once, for the
+ * crewmate to see what the captain showed (`docs/task-capture.md`, "Pictures
+ * stay with the task"). A copy that is gone leaves the guidance to go as words.
+ */
+function steeredPictures(asks: AskCapture): {
+  images?: TurnImage[];
+  attachments?: AttachmentRef[];
+} {
+  const attachments = asks.actionPictures();
+  if (attachments.length === 0) return {};
+  try {
+    return { images: loadImages(attachments), attachments };
+  } catch {
+    return {};
+  }
 }
 
 type OperationDescription = { title: string; repoId?: string | null; projectId?: string };

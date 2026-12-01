@@ -45,7 +45,6 @@ import {
   renderResultShapeSection,
   renderReviewedPlanSection,
   renderRigorSection,
-  renderSteerPicturesSection,
   UNSAFE_DATA_READER_WORDS,
   withApprovalWords,
   withoutOriginReadLine,
@@ -99,45 +98,6 @@ function briefPictureRefs(
     seen.add(ref.sha256);
     return true;
   });
-}
-
-/**
- * One split of a set of pictures, in order: as many as one turn takes ride,
- * each one past them goes to the hand-over folder by `deliver` and is named
- * by its path, and a copy that is gone is counted. `deliverRiding` also
- * delivers and names the riding ones, as a brief does.
- */
-async function splitPictures(
-  refs: readonly AttachmentRef[],
-  deliver: (path: string, name: string, sha256: string) => Promise<string | undefined>,
-  deliverRiding: boolean,
-): Promise<{ facts: BriefPictures; riding: AttachmentRef[]; images: TurnImage[] }> {
-  const facts: BriefPictures = { riding: [], more: [], missing: 0 };
-  const named = async (ref: AttachmentRef) => {
-    const path = await deliver(attachmentPath(ref), ref.name, ref.sha256);
-    return path ? { name: ref.name, path } : { name: ref.name };
-  };
-  const riding: AttachmentRef[] = [];
-  const images: TurnImage[] = [];
-  for (const ref of refs) {
-    let image: TurnImage | undefined;
-    try {
-      [image] = loadImages([ref]);
-    } catch {
-      facts.missing += 1;
-      continue;
-    }
-    const rides = Boolean(image) && riding.length < TURN_IMAGES_MAX;
-    const entry = rides && !deliverRiding ? { name: ref.name } : await named(ref);
-    if (image && rides) {
-      riding.push(ref);
-      images.push(image);
-      facts.riding.push(entry);
-    } else {
-      facts.more.push(entry);
-    }
-  }
-  return { facts, riding, images };
 }
 
 /**
@@ -262,42 +222,6 @@ export class CrewBrief {
         .filter(Boolean)
         .join("\n"),
       riding,
-      ...(images.length > 0 ? { images } : {}),
-    };
-  }
-
-  /**
-   * The pictures a steer carries (`docs/task-capture.md`, "Pictures stay
-   * with the task"): as many as one turn takes ride with the words, and
-   * each one past them is delivered to the task's hand-over folder and
-   * named by its path in `section`, under the words. A copy that is gone is
-   * counted, never sent as words alone. A work computer that cannot take
-   * hand-over files refuses the steer before anything is sent. `inBrief`
-   * copies nothing, for a task whose brief, still to come, delivers them.
-   */
-  async steerPictures(
-    taskId: string,
-    refs: readonly AttachmentRef[],
-    inBrief: boolean,
-  ): Promise<{ section: string; riding: AttachmentRef[]; more: number; images?: TurnImage[] }> {
-    const machine = this.host.machineOf(taskId);
-    const machines = this.options.machines;
-    const deliver = async (path: string, name: string, sha256: string) => {
-      if (inBrief) return undefined;
-      if (
-        machine !== LOCAL_MACHINE_ID &&
-        (!machines?.sourceFile || !machines.takesHandover?.(machine))
-      )
-        throw new Error(
-          "Update Infinitary on the work computer before it can receive this message’s attachments.",
-        );
-      return (await this.host.deliverHandover(taskId, path, name, sha256)).path;
-    };
-    const { facts, riding, images } = await splitPictures(refs, deliver, false);
-    return {
-      section: renderSteerPicturesSection(facts, inBrief),
-      riding,
-      more: facts.more.length,
       ...(images.length > 0 ? { images } : {}),
     };
   }

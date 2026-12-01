@@ -41,6 +41,7 @@ import {
 } from "./captainWakes";
 import { DELIVERY_WORDS, type DeliveryFacts } from "./deliveryWakes";
 import {
+  briefedPicturesLine,
   type HandedPicture,
   handedPicturesLines,
   morePicturesFirstmateHint,
@@ -136,6 +137,8 @@ type CarrierFacts =
       handed?: HandedPicture[];
       /** How many past those that ride are not in the task's hand-over folder: still crossing, or failed (`withHandedNamed`). */
       pending?: number;
+      /** How many past those that ride the task's brief delivers, for a task not yet placed for its start. */
+      briefed?: number;
     }
   | {
       /**
@@ -311,7 +314,7 @@ const CARRIER_WORDS: KindWords<CarrierFacts> = {
       facts.handed?.length ? `\n${handedPicturesLines(facts.handed)}` : ""
     }${
       facts.pending ? `\n${pendingPicturesLine(facts.pending, Boolean(facts.handed?.length))}` : ""
-    }`,
+    }${facts.briefed ? `\n${briefedPicturesLine(facts.briefed)}` : ""}`,
   "kept-merge-guidance": (facts, wake) =>
     `${
       typeof facts.guidance === "string"
@@ -437,8 +440,9 @@ export function withAttachmentsKept(
   body: WakeBody,
   attachments: readonly AttachmentRef[],
   pending = 0,
+  briefed = 0,
 ): TypedWake {
-  const more = pending ? { pending } : {};
+  const more = { ...(pending ? { pending } : {}), ...(briefed ? { briefed } : {}) };
   if (typeof body === "string") {
     return {
       facts: { kind: "attachments-kept", guidance: body, attachments: [...attachments], ...more },

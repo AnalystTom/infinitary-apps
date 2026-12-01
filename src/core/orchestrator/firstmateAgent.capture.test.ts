@@ -638,6 +638,7 @@ describe("FirstmateAgent capture", () => {
       ],
     });
     const commission = vi.spyOn(supervisor.intake, "commission");
+    // The real steer runs: its message joins the task only as the steer's row is written.
     const steer = vi.spyOn(supervisor.steer, "steerCrewmate");
     // INF-1389 friction 3 also carries complete text files before ask capture attaches the spawn.
     initOverflowDir(scratchDir("infinitary-firstmate-files-"));
@@ -662,8 +663,7 @@ describe("FirstmateAgent capture", () => {
     expect(tasks.capture.messageFiles(taskId)).toEqual(messageFiles);
     expect(tasks.capture.pictures(taskId)).toEqual([kept]);
     await tools.get("steer_crewmate")?.execute("s2", { task_id: "t1", message: "see the dialog" });
-    // CrewSteer splits what rides from what it hands over, once the steer passes its checks.
-    expect(steer.mock.calls[0]?.[3]).toMatchObject({ carry: [kept] });
+    expect(steer.mock.calls[0]?.[3]).toMatchObject({ images: [pngImage], attachments: [kept] });
     expect(tasks.capture.pictures("t1")).toEqual([kept]);
     session.emitTurnEnd("On it.");
     session.resolveNextPrompt();

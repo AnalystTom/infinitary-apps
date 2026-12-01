@@ -61,22 +61,15 @@ struct CardMediaView: View {
                                      // when pages join before it.
                                      close: { dismiss() }).id(pictures[at]["key"].text ?? String(at))
                     Text(pictures[at]["alt"].text ?? "").font(PhoneFont.caption)
-                    // A list that grows keeps this row's room while it holds one picture, unseen and unread, with no count:
-                    // the row arriving with a second page would shrink the picture's view, and WebKit puts a zoom set in
-                    // code back to the page's own scale when its view changes size, so the picture shown would lose its
-                    // zoom. Held to one line there, the row is as tall with its count as without, at any width or text size.
-                    if pictures.count > 1 || selected != nil {
-                        HStack {
-                            Button(PhoneMessages.phoneMediaPreviousPicture()) { page(to: at - 1) }.disabled(at == 0)
-                            if pictures.count > 1 {
-                                Text(PhoneMessages.phoneMediaPicturePosition(count: pictures.count, position: String(at + 1)))
-                                // INF-7148: the card's own name for the picture's column or section, such as After.
-                                if let place = pictures[at]["where"].text { Text(place).font(PhoneFont.caption) }
-                            }
-                            Button(PhoneMessages.phoneMediaNextPicture()) { page(to: at + 1) }.disabled(at >= pictures.count - 1)
-                        }.lineLimit(selected == nil ? nil : 1).padding()
-                            .opacity(pictures.count > 1 ? 1 : 0).accessibilityHidden(pictures.count < 2)
-                            .allowsHitTesting(pictures.count > 1)
+                    if pictures.count > 1 {
+                        pager
+                    } else if selected != nil {
+                        // A list that grows keeps this row's room, unseen and unread, while it holds one picture: the row
+                        // arriving with a second page would shrink the picture's view, and WebKit puts a zoom set in code
+                        // back to the page's own scale when its view changes size, so the picture shown would lose its
+                        // zoom. The kept row is the row itself, its count laid out as for two pictures, so it wraps alike.
+                        // Hidden alone, its count still reached the phone test; ignoring its children keeps it out.
+                        pager.opacity(0).accessibilityElement(children: .ignore).accessibilityHidden(true).allowsHitTesting(false)
                     }
                 }
             }.background(PhoneTheme.background)
@@ -87,6 +80,15 @@ struct CardMediaView: View {
         }.onAppear { index = Int(presentation["index"].numeric ?? 0); playGif = presentation["play"].flag }
         .onChange(of: index) { _, now in onIndex?(now) }
             .task { if presentation["type"].text == "demo" { await loadRecording() } }
+    }
+    private var pager: some View {
+        HStack {
+            Button(PhoneMessages.phoneMediaPreviousPicture()) { page(to: at - 1) }.disabled(at == 0)
+            Text(PhoneMessages.phoneMediaPicturePosition(count: max(pictures.count, 2), position: String(at + 1)))
+            // INF-7148: the card's own name for the picture's column or section, such as After.
+            if let place = pictures[at]["where"].text { Text(place).font(PhoneFont.caption) }
+            Button(PhoneMessages.phoneMediaNextPicture()) { page(to: at + 1) }.disabled(at >= pictures.count - 1)
+        }.padding()
     }
     private func page(to place: Int) {
         if selected == nil { index = place } else { onIndex?(place) }

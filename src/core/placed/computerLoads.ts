@@ -1,6 +1,7 @@
 import {
   type ComputerLoadReading,
   LOAD_ORDER,
+  type LoadRun,
   type LoadSnapshot,
   loadRunsKey,
   loadSnapshotSchema,
@@ -89,6 +90,14 @@ export class ComputerLoads {
           ? "fresh"
           : "unknown",
     };
+  }
+
+  /** A task's run waiting in that computer's line, from a fresh reading only; its age is the owner's. */
+  waitingRun(taskId: string, computerId: string | null): LoadRun | undefined {
+    const reading = this.read(computerId);
+    return reading?.status === "fresh"
+      ? reading.runs.find((run) => run.taskId === taskId && run.state === "waiting")
+      : undefined;
   }
 
   hasTask(taskId: string, computerId: string | null): boolean {

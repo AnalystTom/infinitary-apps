@@ -7,6 +7,7 @@ import { RESOURCE_MAX_AGE_MS, type ResourceObservation } from "@shared/resources
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { ComputerLoads } from "./computerLoads";
 import {
   JOURNAL_FILE,
   JOURNAL_MAX_BYTES,
@@ -1052,6 +1053,34 @@ describe("how long a run has waited", () => {
     expect(loadRunWords({ ...later, ageMs: 59_999 }, "Mac mini")).toContain(
       "waited under a minute",
     );
+  });
+
+  it("reaches the home with the owner's age, whatever the home's own clock reads", async () => {
+    const wall = { now: joinedAt };
+    const owner = waiting(join(scratchDir("waited-owner-"), "holds.json"), wall);
+    await owner.forTask("INF-7904").claim(input);
+    wall.now = joinedAt + 76 * minute;
+    // The home's clock reads only 3 minutes after the join: a home-clock count would say 3.
+    vi.useFakeTimers({ now: joinedAt + 3 * minute });
+    const home = new ComputerLoads({
+      local: { snapshot: () => ({ runs: [] }), taskIds: () => [], reconsider: () => {} },
+      overrides: () => [],
+      work: {
+        ask: async () => owner.snapshot(),
+        inReach: () => true,
+        takesCurrentWork: () => true,
+        onWorkDevice: () => () => {},
+      },
+    });
+    try {
+      await home.refresh("mini");
+      const run = home.waitingRun("INF-7904", "mini");
+      expect(run?.ageMs).toBe(76 * minute);
+      expect(home.waitingRun("INF-7904", null)).toBeUndefined();
+    } finally {
+      home.dispose();
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the join time it saved across a restart", async () => {

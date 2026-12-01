@@ -1561,7 +1561,7 @@ describe("an Antigravity account on the program's one login", () => {
    * the row's Sign in runs the program's own login again. The backend here
    * stands in for the program's login, which the backend's own tests run.
    */
-  function antigravityVault() {
+  function antigravityVault(paths = freshPaths()) {
     let logins = 0;
     let holdLogin: Promise<void> | undefined;
     const backend: AccountBackend = {
@@ -1577,7 +1577,7 @@ describe("an Antigravity account on the program's one login", () => {
       status: async () => statusFromHealth({ state: "healthy", authType: "oauth" }),
       binding: () => ({ via: "antigravity-login" }),
     };
-    const vault = AccountVault.create(freshPaths(), { backends: [backend] });
+    const vault = AccountVault.create(paths, { backends: [backend] });
     return {
       vault,
       logins: () => logins,
@@ -1586,6 +1586,32 @@ describe("an Antigravity account on the program's one login", () => {
       },
     };
   }
+
+  it("loads an account saved before Antigravity was removed, as it was saved", async () => {
+    // INF-7957's approved plan: take google-antigravity out of the retired
+    // providers "so saved accounts come back", with no migration.
+    const paths = freshPaths();
+    mkdirSync(paths.accountsDir, { recursive: true });
+    const saved = {
+      id: "acct_agy_saved",
+      providerId: ANTIGRAVITY_PROVIDER_ID,
+      kind: "subscription_oauth",
+      label: "Personal",
+      enabled: true,
+      createdAt: 3,
+    };
+    writeFileSync(
+      join(paths.accountsDir, "registry.json"),
+      JSON.stringify({ version: 1, accounts: [saved], pins: {} }),
+    );
+    const world = antigravityVault(paths);
+    expect(world.vault.list(ANTIGRAVITY_PROVIDER_ID)).toEqual([
+      expect.objectContaining({ id: "acct_agy_saved", label: "Personal", enabled: true }),
+    ]);
+    expect((await world.vault.views()).map((view) => [view.id, view.providerId])).toEqual([
+      ["acct_agy_saved", ANTIGRAVITY_PROVIDER_ID],
+    ]);
+  });
 
   it("keeps one account, and one sign-in at a time", async () => {
     const world = antigravityVault();

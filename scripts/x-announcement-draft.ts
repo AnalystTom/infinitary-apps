@@ -32,7 +32,7 @@ export function fitXText(version: string, { previous, total }: StableChanges, ti
     const text = [head, lines.slice(0, count).join("\n"), lead + link].filter(Boolean).join("\n\n");
     return { text, weight: xTextWeight(text) };
   };
-  for (const draft of [attempt(headline, lines.length, `What's new in ${version}: `), attempt(headline, lines.length, "")]) {
+  for (const draft of [attempt(headline, lines.length, "Full release notes: "), attempt(headline, lines.length, "")]) {
     if (draft.weight <= 280) return draft;
   }
   for (let count = lines.length; count >= 0; count--) {

@@ -264,7 +264,11 @@ describe("the X draft", () => {
       ["Open settings.json with 👩‍💻"],
       "https://docs.getinfinitary.com/whats-new/0-8-8/",
     );
-    expect(draft.weight).toBe(132);
+    // The approved release post labels its link “Full release notes” when it fits.
+    expect(draft.text.split("\n").at(-1)).toBe(
+      "Full release notes: https://docs.getinfinitary.com/whats-new/0-8-8/",
+    );
+    expect(draft.weight).toBe(131);
   });
 });
 

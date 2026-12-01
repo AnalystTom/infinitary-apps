@@ -965,7 +965,7 @@ var PhoneSettingsWords = (function(exports) {
   }
   const duration = /^P(?:(\d+W)|(?!.*W)(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+([.,]\d+)?S)?)?)$/;
   const guid = /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
-  const uuid = (version2) => {
+  const uuid$1 = (version2) => {
     if (!version2)
       return /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/;
     return new RegExp(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-${version2}[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$`);
@@ -1578,9 +1578,9 @@ ${content.join("\n")}
       const v = versionMap[def.version];
       if (v === void 0)
         throw new Error(`Invalid UUID version: "${def.version}"`);
-      def.pattern ?? (def.pattern = uuid(v));
+      def.pattern ?? (def.pattern = uuid$1(v));
     } else
-      def.pattern ?? (def.pattern = uuid());
+      def.pattern ?? (def.pattern = uuid$1());
     $ZodStringFormat.init(inst, def);
   });
   const $ZodEmail = /* @__PURE__ */ $constructor("$ZodEmail", (inst, def) => {
@@ -4231,8 +4231,8 @@ ${content.join("\n")}
     return segment.replace(/~/g, "~0").replace(/\//g, "~1");
   }
   function extractDefs(ctx, schema) {
-    const root = ctx.seen.get(schema);
-    if (!root)
+    const root2 = ctx.seen.get(schema);
+    if (!root2)
       throw new Error("Unprocessed schema. This is a bug in Zod.");
     if (ctx.external && ctx.sharedDefsExtractedFor === ctx.external)
       return;
@@ -4261,7 +4261,7 @@ ${content.join("\n")}
       }
       const uriPrefix = `#`;
       const defUriPrefix = `${uriPrefix}/${defsSegment}/`;
-      if (entry[1] === root && !entry[1].schema.id) {
+      if (entry[1] === root2 && !entry[1].schema.id) {
         return { ref: uriPrefix };
       }
       const defId = entry[1].schema.id ?? `__schema${ctx.counter++}`;
@@ -4432,8 +4432,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     assignProps(json, folded);
   }
   function finalize(ctx, schema) {
-    const root = ctx.seen.get(schema);
-    if (!root)
+    const root2 = ctx.seen.get(schema);
+    if (!root2)
       throw new Error("Unprocessed schema. This is a bug in Zod.");
     const flattenRef = (zodSchema) => {
       const seen = ctx.seen.get(zodSchema);
@@ -4543,7 +4543,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         throw new Error("Schema is missing an `id` property");
       result.$id = ctx.external.uri(id);
     }
-    assignProps(result, root.defId ? root.schema : root.def ?? root.schema);
+    assignProps(result, root2.defId ? root2.schema : root2.def ?? root2.schema);
     const rootMetaId = ctx.metadataRegistry.get(schema)?.id;
     if (rootMetaId !== void 0 && result.id === rootMetaId)
       delete result.id;
@@ -5660,6 +5660,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     $ZodUUID.init(inst, def);
     ZodStringFormat.init(inst, def);
   });
+  function uuid(params) {
+    return /* @__PURE__ */ _uuid(ZodUUID, params);
+  }
   const ZodURL = /* @__PURE__ */ $constructor("ZodURL", (inst, def) => {
     $ZodURL.init(inst, def);
     ZodStringFormat.init(inst, def);
@@ -15971,6 +15974,29 @@ ${events}` : prompt;
      */
     systemPackage: union([literal(true), literal("maybe")]).optional(),
     /**
+     * Its system package takes the package install order over its connection
+     * (`package-install-order`; docs/devices.md, "Updating a package over the
+     * connection"): Update asks its account's password in its row and installs
+     * this Mac's version there, with no Remote Login. Said beside
+     * `systemPackage: true`. A view that does not list the change is sent the
+     * list without it.
+     */
+    packageOrder: literal(true).optional(),
+    /**
+     * The one line that updates its package by hand there, for this Mac's
+     * version and its package kind, beside `systemPackage` where it does not
+     * take the package install order and this Mac knows its published
+     * package. A view that does not list `package-install-order` is sent the
+     * list without it.
+     */
+    packageLine: string().min(1).max(2048).optional(),
+    /**
+     * `packageLine` is a guess: its hello is older than the package kind's
+     * and names none, so the line updates Infinitary's Ubuntu package, which
+     * it may not run. Sent beside `packageLine` alone.
+     */
+    packageLineUbuntu: literal(true).optional(),
+    /**
      * Out of reach, and this Mac's address changed since it was last in
      * reach: it still looks for this Mac where it found it then, until it
      * hears where this Mac is now (docs/devices.md, "Finding the home again").
@@ -16330,6 +16356,62 @@ ${events}` : prompt;
   function deviceLabel(device) {
     return device.onThisMac && device.user ? `Running as ${userDisplayName(device.user)}` : device.name;
   }
+  const bytes$1 = number().int().nonnegative();
+  const growth = number().int().positive();
+  const taskId = string().min(1).max(128);
+  const program = string().min(1).max(256);
+  const root = _enum(["working-copy", "temp", "evidence", "task"]);
+  const diskGrowthSchema = discriminatedUnion("kind", [
+    object({
+      kind: literal("task-file"),
+      taskId,
+      root,
+      program,
+      sizeBytes: bytes$1,
+      path: string().min(1).max(4096).refine((path) => !/^[\\/]|^[A-Za-z]:|\0/.test(path) && !path.split(/[\\/]/).includes("..")),
+      growthBytesPerMinute: growth,
+      readsItToo: boolean()
+    }),
+    object({ kind: literal("other-program"), program, growthBytesPerMinute: growth }),
+    object({
+      kind: literal("task-folder"),
+      basis: _enum(["allocated", "logical"]),
+      taskId,
+      root,
+      sizeBytes: bytes$1,
+      growthBytesPerMinute: growth
+    })
+  ]);
+  const location = discriminatedUnion("kind", [
+    object({ kind: _enum(["app-data", "helper-data", "work-area", "task-area"]) }),
+    object({ kind: literal("task-root"), taskId, root })
+  ]);
+  const diskReceiptSchema = object({
+    epoch: uuid(),
+    through: number().int().positive(),
+    volumes: array(number().int().positive())
+  });
+  const volume = object({
+    id: number().int().positive(),
+    location: location.optional(),
+    volumeIdentity: string().regex(/^[a-f0-9]{64}$/).optional(),
+    freeBytes: bytes$1,
+    totalBytes: bytes$1.positive(),
+    state: _enum(["unknown", "normal", "low", "filling"]),
+    qualifying: object({ state: _enum(["low", "filling"]), freeBytes: bytes$1 }).optional(),
+    diagnosing: boolean(),
+    growth: array(diskGrowthSchema).max(8)
+  }).refine((reading) => reading.freeBytes <= reading.totalBytes);
+  const diskResourcesSchema = object({
+    /** The platform could not read one or more of the known work locations. */
+    incomplete: boolean(),
+    volumes: array(volume)
+  });
+  const diskObservationSchema = object({
+    epoch: uuid(),
+    sequence: number().int().positive(),
+    disk: diskResourcesSchema
+  });
   const loadDemandSchema = object({
     cpu: number().finite().positive(),
     memoryBytes: number().int().positive().max(Number.MAX_SAFE_INTEGER)
@@ -16345,7 +16427,12 @@ ${events}` : prompt;
     free: object({
       cpu: number().finite().nonnegative(),
       memoryBytes: number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-    }).optional()
+    }).optional(),
+    /**
+     * Milliseconds since the run joined the line, read on the computer that owns
+     * the line from its own saved join time, so no two computers' clocks are compared.
+     */
+    ageMs: number().int().nonnegative().optional()
   });
   const loadSnapshotSchema = object({ runs: array(loadRunSchema) });
   const computerLoadReadingSchema = loadSnapshotSchema.extend({
@@ -16545,6 +16632,7 @@ ${events}` : prompt;
   const RESOURCE_SAMPLE_MS = 250;
   const RESOURCE_MAX_SAMPLE_MS = 5e3;
   const RESOURCE_MAX_AGE_MS = 1e4;
+  const DISK_ORDER = "inf:computer:disk";
   const RESOURCE_ORDER = "inf:computer:resources";
   const bytes = number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
   const macMemoryPressureSchema = _enum(["normal", "warning", "critical"]);
@@ -16595,7 +16683,8 @@ ${events}` : prompt;
     }),
     memory: resourceMemorySchema,
     /** Absent on older computers. Process identifiers never cross the connection. */
-    processes: processResourcesSchema.optional()
+    processes: processResourcesSchema.optional(),
+    disk: diskResourcesSchema.optional()
   });
   discriminatedUnion("status", [
     sampledResourceObservationSchema,
@@ -16641,8 +16730,12 @@ ${events}` : prompt;
     )
   });
   ({
+    [DISK_ORDER]: {
+      request: union([tuple([]), tuple([diskReceiptSchema])]),
+      response: diskObservationSchema.nullable()
+    },
     [RESOURCE_ORDER]: {
-      request: tuple([])
+      request: union([tuple([]), tuple([diskReceiptSchema])])
     }
   });
   const CUT_OFF_CLASSES = ["signed_out", "no_headroom", "refused"];
@@ -18086,66 +18179,6 @@ ${events}` : prompt;
     const off = usable.length - on;
     return off > 0 ? `${on} on · ${off} off` : `${on} on`;
   }
-  const REPLY_EMOTES = ["nod", "salute", "tick", "tuck", "aww"];
-  const FIRSTMATE_EMOTES = [
-    "greet",
-    "celebrate",
-    "ponder",
-    "confused",
-    "fidget",
-    ...REPLY_EMOTES
-  ];
-  const EMOTE_WORDS_MAX = 40;
-  function emoteWords(raw) {
-    const text = (raw ?? "").replace(/\s+/gu, " ").replace(new RegExp("\\p{Cc}", "gu"), "").replace(/ {2,}/g, " ").trim();
-    if (!text) return { kind: "none" };
-    const length = [...text].length;
-    return length > EMOTE_WORDS_MAX ? { kind: "too-long", length } : { kind: "words", text };
-  }
-  const THROUGH_THE_COMMAND = "command";
-  const throughSchema = literal(THROUGH_THE_COMMAND);
-  const lastTurnEligibilitySchema = _enum(["completed", "queued"]);
-  const lastTurnReplySchema = object({
-    text: string(),
-    /** The turn failed or paused: the line says what went wrong, in plain words. */
-    problem: boolean().optional(),
-    /** Typed, never inferred from the words. Absent is unknown, and the line stays. */
-    eligibility: lastTurnEligibilitySchema.optional(),
-    /**
-     * The captain took the message back before any turn read it, so nothing
-     * answered it (docs/task-capture.md, "Taking back a message"). The window
-     * words the line from this in its own language when it shows it; `text`
-     * keeps the same catalog words in English for a reader that words nothing
-     * itself (docs/i18n.md, "Saved facts").
-     */
-    withdrawn: literal(true).optional(),
-    /**
-     * The Firstmate's closing words as it wrote them, line breaks kept, when
-     * they differ from the one-line `text`: the conversation shows them
-     * (docs/composer.md "The conversation"). Absent, it shows `text`.
-     */
-    words: string().optional()
-  });
-  const lastRoundSchema = object({
-    /** The captain's words; empty for a message that was only pictures. */
-    you: string(),
-    /** The Firstmate's reply line, or null while none has been given. */
-    reply: lastTurnReplySchema.nullable(),
-    /** The message came from the captain's own command, `infinitary-axi`, not the window. */
-    through: throughSchema.optional(),
-    /** The message's id, which a take back names; absent from an older core. */
-    askId: string().optional(),
-    /**
-     * When the core accepted the message, in ms since the epoch: the take-back
-     * window runs from it (`TAKE_BACK_WINDOW_MS`). Absent from an older core.
-     */
-    sentAt: number().optional(),
-    /** The captain took the message back (docs/task-capture.md, "Taking back a message"). */
-    takenBack: literal(true).optional()
-  });
-  lastRoundSchema.extend({
-    previous: lastRoundSchema.nullable().optional()
-  });
   const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
   strictObject({
     id: string().min(1).max(64),
@@ -18214,6 +18247,87 @@ ${events}` : prompt;
     object({ state: literal("gone") }),
     object({ state: literal("changed") })
   ]);
+  const sentFileSchema = object({
+    name: string().max(120),
+    bytes: number().int().nonnegative(),
+    /** Text pasted into the message box with no file name, which a view calls pasted text. */
+    pasted: literal(true).optional()
+  });
+  const sentFilesSchema = array(sentFileSchema).min(1);
+  const sentLineFields = {
+    files: sentFilesSchema.optional(),
+    words: string().optional()
+  };
+  const REPLY_EMOTES = ["nod", "salute", "tick", "tuck", "aww"];
+  const FIRSTMATE_EMOTES = [
+    "greet",
+    "celebrate",
+    "ponder",
+    "confused",
+    "fidget",
+    ...REPLY_EMOTES
+  ];
+  const EMOTE_WORDS_MAX = 40;
+  function emoteWords(raw) {
+    const text = (raw ?? "").replace(/\s+/gu, " ").replace(new RegExp("\\p{Cc}", "gu"), "").replace(/ {2,}/g, " ").trim();
+    if (!text) return { kind: "none" };
+    const length = [...text].length;
+    return length > EMOTE_WORDS_MAX ? { kind: "too-long", length } : { kind: "words", text };
+  }
+  const THROUGH_THE_COMMAND = "command";
+  const throughSchema = literal(THROUGH_THE_COMMAND);
+  const lastTurnEligibilitySchema = _enum(["completed", "queued"]);
+  const lastTurnReplySchema = object({
+    text: string(),
+    /** The turn failed or paused: the line says what went wrong, in plain words. */
+    problem: boolean().optional(),
+    /** Typed, never inferred from the words. Absent is unknown, and the line stays. */
+    eligibility: lastTurnEligibilitySchema.optional(),
+    /**
+     * The captain took the message back before any turn read it, so nothing
+     * answered it (docs/task-capture.md, "Taking back a message"). The window
+     * words the line from this in its own language when it shows it; `text`
+     * keeps the same catalog words in English for a reader that words nothing
+     * itself (docs/i18n.md, "Saved facts").
+     */
+    withdrawn: literal(true).optional(),
+    /**
+     * The Firstmate's closing words as it wrote them, line breaks kept, when
+     * they differ from the one-line `text`: the conversation shows them
+     * (docs/composer.md "The conversation"). Absent, it shows `text`.
+     */
+    words: string().optional()
+  });
+  const lastRoundSchema = object({
+    /** The captain's words; empty for a message that was only pictures. */
+    you: string(),
+    /**
+     * The text files the message sent, by name and size (docs/composer.md,
+     * "Files you sent"), with `words`. Absent from an older core.
+     */
+    files: sentFilesSchema.optional(),
+    /**
+     * With `files`: what the captain typed, without the previews `you` holds
+     * for the Firstmate's reading. A view shows these words and the files.
+     */
+    words: string().optional(),
+    /** The Firstmate's reply line, or null while none has been given. */
+    reply: lastTurnReplySchema.nullable(),
+    /** The message came from the captain's own command, `infinitary-axi`, not the window. */
+    through: throughSchema.optional(),
+    /** The message's id, which a take back names; absent from an older core. */
+    askId: string().optional(),
+    /**
+     * When the core accepted the message, in ms since the epoch: the take-back
+     * window runs from it (`TAKE_BACK_WINDOW_MS`). Absent from an older core.
+     */
+    sentAt: number().optional(),
+    /** The captain took the message back (docs/task-capture.md, "Taking back a message"). */
+    takenBack: literal(true).optional()
+  });
+  lastRoundSchema.extend({
+    previous: lastRoundSchema.nullable().optional()
+  });
   const remoteLoginAddressSchema = string().trim().min(1).max(255).regex(
     /^(?:(?:[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}@)?[A-Za-z0-9_[][A-Za-z0-9_.:%[\]-]{0,190}|ssh:\/\/(?:[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}@)?(?:[A-Za-z0-9_][A-Za-z0-9_.-]{0,190}|\[[A-Za-z0-9:.%]{2,64}\]):[1-9][0-9]{0,4})$/
   );
@@ -18324,7 +18438,13 @@ ${events}` : prompt;
     user: string().min(1).max(64).optional(),
     wrong: literal(true).optional(),
     for: _enum(["install", "update"]).optional(),
-    deviceId: string().min(1).max(64).optional()
+    deviceId: string().min(1).max(64).optional(),
+    /**
+     * The update sends the password to that computer over its connection
+     * (`package-install-order`), not over Remote Login: `address` is then its
+     * name, which the question's words name.
+     */
+    connection: literal(true).optional()
   });
   strictObject({
     refused: remoteLoginRefusalSchema,
@@ -18351,13 +18471,32 @@ ${events}` : prompt;
     asks: literal("package-address"),
     address: remoteLoginAddressSchema.optional(),
     /** Why the address tried on its own was refused, said above it so it can be corrected. */
-    lines: array(string().max(1024)).max(4).optional()
+    lines: array(string().max(1024)).max(4).optional(),
+    /**
+     * The one line that updates the package there by hand, for this Mac's
+     * version and that computer's package kind (`package-install-order`):
+     * shown with Copy beside the address, for a computer Remote Login does
+     * not reach.
+     */
+    line: string().min(1).max(2048).optional(),
+    /**
+     * `line` is a guess at Infinitary's Ubuntu package, for a computer whose
+     * hello names no package kind (`DeviceView.packageLineUbuntu`). Sent
+     * beside `line` alone, so the two are always shown together.
+     */
+    lineUbuntu: literal(true).optional()
   });
   strictObject({
     password: string().min(1).max(1024).optional(),
     address: remoteLoginAddressSchema.optional(),
     confirm: string().min(1).max(160).optional(),
     packageFallback: literal(true).optional(),
+    /**
+     * The view can ask that computer's password for its package and send it
+     * over the connection (`package-install-order`); the home asks it only of
+     * a computer that takes the package install order.
+     */
+    connection: literal(true).optional(),
     /**
      * Update now (docs/devices.md, "Saving work before an update"): its crew's
      * running turns are cut from here, as for a computer that does not save its
@@ -18915,7 +19054,13 @@ ${events}` : prompt;
       /** The message's id, which a take back names (src/shared/lastTurn.ts). Absent from an older core. */
       askId: string().optional(),
       /** When the core accepted the message, in ms since the epoch. Absent from an older core. */
-      sentAt: number().optional()
+      sentAt: number().optional(),
+      /**
+       * The text files it sent and the captain's own words, as the last turn
+       * reads them back (`LastTurn`'s `files` and `words`); `text` names the
+       * files for a view that draws no row. Absent from an older core.
+       */
+      ...sentLineFields
     }),
     /**
      * The Firstmate's reply line to the captain's last message, sent as the
@@ -20041,8 +20186,8 @@ ${events}` : prompt;
     }
   };
   function inProjectsFolder(path, folder) {
-    const root = folder.replace(/\/+$/, "");
-    return path === root || path.startsWith(`${root}/`);
+    const root2 = folder.replace(/\/+$/, "");
+    return path === root2 || path.startsWith(`${root2}/`);
   }
   function projectRowWords(repo, folder, runsWhere) {
     if (repo.kind === "personal") return [PROJECT_ROW_WORDS.personal];

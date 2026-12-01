@@ -146,6 +146,12 @@ import XCTest
         XCTAssertEqual(phoneTargetCrop(frame: portrait, screen: CGRect(x: 0, y: 0, width: 393, height: 852),
                                        scale: 3, orientation: .up, backing: backing),
                        CGRect(x: 72, y: 1618, width: 1034, height: 236))
+        // INF-8009: main's phone run 46589391624 read this frame once the first screen offered its sample, and XCTest's
+        // own picture of it was 1034 × 236 pixels. Its height alone scales to 235.9999999999999; its edges to 236 apart.
+        let lower = CGRect(x: 24, y: 630.6666666666666, width: 345, height: 78.66666666666663)
+        XCTAssertEqual(phoneTargetCrop(frame: lower, screen: CGRect(x: 0, y: 0, width: 393, height: 852),
+                                       scale: 3, orientation: .up, backing: backing),
+                       CGRect(x: 72, y: 1892, width: 1034, height: 236))
         let landscape = CGRect(x: 216, y: 166.66666666666663, width: 420, height: 78.66666666666663)
         XCTAssertEqual(phoneTargetCrop(frame: landscape, screen: CGRect(x: 0, y: 0, width: 852, height: 393),
                                        scale: 3, orientation: .left, backing: backing),

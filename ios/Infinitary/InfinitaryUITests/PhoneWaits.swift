@@ -242,8 +242,13 @@ func phoneTargetCrop(frame: CGRect, screen: CGRect, scale: CGFloat, orientation:
                       x, y, x + w, y + h, raw.minX, raw.minY].reduce(CGFloat.zero) { $0 + $1.ulp }
     let pixelError = pointError * scale + pixelX.ulp + pixelY.ulp
     guard abs(pixelX - pixelX.rounded()) <= pixelError, abs(pixelY - pixelY.rounded()) <= pixelError else { return nil }
+    // INF-8009: XCTest's extent is the difference of the target's two scaled edges, read in the screen's own orientation,
+    // not its scaled size. They part by an ULP that can cross the parity: the welcome screen's paste-link at y 630.67,
+    // height 78.67, scales to 235.9999999999999 tall (allocated 234) while its edges scale 236 apart, and XCTest drew 236.
+    let wide = (x + w) * scale - x * scale, tall = (y + h) * scale - y * scale
+    let turned = orientation == .left || orientation == .right
     let crop = CGRect(x: pixelX.rounded(), y: pixelY.rounded(),
-                      width: phoneCaptureExtent(raw.width * scale), height: phoneCaptureExtent(raw.height * scale))
+                      width: phoneCaptureExtent(turned ? tall : wide), height: phoneCaptureExtent(turned ? wide : tall))
     guard !crop.isEmpty, !crop.isInfinite, CGRect(origin: .zero, size: backing).contains(crop) else { return nil }
     return crop
 }

@@ -107,16 +107,16 @@ test("a new address drops the tag the old server's check earned", async () => {
   }
 });
 
+const QWEN_LINE = { id: "qwen3:4b", context: 32_768, output: 8192 };
+const PLAIN_LINE = { id: "plain-model", context: 32_768, output: 0 };
+
 /** The same connection as a connection file defines it, leaving plain-model's output to each computer. */
 const DEFINITION: CustomFileDefinition = {
   label: SAVED.label,
   baseUrl: SAVED.baseUrl,
   protocol: SAVED.protocol,
   headers: [],
-  models: [
-    { id: "qwen3:4b", context: 32_768, output: 8192 },
-    { id: "plain-model", context: 32_768, output: 0 },
-  ],
+  models: [QWEN_LINE, PLAIN_LINE],
 };
 
 for (const [state, stands] of [
@@ -148,3 +148,55 @@ for (const [state, stands] of [
       mount.remove();
     }
   });
+
+test("a file line whose profile the home refused shows no check of its own", async () => {
+  const { mount, root } = mounted();
+  root.render(
+    <CustomApiForm
+      original={{ ...SAVED, file: { name: "local-ollama", state: "current" } }}
+      fromFile={{
+        name: "local-ollama",
+        definition: {
+          ...DEFINITION,
+          models: [{ ...QWEN_LINE, reasoningProfile: "unknown-profile" }, PLAIN_LINE],
+        },
+      }}
+      onClose={() => root.render(null)}
+    />,
+  );
+  try {
+    await shown(".fm-custom-body");
+    // The home still runs qwen3:4b with no profile; its check is not for this line.
+    expect(line(mount, "qwen3:4b").textContent).not.toContain("Reasons on its own");
+    expect(line(mount, "qwen3:4b").getAttribute("data-state")).toBeNull();
+    expect(line(mount, "plain-model").getAttribute("data-state")).toBe("ok");
+  } finally {
+    root.unmount();
+    mount.remove();
+  }
+});
+
+test("a new key on a file-defined connection drops every line's check, tag and status alike", async () => {
+  const { mount, root } = mounted();
+  root.render(
+    <CustomApiForm
+      original={{ ...SAVED, file: { name: "local-ollama", state: "current" } }}
+      fromFile={{ name: "local-ollama", definition: DEFINITION }}
+      onClose={() => root.render(null)}
+    />,
+  );
+  try {
+    await shown(".fm-custom-body");
+    expect(line(mount, "plain-model").getAttribute("data-state")).toBe("ok");
+    await userEvent.fill(
+      mount.querySelector<HTMLInputElement>('input[type="password"]') as HTMLInputElement,
+      "sk-local",
+    );
+    await expect.poll(() => line(mount, "plain-model").getAttribute("data-state")).toBeNull();
+    expect(line(mount, "qwen3:4b").getAttribute("data-state")).toBeNull();
+    expect(line(mount, "qwen3:4b").textContent).not.toContain("Reasons on its own");
+  } finally {
+    root.unmount();
+    mount.remove();
+  }
+});

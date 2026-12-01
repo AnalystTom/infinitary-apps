@@ -277,29 +277,38 @@ export function CustomApiForm({
     if (target) focusWithRing(target);
   }, [headers, id]);
   const sourceCurrent = (original?.file ?? original?.home)?.state === "current";
-  const checkedFromSource = (modelId: string): Pick<FormModel, "state" | "reasonsOnItsOwn"> => {
+  const checkedFromSource = (
+    line: CustomFileDefinition["models"][number],
+  ): Pick<FormModel, "state" | "reasonsOnItsOwn"> => {
     const saved = sourceCurrent
-      ? original?.models.find((model) => model.id === modelId && model.checked)
+      ? original?.models.find((model) => model.id === line.id && model.checked)
       : undefined;
-    return saved ? { state: "ok", reasonsOnItsOwn: saved.reasonsOnItsOwn } : {};
+    // The home keeps its checked model when it refuses a line's new profile or
+    // cache setting, and fills a size the line leaves out; only a line it took
+    // as it stands is the model that check was for.
+    const taken =
+      saved &&
+      saved.reasoningProfile === line.reasoningProfile &&
+      saved.cacheRetention === line.cacheRetention &&
+      JSON.stringify(saved.statedReasoning) === JSON.stringify(line.statedReasoning) &&
+      (!line.context || line.context === saved.context) &&
+      (!line.output || line.output === saved.output);
+    return taken ? { state: "ok", reasonsOnItsOwn: saved.reasonsOnItsOwn } : {};
   };
   const [models, setModels] = useState<FormModel[]>(
-    defined?.models.map(
-      ({ id, context, output, reasoningProfile, cacheRetention, name, cost }) => ({
-        reasoningProfile,
-        name,
-        prices: priceText(cost),
-        profileChosen: true,
-        cacheRetention,
-        id,
-        context,
-        output,
-        uiId: crypto.randomUUID(),
-        // The home judged whether its saved check still stands for what the
-        // file or that computer says now; the line shows that, tag and status alike.
-        ...checkedFromSource(id),
-      }),
-    ) ??
+    defined?.models.map((line) => ({
+      reasoningProfile: line.reasoningProfile,
+      name: line.name,
+      prices: priceText(line.cost),
+      profileChosen: true,
+      cacheRetention: line.cacheRetention,
+      id: line.id,
+      context: line.context,
+      output: line.output,
+      uiId: crypto.randomUUID(),
+      // Status and tag together, from the check the home still holds for this line.
+      ...checkedFromSource(line),
+    })) ??
       original?.models.map(
         ({
           id,
@@ -422,12 +431,17 @@ export function CustomApiForm({
   const edited = (...fields: Field[]) => {
     setPausedDraft(undefined);
     setSummary("");
-    // The name is no part of a check. A line's own edit drops that line's tag
-    // (changeModel); any other field was sent with every check, so all go.
+    // The name is no part of a check. A line's own edit drops that line's tag and
+    // Checked status (changeModel); any other field was sent with every check, so
+    // every line's go.
     if (!fields.length || fields.some((field) => field !== "name" && field !== "models"))
       setModels((rows) =>
-        rows.some((row) => row.reasonsOnItsOwn)
-          ? rows.map((row) => ({ ...row, reasonsOnItsOwn: undefined }))
+        rows.some((row) => row.reasonsOnItsOwn || row.state === "ok")
+          ? rows.map((row) =>
+              row.state === "ok" || row.reasonsOnItsOwn
+                ? { ...row, state: undefined, reasonsOnItsOwn: undefined }
+                : row,
+            )
           : rows,
       );
     if (fields.length)

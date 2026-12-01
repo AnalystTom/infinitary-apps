@@ -1302,9 +1302,8 @@ export class SessionHost {
       ...(error !== undefined ? { error } : {}),
       ...(unstarted ? { unstarted } : {}),
       ...(promptUnread ? { promptUnread } : {}),
-      ...(listsChange(this.options.homeChanges?.(), JOINED_CREW_PROMPT)
-        ? { orderId: running.orderId, failure: running.failure }
-        : {}),
+      orderId: running.orderId,
+      ...(running.failure ? { failure: running.failure } : {}),
       undelivered,
       state: this.stateOf(held),
     });
@@ -1324,9 +1323,8 @@ export class SessionHost {
       type: "turn_ended",
       turn: running.turn,
       outcome: "interrupted",
-      ...(listsChange(this.options.homeChanges?.(), JOINED_CREW_PROMPT)
-        ? { orderId: running.orderId, failure: running.failure }
-        : {}),
+      orderId: running.orderId,
+      ...(running.failure ? { failure: running.failure } : {}),
       undelivered: [],
     });
   }
@@ -1681,8 +1679,20 @@ export class SessionHost {
     // On disk before it is sent: what the home has not kept survives a quit.
     this.writeEvents(held);
     held.sending = true;
+    const events = listsChange(this.options.homeChanges?.(), JOINED_CREW_PROMPT)
+      ? batch
+      : batch.map((record) => {
+          if (record.event.type !== "turn_ended") return record;
+          const {
+            orderId: _order,
+            failure: _failure,
+            promptUnread: _unread,
+            ...event
+          } = record.event;
+          return { ...record, event };
+        });
     this.options
-      .ask("inf:work:events", [{ task: held.task, events: batch }])
+      .ask("inf:work:events", [{ task: held.task, events }])
       .then(
         (raw) => {
           // Stopping first: the run that starts next from this folder may

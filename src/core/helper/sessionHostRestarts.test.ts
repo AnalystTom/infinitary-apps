@@ -61,46 +61,72 @@ describe("a conversation held on a computer that runs work", () => {
   });
 
   // Finding 1: a shutdown or crash must not turn a known provider failure into a generic interruption.
-  it("recovers the failed order from a stopped worker after its events were acknowledged", async () => {
-    const tasks = new PlacedTasks(scratchDir("infinitary-placed-interrupted-failure-"));
-    const failure = {
-      type: "turn_failed" as const,
-      taskId: TASK,
-      error: "Claude Code could not complete the provider request.",
-    };
-    tasks.writeState(TASK, {
-      turn: 2,
-      seq: 15,
-      kept: 15,
-      closed: false,
-      running: { turn: 2, orderId: "rows:25", failure },
-    });
-    const home = standInHome();
-    const host = new SessionHost({
-      tasks,
-      ask: (channel, args) => home.dispatch(channel, args),
-      factories: {},
-      homeChanges: () => ["joined-crew-prompt"],
-      bind: async () => ({ backend: "pi", runtime }),
-      log: () => {},
-    });
-    try {
-      expect(tasks.outbox(TASK, 15)).toMatchObject([
+  it.each([true, false])(
+    "recovers the failed order before welcome (negotiated: %s)",
+    async (negotiated) => {
+      const tasks = new PlacedTasks(scratchDir("infinitary-placed-interrupted-failure-"));
+      const failure = {
+        type: "turn_failed" as const,
+        taskId: TASK,
+        error: "Claude Code could not complete the provider request.",
+      };
+      tasks.writeState(TASK, {
+        turn: 2,
+        seq: 3,
+        kept: 3,
+        closed: false,
+        running: { turn: 2, orderId: "rows:25", failure },
+      });
+      const home = standInHome();
+      const at = Date.now();
+      await home.dispatch("inf:work:events", [
         {
-          seq: 16,
-          event: {
-            type: "turn_ended",
-            turn: 2,
-            orderId: "rows:25",
-            outcome: "interrupted",
-            failure,
-          },
+          task: TASK,
+          events: [
+            { seq: 1, at, event: { type: "turn_started", turn: 2, orderId: "rows:25" } },
+            { seq: 2, at, event: failure },
+            { seq: 3, at, event: { type: "turn_end", taskId: TASK } },
+          ],
         },
       ]);
-    } finally {
-      await host.close();
-    }
-  });
+      let changes: readonly string[] | null = null;
+      const host = new SessionHost({
+        tasks,
+        ask: (channel, args) => home.dispatch(channel, args),
+        factories: {},
+        homeChanges: () => changes,
+        bind: async () => ({ backend: "pi", runtime }),
+        log: () => {},
+      });
+      try {
+        expect(tasks.outbox(TASK, 3)).toMatchObject([
+          {
+            seq: 4,
+            event: {
+              type: "turn_ended",
+              turn: 2,
+              orderId: "rows:25",
+              outcome: "interrupted",
+              failure,
+            },
+          },
+        ]);
+        expect(home.events).toHaveLength(3);
+        changes = negotiated ? ["joined-crew-prompt"] : [];
+        host.reached();
+        await expect.poll(() => home.events.length).toBe(4);
+        const end = home.events.at(-1)?.event;
+        expect(end).toMatchObject({ type: "turn_ended", turn: 2, outcome: "interrupted" });
+        if (negotiated) expect(end).toMatchObject({ orderId: "rows:25", failure });
+        else {
+          expect(end).not.toHaveProperty("orderId");
+          expect(end).not.toHaveProperty("failure");
+        }
+      } finally {
+        await host.close();
+      }
+    },
+  );
 
   // INF-151: the home's answer to events a stopped run sent can arrive after
   // the run that started next from the same folder has gone on.

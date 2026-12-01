@@ -83,8 +83,8 @@ export type LibsecretService = {
   presence(): Promise<"running" | "startable" | "absent">;
   /**
    * Makes the default keyring; the store runs its own password prompt. Only
-   * unlock asks it. An abort cancels the call, and libsecret dismisses the
-   * prompt.
+   * unlock asks it. An abort settles it at once and cancels the request,
+   * whether or not the store ever answers the cancel.
    */
   createDefault(abort: AbortSignal): Promise<void>;
   create(
@@ -191,7 +191,7 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
   });
   // Serialize operations over the service session without blocking the event loop.
   let tail: Promise<unknown> = Promise.resolve();
-  let prompting: { answered: Promise<void>; limit: Promise<void> } | undefined;
+  let prompting: Promise<void> | undefined;
   const run = <T>(operation: () => Promise<T>): Promise<T> => {
     const next = tail.then(operation);
     tail = next.catch(() => {});
@@ -296,18 +296,14 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
       // The person's own gesture: the store's prompt asks them for the new
       // keyring's password, and a dismissed prompt leaves no keyring. It runs
       // outside the queue, so a prompt the store never answers (KWallet's
-      // cancelled new-wallet wizard) holds no later read. Unlocks pressed
-      // while it is outstanding share it rather than opening a second prompt,
-      // and stop waiting at its limit, even one pressed after the limit.
+      // cancelled new-wallet wizard) holds no later read until its limit.
+      // Unlocks pressed while it is open share it rather than opening a
+      // second prompt; one pressed after the limit opens a fresh one.
       if (lacking === "no-keyring") {
-        if (!prompting) {
-          const current = promptWithin(service);
-          prompting = current;
-          void current.answered.finally(() => {
-            if (prompting === current) prompting = undefined;
-          });
-        }
-        await Promise.race([prompting.answered, prompting.limit]);
+        prompting ??= promptWithin(service).finally(() => {
+          prompting = undefined;
+        });
+        await prompting;
       }
       return run(async () => {
         try {
@@ -337,34 +333,22 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
 }
 
 /**
- * How long the store's new-keyring prompt may stay open before Unlock stops
- * waiting on it and reads the store again: a person answers in well under
- * this. Unlock also cancels the prompt then, but KWallet never answers a
- * cancelled new-wallet prompt and its native call does not return even after
- * the cancel, so that call holds one worker thread until restart; sharing the
- * one prompt keeps it to one thread, and a fresh prompt then needs a restart.
+ * How long the store's new-keyring prompt may stay open before Unlock cancels
+ * it and reads the store again: a person answers in well under this, and
+ * KWallet never answers a cancelled new-wallet prompt.
  */
 export const KEYRING_PROMPT_LIMIT_MS = 3 * 60_000;
 
-function promptWithin(service: LibsecretService): {
-  answered: Promise<void>;
-  limit: Promise<void>;
-} {
+async function promptWithin(service: LibsecretService): Promise<void> {
   const abort = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<void>((resolve) => {
-    timer = setTimeout(() => {
-      abort.abort();
-      resolve();
-    }, KEYRING_PROMPT_LIMIT_MS);
-  });
-  const answered = service
-    .createDefault(abort.signal)
-    .catch(() => {
-      // A dismissed or cancelled prompt leaves no keyring; the reading after says so.
-    })
-    .finally(() => clearTimeout(timer));
-  return { answered, limit };
+  const timer = setTimeout(() => abort.abort(), KEYRING_PROMPT_LIMIT_MS);
+  try {
+    await service.createDefault(abort.signal);
+  } catch {
+    // A dismissed or cancelled prompt leaves no keyring; the reading after says so.
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Koffi dispatches this call on a native worker; no synchronous store call is made here. */
@@ -518,11 +502,24 @@ function bindLibsecret(): LibsecretService {
     outPointer,
   ]);
   const busClose = gio.func("g_dbus_connection_close_sync", "int", ["void *", "void *", "void *"]);
-  const createCollection = secret.func("secret_collection_create_sync", "void *", [
+  // The asynchronous create, not the _sync one on a worker thread: KWallet
+  // never answers a cancelled new-wallet prompt, and a _sync call blocked on
+  // it held a libuv worker that the process's exit waits on, so Quit hung.
+  // This call runs on the main thread and completes on the default GLib main
+  // context, which Electron's main thread runs; nothing waits on it.
+  const asyncReady = koffi.proto(
+    "void InfinitarySecretsAsyncReady(void *source, void *result, void *data)",
+  );
+  const createCollection = secret.func("secret_collection_create", "void", [
     "void *",
     C_STRING,
     C_STRING,
     "int",
+    "void *",
+    koffi.pointer(asyncReady),
+    "void *",
+  ]);
+  const createCollectionFinish = secret.func("secret_collection_create_finish", "void *", [
     "void *",
     outPointer,
   ]);
@@ -772,30 +769,49 @@ function bindLibsecret(): LibsecretService {
       });
       return startable ? "startable" : "absent";
     },
-    createDefault: (abort) =>
-      withService(async (service) => {
-        const error: [unknown] = [null];
-        const cancellable = cancellableNew();
-        // GCancellable is thread-safe: cancelling here ends the worker's call.
-        const cancel = () => cancellableCancel(cancellable);
-        abort.addEventListener("abort", cancel, { once: true });
-        try {
-          const made = await secretNativeCall(
-            createCollection,
-            service,
-            DEFAULT_KEYRING_LABEL,
-            "default",
-            0,
-            cancellable,
-            error,
-          );
+    createDefault: async (abort) => {
+      const error: [unknown] = [null];
+      const service = await secretNativeCall(openService, serviceType, null, 0, null, error);
+      checked(error[0]);
+      if (isNull(service)) throw new LibsecretFailure(false);
+      const cancellable = cancellableNew();
+      return new Promise<void>((resolve, reject) => {
+        let settled = false;
+        const settle = (failed: boolean) => {
+          if (settled) return;
+          settled = true;
+          abort.removeEventListener("abort", cancelled);
+          if (failed) reject(new LibsecretFailure(false));
+          else resolve();
+        };
+        const cancelled = () => {
+          cancellableCancel(cancellable);
+          settle(true);
+        };
+        // Owned until the store answers; a store that never does keeps this
+        // one slot, the service and the cancellable, and holds no thread.
+        const ready = koffi.register((_source: unknown, result: unknown) => {
+          const failure: [unknown] = [null];
+          const made = createCollectionFinish(result, failure);
           if (!isNull(made)) unref(made);
-          checked(error[0]);
-        } finally {
-          abort.removeEventListener("abort", cancel);
+          if (!isNull(failure[0])) errorFree(failure[0]);
+          // koffi frees a callback's slot only outside its own call.
+          setImmediate(() => koffi.unregister(ready));
           unref(cancellable);
+          unref(service);
+          settle(!isNull(failure[0]));
+        }, koffi.pointer(asyncReady));
+        abort.addEventListener("abort", cancelled, { once: true });
+        try {
+          createCollection(service, DEFAULT_KEYRING_LABEL, "default", 0, cancellable, ready, null);
+        } catch {
+          koffi.unregister(ready);
+          unref(cancellable);
+          unref(service);
+          settle(true);
         }
-      }),
+      });
+    },
     search: (store, slot) =>
       withService((service) =>
         searchWith(

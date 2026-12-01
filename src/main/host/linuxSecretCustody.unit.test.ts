@@ -102,9 +102,12 @@ function fixture() {
     presence: vi.fn(async () => presence),
     createDefault: vi.fn(async (abort: AbortSignal) => {
       if (presence === "absent") throw new LibsecretFailure(false);
-      // KWallet's cancelled new-wallet prompt: the call returns neither on its
-      // own nor when Unlock cancels it.
-      if (prompt === "never") await new Promise(() => {});
+      // KWallet's cancelled new-wallet prompt never answers: the call
+      // settles only when Unlock aborts it.
+      if (prompt === "never")
+        await new Promise((_, reject) =>
+          abort.addEventListener("abort", () => reject(new LibsecretFailure(false))),
+        );
       if (prompt === "accept") {
         collectionExists = true;
         collectionLocked = false;
@@ -405,11 +408,11 @@ describe("a Linux store that lacks what a first key needs", () => {
     expect(await f.custody.write("root", ROOT)).toBe("unavailable");
   });
 
-  // Intent: the lab run on KWallet 6, whose cancelled new-wallet prompt never
-  // answers even when cancelled, and the captain's choice: Unlock stops
-  // waiting at the limit and says the keyring is still missing, holds no read
-  // meanwhile, and a press after the limit ends at once without a new prompt.
-  it("stops waiting on a prompt the store never answers at the limit, and reads meanwhile", async () => {
+  // Intent: KWallet's cancelled new-wallet prompt never answers, and the
+  // captain's choice that it never blocks a new window: Unlock stops waiting
+  // at the limit and says the keyring is still missing, holds no read
+  // meanwhile, and a press after the limit opens a fresh prompt.
+  it("stops waiting on a prompt the store never answers at the limit, and opens a fresh one after", async () => {
     vi.useFakeTimers();
     try {
       const f = fixture();
@@ -429,13 +432,10 @@ describe("a Linux store that lacks what a first key needs", () => {
       await vi.advanceTimersByTimeAsync(1);
       expect(abort?.aborted).toBe(true);
       expect(answered).toBe(false);
-      let again: boolean | undefined;
-      void f.custody.unlock().then((value) => {
-        again = value;
-      });
+      void f.custody.unlock();
       await vi.advanceTimersByTimeAsync(0);
-      expect(again).toBe(false);
-      expect(f.service.createDefault).toHaveBeenCalledTimes(1);
+      expect(f.service.createDefault).toHaveBeenCalledTimes(2);
+      expect(f.service.createDefault.mock.calls[1]?.[0].aborted).toBe(false);
     } finally {
       vi.useRealTimers();
     }

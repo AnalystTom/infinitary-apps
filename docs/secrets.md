@@ -118,8 +118,8 @@ The Linux Unlock gesture makes a missing keyring with libsecret's `secret_collec
 It names the keyring login, the exact id GNOME Keyring's login unlock looks for, so it opens at each login when the person chooses their login password, as the words suggest.
 It answers unlocked only when the alias then names an unlocked keyring; a dismissed prompt leaves it missing.
 The prompt runs outside the custody's queue, and Unlocks pressed while it is open share it rather than opening another.
-After `KEYRING_PROMPT_LIMIT_MS` (three minutes) from the prompt's start, every Unlock waiting on it stops waiting and answers no, and the card still offers Set up keyring; an Unlock pressed later while that prompt is outstanding answers no at once.
-Unlock also cancels the prompt then, but KWallet never answers a cancelled new-wallet prompt and its native call does not return even after the cancel, so it holds one worker thread until Infinitary restarts, and a fresh prompt needs that restart.
+The create call is libsecret's asynchronous `secret_collection_create`, made on the main thread and answered on the default GLib main context that Electron's main thread runs, so it holds no worker thread and nothing, Quit included, waits on it.
+After `KEYRING_PROMPT_LIMIT_MS` (three minutes) Unlock cancels it and stops waiting at once, whether or not the store answers the cancel, because KWallet never answers a cancelled new-wallet prompt; the card then still offers Set up keyring, and the next press opens a fresh prompt.
 With no store it runs nothing and answers no.
 The ask card ("Asking to keep a secret") and Settings then hold Set up keyring, or Check again with words naming what to install (GNOME Keyring, or the Secret Service of KWallet or KeePassXC), in Save's or Unlock's place.
 Check again only reads the store again, so a store installed since it was raised is found without a prompt.

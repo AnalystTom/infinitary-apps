@@ -46,11 +46,14 @@ test("an Ubuntu computer's Update now from its row keeps its no-wait cut through
   const observed = () => commands.ubuntuNowTrace("observed");
   const row = `[data-device-row="${deviceId}"]`;
   const form = `[data-worker-update="${deviceId}"] [data-device-password-question]`;
+  /** Answers the password form once shown, and gives what the question it answered named. */
   const answer = async (typed: string) => {
     const question = await shown(form);
+    const continues = questions.at(-1)?.continues;
     await userEvent.type(question.querySelector("input") as HTMLInputElement, typed);
     await userEvent.click(button(question, "Update"));
     await gone(form);
+    return continues;
   };
   const asked = { packageFallback: true, connection: true };
   /** The last update the row asked the home, read the moment it is sent. */
@@ -91,9 +94,8 @@ test("an Ubuntu computer's Update now from its row keeps its no-wait cut through
   });
 
   // Answered again, the install there is held, and the connection drops under it.
-  const reasked = questions.at(-1)?.continues;
+  const reasked = await answer(password);
   expect(reasked).toEqual(expect.any(String));
-  await answer(password);
   expect(lastAsked()).toEqual([deviceId, { ...asked, password, now: true, continues: reasked }]);
   // Read once its install is sent there, or its save asked there instead, so a lost cut fails on its mode.
   await expect
@@ -117,10 +119,9 @@ test("an Ubuntu computer's Update now from its row keeps its no-wait cut through
   });
 
   // Answered a third time, it installs with no wait and comes back on this Mac's version.
-  const dropped = questions.at(-1)?.continues;
+  const dropped = await answer(password);
   expect(dropped).toEqual(expect.any(String));
   expect(dropped).not.toBe(reasked);
-  await answer(password);
   expect(lastAsked()).toEqual([deviceId, { ...asked, password, now: true, continues: dropped }]);
   await expect
     .poll(

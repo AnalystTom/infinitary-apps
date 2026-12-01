@@ -47,7 +47,11 @@ export type AcpLaunch = {
 /** How many of the program's last stderr lines a stop names. */
 const KEPT_STDERR_LINES = 20;
 
-type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
+type Pending = {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+  onAnswer?: (result: unknown) => void;
+};
 
 export class AcpConnection {
   private readonly child: ChildProcess;
@@ -141,9 +145,17 @@ export class AcpConnection {
   /**
    * One request: resolves with its result, rejects with its error or the
    * program's stop. With `waitMs`, a program that has not answered by then
-   * is stopped, so a silent program never holds the caller.
+   * is stopped, so a silent program never holds the caller. `onAnswer`
+   * hears a successful result as its line is read, in order with the
+   * notifications around it; the returned promise resumes its caller only
+   * after every line read with it.
    */
-  request(method: string, params: unknown, waitMs?: number): Promise<unknown> {
+  request(
+    method: string,
+    params: unknown,
+    waitMs?: number,
+    onAnswer?: (result: unknown) => void,
+  ): Promise<unknown> {
     if (!this.alive) return Promise.reject(new Error(this.stoppedText()));
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
@@ -162,7 +174,11 @@ export class AcpConnection {
           clearTimeout(timer);
           then(value);
         };
-      this.pending.set(id, { resolve: settled(resolve), reject: settled(reject) });
+      this.pending.set(id, {
+        resolve: settled(resolve),
+        reject: settled(reject),
+        ...(onAnswer ? { onAnswer } : {}),
+      });
       this.send({ jsonrpc: "2.0", id, method, params });
     });
   }
@@ -241,6 +257,7 @@ export class AcpConnection {
       );
       return;
     }
+    waiting.onAnswer?.(message.result);
     waiting.resolve(message.result);
   }
 

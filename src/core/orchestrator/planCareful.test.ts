@@ -160,8 +160,10 @@ describe("careful review on a plan card's part rows", () => {
       });
       const offer = h.tasks.get(h.taskId)?.delivery?.requiredActionOffer;
       if (!offer?.chain) throw new Error("the plan card kept no chain");
+      // Kept as those alphas kept it: no row ticks, so its own careful list is read by its part ids.
+      const { rowTicks: _drawn, ...kept } = offer.chain;
       h.tasks.delivery.recordPermissionRecords(h.taskId, {
-        requiredActionOffer: { ...offer, chain: { ...offer.chain, parts: [GUARD, PHONE] } },
+        requiredActionOffer: { ...offer, chain: { ...kept, parts: [GUARD, PHONE] } },
       });
       return h;
     };
@@ -169,7 +171,7 @@ describe("careful review on a plan card's part rows", () => {
     h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
       answers: [
         { name: "build-phone", values: ["build-careful"], changed: true },
-        { name: "careful", values: ["guard"], changed: true },
+        { name: "review", values: ["guard"], changed: true },
       ],
     });
     await tick();

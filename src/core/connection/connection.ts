@@ -819,7 +819,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
 
     const answer = async (client: Client, asked: Extract<ClientFrame, { t: "invoke" }>) => {
       // Read in this home's own spelling, whichever the device wrote, with each string sent ahead in place.
-      const { frame, missing } = readRequest(client, asked, ownChannel(asked.channel));
+      const { frame, refused } = readRequest(client, asked, ownChannel, CORE_CHANNELS);
       const reply = (outcome: { ok: true; value: unknown } | { ok: false; error: string }) => {
         let text: string;
         try {
@@ -839,11 +839,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         send(client, text);
         if (client.catchUp?.answered(frame.channel, text)) settleCatchUp(client);
       };
-      if (missing) return reply({ ok: false, error: missing });
-      if (!CORE_CHANNELS.has(frame.channel)) {
-        reply({ ok: false, error: `${frame.channel} is not a request this home answers.` });
-        return;
-      }
+      if (refused) return reply({ ok: false, error: refused });
       const channel = frame.channel as CoreInvokeChannel;
       const actor = client.role
         ? askerOf(client.device, client.role, channel, client.changes, client.speaks, client.phone)

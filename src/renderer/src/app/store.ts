@@ -55,6 +55,8 @@ type ShellCore = {
   view: ShellView;
   /** The stage entry that has finished appearing, or null while none can take card commands. */
   readyCardId: string | null;
+  /** This window is the card overlay and its outer entrance has not finished. */
+  cardOverlayArriving: boolean;
   /** The Firstmate agent is mid-turn: the character thinks while no entry is on the stack. */
   firstmateBusy: boolean;
   /** The Firstmate agent is shortening its conversation: the character's cinch. */
@@ -311,6 +313,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
   ...cardSlice(set, get),
   view: "home",
   readyCardId: null,
+  cardOverlayArriving: false,
   firstmateBusy: false,
   firstmateFolding: false,
   firstmateFoldStarts: 0,

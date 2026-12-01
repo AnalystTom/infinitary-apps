@@ -711,14 +711,14 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
       drawing,
       incoming,
       finish,
-      comes
-        ? undefined
-        : () => {
+      incoming
+        ? () => {
             flight.arrived = true;
             if (arriving.current === flight) arriving.current = null;
             if (revealFlight.current === opened) revealFlight.current = null;
             noteMotionRef.current("reveal", opened);
-          },
+          }
+        : undefined,
     );
     return () => {
       // The incoming card finishes its own move after the drawing has gone,

@@ -29,7 +29,7 @@ import { boardOnScreen } from "../plugins/reads/appExecutor";
 import { HOME_UPDATE_ROW } from "../settings/HomeUpdateRow";
 import { startSecretsMove } from "../settings/secretsMove";
 import { signInsInSecrets } from "../settings/WebsiteSignInsSection";
-import { cardStage } from "./cardStage";
+import { cardReadyForCommands, cardStage } from "./cardStage";
 import { commandRefusal, type WindowFacts } from "./commandRefusals";
 import { mainMessageRefusal } from "./composer";
 import { landLostFocus, typingWhereFocusRested } from "./focusLanding";
@@ -74,7 +74,7 @@ function onShownCard(
   if (
     stage &&
     stage.shownId === shownEntry(s)?.id &&
-    (allowArrival || stage.shownId === s.readyCardId)
+    (allowArrival || cardReadyForCommands(s, stage.shownId))
   )
     act(stage);
 }
@@ -215,7 +215,7 @@ const cardButton = (cardId: string) =>
 function pressCardChoice(index: number, command: ShellCommandId, via: CommandVia): void {
   const s = useShellStore.getState();
   const entryId = shownEntry(s)?.id;
-  if (!entryId || entryId !== s.readyCardId) return;
+  if (!entryId || !cardReadyForCommands(s, entryId)) return;
   const button = shownPart(entryId, `[data-card-actions] [data-card-choice="${index}"]`);
   if (button) pressForCommand(button, command, via);
 }
@@ -229,24 +229,43 @@ function pressCardChoice(index: number, command: ShellCommandId, via: CommandVia
 function toShownPart(
   find: (entryId: string) => HTMLElement | null,
   enter: (place: HTMLElement) => void,
-  waitForReveal = false,
+  beforeReply?: (entryId: string) => void,
 ): void {
   const s = useShellStore.getState();
   const entryId = shownEntry(s)?.id;
   if (!entryId) return;
   if (s.view !== "home") s.setView("home");
-  const stillShown = () => shownEntry(useShellStore.getState())?.id === entryId;
-  const part = () =>
-    stillShown() && (!waitForReveal || useShellStore.getState().readyCardId === entryId)
+  const stillShown = (state = useShellStore.getState()) =>
+    state.view === "home" && shownEntry(state)?.id === entryId;
+  const part = () => {
+    const state = useShellStore.getState();
+    return stillShown(state) && (!beforeReply || cardReadyForCommands(state, entryId))
       ? find(entryId)
       : null;
-  whenReady(
-    () => !stillShown() || part() !== null,
-    () => {
-      const place = part();
-      if (place) enter(place);
-    },
-  );
+  };
+  const focus = () => {
+    beforeReply?.(entryId);
+    whenReady(
+      () => !stillShown() || part() !== null,
+      () => {
+        const place = part();
+        if (place) enter(place);
+      },
+    );
+  };
+  // Settings takes the app home first. Drawing the card is separate from
+  // the frame budget for the field; cancel the handoff if the visit changes.
+  if (beforeReply && s.view !== "home") {
+    const followArrival = (state: ShellState) => {
+      if (!stillShown(state)) stop();
+      else if (cardReadyForCommands(state, entryId)) {
+        stop();
+        focus();
+      }
+    };
+    const stop = useShellStore.subscribe(followArrival);
+    followArrival(useShellStore.getState());
+  } else focus();
 }
 
 /**
@@ -327,14 +346,16 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
   },
   "focus.main-message": () => useShellStore.getState().focusMainMessage(),
   // From Settings it goes home first; the words and caret wait in the field.
-  "focus.card-reply": () => {
-    // A request folded under its browser's page opens beside it, its field with it,
-    // and so does the thread of a card whose Chat opens it.
-    const id = shownEntry(useShellStore.getState())?.id;
-    if (id && replyField(id) === null && (foldedRequest(id) !== null || chatOpens(id) !== null))
-      onShownCard((stage) => stage.thread?.());
-    toShownPart(replyField, (field) => field.focus(), true);
-  },
+  "focus.card-reply": () =>
+    toShownPart(
+      replyField,
+      (field) => field.focus(),
+      (id) => {
+        // A folded request or Chat-first card opens its thread before the field appears.
+        if (replyField(id) === null && (foldedRequest(id) !== null || chatOpens(id) !== null))
+          onShownCard((stage) => stage.thread?.());
+      },
+    ),
   "focus.card-body": () => toShownPart(cardBody, enterBody),
   // Focus only: the button is pressed by its own key, through the click's checks.
   "focus.card-actions": () => toShownPart(cardButton, (button) => focusWithRing(button)),
@@ -552,7 +573,7 @@ function openUsage(): void {
 function windowFacts(s: ShellState): WindowFacts {
   const entryId = shownEntry(s)?.id;
   return {
-    cardArriving: entryId !== undefined && entryId !== s.readyCardId,
+    cardArriving: entryId !== undefined && !cardReadyForCommands(s, entryId),
     dialogOpen: modalOpen(),
     viewerPointAt: viewerPointAt() !== null,
     viewerOpen: document.querySelector("[data-picture-viewer]") !== null,

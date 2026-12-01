@@ -13,7 +13,7 @@ import { Rail } from "../plugins/Rail";
 import { useRailLayout } from "../plugins/railStore";
 import { SettingsScreen } from "../settings/SettingsScreen";
 import { CommandSearch } from "./CommandSearch";
-import { cardStage } from "./cardStage";
+import { cardReadyForCommands, cardStage } from "./cardStage";
 import { followDictationKey } from "./dictationKey";
 import { focusLanding } from "./focusLanding";
 import { guardLostFocus } from "./focusRecovery";
@@ -114,13 +114,13 @@ export function App() {
           !event.defaultPrevented &&
           !store.recording
         ) {
-          if (shown?.id !== store.readyCardId || stage.shownId !== store.readyCardId) return;
+          if (shown?.id !== stage.shownId || !cardReadyForCommands(store, stage.shownId)) return;
           if (escapeToMaximizedCard(event)) return;
           stage.toggleSize();
           return;
         }
         if (store.view === "home" && isHeldEntry(shown)) {
-          if (shown?.id !== store.readyCardId) return;
+          if (!cardReadyForCommands(store, shown?.id)) return;
           // A panel's card hides on an Escape nothing in it used
           // (docs/ui-plugins.md, "A panel's cards"); one its own field took stays.
           if (shown?.panelCard && event.defaultPrevented) return;

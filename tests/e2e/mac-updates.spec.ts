@@ -269,7 +269,15 @@ test("an update saves running work first, and Update later installs nothing, by 
     };
 
     await update(1);
-    await expect(panel.locator("[data-update-line]")).toHaveText(UPDATE_WORK_WORDS.saving);
+    // INF-7992's approved plan: the saving line says when the save's limit lets the update go.
+    const at = "\u0000";
+    const [beforeTime, afterTime] = m.updateSavingUntil({ time: at }).split(at);
+    const quoted = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await expect(panel.locator("[data-update-line]")).toHaveText(
+      new RegExp(
+        `^${quoted(`${UPDATE_WORK_WORDS.saving} ${beforeTime}`)}\\d{1,2}:\\d{2}\\s?[AP]M${quoted(afterTime ?? "")}$`,
+      ),
+    );
     await expect(panel.locator("[data-update-waiting]")).toHaveText(
       UPDATE_WORK_WORDS.waitingFor("Release notes"),
     );

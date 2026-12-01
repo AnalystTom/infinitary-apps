@@ -107,6 +107,8 @@ patchedDependencies:
 #   eslint, @eslint/config-array and @typescript-eslint/typescript-estree ask
 #   for ^11 themselves, and @electron/universal 3 drops minimatch.
 overrides:
+  # Keep the X parser on the same runtime in tests and its isolated release install.
+  'twitter-text@3.1.0>@babel/runtime': 7.29.15
   onnxruntime-node>adm-zip: 0.6.1
   '@huggingface/transformers>sharp': 0.35.5
   '@electron/universal>minimatch': 11.0.8

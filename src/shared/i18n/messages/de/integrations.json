@@ -115,7 +115,7 @@
   "integrationsMcpEditChanged": "Die Verbindung hat sich beim Speichern geändert. Öffne sie erneut und versuche es noch einmal.",
   "integrationsMcpEditCommand": "Befehl bearbeiten",
   "integrationsMcpEditForeignKey": "Verwende nur die für diese Verbindung gespeicherten Schlüssel.",
-  "integrationsMcpEditHint": "Der neue Befehl erhält die gespeicherten Schlüssel. Infinitary prüft seine Aktionen erneut und widerruft frühere Freigaben.",
+  "integrationsMcpEditHint": "Der neue Befehl erhält die gespeicherten Schlüssel. Infinitary prüft seine Aktionen erneut und widerruft frühere Freigaben. Verbinde betroffene Ereignisregeln und Haltebedingungen nach dem Speichern unter Einstellungen → Automatisierung erneut.",
   "integrationsMcpEditSave": "Speichern",
   "integrationsMcpEditSecretsLocked": "Entsperre oder richte Secrets ein, bevor du diesem Befehl einen Schlüssel hinzufügst.",
   "integrationsMcpEditTooLong": "Der Befehl ist zu lang, nachdem seine Schlüssel in Secrets gespeichert wurden.",

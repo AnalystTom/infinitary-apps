@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { integrationLines } from "@shared/integrationActions";
 import { integrationsViewSchema } from "@shared/integrations";
 import { fencedSpans } from "@shared/outsideData";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -901,7 +902,6 @@ describe("an MCP server's key", () => {
     });
   });
 
-  // Finding 2 of the approved session audit: a moved connector keeps its key, not its approvals.
   it("keeps a local server’s key on a command edit and refuses an approval for the old program", async () => {
     const root = scratchDir("mcp-command-edit-");
     const secrets = integrationKeys();
@@ -923,12 +923,20 @@ describe("an MCP server's key", () => {
     const ask = tasks.get(task.taskId)?.delivery?.writeAsks?.[0];
     if (!ask) throw new Error("The old program’s write must wait for approval.");
 
-    const baseline = service.view().integrations[0];
+    const baseline = service.view();
+    const [, queued] = integrationLines["integration-settings"].toRequest(
+      { id, changes: { runs: program } },
+      baseline,
+    ) as [string, { runs: string; expected: string }];
     const reference = new IntegrationSettingsStore(root).connections()[id]?.ref;
-    const view = await service.editRuns(id, updated, baseline?.runsRevision);
-    // Review: older builds check this same saved reference before honoring a held approval.
+    const blocked = join(root, `action-approvals.json.${process.pid}.tmp`);
+    mkdirSync(blocked);
+    const view = await service
+      .editRuns(id, updated, baseline.integrations[0]?.runsRevision)
+      .finally(() => rmdirSync(blocked));
+    // Older builds check this saved reference before honoring a held approval.
     expect(new IntegrationSettingsStore(root).connections()[id]?.ref).not.toBe(reference);
-    await expect(service.editRuns(id, program, baseline?.runsRevision)).rejects.toThrow();
+    await expect(service.editRuns(id, queued.runs, queued.expected)).rejects.toThrow();
     expect(service.view()).toEqual(view);
     expect(view.integrations).toHaveLength(1);
     expect(view.integrations[0]).toMatchObject({
@@ -970,7 +978,6 @@ describe("an MCP server's key", () => {
     ).toContain(SAMPLE_NOTES[0]);
   });
 
-  // The Careful review requires a refused disk write to leave the original authority intact.
   it("keeps the original grant when the replacement's command file cannot be written", async () => {
     const root = scratchDir("mcp-command-save-");
     const { service, close } = serviceIn(root);

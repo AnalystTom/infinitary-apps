@@ -31,6 +31,7 @@ function core() {
   const writes: unknown[][] = [];
   const dispatch = (async (channel: string, args: unknown) => {
     if (channel === "inf:settings:appearance:get") return saved;
+    if (channel === "inf:integrations:list") return { integrations: [] };
     writes.push([channel, args]);
     return undefined;
   }) as CoreDispatch;

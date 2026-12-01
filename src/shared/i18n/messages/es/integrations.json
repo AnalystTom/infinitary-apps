@@ -119,7 +119,7 @@
   "integrationsMcpEditChanged": "La conexión cambió al guardar. Ábrela de nuevo e inténtalo otra vez.",
   "integrationsMcpEditCommand": "Editar comando",
   "integrationsMcpEditForeignKey": "Usa solo las claves que ya guarda esta conexión.",
-  "integrationsMcpEditHint": "El nuevo comando recibe las claves guardadas. Infinitary vuelve a comprobar sus acciones y borra las aprobaciones anteriores.",
+  "integrationsMcpEditHint": "El nuevo comando recibe las claves guardadas. Infinitary vuelve a comprobar sus acciones y borra las aprobaciones anteriores. Después de guardar, vuelve a conectar las reglas de eventos y las esperas afectadas en Configuración → Automatización.",
   "integrationsMcpEditSave": "Guardar",
   "integrationsMcpEditSecretsLocked": "Desbloquea o configura Secretos antes de añadir una clave a este comando.",
   "integrationsMcpEditTooLong": "El comando es demasiado largo después de guardar sus claves en Secretos.",

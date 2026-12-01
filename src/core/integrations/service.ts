@@ -39,7 +39,12 @@ import {
   IntegrationOutcomeUnknown,
   type PanelCaller,
 } from "./binding";
-import { commandRevision, reconcileConnectionRows, replaceCommand } from "./connectionRows";
+import {
+  commandRevision,
+  pruneInactiveGrants,
+  reconcileConnectionRows,
+  replaceCommand,
+} from "./connectionRows";
 import { type AskedCall, confirmAgain, keepAsk, keepConfirm } from "./keptAsks";
 import { FIRSTMATE_READER } from "./outsideReads";
 import {
@@ -1520,7 +1525,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       );
     this.repairNames(rows, settings);
     reconcileConnectionRows(this.options.store, rows);
-    this.yeses.prune(rows.map(yesRow));
+    pruneInactiveGrants(() => this.yeses.prune(rows.map(yesRow)));
     return rows;
   }
 

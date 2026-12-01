@@ -117,6 +117,8 @@ The registered soft hold `load-line` passes only through the existing recorded c
 ### A disk filling
 
 When a disk reading is ready, the resource sampler adds free and total space on the distinct volumes that hold the app's data, work and task folders.
+While the crew and resource views are idle, the home asks for disk facts alone every five seconds, including on paired computers that support the disk-only order.
+The disk watch terminates stalled discovery processes and reuses their slots after they exit; previously readable roots retain separate slots.
 A volume is filling when both the five-minute and one-minute rates would fill it within two hours and at least 1 GiB disappeared in five minutes.
 A volume under 20 GiB is low even when it is steady.
 A missing reading is unknown, not clear.
@@ -128,6 +130,7 @@ When open files explain less than half the fall, the computer compares its open 
 The comparison uses allocated bytes where available; on Windows, logical folder growth is only a lead.
 Windows uses the folder comparison without reading open files.
 The home records one Activity warning and wakes the first mate once per episode, including across a restart.
+If it confirms a new open task’s file writer later, the home sends one internal steer request under the same warning, without an Activity line or another card allowance.
 After 30 minutes of clear readings it wakes the first mate once to withdraw an unanswered offer, without asking for a card.
 The first mate steers an available crewmate when its task owns the writer and shows a card only when no task owns it, the data is needed, or no crewmate can act.
 For an unowned writer or a low disk with no identified writer, it offers the disk look while Computer cleanup is on.

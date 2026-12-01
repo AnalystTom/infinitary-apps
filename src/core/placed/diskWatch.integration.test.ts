@@ -12,7 +12,32 @@ import { readDiskOpenFiles } from "./diskOpenFiles";
 import { DiskVolumeReader } from "./diskVolumes";
 import { DiskWatch } from "./diskWatch";
 import { ProcessAttribution, readProcesses } from "./processResources";
+import { ResourceSampler } from "./resourceSampler";
 import { folderOwners, readWorkingFolders } from "./workingFolders";
+
+it("samples real work volumes without CPU or memory on an idle disk read", async () => {
+  // The disk-watch review enables checks while idle without requiring a resource window.
+  const root = scratchDir("infinitary-idle-disk-");
+  const { blocks, bsize } = await statfs(root, { bigint: true });
+  let resourceReads = 0;
+  const sampler = new ResourceSampler({
+    cpus: () => {
+      resourceReads++;
+      return [];
+    },
+    memory: () => {
+      resourceReads++;
+      return null;
+    },
+    disk: { roots: [{ path: root, location: { kind: "app-data" } }], tasks: () => [] },
+  });
+  const reading = await sampler.readDisk();
+  expect(reading?.disk).toMatchObject({
+    incomplete: false,
+    volumes: [{ totalBytes: Number(blocks * bsize), location: { kind: "app-data" } }],
+  });
+  expect(resourceReads).toBe(0);
+});
 
 it("reports work locations on the same real filesystem once, in bytes", async () => {
   // INF-7973: paths on the same device are one observation, regardless of the folder's role.

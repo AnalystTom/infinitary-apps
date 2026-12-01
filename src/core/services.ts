@@ -1363,6 +1363,7 @@ export async function createServices(
     work: workDevices,
     notify: (wake) => notifyFirstmate(wake, "scheduled"),
     heard: (prefix) => inbox.wokenNames("", prefix),
+    remember: (name) => inbox.recordOnce("", name),
     broadcast: broadcastEvent,
   });
   // The freeze recorder, in alpha builds only (docs/freeze-recorder.md).

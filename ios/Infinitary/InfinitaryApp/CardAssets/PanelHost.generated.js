@@ -145597,6 +145597,11 @@ ${FRAME_KEYBOARD_SCRIPT}
     incomplete: boolean(),
     volumes: array(volume)
   });
+  const diskObservationSchema = object({
+    epoch: uuid(),
+    sequence: number().int().positive(),
+    disk: diskResourcesSchema
+  });
   const loadDemandSchema = object({
     cpu: number().finite().positive(),
     memoryBytes: number().int().positive().max(Number.MAX_SAFE_INTEGER)
@@ -145812,6 +145817,7 @@ ${FRAME_KEYBOARD_SCRIPT}
   const RESOURCE_SAMPLE_MS = 250;
   const RESOURCE_MAX_SAMPLE_MS = 5e3;
   const RESOURCE_MAX_AGE_MS = 1e4;
+  const DISK_ORDER = "inf:computer:disk";
   const RESOURCE_ORDER = "inf:computer:resources";
   const bytes = number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
   const macMemoryPressureSchema = _enum(["normal", "warning", "critical"]);
@@ -145910,6 +145916,10 @@ ${FRAME_KEYBOARD_SCRIPT}
   });
   const RESOURCE_DEMAND_RENEW_MS = 5e3;
   ({
+    [DISK_ORDER]: {
+      request: union([tuple([]), tuple([diskReceiptSchema])]),
+      response: diskObservationSchema.nullable()
+    },
     [RESOURCE_ORDER]: {
       request: union([tuple([]), tuple([diskReceiptSchema])])
     }

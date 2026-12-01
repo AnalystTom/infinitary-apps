@@ -3,3 +3,4 @@ The `disk-filling` wake owns steering the writer's crewmate and the three reason
 The `disk-warning-ended` wake owns withdrawing an unanswered offer without a new card.
 The Computer cleanup guide owns starting or reusing the disk look after a yes.
 Neither wake adds fixed core prompt context.
+The `disk-writer-confirmed` wake owns steering once when a task writer is confirmed after the original warning, without another Activity entry or card allowance.

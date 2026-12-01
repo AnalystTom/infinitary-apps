@@ -1,7 +1,12 @@
 import { speaksResources } from "@shared/contractFeatures";
-import type { DiskReceipt } from "@shared/diskResources";
+import {
+  type DiskObservation,
+  type DiskReceipt,
+  diskObservationSchema,
+} from "@shared/diskResources";
 import {
   type ComputerResourceReading,
+  DISK_ORDER,
   RESOURCE_MAX_AGE_MS,
   RESOURCE_ORDER,
   RESOURCE_READ_TIMEOUT_MS,
@@ -9,11 +14,14 @@ import {
   resourceObservationSchema,
   validResourceMemory,
 } from "@shared/resources";
+import { contractChange, listsChange } from "../connection/contractChanges";
 import { memoryUsedBytes } from "./memoryUsed";
 import type { ResourceSampler } from "./resourceSampler";
 import type { WorkDevices } from "./workDevices";
 
 export type { ComputerResourceReading } from "@shared/resources";
+
+const IDLE_DISK = contractChange("idle-disk-observation");
 
 type UnknownReading = Extract<ComputerResourceReading, { status: "unknown" }>;
 
@@ -32,13 +40,14 @@ export class ComputerResources {
   >();
   private readonly last = new Map<string | null, { epoch: string; sequence: number }>();
   private readonly diskReceipts = new Map<string | null, DiskReceipt>();
+  private readonly idle = new Map<string | null, object>();
   private readonly pending = new Map<string | null, Pending>();
   private readonly unsubscribe: () => void;
   private stopped = false;
 
   constructor(
     private readonly options: {
-      local: Pick<ResourceSampler, "read">;
+      local: Pick<ResourceSampler, "read"> & Partial<Pick<ResourceSampler, "readDisk">>;
       work: Pick<WorkDevices, "ask" | "inReach" | "version" | "onWorkDevice">;
       now?: () => number;
     },
@@ -46,6 +55,7 @@ export class ComputerResources {
     // Every connection transition invalidates both the answer and an old ask.
     // A late result from before reconnect can never populate the new epoch.
     this.unsubscribe = options.work.onWorkDevice(({ deviceId }) => {
+      this.idle.delete(deviceId);
       this.diskReceipts.delete(deviceId);
       this.held.delete(deviceId);
       this.failures.delete(deviceId);
@@ -163,6 +173,52 @@ export class ComputerResources {
     return result;
   }
 
+  pollDisk(deviceId: string | null, accept: (sample?: DiskObservation) => void): void {
+    if (this.idle.has(deviceId) || this.pending.has(deviceId)) return;
+    if (
+      this.unavailable(deviceId) ||
+      (deviceId !== null && !listsChange(this.options.work.version(deviceId)?.changes, IDLE_DISK))
+    ) {
+      accept();
+      return;
+    }
+    const request = {};
+    this.idle.set(deviceId, request);
+    const receipt = this.diskReceipts.get(deviceId);
+    const started = this.now();
+    let expired = false;
+    const deadline = setTimeout(() => {
+      expired = true;
+      if (this.idle.get(deviceId) === request) accept();
+    }, RESOURCE_READ_TIMEOUT_MS);
+    deadline.unref();
+    void Promise.resolve()
+      .then(() =>
+        deviceId === null
+          ? this.options.local.readDisk?.(receipt)
+          : this.options.work.ask(deviceId, DISK_ORDER, receipt ? [receipt] : []),
+      )
+      .then(
+        (raw) => {
+          if (expired || this.idle.get(deviceId) !== request) return;
+          const elapsed = this.now() - started;
+          const parsed = diskObservationSchema.safeParse(raw);
+          accept(
+            elapsed >= 0 && elapsed <= RESOURCE_READ_TIMEOUT_MS && parsed.success
+              ? parsed.data
+              : undefined,
+          );
+        },
+        () => {
+          if (!expired && this.idle.get(deviceId) === request) accept();
+        },
+      )
+      .finally(() => {
+        clearTimeout(deadline);
+        if (this.idle.get(deviceId) === request) this.idle.delete(deviceId);
+      });
+  }
+
   acknowledgeDisk(computerId: string | null, receipt: DiskReceipt): void {
     this.diskReceipts.set(computerId, receipt);
   }
@@ -172,6 +228,7 @@ export class ComputerResources {
     this.unsubscribe();
     for (const pending of this.pending.values()) pending.invalidate();
     this.pending.clear();
+    this.idle.clear();
     this.held.clear();
     this.failures.clear();
     this.last.clear();

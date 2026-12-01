@@ -69,3 +69,10 @@ export const diskResourcesSchema = z.object({
   volumes: z.array(volume),
 });
 export type DiskResources = z.infer<typeof diskResourcesSchema>;
+
+export const diskObservationSchema = z.object({
+  epoch: z.uuid(),
+  sequence: z.number().int().positive(),
+  disk: diskResourcesSchema,
+});
+export type DiskObservation = z.infer<typeof diskObservationSchema>;

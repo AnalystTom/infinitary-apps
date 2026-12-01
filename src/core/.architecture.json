@@ -700,7 +700,7 @@
     {
       "from": "helper",
       "to": "placed",
-      "why": "measures its load and answers placement facts"
+      "why": "measures its load and disk space and answers placement facts"
     },
     {
       "from": "helper",

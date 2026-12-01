@@ -542,6 +542,7 @@ A grant unreadable for another reason is still no grant.
 
 The home can ask a work-enabled computer for current resource facts through the read-only `inf:computer:resources` order (`src/shared/resources.ts`), from protocol 6.3 on.
 `ComputerResources` (`src/core/placed/computerResources.ts`) reads the home through the same sampler and freshness policy, with `null` as its computer id.
+A paired computer that supports the disk-only order answers idle checks without sampling CPU or memory.
 A sampled reading can carry optional disk facts for each work volume; absent facts are unknown, not clear (see [A disk filling](heavy-runs.md#a-disk-filling)).
 The home includes a receipt for qualifying disk evidence only after its warning observer sees it; an older peer continues to receive the empty request.
 These observations do not choose a computer, change Runs on, start a conversation or reserve capacity.

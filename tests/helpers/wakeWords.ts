@@ -36,6 +36,7 @@ export type FirstmateWakeKind =
   | "resource-pressure"
   | "memory-warning-ended"
   | "disk-filling"
+  | "disk-writer-confirmed"
   | "disk-warning-ended"
   | "line-blocked"
   | "freeze-recorded"

@@ -1,11 +1,18 @@
 import type { DiskReceipt, DiskResources } from "@shared/diskResources";
-import { DiskDiagnosis, type DiskProcesses } from "./diskDiagnosis";
+import { DiskDiagnosis, type DiskProcessSource } from "./diskDiagnosis";
 import type { DiskTaskFolders } from "./diskFolders";
 import { DiskRates } from "./diskRates";
-import { type DiskPath, DiskVolumeReader, type VolumeRead, type VolumeSpace } from "./diskVolumes";
+import {
+  type DiskDiscovery,
+  type DiskPath,
+  DiskVolumeReader,
+  type VolumeRead,
+  type VolumeSpace,
+} from "./diskVolumes";
 
 export type DiskWatchOptions = {
   roots: readonly DiskPath[];
+  discovery?: DiskDiscovery | undefined;
   tasks: () => readonly DiskTaskFolders[];
 };
 
@@ -15,7 +22,7 @@ export class DiskWatch {
   private readonly volumes = new Map<string, { id: number; rates: DiskRates }>();
   private mountedByDevice = new Map<bigint, string>();
   private readonly diagnosis = new DiskDiagnosis();
-  private readonly reader = new DiskVolumeReader();
+  private readonly reader: DiskVolumeReader;
   private readonly qualifying = new Map<
     string,
     {
@@ -27,7 +34,9 @@ export class DiskWatch {
     }
   >();
 
-  constructor(private readonly options: DiskWatchOptions) {}
+  constructor(private readonly options: DiskWatchOptions) {
+    this.reader = new DiskVolumeReader(options.discovery);
+  }
 
   space(tasks: readonly DiskTaskFolders[]): Promise<VolumeRead> {
     return this.reader.read([
@@ -66,7 +75,7 @@ export class DiskWatch {
     tasks: readonly DiskTaskFolders[],
     at: number,
     sequence: number,
-    processes: DiskProcesses,
+    processes: DiskProcessSource,
   ): DiskResources {
     const falling = new Map<bigint, number>();
     const deviceMounts = new Map<bigint, string>();

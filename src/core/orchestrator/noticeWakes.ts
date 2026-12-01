@@ -16,6 +16,7 @@ import {
   type CaptainAllowance,
 } from "@shared/captainAllowances";
 import { HERE } from "@shared/deviceNames";
+import type { DiskGrowth } from "@shared/diskResources";
 import {
   directionOverrideEndedWords,
   directionOverrideWords,
@@ -83,6 +84,13 @@ export type NoticeFacts =
       label: string;
       warningId: string;
       volumes: Omit<DiskWarningVolume, "diagnosing">[];
+    }
+  | {
+      kind: "disk-writer-confirmed";
+      computerId: string | null;
+      label: string;
+      warningId: string;
+      writer: Extract<DiskGrowth, { kind: "task-file" }>;
     }
   | { kind: "disk-warning-ended"; computerId: string | null; label: string; warningId: string }
   | {
@@ -675,6 +683,13 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
       "For an open task's writer, use steer_crewmate at once. Name the task-relative file or measured folder, size, program and growth where known. Ask the crewmate to verify the writer, stop what writes it, and remove or empty the file unless the task needs it. Folder growth is a lead, not proof of a particular writer. Do not delete or stop anything yourself.",
       // i18n-exempt: Operational instructions served only to the first mate.
       "Show at most one card for this warning ID, and only if the writer belongs to no task, the data is wanted, or no crewmate can act. For an unowned writer or a low disk with no identified writer, offer Computer cleanup's read-only disk look on this computer when the runbook is enabled; start it only on yes.",
+      readerSavedAnswer(facts.warningId, JSON.stringify(facts)),
+    ].join("\n"),
+  "disk-writer-confirmed": (facts) =>
+    [
+      `[fm-op] A task writer was confirmed after disk warning ${facts.warningId}. This is the same warning, not another one.`,
+      // i18n-exempt: Operational instructions served only to the first mate.
+      "Use steer_crewmate now. Give the task-relative file, size, program and growth. Ask the crewmate to verify the writer, stop what writes it, and remove or empty the file unless the task needs it. Do not stop or delete anything yourself. Do not add an Activity line or a new card allowance for this update.",
       readerSavedAnswer(facts.warningId, JSON.stringify(facts)),
     ].join("\n"),
   "disk-warning-ended": (facts) =>

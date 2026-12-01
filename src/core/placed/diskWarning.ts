@@ -1,15 +1,28 @@
-import type { DiskReceipt, DiskResources } from "@shared/diskResources";
+import type { DiskObservation, DiskReceipt, DiskResources } from "@shared/diskResources";
 import type { ComputerResourcesView } from "@shared/resources";
 import type { TypedWake } from "../orchestrator/wakes";
 
 const WARNING = "disk-warning:";
+const WRITER = "disk-writer:";
+const INITIAL_OWNER = "disk-initial-owner:";
 const CLEAR = "disk-clear:";
 const CLEAR_MS = 30 * 60_000;
 const MAX_SAMPLE_GAP = 15_000;
 const ONSET_DIAGNOSIS_LIMIT = 120_000;
 
-type Warning = { id: string; since: number; quietSince?: number };
+type Warning = {
+  id: string;
+  since: number;
+  initialOwners: Set<string>;
+  laterWriterTold: boolean;
+  quietSince?: number;
+};
 type Reading = { epoch: string; sequence: number; at: number };
+export type DiskComputerSample = {
+  computerId: string | null;
+  label: string;
+  sample?: DiskObservation;
+};
 export type DiskWarningVolume = DiskResources["volumes"][number];
 const clearName = (id: string) => `${CLEAR}${id.slice(WARNING.length)}`;
 
@@ -28,11 +41,14 @@ export class DiskWarning {
       acknowledge?: (computerId: string | null, receipt: DiskReceipt) => void;
       activity: (fact: { label: string; filling: boolean }) => void;
       heard?: (prefix: string) => string[];
+      remember?: (name: string) => void;
+      openTask?: (taskId: string) => boolean;
       now?: () => number;
       wallNow?: () => number;
     },
   ) {
     const ended = new Set(options.heard?.(CLEAR));
+    const toldWriters = new Set(options.heard?.(WRITER));
     for (const id of options.heard?.(WARNING) ?? []) {
       const match = /^disk-warning:(.+):(\d+)$/.exec(id);
       if (!match?.[1] || ended.has(clearName(id))) continue;
@@ -43,18 +59,39 @@ export class DiskWarning {
         since < 8.64e15 &&
         (this.open.get(computerId)?.since ?? -1) < since
       )
-        this.open.set(computerId, { id, since });
+        this.open.set(computerId, {
+          id,
+          since,
+          initialOwners: new Set(
+            options
+              .heard?.(`${INITIAL_OWNER}${id}:`)
+              .map((name) => name.slice(`${INITIAL_OWNER}${id}:`.length)),
+          ),
+          laterWriterTold: toldWriters.has(`${WRITER}${id}`),
+        });
     }
   }
 
   observe(view: ComputerResourcesView): void {
+    this.observeDisks(
+      view.computers.map(({ computerId, label, reading }) => {
+        const sample = reading.status === "fresh" ? reading.observation : undefined;
+        return {
+          computerId,
+          label,
+          sample: sample?.disk ? { ...sample, disk: sample.disk } : undefined,
+        };
+      }),
+    );
+  }
+
+  observeDisks(computers: readonly DiskComputerSample[], complete = true): void {
     const at = (this.options.now ?? (() => performance.now()))();
     const seen = new Set<string | null>();
-    for (const { computerId, label, reading } of view.computers) {
+    for (const { computerId, label, sample } of computers) {
       seen.add(computerId);
       const open = this.open.get(computerId);
-      const sample = reading.status === "fresh" ? reading.observation : undefined;
-      if (!sample?.disk) {
+      if (!sample) {
         if (open) open.quietSince = undefined;
         continue;
       }
@@ -108,6 +145,7 @@ export class DiskWarning {
         }
         continue;
       }
+      this.laterWriter(open, computerId, label, pressure);
       acknowledge();
       if (
         sample.disk.incomplete ||
@@ -133,6 +171,7 @@ export class DiskWarning {
         this.open.delete(computerId);
       }
     }
+    if (!complete) return;
     for (const id of this.onset.keys()) if (!seen.has(id)) this.onset.delete(id);
     for (const id of this.last.keys()) if (!seen.has(id)) this.last.delete(id);
     for (const [id, warning] of this.open) if (!seen.has(id)) warning.quietSince = undefined;
@@ -141,6 +180,12 @@ export class DiskWarning {
   private begin(computerId: string | null, label: string, volumes: DiskWarningVolume[]): void {
     const since = (this.options.wallNow ?? Date.now)();
     const id = `${WARNING}${computerId ?? "home"}:${since}`;
+    const initialOwners = new Set(
+      volumes.flatMap(({ growth }) =>
+        growth.flatMap((entry) => ("taskId" in entry ? [entry.taskId] : [])),
+      ),
+    );
+    for (const taskId of initialOwners) this.options.remember?.(`${INITIAL_OWNER}${id}:${taskId}`);
     const queued = this.options.notify({
       once: id,
       facts: {
@@ -161,8 +206,33 @@ export class DiskWarning {
         ),
       },
     });
-    this.open.set(computerId, { id, since });
+    this.open.set(computerId, { id, since, initialOwners, laterWriterTold: false });
     if (queued !== null)
       this.options.activity({ label, filling: volumes.some(({ state }) => state === "filling") });
+  }
+
+  private laterWriter(
+    open: Warning,
+    computerId: string | null,
+    label: string,
+    pressure: DiskWarningVolume[],
+  ): void {
+    if (open.laterWriterTold) return;
+    for (const volume of pressure) {
+      if (volume.diagnosing) continue;
+      const writer = volume.growth.find(
+        (entry) =>
+          entry.kind === "task-file" &&
+          !open.initialOwners.has(entry.taskId) &&
+          this.options.openTask?.(entry.taskId),
+      );
+      if (writer?.kind !== "task-file") continue;
+      this.options.notify({
+        once: `${WRITER}${open.id}`,
+        facts: { kind: "disk-writer-confirmed", computerId, label, warningId: open.id, writer },
+      });
+      open.laterWriterTold = true;
+      return;
+    }
   }
 }

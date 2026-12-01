@@ -92,6 +92,9 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     ONSET_DIAGNOSIS_LIMIT: record("tell the first warning even if a volume stops returning diagnosis"),
     MAX_SAMPLE_GAP: record("a gap longer than ordinary fresh resource observations restarts the confirmed quiet stretch"),
   },
+  "src/main/host/diskDiscovery.ts": {
+    DISCOVERY_TIME_LIMIT_MS: physical("ask a stalled discovery process to exit before recycling its slot"),
+  },
   "src/core/placed/diskVolumes.ts": {
     VOLUME_PROVEN_LIMIT: physical("reserve independent probe slots for previously readable work paths"),
     VOLUME_STRANDED_LIMIT: physical("bound outstanding native probes even if many mounts do not respond"),

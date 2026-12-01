@@ -1,5 +1,5 @@
 ---
-source: 3216e55765056329
+source: 003dd9c28ef1e961
 title: Vos autres ordinateurs
 description: Ajoutez vos autres ordinateurs pour piloter votre second depuis n’importe lequel d’entre eux, leur confier le travail de vos projets et garder une copie capable de prendre le relais.
 ---
@@ -99,7 +99,7 @@ Pour une étape qu’aucune action ne couvre, comme lire un journal là-bas, il 
 
 ## Espace disque sur un ordinateur qui exécute des tâches {#disk-space-on-a-computer-that-runs-work}
 
-L’activité vous avertit une fois si un disque risque d’être plein dans les deux heures ou s’il reste moins de 20 Gio.
+L’activité vous avertit une fois si un disque risque d’être plein dans les deux heures ou s’il reste moins de 20 Gio, même lorsque l’équipage ne travaille pas.
 Votre second contacte le membre d’équipage dont la tâche écrit le fichier, ou s’adresse à vous si l’équipage ne peut pas intervenir.
 Un avertissement n’arrête pas le travail en cours et n’empêche pas de lancer de nouvelles tâches.
 

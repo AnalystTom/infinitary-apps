@@ -1,5 +1,5 @@
 ---
-source: 3216e55765056329
+source: 003dd9c28ef1e961
 title: Tus otras computadoras
 description: Agrega tus otras computadoras para controlar a tu primer oficial desde cualquiera de ellas, dejar que hagan el trabajo de tus proyectos y guardar una copia que pueda tomar el relevo.
 ---
@@ -99,7 +99,7 @@ Para un paso que ninguna acción cubre, como leer un registro allí, inicia una 
 
 ## Espacio en disco en un equipo que ejecuta tareas {#disk-space-on-a-computer-that-runs-work}
 
-Actividad avisa una vez si un disco se va a llenar en dos horas o tiene menos de 20 GiB libres.
+Actividad avisa una vez si un disco se va a llenar en dos horas o tiene menos de 20 GiB libres, incluso cuando la tripulación no está trabajando.
 Tu primer oficial avisa al tripulante cuya tarea escribe el archivo o te pregunta si la tripulación no puede intervenir.
 Una advertencia no detiene el trabajo ni impide iniciar otras tareas.
 

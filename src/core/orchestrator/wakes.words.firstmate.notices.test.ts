@@ -16,6 +16,17 @@ import {
 
 import { readerSavedAnswer } from "./readerData";
 
+const diskWriter = {
+  kind: "task-file" as const,
+  taskId: TASK.id,
+  root: "temp" as const,
+  program: "ffmpeg",
+  sizeBytes: 1_073_741_824,
+  path: "preview.mp4",
+  growthBytesPerMinute: 268_435_456,
+  readsItToo: false,
+};
+
 const diskWarning = {
   kind: "disk-filling" as const,
   computerId: null,
@@ -28,18 +39,7 @@ const diskWarning = {
       totalBytes: 256 * 1024 ** 3,
       state: "low" as const,
       location: { kind: "task-root" as const, taskId: TASK.id, root: "temp" as const },
-      growth: [
-        {
-          kind: "task-file" as const,
-          taskId: TASK.id,
-          root: "temp" as const,
-          program: "ffmpeg",
-          sizeBytes: 1_073_741_824,
-          path: "preview.mp4",
-          growthBytesPerMinute: 268_435_456,
-          readsItToo: false,
-        },
-      ],
+      growth: [diskWriter],
     },
   ],
 };
@@ -56,6 +56,28 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
         readerSavedAnswer(
           diskWarning.warningId,
           '{"kind":"disk-filling","computerId":null,"label":"This computer","warningId":"disk-warning:home:1796077244000","volumes":[{"id":1,"freeBytes":10737418240,"totalBytes":274877906944,"state":"low","location":{"kind":"task-root","taskId":"479823ee","root":"temp"},"growth":[{"kind":"task-file","taskId":"479823ee","root":"temp","program":"ffmpeg","sizeBytes":1073741824,"path":"preview.mp4","growthBytesPerMinute":268435456,"readsItToo":false}]}]}',
+        ),
+      ].join("\n"),
+    },
+  ],
+  "disk-writer-confirmed": [
+    {
+      name: "the review choice steers a later writer under the same warning without a new card allowance",
+      wake: {
+        facts: {
+          kind: "disk-writer-confirmed",
+          computerId: null,
+          label: "This computer",
+          warningId: diskWarning.warningId,
+          writer: diskWriter,
+        },
+      },
+      words: [
+        "[fm-op] A task writer was confirmed after disk warning disk-warning:home:1796077244000. This is the same warning, not another one.",
+        "Use steer_crewmate now. Give the task-relative file, size, program and growth. Ask the crewmate to verify the writer, stop what writes it, and remove or empty the file unless the task needs it. Do not stop or delete anything yourself. Do not add an Activity line or a new card allowance for this update.",
+        readerSavedAnswer(
+          diskWarning.warningId,
+          '{"kind":"disk-writer-confirmed","computerId":null,"label":"This computer","warningId":"disk-warning:home:1796077244000","writer":{"kind":"task-file","taskId":"479823ee","root":"temp","program":"ffmpeg","sizeBytes":1073741824,"path":"preview.mp4","growthBytesPerMinute":268435456,"readsItToo":false}}',
         ),
       ].join("\n"),
     },

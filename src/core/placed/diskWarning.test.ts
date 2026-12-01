@@ -24,6 +24,8 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
       },
       activity: ({ filling }) => activity.push(filling),
       heard: (prefix) => new InboxStore(db).wokenNames("", prefix),
+      remember: (name) => inbox.recordOnce("", name),
+      openTask: (id) => id === "479823ee" || id === "54246eef",
       now: () => at,
       wallNow,
     });
@@ -83,18 +85,57 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
     };
     read("low", filling);
     expect(wakes).toHaveLength(0);
-    read("low", { ...filling, diagnosing: false });
+    const writer = {
+      kind: "task-file" as const,
+      taskId: "479823ee",
+      root: "temp" as const,
+      program: "ffmpeg",
+      path: "preview.mp4",
+      sizeBytes: GIB,
+      growthBytesPerMinute: GIB / 4,
+      readsItToo: false,
+    };
+    const ready = { ...filling, diagnosing: false };
+    read("low", { ...ready, growth: [writer] });
     expect(wakes[0]?.facts).toMatchObject({
       kind: "disk-filling",
       volumes: [{ id: 1 }, { id: 2 }],
     });
     watch = start();
     at += 2_000;
-    read("low");
+    read("low", { ...ready, growth: [writer] });
     expect(activity).toEqual([true]);
     expect(wakes.map((wake) => wake.facts.kind)).toEqual(["disk-filling"]);
     const first = `home:${wallNow() - 2_000}`;
     expect(inbox.wokenNames("", "disk-warning:")).toEqual([`disk-warning:${first}`]);
+    // The approved review choice routes one new file owner, never a folder lead or the first owner again.
+    const newWriter = { ...writer, taskId: "54246eef", path: "capture.mp4" };
+    read("low", {
+      ...ready,
+      growth: [
+        {
+          kind: "task-folder",
+          basis: "allocated",
+          taskId: newWriter.taskId,
+          root: "temp",
+          sizeBytes: GIB,
+          growthBytesPerMinute: GIB / 4,
+        },
+      ],
+    });
+    expect(wakes).toHaveLength(1);
+    read("low", { ...ready, growth: [newWriter] });
+    expect(wakes[1]?.facts).toEqual({
+      kind: "disk-writer-confirmed",
+      computerId: null,
+      label: "This Mac",
+      warningId: `disk-warning:${first}`,
+      writer: newWriter,
+    });
+    watch = start();
+    read("low", { ...ready, growth: [newWriter] });
+    expect(wakes).toHaveLength(2);
+    expect(activity).toEqual([true]);
     const sampleClear = (samples: number) => {
       for (let i = 0; i < samples; i++) {
         at += 2_000;
@@ -113,6 +154,7 @@ it("tells one warning across home restart, waits for confirmed clear, and tells 
     read("filling");
     expect(wakes.map((wake) => wake.facts.kind)).toEqual([
       "disk-filling",
+      "disk-writer-confirmed",
       "disk-warning-ended",
       "disk-filling",
     ]);

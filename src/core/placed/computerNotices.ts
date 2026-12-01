@@ -5,7 +5,7 @@ import type { TypedWake } from "../orchestrator/wakes";
 import type { LeftBehindHere } from "../tasks/leftBehind";
 import type { TaskService } from "../tasks/taskService";
 import type { ComputerResources } from "./computerResources";
-import { DiskWarning } from "./diskWarning";
+import { type DiskComputerSample, DiskWarning } from "./diskWarning";
 import { finishedTask, LineBlocked, leftBehindReader } from "./leftBehindNotices";
 import { recordedPressureLeftovers, resolveClearedLeftovers } from "./pressureLeftovers";
 import { ResourcePressure } from "./resourcePressure";
@@ -15,7 +15,12 @@ import type { WorkDevices } from "./workDevices";
  * Resource notices share the home's feed, independently of work admission.
  */
 export function attachComputerNotices(
-  feed: { attachPressure: (observe: (view: ComputerResourcesView) => void) => void },
+  feed: {
+    attachPressure: (
+      observe: (view: ComputerResourcesView) => void,
+      disk: (sample: DiskComputerSample) => void,
+    ) => void;
+  },
   now: ComputerResourcesView,
   options: {
     tasks: Pick<TaskService, "get" | "resolve" | "leftoverNotes" | "resolveLeftoverNote">;
@@ -25,6 +30,7 @@ export function attachComputerNotices(
     notify: (wake: TypedWake) => unknown;
     /** The once-names already queued that start with a prefix, read back after a restart. */
     heard?: (prefix: string) => string[];
+    remember?: (name: string) => void;
     resources: Pick<ComputerResources, "acknowledgeDisk">;
     broadcast: (event: FmEvent) => void;
   },
@@ -54,6 +60,11 @@ export function attachComputerNotices(
     acknowledge: (id, receipt) => options.resources.acknowledgeDisk(id, receipt),
     notify: options.notify,
     heard: options.heard,
+    remember: options.remember,
+    openTask: (id) => {
+      const task = tasks.get(id);
+      return task?.status === "open" || task?.status === "active";
+    },
     activity: ({ label, filling }) =>
       options.broadcast({
         type: "firstmate_note",
@@ -67,6 +78,6 @@ export function attachComputerNotices(
     lineBlocked.observe(view);
     diskWarning.observe(view);
   };
-  feed.attachPressure(observe);
+  feed.attachPressure(observe, (sample) => diskWarning.observeDisks([sample], false));
   observe(now);
 }

@@ -98,7 +98,7 @@ For a step no action covers, such as reading a log there, it starts a task on th
 
 ## Disk space on a computer that runs work
 
-Activity warns once when a disk is filling fast enough to run out within two hours or has less than 20 GiB free.
+Activity warns once when a disk is filling fast enough to run out within two hours or has less than 20 GiB free, even while the crew is idle.
 Your first mate contacts the crewmate whose task is writing the file, or asks you when the crew cannot handle it.
 A warning does not stop work or prevent new tasks from starting.
 

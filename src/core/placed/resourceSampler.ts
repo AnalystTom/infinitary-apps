@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type CpuInfo, cpus } from "node:os";
 import { setTimeout as wait } from "node:timers/promises";
-import type { DiskReceipt } from "@shared/diskResources";
+import type { DiskObservation, DiskReceipt } from "@shared/diskResources";
 import {
   RESOURCE_MAX_SAMPLE_MS,
   RESOURCE_SAMPLE_MS,
@@ -9,6 +9,7 @@ import {
   type ResourceObservation,
   validResourceMemory,
 } from "@shared/resources";
+import { hostPlatform } from "../platform";
 import type { DiskTaskFolders } from "./diskFolders";
 import type { VolumeRead } from "./diskVolumes";
 import { DiskWatch, type DiskWatchOptions } from "./diskWatch";
@@ -42,7 +43,7 @@ export type ResourceSamplerOptions = {
   ) => void;
 };
 
-/** Demand-only sampling, shared by the home and work mode. No idle polling or saved history. */
+/** Shared resource windows and disk history for the home and work mode. */
 export class ResourceSampler {
   private readonly epoch = randomUUID();
   private sequence = 0;
@@ -89,6 +90,37 @@ export class ResourceSampler {
     return pending;
   }
 
+  async readDisk(receipt?: DiskReceipt): Promise<DiskObservation | null> {
+    if (receipt?.epoch === this.epoch) this.disk?.acknowledge(receipt);
+    if (!this.disk || this.pending || this.diskPending) return null;
+    const tasks = this.diskTasks();
+    const pending = this.refreshDisk(tasks);
+    await pending;
+    // If a full resource window started meanwhile, it owns this reading.
+    if (this.pending) return null;
+    const space = this.diskReading;
+    this.diskReading = undefined;
+    if (!space) return null;
+    const sequence = ++this.sequence;
+    const at = (this.options.now ?? (() => performance.now()))();
+    const disk = this.disk.observe(space, tasks, at, sequence, async () => {
+      const processes =
+        hostPlatform() === "linux" || tasks.length
+          ? ((await this.options.processes?.()) ?? [])
+          : [];
+      const owners = processes.length
+        ? this.attribution.owners(
+            processes,
+            processRoots.read(),
+            processRoots.readGroups(),
+            await this.folderOwners(processes, tasks),
+          )
+        : new Map<number, string>();
+      return { processes, owners };
+    });
+    return { epoch: this.epoch, sequence, disk };
+  }
+
   /** No open task here, or an unreadable listing, attributes nothing by folder. */
   private async folderOwners(
     rows: ProcessReading[],
@@ -115,10 +147,10 @@ export class ResourceSampler {
   private diskReading?: VolumeRead;
   private diskPending = false;
 
-  private refreshDisk(tasks: readonly DiskTaskFolders[]): void {
+  private refreshDisk(tasks: readonly DiskTaskFolders[]): Promise<void> | undefined {
     if (!this.disk || this.diskPending) return;
     this.diskPending = true;
-    void this.disk
+    return this.disk
       .space(tasks)
       .then((reading) => {
         this.diskReading = reading;
@@ -144,7 +176,7 @@ export class ResourceSampler {
     if (!this.options.memory) return unknown("unavailable");
     try {
       const diskTasks = this.diskTasks();
-      this.refreshDisk(diskTasks);
+      void this.refreshDisk(diskTasks);
       const readCpus = this.options.cpus ?? cpus;
       const now = this.options.now ?? (() => performance.now());
       const readProcess = this.options.processes;

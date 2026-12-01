@@ -25,6 +25,8 @@ export type DiskProcesses = {
   owners: ReadonlyMap<number, string>;
 };
 
+export type DiskProcessSource = DiskProcesses | (() => Promise<DiskProcesses>);
+
 type Ready = { growth: DiskGrowth[]; ready: boolean };
 
 /** Diagnoses off the resource request path; sampling and work placement do not wait for a scan. */
@@ -48,7 +50,7 @@ export class DiskDiagnosis {
     at: number,
     falling: ReadonlyMap<bigint, number>,
     tasks: readonly DiskTaskFolders[],
-    processes: DiskProcesses,
+    processes: DiskProcessSource,
   ): void {
     for (const device of this.since.keys()) {
       if (falling.has(device)) continue;
@@ -83,9 +85,10 @@ export class DiskDiagnosis {
     at: number,
     falling: ReadonlyMap<bigint, number>,
     tasks: readonly DiskTaskFolders[],
-    { processes, owners }: DiskProcesses,
+    source: DiskProcessSource,
   ): Promise<void> {
     const active = (device: bigint) => (this.since.get(device) ?? Infinity) <= at;
+    const { processes, owners } = typeof source === "function" ? await source() : source;
     const [folders, openFiles] = await Promise.all([
       diskFolders(tasks),
       readDiskOpenFiles(processes),

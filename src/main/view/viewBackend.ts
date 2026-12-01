@@ -336,6 +336,7 @@ export class ViewBackend {
   private readonly notices: ViewNotices;
   private readonly approver: MacApprover;
   private readonly pairedClipboard: PairedClipboard | undefined;
+  private pairedCopyView: SecretsView | undefined;
   /** The other Mac's cards as last heard, named here, before this Mac's approver shapes them. */
   private cardsHeard: unknown;
   private readonly joined: JoinedHome;
@@ -668,6 +669,17 @@ export class ViewBackend {
     if (OWN_APP.has(channel)) return (await this.ownApp(channel, rawArgs)) as InvokeResponse<C>;
     if (viewer && isBrowserWatchChannel(channel))
       return (await this.browsers.view(channel, rawArgs, viewer)) as InvokeResponse<C>;
+    if (channel === "inf:secrets:action" && this.pairedClipboard?.copied && this.pairedCopyView) {
+      const input = secretActionSchema.safeParse(rawArgs[0]);
+      if (input.success && input.data.kind === "clear-copy") {
+        await this.pairedClipboard.clear();
+        const { copied: _copied, ...view } = this.pairedCopyView;
+        this.pairedCopyView = undefined;
+        return namedHere(channel, { ...view, message: SECRET_COPY_WORDS.cleared }, () =>
+          this.homeName(),
+        ) as InvokeResponse<C>;
+      }
+    }
     // A first mate there without the change refuses Secrets from here: the tab
     // still shows, saying to update it there, and nothing is sent.
     if (
@@ -761,17 +773,15 @@ export class ViewBackend {
         const input = secretActionSchema.parse(args[0]);
         if (signedRemovals && input.kind === "answer" && !input.proof)
           answer = await this.approver.answerRemoval(input);
-        if (pairedCopy && (input.kind === "copy" || input.kind === "clear-copy")) {
+        if (pairedCopy && input.kind === "copy") {
           const read = async () => (await this.link.invoke("inf:secrets:view", [])) as SecretsView;
           const view = await read();
-          if (input.kind === "copy" && (await this.approver.canCopy(view, paired))) {
+          if (await this.approver.canCopy(view, paired)) {
             const message = await this.approver.copy(input, view, paired, (value) =>
               pairedCopy.write(input.ref, value),
             );
-            answer = { ...(await read()), message };
-          } else if (input.kind === "clear-copy" && pairedCopy.copied) {
-            await pairedCopy.clear();
-            answer = { ...view, message: SECRET_COPY_WORDS.cleared };
+            // A failed refresh cannot change what the local clipboard already did.
+            answer = { ...(await read().catch(() => view)), message };
           }
         }
       }
@@ -793,6 +803,7 @@ export class ViewBackend {
           ...(here ? { pairedCopyHere: true } : {}),
           ...(copied ? { copied } : {}),
         };
+        if (copied) this.pairedCopyView = answer as SecretsView;
       }
       return namedHere(channel, answer, name) as InvokeResponse<C>;
     } catch (caught) {

@@ -1,5 +1,5 @@
 ---
-source: ba27e7303dd5400f
+source: 558423bf98afce0e
 title: Geheimnisse
 description: Bewahre die Passwörter und Schlüssel auf, die deine Crew braucht, erlaube jede Nutzung auf einer Karte und sieh, was sie genutzt hat.
 ---
@@ -58,9 +58,10 @@ Gib ein Geheimnis nur in ein Feld ein, das Infinitary zeichnet, nie in das Antwo
 ## Einen Wert kopieren {#copy-a-value}
 
 Wenn du einen Wert selbst brauchst, etwa um einen Schlüssel auf einer Website einzufügen, öffne die Zeile des Geheimnisses und wähl **Wert kopieren**.
-Jedes Mal bittet dich dein Computer, zu bestätigen, dass du es bist: auf einem Mac mit Touch ID oder deinem Passwort, unter Linux mit deinem Passwort und unter Windows mit Windows Hello oder deinem Windows-Passwort.
+Am Computer des ersten Offiziers akzeptiert macOS Touch ID oder dein Passwort, Linux fragt nach deinem Passwort und Windows akzeptiert Windows Hello oder dein Windows-Passwort.
+In einem verknüpften Mac-Fenster, das für Freigaben eingerichtet ist, ist Touch ID auf diesem Mac nötig; ein Passwort bestätigt diese Kopie nicht.
 
-Der Wert kommt in die Zwischenablage des Computers, auf dem dein erster Offizier lebt, und in keine andere.
+Der Wert landet nur in der Zwischenablage des Computers, auf dem du das Kopieren bestätigt hast.
 Auf einem Mac und unter Windows wandert er nicht auf deine anderen Geräte.
 Unter Linux kann ein Verlaufswerkzeug der Zwischenablage ihn trotzdem behalten, und die Zeile sagt das.
 

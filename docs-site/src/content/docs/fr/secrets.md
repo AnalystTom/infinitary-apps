@@ -1,5 +1,5 @@
 ---
-source: ba27e7303dd5400f
+source: 558423bf98afce0e
 title: Secrets
 description: Gardez les mots de passe et les clés dont votre équipage a besoin, autorisez chaque utilisation sur une carte et voyez ce qui les a utilisés.
 ---
@@ -58,9 +58,10 @@ Ne tapez un secret que dans un champ dessiné par Infinitary, jamais dans le cha
 ## Copier une valeur {#copy-a-value}
 
 Quand vous avez vous-même besoin d’une valeur, par exemple pour coller une clé dans un site web, ouvrez la ligne du secret et choisissez **Copier la valeur**.
-Chaque fois, votre ordinateur vous demande de confirmer que c’est vous : sur un Mac avec Touch ID ou votre mot de passe, sous Linux avec votre mot de passe, et sous Windows avec Windows Hello ou votre mot de passe Windows.
+Sur l’ordinateur du second, macOS accepte Touch ID ou votre mot de passe, Linux demande votre mot de passe et Windows accepte Windows Hello ou votre mot de passe Windows.
+Dans une fenêtre Mac liée et configurée pour approuver, Touch ID est requis sur ce Mac ; un mot de passe ne confirme pas cette copie.
 
-La valeur va dans le presse-papiers de l’ordinateur où vit votre second, et d’aucun autre.
+La valeur va uniquement dans le presse-papiers de l’ordinateur où vous avez confirmé la copie.
 Sur un Mac et sous Windows, elle ne part pas vers vos autres appareils.
 Sous Linux, un outil d’historique du presse-papiers peut tout de même la garder, et la ligne le dit.
 

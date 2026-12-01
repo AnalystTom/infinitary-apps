@@ -1,5 +1,5 @@
 ---
-source: ba27e7303dd5400f
+source: 558423bf98afce0e
 title: 機密
 description: 保存船員需要的密碼和金鑰，在卡片上允許每一次使用，並查看是什麼使用了它們。
 ---
@@ -58,9 +58,10 @@ description: 保存船員需要的密碼和金鑰，在卡片上允許每一次�
 ## 複製一個值 {#copy-a-value}
 
 當你自己需要某個值時，例如要把金鑰貼到某個網站，請打開那項機密的那一列，選擇 **複製值**。
-每次複製，你的電腦都會請你確認是你本人：在 Mac 上用 Touch ID 或你的密碼，在 Linux 上用你的密碼，在 Windows 上用 Windows Hello 或你的 Windows 密碼。
+在大副所在的電腦上，macOS 接受 Touch ID 或密碼，Linux 要求輸入密碼，Windows 接受 Windows Hello 或 Windows 密碼。
+在已設定為核准的連結 Mac 視窗中，必須使用該 Mac 的 Touch ID；密碼無法確認這次複製。
 
-值只會放進大副所在的那台電腦的剪貼簿，不會放進別台的。
+值只會進入你確認複製的那台電腦的剪貼簿。
 在 Mac 和 Windows 上，它不會傳到你的其他裝置。
 在 Linux 上，剪貼簿歷史工具仍可能保留它，那一列也會說明這件事。
 

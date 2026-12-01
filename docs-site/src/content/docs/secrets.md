@@ -57,9 +57,10 @@ Type a secret only into a field Infinitary draws, never into a card's reply fiel
 ## Copy a value
 
 When you need a value yourself, such as to paste a key into a website, open the secret's row and choose **Copy value**.
-Each time, your computer asks you to confirm it is you: on a Mac with Touch ID or your password, on Linux with your password, and on Windows with Windows Hello or your Windows password.
+At the first mate’s computer, macOS accepts Touch ID or your password, Linux asks for your password, and Windows accepts Windows Hello or your Windows password.
+In a linked Mac window set up to approve, the Mac you are using requires its own Touch ID; a password does not approve that copy.
 
-The value goes onto the clipboard of the computer where your first mate lives, and no other.
+The value goes only onto the clipboard of the computer where you confirmed the copy.
 On a Mac and on Windows, it does not travel to your other devices.
 On Linux, a clipboard history tool may still keep it, and the row says so.
 

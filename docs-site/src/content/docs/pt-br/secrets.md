@@ -1,5 +1,5 @@
 ---
-source: ba27e7303dd5400f
+source: 558423bf98afce0e
 title: Segredos
 description: Guarde as senhas e chaves de que sua tripulação precisa, permita cada uso em um cartão e veja o que as usou.
 ---
@@ -58,9 +58,10 @@ Digite um segredo só em um campo que o Infinitary desenha, nunca no campo de re
 ## Copiar um valor {#copy-a-value}
 
 Quando você mesmo precisar de um valor, por exemplo para colar uma chave em um site, abra a linha do segredo e escolha **Copiar valor**.
-A cada vez, seu computador pede que você confirme que é você: no Mac com Touch ID ou sua senha, no Linux com sua senha, e no Windows com o Windows Hello ou sua senha do Windows.
+No computador do imediato, o macOS aceita Touch ID ou sua senha, o Linux pede sua senha e o Windows aceita Windows Hello ou sua senha do Windows.
+Em uma janela vinculada de um Mac configurado para aprovar, é necessário usar o Touch ID desse Mac; uma senha não confirma essa cópia.
 
-O valor vai para a área de transferência do computador onde vive seu imediato, e de nenhum outro.
+O valor vai apenas para a área de transferência do computador em que você confirmou a cópia.
 No Mac e no Windows, ele não passa para seus outros dispositivos.
 No Linux, uma ferramenta de histórico da área de transferência ainda pode guardá-lo, e a linha avisa isso.
 

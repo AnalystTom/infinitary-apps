@@ -1,12 +1,13 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../hostEnv";
 import { decisionMessage } from "./approvals";
 import { ProtectedSecrets } from "./protected";
+import { SecretVault } from "./vault";
 
 const ref = "staging-deploy-token";
 const value = "disposable-staging-deploy-token";
@@ -135,10 +136,19 @@ it("withholds the value after expiry, replacement or removal of the signing devi
   await f.saveDevices([f.other.device]);
   expect(await send(revoked)).toEqual({ state: "refused" });
   const stale = await f.start(f.other.device.paired);
-  await f.owner.putSecret(ref, label, Buffer.from("rotated-staging-deploy-token"));
+  const current = await f.owner.putSecret(ref, label, Buffer.from("rotated-staging-deploy-token"));
+  if (!current) throw new Error("Expected the rotated deployment token");
   expect(
     await f.owner.pairedCopy(f.other.device.paired, { ...f.row, proof: f.signed(stale, f.other) }),
   ).toEqual({ state: "changed" });
+  expect(
+    await f.owner.pairedCopy(f.other.device.paired, {
+      ref,
+      version: current.version,
+      revision: current.revision,
+      proof: f.signed(stale, f.other),
+    }),
+  ).toEqual({ state: "refused" });
   expect(f.owner.history()).toEqual([]);
 });
 
@@ -147,8 +157,10 @@ it("withholds the value when the journal cannot be written", async () => {
   const f = await setup();
   const challenge = await f.start();
   await mkdir(join(f.dir, "history.jsonl"));
+  using delivery = vi.spyOn(SecretVault.prototype, "open");
   expect(
     await f.owner.pairedCopy(f.mac.device.paired, { ...f.row, proof: f.signed(challenge) }),
   ).toEqual({ state: "unavailable" });
+  expect(delivery).not.toHaveBeenCalled();
   expect(f.owner.history()).toEqual([]);
 });

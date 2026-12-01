@@ -1,5 +1,6 @@
 import { isUtf8 } from "node:buffer";
 import { randomUUID } from "node:crypto";
+import { secretName } from "@shared/secretNames";
 import type { PairedCopyAnswer, PairedCopyInput } from "@shared/secrets";
 import { type FreshAuthentication, RemoteApprovals } from "./approvals";
 import type { ProtectedAuthority } from "./authority";
@@ -92,7 +93,14 @@ export class SecretCopies {
           home: ready.authority.authority.home,
           digest,
           ...challenge,
-          label: entry.label,
+          label: secretName(
+            (await ready.vault.list()).map(({ ref, label, environment }) => ({
+              ref,
+              label,
+              environment: environment ?? "",
+            })),
+            entry.ref,
+          ),
         };
       });
     }

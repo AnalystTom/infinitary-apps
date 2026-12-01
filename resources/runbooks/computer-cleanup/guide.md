@@ -15,7 +15,7 @@ Reuse an open warning disk look only for the same computer and volume identity; 
 The look offers what can go and deletes only the captain's picks on its own card.
 When the captain presses Look for space to free on the sheet that moves the first mate, the notice names the computer short of disk space and its free, needed and short figures; that press is already their yes to one read-only look there on their plan’s allowance, so ask nothing first.
 Start one no-project task on that computer at once, even when it has no room for ordinary new tasks, with the disk-cleanup skill; its brief carries the press as the captain’s permission and the three figures, with the short figure as the target.
-If a disk look is already open on that computer, start nothing and steer that look with the new figures.
+If a move look is already open for the app-data disk on that computer, start nothing and steer it with the new figures; do not reuse a warning look.
 The press permits deleting nothing: the look offers what can go on its own card and deletes only the captain’s picks there.
 When the look reports that the move now fits, say so on a note: only the captain’s Move your first mate here in Settings, Devices, starts a move, and you have no tool for it.
 This procedure and the crewmate’s cleanup skills are served only while Computer cleanup is enabled; disabling it removes them at their normal instruction refresh or new-session boundary, not from conversations already running.

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, stat, statfs, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -9,6 +10,7 @@ import { diskFolders, readDiskFolderSizes } from "./diskFolders";
 import { folderGrowth, openFileGrowth, ownedDiskFiles } from "./diskGrowth";
 import { readDiskOpenFiles } from "./diskOpenFiles";
 import { DiskVolumeReader } from "./diskVolumes";
+import { DiskWatch } from "./diskWatch";
 import { ProcessAttribution, readProcesses } from "./processResources";
 import { folderOwners, readWorkingFolders } from "./workingFolders";
 
@@ -17,6 +19,10 @@ it("reports work locations on the same real filesystem once, in bytes", async ()
   const root = scratchDir("infinitary-disk-volumes-");
   const work = join(root, "work");
   await mkdir(work);
+  const metadata = await stat(root, { bigint: true });
+  const identity = createHash("sha256")
+    .update(`${metadata.dev}:${metadata.ino}:${metadata.birthtimeNs}`)
+    .digest("hex");
   const before = await statfs(root, { bigint: true });
   const actual = await new DiskVolumeReader().read([
     { path: root, location: { kind: "app-data" } },
@@ -30,7 +36,7 @@ it("reports work locations on the same real filesystem once, in bytes", async ()
       {
         device: (await stat(work, { bigint: true })).dev,
         location: { kind: "app-data" },
-        volumeIdentity: expect.stringMatching(/^[a-f0-9]{64}$/),
+        volumeIdentity: identity,
         totalBytes: Number(after.blocks * after.bsize),
         freeBytes: expect.any(Number),
       },
@@ -41,6 +47,26 @@ it("reports work locations on the same real filesystem once, in bytes", async ()
   const tolerance = 16 * 1024 * 1024;
   expect(actual.volumes[0]?.freeBytes).toBeGreaterThanOrEqual(Math.min(...free) - tolerance);
   expect(actual.volumes[0]?.freeBytes).toBeLessThanOrEqual(Math.max(...free) + tolerance);
+});
+
+it("delivers a steady-low warning after the only work root disappears", async () => {
+  // INF-7973: a steady-low disk warns even if the helper’s first answer never reaches the home.
+  const root = scratchDir("infinitary-disk-disconnected-");
+  const roots = [{ path: root, location: { kind: "app-data" as const } }];
+  const watch = new DiskWatch({ roots, tasks: () => [] });
+  const native = await watch.space([]);
+  const volume = native.volumes[0];
+  if (!volume) throw new Error("The native work volume was not read");
+  const low = 10 * 1024 ** 3;
+  const processes = { processes: [], owners: new Map<number, string>() };
+  watch.observe({ ...native, volumes: [{ ...volume, freeBytes: low }] }, [], 0, 1, processes);
+  const absent = { volumes: [], incomplete: false };
+  const reconnect = watch.observe(absent, [], 30_000, 2, processes);
+  expect(reconnect.volumes).toMatchObject([
+    { id: 1, state: "unknown", diagnosing: false, qualifying: { state: "low", freeBytes: low } },
+  ]);
+  watch.acknowledge({ epoch: "d46b67d1-a5e2-41a2-aec4-4373fbc33d9e", through: 2, volumes: [1] });
+  expect(watch.observe(absent, [], 32_000, 3, processes).volumes).toEqual([]);
 });
 
 it.skipIf(process.platform !== "linux" && process.platform !== "darwin")(

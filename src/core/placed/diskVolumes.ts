@@ -37,6 +37,7 @@ const READ_VOLUME = `
   }
 `;
 const VOLUME_WORKER_LIMIT = 8;
+const VOLUME_STRANDED_LIMIT = 32;
 
 type PathReading = Omit<VolumeSpace, "location"> | null | undefined;
 
@@ -51,54 +52,71 @@ function readPath(path: string): Promise<PathReading> {
 }
 
 export class DiskVolumeReader {
-  private readonly pending = new Map<string, ReturnType<typeof readPath>>();
+  private readonly pending = new Set<string>();
+  private readonly completed = new Map<string, { at: number; result: PathReading }>();
+  private changed?: () => void;
+  private next = 0;
+
+  private start(path: string): void {
+    this.pending.add(path);
+    void readPath(path)
+      .catch(() => undefined)
+      .then((result) => {
+        this.pending.delete(path);
+        this.completed.set(path, { at: performance.now(), result });
+        this.changed?.();
+      });
+  }
 
   async read(paths: readonly DiskPath[]): Promise<VolumeRead> {
-    const results = new Map<string, Awaited<ReturnType<typeof readPath>>>();
     const unique = new Map<string, DiskPath>();
     for (const entry of paths) if (!unique.has(entry.path)) unique.set(entry.path, entry);
     const ordered = [...unique.values()];
-    let next = 0;
-    const readNext = async () => {
-      while (next < ordered.length && !expired) {
-        const entry = ordered[next++];
-        if (!entry) return;
-        const { path } = entry;
-        let read = this.pending.get(path);
-        if (!read) {
-          if (this.pending.size >= VOLUME_WORKER_LIMIT) continue;
-          read = readPath(path)
-            .catch(() => undefined)
-            .finally(() => {
-              this.pending.delete(path);
-            });
-          this.pending.set(path, read);
+    const at = performance.now();
+    for (const [path, reading] of this.completed)
+      if (!unique.has(path) || at - reading.at > DISK_READ_BUDGET_MS) this.completed.delete(path);
+    await new Promise<void>((resolve) => {
+      let cursor = this.next % (ordered.length || 1);
+      let remaining = ordered.length;
+      let outstanding = 0;
+      const started = new Set<string>();
+      const finish = () => {
+        clearTimeout(timer);
+        this.changed = undefined;
+        resolve();
+      };
+      const advance = () => {
+        for (const path of started) {
+          if (this.pending.has(path)) continue;
+          outstanding--;
+          started.delete(path);
         }
-        const result = await read;
-        results.set(path, result);
-      }
-    };
-    // A stalled mount cannot hide healthy volumes or enqueue a second read of itself.
-    let expired = false;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await Promise.race([
-        Promise.all(
-          Array.from({ length: Math.min(ordered.length, VOLUME_WORKER_LIMIT) }, readNext),
-        ),
-        new Promise<void>((resolve) => {
-          timeout = setTimeout(resolve, DISK_READ_BUDGET_MS);
-          timeout.unref();
-        }),
-      ]);
-    } finally {
-      expired = true;
-      if (timeout) clearTimeout(timeout);
-    }
+        while (
+          remaining > 0 &&
+          outstanding < VOLUME_WORKER_LIMIT &&
+          this.pending.size < VOLUME_STRANDED_LIMIT
+        ) {
+          const entry = ordered[cursor];
+          cursor = (cursor + 1) % ordered.length;
+          this.next = cursor;
+          remaining--;
+          if (!entry || this.pending.has(entry.path) || this.completed.has(entry.path)) continue;
+          this.start(entry.path);
+          started.add(entry.path);
+          outstanding++;
+        }
+        if (!outstanding) finish();
+      };
+      const timer = setTimeout(finish, DISK_READ_BUDGET_MS);
+      // Each worker owns one completion; timed-out rounds never subscribe to it again.
+      this.changed = advance;
+      advance();
+    });
     const volumes = new Map<bigint, VolumeSpace>();
     let incomplete = false;
     for (const { path, location } of ordered) {
-      const result = results.get(path);
+      const result = this.completed.get(path)?.result;
+      this.completed.delete(path);
       if (result === undefined) incomplete = true;
       else if (result && !volumes.has(result.device))
         volumes.set(result.device, { ...result, location });

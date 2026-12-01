@@ -415,6 +415,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     placedClaudePolicy,
     isolatedResources,
     fseventsdFixture: fileEventsFixture,
+    fseventsdFixturePrompt: fileEventsFixturePrompt,
   } = readStandIns(packaged, process.env);
   const { line: loadLine, answer: answerLoad } = workLoadLine({
     stateFile: join(dataDir, "load", "holds.json"),
@@ -1096,7 +1097,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       if (channel === FSEVENTSD_RESTART_ORDER) {
         if (isolatedResources && !fileEventsFixture) return "failed";
         const [expected] = resourceOrders[FSEVENTSD_RESTART_ORDER].request.parse(args);
-        return requestFseventsdRestart(expected, fileEventsFixture);
+        return requestFseventsdRestart(expected, fileEventsFixture, fileEventsFixturePrompt);
       }
       if (channel === RESOURCE_ORDER) {
         const [receipt] = resourceOrders[RESOURCE_ORDER].request.parse(args);

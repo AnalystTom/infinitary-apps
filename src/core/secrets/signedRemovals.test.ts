@@ -19,9 +19,11 @@ async function setup() {
     publicKey: keys.publicKey.export({ format: "der", type: "spki" }).toString("base64"),
   };
   const rule: Rule = { id: "staging-deploy", effect: "ask", secret: "staging-deploy" };
+  const dir = scratchDir("signed-removals-");
+  const custody = disposableCustody();
   const backend = await ProtectedSecrets.open({
-    dir: scratchDir("signed-removals-"),
-    custody: disposableCustody(),
+    dir,
+    custody,
     initialize: true,
     environment: hostEnv,
     authentication: { available: async () => true, confirm: async () => true },
@@ -57,6 +59,7 @@ async function setup() {
   }
   return {
     backend,
+    reopen: () => ProtectedSecrets.open({ dir, custody, environment: hostEnv }),
     device,
     rule,
     localSave,
@@ -90,6 +93,47 @@ describe("Signed authority removals", () => {
     expect(await current.save(proof)).toBe(true);
     expect(await current.save(proof)).toBe(false);
     expect(backend.authority()).toMatchObject({ rules: [], devices: [device] });
+  });
+
+  it("rejects a current signature from another enrolled pair", async () => {
+    const { backend, device, rule, localSave, signed, propose, reopen } = await setup();
+    const other = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+    const second: ApprovalDevice = {
+      device: "travel-mac-key",
+      label: "Travel Mac",
+      paired: "travel-window",
+      generation: 1,
+      publicKey: other.publicKey.export({ format: "der", type: "spki" }).toString("base64"),
+    };
+    await localSave([rule], [device, second]);
+    const removal = backend.proposeAuthorityRemoval(
+      { rules: [], devices: [device, second] },
+      "planning-mac-window",
+      Date.now() + 300_000,
+    );
+    if (!removal) throw new Error("No current removal");
+    const fields = { ...removal.challenge, device: second.device, generation: second.generation };
+    const signature = sign(
+      "sha256",
+      Buffer.from(decisionMessage(fields)),
+      other.privateKey,
+    ).toString("base64");
+    expect(
+      await removal.save({
+        kind: "remote",
+        device: second.device,
+        generation: second.generation,
+        nonce: fields.nonce,
+        signature,
+      }),
+    ).toBe(false);
+    expect(backend.authority()).toMatchObject({ rules: [rule], devices: [device, second] });
+    expect(await removal.save(signed(removal.challenge))).toBe(true);
+    expect(backend.authority()).toMatchObject({ rules: [], devices: [device, second] });
+    const dropDevice = propose([], [device]);
+    if (!dropDevice) throw new Error("No device removal");
+    expect(await dropDevice.save(signed(dropDevice.challenge))).toBe(true);
+    expect((await reopen()).authority()).toMatchObject({ rules: [], devices: [device] });
   });
 
   it("rejects a valid signature after its device is removed or authority moves", async () => {

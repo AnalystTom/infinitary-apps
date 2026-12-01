@@ -1253,6 +1253,8 @@
   "settingsSecretsRecoveryNeeded": "복구 필요",
   "settingsSecretsRecoveryNeededThere": "Infinitary가 {mac}에 보관된 시크릿과 저장된 결정을 더 이상 읽을 수 없어 사용이 허용되지 않습니다. 백업에서 복원하거나 빈 목록으로 다시 시작하세요.",
   "settingsSecretsRefresh": "새로 고침",
+  "settingsSecretsRemovalExpired": "제거 요청이 만료되었습니다. 질문을 다시 여세요.",
+  "settingsSecretsRemovalOnMac": "제거를 확인하려면 {mac}에서 설정 → 비밀 정보를 여세요.",
   "settingsSecretsRestoreNote": "복원하면 저장된 값이 바뀌고, 저장된 결정, 휴대폰 승인, 임시 접근이 지워져요. 기록은 남지만, 기록으로 사용이 허용되지는 않아요.",
   "settingsSecretsRowOfferSays": "행의 값 복사는 일등항해사가 있는 컴퓨터가 본인임을 확인하면 값을 그 컴퓨터의 클립보드에 넣고, {seconds}초 뒤에 지웁니다. 그곳에서 하는 일은 직접 하는 일로 남습니다.",
   "settingsSecretsRowOfferTitle": "비밀 정보에서 {secret} 열기",

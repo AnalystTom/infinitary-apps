@@ -195,6 +195,7 @@ export const secretPhoneSetupSchema = z.strictObject({
  * reads the view and spends one through the `answer` action.
  */
 export const secretQuestionSchema = z.strictObject({
+  handedOff: z.literal(true).optional(),
   about: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("forget"), ref: secretRefSchema }),
     z.strictObject({ kind: z.literal("rule"), rule: z.string() }),
@@ -238,6 +239,7 @@ export const secretsViewSchema = z.strictObject({
   /** The question waiting on its row in Settings; absent from an older home. */
   question: secretQuestionSchema.nullable().optional(),
   signedRemovalsHere: z.boolean().optional(),
+  removalMac: z.string().optional(),
   entries: z.array(secretMetadataSchema),
   uses: z.array(secretUseSchema),
   rules: z.array(secretRuleSchema),

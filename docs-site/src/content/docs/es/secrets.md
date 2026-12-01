@@ -1,5 +1,5 @@
 ---
-source: 707c8cfd663c3152
+source: 7bed19a6e08209ab
 title: Secretos
 description: Guarda las contraseñas y claves que necesita tu tripulación, permite cada uso en una tarjeta y mira qué las usó.
 ---
@@ -179,7 +179,8 @@ Un aviso arriba de la sección Secretos lo dice, y cómo cambiarlo, por ejemplo 
 **Agregar secreto** y **Traer de otra herramienta** quedan desactivados, y también **Aprueba usos de secretos** en Configuración → **Dispositivos**, **Quitar** en **Decisiones guardadas** y **Dejar de aprobar**.
 Un uso que guardaste con **Permitir siempre** sigue ejecutándose.
 Si un teléfono o Mac ya aprueba usos de secretos, la sección lo nombra: permite cada uso una vez desde allí, y **Agregar secreto** y **Traer de otra herramienta** siguen activados.
-Una ventana enlazada de una Mac ya configurada para aprobar te permite quitar una decisión guardada o detener las aprobaciones de un dispositivo con Touch ID o la contraseña de esa Mac.
+Si una ventana enlazada de Mac ya puede aprobar, Quitar y Dejar de aprobar vuelven a estar disponibles en Secretos del primer oficial.
+Responde la pregunta allí y abre Secretos en la Mac indicada para confirmar con su Touch ID o contraseña.
 
 ## Cuando Secretos no puede abrirse {#when-secrets-cannot-open}
 

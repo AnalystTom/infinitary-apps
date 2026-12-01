@@ -1086,6 +1086,8 @@ export async function createServices(
     emit,
     ...(sourceComputer ? { homeName: sourceComputer } : {}),
     computerName: (device) => devices.list().find((one) => one.id === device)?.name,
+    approvingMac: (id) =>
+      devices.list().some((device) => device.id === id && device.system === "macos"),
     note: (line) => broadcastEvent({ type: "firstmate_note", ...saidLine(line), tone: "info" }),
   });
   integrationSecrets = secrets;

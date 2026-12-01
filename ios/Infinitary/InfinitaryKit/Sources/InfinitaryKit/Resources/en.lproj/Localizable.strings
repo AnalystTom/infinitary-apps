@@ -4306,6 +4306,8 @@
 "settingsSecretsRecoveryNeeded" = "Recovery needed";
 "settingsSecretsRecoveryNeededThere" = "Infinitary can no longer read the secrets and saved decisions kept on %1$@, so no use is allowed. Restore them from a backup, or start over with an empty list.";
 "settingsSecretsRefresh" = "Refresh";
+"settingsSecretsRemovalExpired" = "This removal expired. Open the question again.";
+"settingsSecretsRemovalOnMac" = "Open Settings → Secrets on %1$@ to confirm this removal.";
 "settingsSecretsRestoreNote" = "Restoring replaces stored values and clears saved decisions, phone approvals and temporary access. History stays, and it never allows a use.";
 "settingsSecretsRowOfferSays" = "Copy value on its row puts the value on the clipboard of the computer where your first mate lives, once that computer confirms it is you, and clears it %1$@ seconds later. What you do there stays yours.";
 "settingsSecretsRowOfferTitle" = "Open %1$@ in Secrets";

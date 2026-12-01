@@ -43,8 +43,8 @@ export type ApprovalDevice = {
   publicKey: string;
   /**
    * The paired device whose request offered this key, so Settings -> Devices
-   * shows the switch on that device's row. A name, never authority: absent on
-   * a key enrolled before the home recorded it.
+   * shows its switch and signed removals require that authenticated caller.
+   * Pairing alone grants nothing without the enrolled key; older keys omit it.
    */
   paired?: string;
 };

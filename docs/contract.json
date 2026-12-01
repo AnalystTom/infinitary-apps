@@ -80289,6 +80289,10 @@
               {
                 "type": "object",
                 "properties": {
+                  "handedOff": {
+                    "type": "boolean",
+                    "const": true
+                  },
                   "about": {
                     "oneOf": [
                       {
@@ -80436,6 +80440,9 @@
           },
           "signedRemovalsHere": {
             "type": "boolean"
+          },
+          "removalMac": {
+            "type": "string"
           },
           "entries": {
             "type": "array",
@@ -81076,6 +81083,10 @@
               {
                 "type": "object",
                 "properties": {
+                  "handedOff": {
+                    "type": "boolean",
+                    "const": true
+                  },
                   "about": {
                     "oneOf": [
                       {
@@ -81223,6 +81234,9 @@
           },
           "signedRemovalsHere": {
             "type": "boolean"
+          },
+          "removalMac": {
+            "type": "string"
           },
           "entries": {
             "type": "array",
@@ -82178,6 +82192,10 @@
               {
                 "type": "object",
                 "properties": {
+                  "handedOff": {
+                    "type": "boolean",
+                    "const": true
+                  },
                   "about": {
                     "oneOf": [
                       {
@@ -82325,6 +82343,9 @@
           },
           "signedRemovalsHere": {
             "type": "boolean"
+          },
+          "removalMac": {
+            "type": "string"
           },
           "entries": {
             "type": "array",

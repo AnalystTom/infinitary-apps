@@ -1,5 +1,5 @@
 ---
-source: 707c8cfd663c3152
+source: 7bed19a6e08209ab
 title: Segredos
 description: Guarde as senhas e chaves de que sua tripulação precisa, permita cada uso em um cartão e veja o que as usou.
 ---
@@ -179,7 +179,8 @@ Um aviso no topo da seção Segredos diz isso e como mudar, por exemplo instalan
 **Adicionar segredo** e **Trazer de outra ferramenta** ficam desativados, assim como **Aprova usos de segredos** em Ajustes → **Dispositivos**, **Remover** em **Decisões salvas** e **Parar aprovações**.
 Um uso que você salvou com **Sempre permitir** continua rodando.
 Se um celular ou Mac já aprova usos de segredos, a seção diz o nome dele: permita cada uso uma vez a partir dele, e **Adicionar segredo** e **Trazer de outra ferramenta** continuam ativados.
-Em uma janela vinculada de um Mac já configurado para aprovar, você pode remover uma decisão salva ou parar as aprovações de um dispositivo usando o Touch ID ou a senha desse Mac.
+Se uma janela vinculada de Mac já pode aprovar, Remover e Parar aprovações voltam a ficar disponíveis nos Ajustes de Segredos do imediato.
+Responda à pergunta ali e abra Segredos no Mac indicado para confirmar com o Touch ID ou a senha dele.
 
 ## Quando Segredos não abre {#when-secrets-cannot-open}
 

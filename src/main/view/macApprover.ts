@@ -315,7 +315,6 @@ export class MacApprover {
       !view.devices.some(({ device, paired: from }) => device === held.device && from === paired)
     )
       return false;
-    await this.refresh();
     return this.approves && (await native.authentication.available().catch(() => false));
   }
 

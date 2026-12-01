@@ -3624,6 +3624,8 @@
   {"said":{"m":"settingsSecretsRecoveryNeeded"},"words":"Recovery needed"},
   {"said":{"m":"settingsSecretsRecoveryNeededThere","a":{"mac":"‹mac›"}},"words":"Infinitary can no longer read the secrets and saved decisions kept on ‹mac›, so no use is allowed. Restore them from a backup, or start over with an empty list."},
   {"said":{"m":"settingsSecretsRefresh"},"words":"Refresh"},
+  {"said":{"m":"settingsSecretsRemovalExpired"},"words":"This removal expired. Open the question again."},
+  {"said":{"m":"settingsSecretsRemovalOnMac","a":{"mac":"‹mac›"}},"words":"Open Settings → Secrets on ‹mac› to confirm this removal."},
   {"said":{"m":"settingsSecretsRestoreNote"},"words":"Restoring replaces stored values and clears saved decisions, phone approvals and temporary access. History stays, and it never allows a use."},
   {"said":{"m":"settingsSecretsRowOfferSays","a":{"seconds":"‹seconds›"}},"words":"Copy value on its row puts the value on the clipboard of the computer where your first mate lives, once that computer confirms it is you, and clears it ‹seconds› seconds later. What you do there stays yours."},
   {"said":{"m":"settingsSecretsRowOfferTitle","a":{"secret":"‹secret›"}},"words":"Open ‹secret› in Secrets"},

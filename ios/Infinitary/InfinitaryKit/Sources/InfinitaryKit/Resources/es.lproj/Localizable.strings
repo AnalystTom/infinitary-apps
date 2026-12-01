@@ -4306,6 +4306,8 @@
 "settingsSecretsRecoveryNeeded" = "Se necesita recuperación";
 "settingsSecretsRecoveryNeededThere" = "Infinitary ya no puede leer los secretos y las decisiones guardadas en %1$@, así que no se permite ningún uso. Restáuralos desde una copia de seguridad o empieza de nuevo con una lista vacía.";
 "settingsSecretsRefresh" = "Actualizar";
+"settingsSecretsRemovalExpired" = "La eliminación caducó. Vuelve a abrir la pregunta.";
+"settingsSecretsRemovalOnMac" = "Abre Configuración → Secretos en %1$@ para confirmar la eliminación.";
 "settingsSecretsRestoreNote" = "Restaurar reemplaza los valores guardados y borra las decisiones guardadas, las aprobaciones desde el teléfono y los accesos temporales. El historial se conserva y nunca permite un uso.";
 "settingsSecretsRowOfferSays" = "Copiar valor en su fila pone el valor en el portapapeles de la computadora donde vive tu primer oficial cuando esa computadora confirma que eres tú, y lo borra %1$@ segundos después. Lo que hagas allí es solo tuyo.";
 "settingsSecretsRowOfferTitle" = "Abrir %1$@ en Secretos";

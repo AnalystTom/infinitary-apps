@@ -388,6 +388,7 @@ export class ViewBackend {
       changed: () => {
         if (this.cardsHeard !== undefined)
           options.broadcast("inf:cards", this.approver.shown(this.cardsHeard));
+        options.broadcast("inf:secrets:changed", {});
       },
     });
     this.browsers = new BrowserWatches(

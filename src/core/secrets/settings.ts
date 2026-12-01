@@ -4,7 +4,6 @@ import { HOME } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
 import { secretName as nameOf } from "@shared/secretNames";
 import {
-  decisionWords,
   SAVED_DECISION_WORDS,
   SECRET_APPROVAL_CARD_WORDS,
   SECRET_ASK_CARD_WORDS,
@@ -57,7 +56,7 @@ import { approvalCode, approvalKey, type ChallengeNonce, type RemoteDecision } f
 import { type HiddenEntryInput, SecretAppServices } from "./appServices";
 import type { SecretAskAnswer, SecretAskEnded, SecretAskInput } from "./asks";
 import { SecretAsks } from "./askToKeep";
-import type { ApprovalDevice, Rule } from "./authority";
+import type { ApprovalDevice, Authority, Rule } from "./authority";
 import type { BrokeredUse, SecretBroker } from "./brokers";
 import type { SecretClipboard } from "./clipboard";
 import { SecretUsesElsewhere } from "./elsewhere";
@@ -72,6 +71,7 @@ import type { HistoryItem } from "./journal";
 import type { ProtectedSecrets, ProtectedSecretsOptions, RecoveryRestore } from "./protected";
 import type { RecoveryFiles } from "./recoveryArchive";
 import { newReference } from "./references";
+import { type RemovalQuestion, removeRule, stopDevice, withoutRemoval } from "./removalQuestion";
 import { cutOffTasks, intentTask, taskIntent, UseRequesters } from "./requesters";
 import {
   type EndedUseReceipt,
@@ -132,6 +132,7 @@ export type SecretsSettingsOptions = {
   changedElsewhere?: (change: SecretChangeElsewhere) => void;
   /** This computer's name, which a refusal sent to another window names; absent, its role. */
   homeName?: string;
+  approvingMac?: (paired: string) => boolean;
   now?: ProtectedSecretsOptions["now"];
 };
 type Owner = { protected: ProtectedSecrets; requests: SecretRequests };
@@ -454,6 +455,11 @@ export class SecretsSettings {
       phones: this.phoneSetups(),
       ...(await this.copyView(owner)),
       allows: await secretAllowsWhere(owner.protected),
+      ...((!fromAnotherWindow() || askingViewLists(SIGNED_SECRET_REMOVALS)) &&
+      !(await owner.protected.canConfirm()) &&
+      this.removalMac(authority?.devices)?.label
+        ? { removalMac: this.removalMac(authority?.devices)?.label }
+        : {}),
       ...(this.options.install ? { install: this.options.install } : {}),
       ...(setup ? { setup } : {}),
     };
@@ -528,6 +534,13 @@ export class SecretsSettings {
   private questionView(): SecretsView["question"] {
     if (!this.question) return null;
     const { group: _group, ...question } = this.question;
+    if (question.removal && !askingViewLists(SIGNED_SECRET_REMOVALS)) return null;
+    if (question.removal && question.removal.expires <= this.now()) {
+      this.dropQuestion();
+      this.message = m.settingsSecretsRemovalExpired();
+      if (question.handedOff) this.said.set("", this.message);
+      return null;
+    }
     return structuredClone(question);
   }
 
@@ -680,6 +693,9 @@ export class SecretsSettings {
 
   async action(action: SecretAction): Promise<SecretsView> {
     if (action.kind === "answer") {
+      this.questionView();
+      if (fromAnotherWindow() && action.proof && !askingViewLists(SIGNED_SECRET_REMOVALS))
+        return this.view();
       await this.decide(action.pass, "settings", action.proof);
       return this.view();
     }
@@ -825,37 +841,12 @@ export class SecretsSettings {
         const authority = owner.protected.authority();
         const device = authority?.devices.find((one) => one.device === action.device);
         if (!authority || !device) break;
-        const devices = authority.devices.filter((one) => one.device !== device.device);
-        const signed = remote
-          ? this.signedRemoval(owner, authority.rules, devices, remote)
-          : undefined;
-        if (remote && !signed) break;
-        this.askInPlace(
-          `forget-device-${device.device}`,
-          { kind: "device", device: device.device },
-          SECRET_DEVICE_WORDS.stopTitle(device.label),
-          SECRET_DEVICE_WORDS.stopLines(device.label),
-          {
-            confirm: {
-              label: SECRETS_WORDS.stopApprovals,
-              run: async (proof) => {
-                const saved = signed
-                  ? await signed.save(proof)
-                  : await this.saveAuthority(
-                      owner,
-                      authority.rules,
-                      devices,
-                      `Stop Secrets approvals from ${device.label}.`,
-                      authority.revision,
-                    );
-                this.message = saved
-                  ? SECRET_DEVICE_WORDS.stopped(device.label)
-                  : SECRET_DEVICE_WORDS.unchanged;
-              },
-            },
-            keep: SECRET_DEVICE_WORDS.keep,
-            removal: signed?.challenge,
-          },
+        await this.offerRemoval(owner, authority, stopDevice(device), () =>
+          this.saveDevices(
+            owner,
+            (devices) => devices.filter((one) => one.device !== device.device),
+            `Stop Secrets approvals from ${device.label}.`,
+          ),
         );
         break;
       }
@@ -900,7 +891,7 @@ export class SecretsSettings {
         const authority = owner.protected.authority();
         if (!authority) break;
         const entries = await owner.protected.metadata();
-        this.offerDecisions(
+        await this.offerDecisions(
           owner,
           withoutKept(authority.rules, entries),
           structuredClone(action.rules),
@@ -1388,17 +1379,13 @@ export class SecretsSettings {
     if (ended) this.options.changed();
   }
 
-  /**
-   * Settings removes one saved decision, in its plain sentence, saved only after the
-   * system confirms the person. A decision is made only on a request's approval card
-   * (INF-1690: "Only from the approval card"), so any other change is refused here.
-   */
-  private offerDecisions(
+  /** Decisions are added only on the use's approval card, never in Settings. */
+  private async offerDecisions(
     owner: Owner,
     current: readonly Rule[],
     next: Rule[],
     entries: readonly { ref: string; label: string; environment?: string }[],
-  ): void {
+  ): Promise<void> {
     const words = SAVED_DECISION_WORDS;
     const named = identitiesOf(entries);
     const same = (a: Rule, b: Rule) =>
@@ -1415,36 +1402,97 @@ export class SecretsSettings {
       this.message = words.onlyRemove;
       return;
     }
+    await this.offerRemoval(owner, authority, removeRule(rule, nameOf(named, rule.secret)), () =>
+      this.saveAuthority(
+        owner,
+        next,
+        authority.devices,
+        "Confirm the exact change to your saved Secrets decisions shown in Infinitary.",
+        authority.revision,
+      ),
+    );
+  }
+
+  private async offerRemoval(
+    owner: Owner,
+    authority: Authority,
+    spec: RemovalQuestion,
+    local: () => Promise<boolean>,
+  ) {
+    const { group, about, title, lines, confirm, keep, saved, unchanged } = spec;
     const remote = askingView();
-    const remaining = authority.rules.filter((saved) => saved.id !== rule.id);
-    const signed = remote
-      ? this.signedRemoval(owner, remaining, authority.devices, remote)
-      : undefined;
+    const target = remote
+      ? undefined
+      : (await owner.protected.canConfirm())
+        ? undefined
+        : this.removalMac(authority.devices);
+    const next = withoutRemoval(authority, about);
+    const signed = remote ? this.signedRemoval(owner, next.rules, next.devices, remote) : undefined;
     if (remote && !signed) return;
     this.askInPlace(
-      "rules",
-      { kind: "rule", rule: rule.id },
-      words.removeTitle,
-      [decisionWords(rule, nameOf(named, rule.secret)), words.removeBody, words.confirm],
+      group,
+      about,
+      title,
+      target
+        ? [...lines.slice(0, -1), m.settingsSecretsRemovalOnMac({ mac: target.label })]
+        : lines,
       {
         confirm: {
-          label: words.removeConfirm,
+          label: confirm,
           run: async (proof) => {
-            const saved = signed
-              ? await signed.save(proof)
-              : await this.saveAuthority(
-                  owner,
-                  next,
-                  authority.devices,
-                  "Confirm the exact change to your saved Secrets decisions shown in Infinitary.",
-                  authority.revision,
-                );
-            this.message = saved ? words.saved : words.unchanged;
+            if (target) return this.handOffRemoval(owner, target, authority, spec);
+            this.message = (signed ? await signed.save(proof) : await local()) ? saved : unchanged;
           },
         },
-        keep: words.keep,
+        keep,
         removal: signed?.challenge,
       },
+    );
+  }
+
+  private removalMac(devices: ApprovalDevice[] = []) {
+    return devices.find(
+      (device): device is ApprovalDevice & { paired: string } =>
+        !!device.paired && this.options.approvingMac?.(device.paired) === true,
+    );
+  }
+
+  private handOffRemoval(
+    owner: Owner,
+    target: ApprovalDevice & { paired: string },
+    authority: Authority,
+    spec: RemovalQuestion,
+  ): void {
+    const { about, title, lines, confirm, keep, saved, unchanged } = spec;
+    const next = withoutRemoval(authority, about);
+    const signed =
+      owner.protected.authority()?.revision === authority.revision &&
+      this.signedRemoval(owner, next.rules, next.devices, target.paired);
+    if (!signed) {
+      this.message = unchanged;
+      return;
+    }
+    const status = (message: string) => {
+      this.said.set("", message);
+      this.message = message;
+    };
+    this.message = m.settingsSecretsRemovalOnMac({ mac: target.label });
+    this.askInPlace(
+      "handed-off-removal",
+      about,
+      title,
+      lines,
+      {
+        confirm: {
+          label: confirm,
+          run: async (proof) => status((await signed.save(proof)) ? saved : unchanged),
+        },
+        keep,
+        onKeep: async () => status(unchanged),
+        removal: signed.challenge,
+        handedOff: true,
+      },
+      target.paired,
     );
   }
 
@@ -1500,13 +1548,7 @@ export class SecretsSettings {
     });
   }
 
-  /**
-   * A question Settings asks on the row it is about (Forget, Remove, Stop
-   * approvals, Delete history), never on a card. The host still makes a
-   * one-time pass for each answer, and only the window that asked, which reads
-   * its own question in the view, can spend one through the `answer` action. Keep has focus
-   * on the page, so Enter never confirms.
-   */
+  /** Only the window holding these one-time passes can answer the question. */
   private askInPlace(
     group: string,
     about: Question["about"],
@@ -1516,11 +1558,12 @@ export class SecretsSettings {
       confirm: { label: string; run: Offer["run"] };
       keep: string;
       removal?: Question["removal"];
+      handedOff?: true;
+      onKeep?: Offer["run"];
     },
+    window = askingWindow(),
   ): void {
-    this.dropQuestion();
-    // Each window asks its own: the same row's question in another window keeps its passes.
-    const window = askingWindow();
+    this.dropQuestion(window);
     const scoped = window ? `${group}@${window}` : group;
     for (const [id, offer] of this.offers) if (offer.group === scoped) this.offers.delete(id);
     const confirm = randomUUID();
@@ -1531,8 +1574,13 @@ export class SecretsSettings {
       place: "settings",
       window,
     });
-    this.offers.set(keep, { group: scoped, run: async () => {}, place: "settings", window });
-    this.question = {
+    this.offers.set(keep, {
+      group: scoped,
+      run: answers.onKeep ?? (async () => {}),
+      place: "settings",
+      window,
+    });
+    this.questions.set(window, {
       group: scoped,
       about,
       title,
@@ -1540,14 +1588,16 @@ export class SecretsSettings {
       confirm: { label: answers.confirm.label, pass: confirm },
       keep: { label: answers.keep, pass: keep },
       ...(answers.removal ? { removal: answers.removal } : {}),
-    };
+      ...(answers.handedOff ? { handedOff: true } : {}),
+    });
   }
 
-  private dropQuestion(): void {
-    if (!this.question) return;
-    const { group } = this.question;
-    for (const [id, offer] of this.offers) if (offer.group === group) this.offers.delete(id);
-    this.question = null;
+  private dropQuestion(window = askingWindow()): void {
+    const question = this.questions.get(window);
+    if (!question) return;
+    for (const [id, offer] of this.offers)
+      if (offer.group === question.group) this.offers.delete(id);
+    this.questions.delete(window);
   }
 
   /**

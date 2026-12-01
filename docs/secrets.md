@@ -566,7 +566,8 @@ Secrets stays on there, because its storage also keeps the app's own sign-ins, w
 - Settings -> Devices turns off Approves secret uses with the same note, and Remove on a saved decision and Stop approvals are off too, because each saves under this computer's own confirmation; a phone's offered key raises no code card (`enroll`).
 
 With an enrolled phone or Mac, such as one a move carried over, every use can still be allowed once from that device: Settings names it in a quieter line, and Add secret, Move from another tool and the crew's asks stay on, while Approves secret uses stays off.
-Remove and Stop approvals stay off in this computer's own window, but are available in an enrolled Mac window that can confirm the person itself.
+If an enrolled Mac window can confirm the person, Remove and Stop approvals in this computer’s Secrets settings ask on the row, then direct the person to that Mac’s Secrets page to confirm.
+Without an enrolled Mac window they stay off.
 The use card that offers only Not now ("Saved decisions") remains for a computer that stops confirming while a card waits.
 
 ## On a computer that runs work
@@ -644,6 +645,8 @@ Unlock, Copy value, recovery, Start over and enrolling new approvers stay on the
 In Settings → Secrets, an enrolled Mac window offers Remove on saved decisions and Stop approvals on approving devices even when the first mate's computer cannot confirm locally.
 Keep has focus first; confirming asks the Mac window's own Touch ID or password.
 Windows, Linux and Mac windows without a current approval key leave both buttons off.
+When the first mate cannot confirm locally, confirming the question in its own window hands it to the named approving Mac’s Secrets page, where it asks again with Keep focused.
+The other window receives only that question, not the first mate window’s regular Settings questions.
 
 The home holds the exact next authority revision with the row's one-time question and offers its digest and a random challenge for 300 seconds (`signed-secret-removals`).
 The Mac signs the home, its device and generation, request, digest, nonce and expiry using the same signed format as a use, with a separate authority request and challenge store.
@@ -656,7 +659,8 @@ Turning it on (`ask-phone`) asks that phone, and only that one, to offer its key
 The row then says it waits for the phone, then that the phone offered its key, with Compare codes, which shows the card.
 Turning it off before the card is confirmed (`cancel-phone`) stops asking and takes the card down; turning it off once the phone approves asks Stop approvals under the switch ("Asking in place").
 The asking is process-local, like the cards it leads to, and enrolls nothing by itself.
-The home records the paired device whose request offered the key (`paired` on the enrolled device, named by the connection through `askingView`), so the switch reads on for that phone's row; it is a name, never authority.
+The home records the paired device whose request offered the key (`paired` on the enrolled device, named by the connection through `askingView`), so the switch reads on for that device’s row.
+For signed removals that binding limits eligible keys to the authenticated paired window; pairing is not a substitute for the enrolled key.
 The same key offered again from a paired phone the home has not linked it to, such as a key enrolled before the home recorded which phone it came from, raises the same card, and confirming it links the key at the next generation.
 The card shows eight digits from SHA-256 of the offered key (`approvalCode`), which the phone computes from its own key and shows in its Settings; the captain compares them, and only Confirm and allow on this computer, with this computer's fresh confirmation, saves the device into the authority file at its next generation.
 The phone's own copy of that card says to do it on the computer.

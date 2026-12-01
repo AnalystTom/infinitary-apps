@@ -1259,6 +1259,8 @@
   "settingsSecretsRecoveryNeeded": "復元が必要です",
   "settingsSecretsRecoveryNeededThere": "Infinitary は {mac} に保管されたシークレットと保存済みの判断を読み取れなくなったため、使用は許可されません。バックアップから復元するか、空のリストからやり直してください。",
   "settingsSecretsRefresh": "更新",
+  "settingsSecretsRemovalExpired": "削除の有効期限が切れました。質問を開き直してください。",
+  "settingsSecretsRemovalOnMac": "{mac} の設定 → シークレットを開いて、削除を確認してください。",
   "settingsSecretsRestoreNote": "復元すると、保存された値が置き換えられ、保存済みの判断、スマートフォンでの承認、一時的なアクセスが消去されます。履歴は残りますが、履歴によって使用が許可されることはありません。",
   "settingsSecretsRowOfferSays": "行の「値をコピー」は、一等航海士がいるコンピュータがあなた本人であることを確認すると値をそのコンピュータのクリップボードに置き、{seconds} 秒後に消去します。そこでの操作はあなただけのものです。",
   "settingsSecretsRowOfferTitle": "シークレットで {secret} を開く",

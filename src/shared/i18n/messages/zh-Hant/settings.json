@@ -1259,6 +1259,8 @@
   "settingsSecretsRecoveryNeeded": "需要復原",
   "settingsSecretsRecoveryNeededThere": "Infinitary 無法再讀取保存在 {mac} 上的密鑰和已儲存的決定，因此不允許任何使用。請從備份還原，或以空清單重新開始。",
   "settingsSecretsRefresh": "重新整理",
+  "settingsSecretsRemovalExpired": "移除要求已逾期。請重新開啟問題。",
+  "settingsSecretsRemovalOnMac": "請在 {mac} 上開啟設定 → 機密，確認移除。",
   "settingsSecretsRestoreNote": "還原會取代儲存的值，並清除已儲存的決定、手機核准和暫時存取權。歷史紀錄會保留，但它絕不會允許任何使用。",
   "settingsSecretsRowOfferSays": "在其所在列按「複製值」，你的大副所在的電腦確認是你本人後，會把值放到那台電腦的剪貼簿上，並在 {seconds} 秒後清除。你在那裡做的事仍由你自己決定。",
   "settingsSecretsRowOfferTitle": "在機密中開啟 {secret}",

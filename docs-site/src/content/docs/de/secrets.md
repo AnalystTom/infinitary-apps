@@ -1,5 +1,5 @@
 ---
-source: 707c8cfd663c3152
+source: 7bed19a6e08209ab
 title: Geheimnisse
 description: Bewahre die Passwörter und Schlüssel auf, die deine Crew braucht, erlaube jede Nutzung auf einer Karte und sieh, was sie genutzt hat.
 ---
@@ -179,7 +179,8 @@ Ein Hinweis oben im Bereich Geheimnisse sagt das und wie du es änderst, etwa in
 **Geheimnis hinzufügen** und **Aus einem anderen Werkzeug übernehmen** sind aus, ebenso **Gibt Geheimnisse frei** in Einstellungen → **Geräte**, **entfernen** in **Gespeicherte Entscheidungen** und **Freigaben beenden**.
 Eine Nutzung, die du mit **Immer erlauben** gespeichert hast, läuft weiter.
 Wenn ein Telefon oder Mac schon Geheimnisse freigibt, nennt der Bereich es: Erlaube jede Nutzung einmal von dort, und **Geheimnis hinzufügen** und **Aus einem anderen Werkzeug übernehmen** bleiben an.
-In einem verknüpften Mac-Fenster, das bereits Freigaben erteilt, kannst du mit Touch ID oder dem Passwort dieses Macs eine gespeicherte Entscheidung entfernen oder die Freigaben eines Geräts beenden.
+Wenn ein verknüpftes Mac-Fenster Freigaben erteilen kann, sind Entfernen und Freigaben beenden in den Geheimniseinstellungen des ersten Offiziers wieder verfügbar.
+Beantworte dort die Frage und öffne dann Geheimnisse auf dem genannten Mac, um mit dessen Touch ID oder Passwort zu bestätigen.
 
 ## Wenn Geheimnisse sich nicht öffnen lassen {#when-secrets-cannot-open}
 

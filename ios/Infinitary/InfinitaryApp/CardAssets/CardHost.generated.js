@@ -104036,6 +104036,61 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Refresh`;
   }
+  function settingsSecretsRemovalExpired() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `انتهت مهلة الإزالة. افتح السؤال مجددًا.`;
+      case "de":
+        return `Die Frist zum Entfernen ist abgelaufen. Öffne die Frage erneut.`;
+      case "es":
+        return `La eliminación caducó. Vuelve a abrir la pregunta.`;
+      case "fr":
+        return `Le délai de retrait a expiré. Ouvrez de nouveau la question.`;
+      case "ja":
+        return `削除の有効期限が切れました。質問を開き直してください。`;
+      case "ko":
+        return `제거 요청이 만료되었습니다. 질문을 다시 여세요.`;
+      case "pt-BR":
+        return `A remoção expirou. Abra a pergunta novamente.`;
+      case "zh-Hans":
+        return `移除请求已过期。请重新打开问题。`;
+      case "zh-Hant":
+        return `移除要求已逾期。請重新開啟問題。`;
+      case "en-XA":
+        return `[Ţĥîš ŕéɱöṽáļ éẋþîŕéð. Öþéñ ţĥé ǫûéšţîöñ áĝáîñ. ~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This removal expired. Open the question again.‬`;
+    }
+    return `This removal expired. Open the question again.`;
+  }
+  function settingsSecretsRemovalOnMac(input2) {
+    const mac = input2.mac;
+    switch (currentLanguage()) {
+      case "ar":
+        return `افتح الإعدادات ← الأسرار على ${mac} لتأكيد الإزالة.`;
+      case "de":
+        return `Öffne Einstellungen → Geheimnisse auf ${mac}, um das Entfernen zu bestätigen.`;
+      case "es":
+        return `Abre Configuración → Secretos en ${mac} para confirmar la eliminación.`;
+      case "fr":
+        return `Ouvrez Réglages → Secrets sur ${mac} pour confirmer le retrait.`;
+      case "ja":
+        return `${mac} の設定 → シークレットを開いて、削除を確認してください。`;
+      case "ko":
+        return `제거를 확인하려면 ${mac}에서 설정 → 비밀 정보를 여세요.`;
+      case "pt-BR":
+        return `Abra Ajustes → Segredos em ${mac} para confirmar a remoção.`;
+      case "zh-Hans":
+        return `请在 ${mac} 上打开设置 → 机密，确认移除。`;
+      case "zh-Hant":
+        return `請在 ${mac} 上開啟設定 → 機密，確認移除。`;
+      case "en-XA":
+        return `[Öþéñ Šéţţîñĝš → Šéçŕéţš öñ ${mac} ţö çöñƒîŕɱ ţĥîš ŕéɱöṽáļ. ~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Open Settings → Secrets on ‬${mac}‮ to confirm this removal.‬`;
+    }
+    return `Open Settings → Secrets on ${mac} to confirm this removal.`;
+  }
   function settingsSecretsRestoreNote() {
     switch (currentLanguage()) {
       case "ar":
@@ -131962,6 +132017,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsSecretsRecoveryNeeded,
     settingsSecretsRecoveryNeededThere,
     settingsSecretsRefresh,
+    settingsSecretsRemovalExpired,
+    settingsSecretsRemovalOnMac,
     settingsSecretsRestoreNote,
     settingsSecretsRowOfferSays,
     settingsSecretsRowOfferTitle,
@@ -136115,6 +136172,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsSecretsRecoveryNeeded": [],
     "settingsSecretsRecoveryNeededThere": ["mac"],
     "settingsSecretsRefresh": [],
+    "settingsSecretsRemovalExpired": [],
+    "settingsSecretsRemovalOnMac": ["mac"],
     "settingsSecretsRestoreNote": [],
     "settingsSecretsRowOfferSays": ["seconds"],
     "settingsSecretsRowOfferTitle": ["secret"],

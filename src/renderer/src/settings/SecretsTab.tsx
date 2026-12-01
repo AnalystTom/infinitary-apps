@@ -382,6 +382,9 @@ function SecretsPage() {
         <>
           {/* While storage is locked or unavailable, every message sits inside the notice under Unlock instead. */}
           {view.message && (canWrite || recoveryNeeded) && <p role="status">{view.message}</p>}
+          {view.question?.handedOff && view.signedRemovalsHere && (
+            <SecretQuestion question={view.question} answering={busy} onAnswer={answer} />
+          )}
           {recoveryNeeded ? (
             <div className="fm-secrets-notice">
               <p>{SECRETS_RECOVERY_WORDS.needed(there)}</p>
@@ -1036,19 +1039,29 @@ function QuietRow({
   );
 }
 
+function removalRefusal(view: SecretsView, there: string | null): string | undefined {
+  if (there === null)
+    return (view.allows ?? "here") === "here" || view.removalMac
+      ? undefined
+      : SECRETS_CREW_OFF_WORDS.note;
+  if (view.signedRemovalsHere) return undefined;
+  if (view.removalMac) return onlyThere(view.removalMac);
+  return (view.allows ?? "here") === "here" ? onlyThere(there) : SECRETS_CREW_OFF_WORDS.note;
+}
+
 /** Saved decisions in plain sentences. Removing one asks on its own row; nothing here edits a decision. */
 function Decisions({ rules, at, asking }: { rules: readonly Rule[]; at: string; asking: Asking }) {
   const { view, busy } = asking;
   const there = useThere();
   if (rules.length === 0) return <p className="fm-secrets-muted">{SECRETS_WORDS.noDecisions}</p>;
   const writable = view.availability === "available";
-  const confirms =
-    there !== null ? view.signedRemovalsHere === true : (view.allows ?? "here") === "here";
+  const refusal = removalRefusal(view, there);
   return (
     <ul className="fm-secrets-decisions">
       {rules.map((rule) => (
-        <li key={rule.id} className="fm-secrets-row">
-          {view.question?.about.kind === "rule" &&
+        <li key={rule.id} className="fm-secrets-row" data-saved-secret-decision="">
+          {!view.question?.handedOff &&
+          view.question?.about.kind === "rule" &&
           view.question.about.rule === rule.id &&
           asking.asked?.at === at ? (
             // The question names the decision in its first line, so the row's sentence steps aside.
@@ -1065,16 +1078,8 @@ function Decisions({ rules, at, asking }: { rules: readonly Rule[]; at: string; 
                 <Button
                   variant="ghost"
                   pending={busy}
-                  off={!writable || !confirms}
-                  note={
-                    there !== null && !confirms
-                      ? onlyThere(there)
-                      : !writable
-                        ? SECRETS_WORDS.unavailable
-                        : confirms
-                          ? undefined
-                          : SECRETS_CREW_OFF_WORDS.note
-                  }
+                  off={!writable || refusal !== undefined}
+                  note={writable ? refusal : SECRETS_WORDS.unavailable}
                   onClick={() =>
                     asking.ask(
                       {
@@ -1225,22 +1230,22 @@ function SecureEntry({
 function ApprovalDevices({ asking }: { asking: Asking }) {
   const { view, busy } = asking;
   const there = useThere();
-  const confirms =
-    there !== null ? view.signedRemovalsHere === true : (view.allows ?? "here") === "here";
+  const refusal = removalRefusal(view, there);
   return (
     <section className="fm-secrets-area" aria-label={SECRETS_WORDS.devicesRegion}>
       {view.devices.length === 0 ? (
         <p className="fm-secrets-muted">{SECRETS_WORDS.noDevices}</p>
       ) : (
         view.devices.map((device) => (
-          <div key={device.device} className="fm-secrets-row">
+          <div key={device.device} className="fm-secrets-row" data-secret-approval-device="">
             <div>
               <strong>{device.label}</strong>
               <p className="fm-secrets-muted">
                 {m.settingsSecretsDeviceCode({ code: device.code })}
               </p>
             </div>
-            {view.question?.about.kind === "device" &&
+            {!view.question?.handedOff &&
+            view.question?.about.kind === "device" &&
             view.question.about.device === device.device ? (
               <SecretQuestion question={view.question} answering={busy} onAnswer={asking.answer} />
             ) : (
@@ -1248,14 +1253,8 @@ function ApprovalDevices({ asking }: { asking: Asking }) {
                 <Button
                   variant="ghost"
                   pending={busy}
-                  off={!confirms}
-                  note={
-                    there !== null && !confirms
-                      ? onlyThere(there)
-                      : confirms
-                        ? undefined
-                        : SECRETS_CREW_OFF_WORDS.note
-                  }
+                  off={refusal !== undefined}
+                  note={refusal}
                   onClick={() =>
                     asking.ask(
                       { kind: "forget-device", device: device.device },

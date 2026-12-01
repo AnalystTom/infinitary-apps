@@ -178,7 +178,8 @@ A notice at the top of the Secrets section says so, and how to change it, such a
 **Add secret** and **Move from another tool** are off, and so are **Approves secret uses** in Settings → **Devices**, **Remove** in **Saved decisions** and **Stop approvals**.
 A use you saved with **Always allow** still runs.
 If a phone or Mac already approves secret uses, the section names it: allow each use once from there, and **Add secret** and **Move from another tool** stay on.
-If a linked Mac window is already set up to approve, you can use **Remove** and **Stop approvals** there, with that Mac's own Touch ID or password.
+If a linked Mac window is already set up to approve, **Remove** and **Stop approvals** are available again in the first mate’s **Secrets** settings.
+After answering the question there, open **Secrets** on the named Mac and confirm with its own Touch ID or password.
 
 ## When Secrets cannot open
 

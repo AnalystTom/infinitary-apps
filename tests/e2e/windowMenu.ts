@@ -1,6 +1,12 @@
 import type { ElectronApplication, Page } from "@playwright/test";
 import { readInMain } from "./mainProcess";
 
+/**
+ * The disposable Linux CI desktop, the one place a journey may use the system clipboard: there the
+ * window's copy fills the clipboard Electron's edit flags read, so a menu's Paste can be picked.
+ */
+export const DISPOSABLE_DESKTOP = process.platform === "linux" && process.env.CI === "true";
+
 /** A row of a menu the window popped: an item with whether it can be picked, or the line between items. */
 export type ShownRow = { id: string; enabled: boolean } | "separator";
 
@@ -19,15 +25,13 @@ type Watch = {
  * main process: each menu the window pops is kept for `shownMenus` and `pickInMenu` and drawn
  * nowhere, since a native menu would hold the main process until it closes.
  *
- * The window's copy and paste commands reach the system clipboard only on the disposable Linux
- * CI desktop. Anywhere else they go through a private clipboard here, so a run never reads or
- * replaces the clipboard of the computer it runs on: copy keeps the selection of the frame
- * holding focus, as the system's copy would, and paste types those words where the caret is.
- * Whether a menu's Paste can be picked still follows that computer's own clipboard, so only the
- * disposable desktop, where the journey's copy fills the system clipboard, proves Paste enabled.
+ * The window's copy command reaches the system clipboard only on `DISPOSABLE_DESKTOP`. Anywhere
+ * else it goes to a private clipboard here, so a run never replaces the clipboard of the computer
+ * it runs on: copy keeps the selection of the frame holding focus, as the system's copy would.
+ * A menu's Paste follows that computer's own clipboard, so a journey picks it only on
+ * `DISPOSABLE_DESKTOP`.
  */
 export async function watchWindowMenus(app: ElectronApplication): Promise<void> {
-  const system = process.platform === "linux" && process.env.CI === "true";
   await app.evaluate(({ BrowserWindow, Menu, clipboard }, system) => {
     const contents = BrowserWindow.getAllWindows()[0]?.webContents;
     if (!contents) throw new Error("no window to watch");
@@ -58,14 +62,9 @@ export async function watchWindowMenus(app: ElectronApplication): Promise<void> 
             held = String(words);
           });
       };
-      contents.paste = () => {
-        void (contents.focusedFrame ?? contents.mainFrame).executeJavaScript(
-          `document.execCommand("insertText", false, ${JSON.stringify(held)})`,
-        );
-      };
     }
     (globalThis as { windowMenuWatch?: Watch }).windowMenuWatch = watch;
-  }, system);
+  }, DISPOSABLE_DESKTOP);
 }
 
 /** Every menu the window popped since `watchWindowMenus`, in order, each as its rows. */

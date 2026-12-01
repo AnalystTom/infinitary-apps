@@ -16,6 +16,7 @@ import { shownCard } from "./stack";
 import { focusOn, pressKey, untilFocused } from "./windowKeys";
 import {
   clipboardWords,
+  DISPOSABLE_DESKTOP,
   holdOnClipboard,
   pickInMenu,
   rightClickAt,
@@ -84,9 +85,9 @@ test("selected words copy with the pointer: Copy beside Annotate and the window'
     await expect.poll(() => clipboardWords(a.app)).toBe(POINTER_COPY_PARAGRAPH);
 
     // Shift+F10 and the menu key open the same menu at the selected words, not the pointer.
-    // A Mac has neither key for a menu; this portable journey runs on the Linux desktop.
+    // Of the desktops a journey runs on, only Linux has a key for a menu.
     const words = await wordsBox(a.page);
-    for (const key of ["Shift+F10", "ContextMenu"]) {
+    for (const key of process.platform === "linux" ? ["Shift+F10", "ContextMenu"] : []) {
       const before = (await shownMenus(a.app)).length;
       await pressKey(cardBodyElement(a.page, POINTER_COPY_TITLE), key);
       await expect.poll(async () => (await shownMenus(a.app)).length).toBe(before + 1);
@@ -122,18 +123,17 @@ test("selected words copy with the pointer: Copy beside Annotate and the window'
       "separator",
       "select-all",
     ]);
-    // Nothing is selected in the field, so there is nothing to cut or copy, and the clipboard
-    // holds the copied words, so Paste can be picked (on the disposable desktop: `watchWindowMenus`).
+    // Nothing is selected in the field, so there is nothing to cut or copy.
     const can = (id: string) =>
       fieldMenu?.some((row) => row !== "separator" && row.id === id && row.enabled);
-    expect([can("cut"), can("copy"), can("paste"), can("select-all")]).toEqual([
-      false,
-      false,
-      true,
-      true,
-    ]);
-    await pickInMenu(a.app, "paste");
-    await expect(prompt).toHaveValue(`${TYPED}${POINTER_COPY_PARAGRAPH}`);
+    expect([can("cut"), can("copy"), can("select-all")]).toEqual([false, false, true]);
+    // The clipboard holds the copied words, so Paste can be picked and puts them at the caret.
+    // Only the disposable desktop's clipboard is the one Electron's edit flags read.
+    if (DISPOSABLE_DESKTOP) {
+      expect(can("paste")).toBe(true);
+      await pickInMenu(a.app, "paste");
+      await expect(prompt).toHaveValue(`${TYPED}${POINTER_COPY_PARAGRAPH}`);
+    }
   } finally {
     await a.close();
   }

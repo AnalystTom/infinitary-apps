@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import batchesManifest from "../../resources/runbooks/batches/panel/manifest.json" with {
   type: "json",
 };
@@ -23,7 +23,7 @@ import { resizeWindow } from "./layout";
 import { shownPanelCardBody } from "./panelCards";
 import { heroShot, regionShot, windowShot } from "./pictures";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
-import { recordCard } from "./rails";
+import { nowRow, openGroup, recordCard } from "./rails";
 import { settingsSection } from "./settings";
 import { minimizeForLegacyView, shownCard } from "./stack";
 import { focusOn, pressKey, pressKeyTakingFrame, runFromSearch } from "./windowKeys";
@@ -696,6 +696,35 @@ test("each left-out row says its next step and who has it, and one that needs yo
           name: `${keys.review} · ${words.batchesPanelLeftOut()} · ${words.batchesPanelNextReview()} · ${words.batchesPanelNextReviewSentence({ key: keys.reviewer })} ${words.batchesPanelLeftOutBecause({ reason: LEFT_OUT.review.reason })}`,
         }),
       ).toBeVisible();
+    });
+
+    // The captain's ask that each left-out row's dot be drawn as the Tasks panel draws its task.
+    await test.step("each row leads with its task's mark, as the Tasks panel draws it", async () => {
+      const markOf = (mark: Locator) =>
+        mark.evaluate(
+          (element) =>
+            `${element.getAttribute("data-task-mark")}${element.hasAttribute("data-task-wait") ? `:${element.getAttribute("data-task-wait")}` : ""}`,
+        );
+      await openGroup(page, "backlog");
+      for (const id of Object.keys(LEFT_OUT) as LeftOutChange[]) {
+        const drawn = nowRow(page, keys[id]).locator("[data-task-mark]");
+        await expect(drawn).toBeVisible();
+        const mark = row(id).locator("[data-task-mark]");
+        await expect(mark).toBeVisible();
+        // Batches' mark, then the Tasks panel's, equal once both read the same board.
+        await expect
+          .poll(async () => `${await markOf(mark)} = ${await markOf(drawn)}`)
+          .toMatch(/^(\S+) = \1$/);
+      }
+      // The crewmate waiting on the runs the app watches, and the idle one.
+      await expect(row("checks").locator("[data-task-mark]")).toHaveAttribute(
+        "data-task-wait",
+        "checks",
+      );
+      await expect(row("idle").locator("[data-task-mark]")).toHaveAttribute(
+        "data-task-mark",
+        "idle",
+      );
     });
 
     await test.step("resting on a row, or focus on it, shows its next step and why it was left out", async () => {

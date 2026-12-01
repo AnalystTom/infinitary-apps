@@ -142,9 +142,10 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
   }
 
   /**
-   * An Ubuntu worker already joined to a home, whose system package is at
-   * 0.12.0 while the home's release is 0.13.0, and the address check already
-   * answered, so each update below goes straight to the package route.
+   * A fresh Ubuntu worker already joined to a home, whose system package is
+   * at 0.12.0 while the home's release is 0.13.0. Its address check is not
+   * answered until `confirm` answers it, after which each update goes
+   * straight to the package route.
    */
   async function joinedWorker(label: string) {
     const sshd = await server();
@@ -188,10 +189,12 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       installedWhenSaved.push(readdirSync(record).includes("installed.deb"));
     });
     const options = { address: sshd.address, pause };
-    const check = await at.remote.update(grant.deviceId, options);
-    if (!("asks" in check) || check.asks !== "confirm")
-      throw new Error("Expected the address check before installing.");
-    const confirmed = { ...options, confirm: check.line };
+    const confirm = async () => {
+      const check = await at.remote.update(grant.deviceId, options);
+      if (!("asks" in check) || check.asks !== "confirm")
+        throw new Error("Expected the address check before installing.");
+      return { ...options, confirm: check.line };
+    };
     const caughtUp = new Error("It runs this Mac's version now.");
     /** Brought to this Mac's version once `now` holds, as by an install by hand there. */
     const caughtUpOnce = (now: () => boolean) => () => {
@@ -213,8 +216,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       installedWhenSaved,
       pause,
       options,
-      check,
-      confirmed,
+      confirm,
       caughtUp,
       caughtUpOnce,
       refusedSince,
@@ -266,60 +268,20 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
   const SUDO_PROMPT = `printf '%s' "$(printf '%s' "$3" | sed 's/%%/%/g')" >&2`;
 
   it("updates an already joined Ubuntu worker in place after checking its address and identity", async () => {
-    const sshd = await server();
-    const them = otherUser();
-    const record = scratchDir("infinitary-ubuntu-update-record-");
-    const program = standInProgram(standInFirstmate(join(record, "started"), THEIR_UID));
-    const there = ubuntu(record, "on");
-    writeFileSync(join(there.bin, "dpkg-query"), "#!/bin/sh\necho 0.12.0\n");
-    const deb = randomBytes(64_000);
-    const builds = new FarBuilds({
-      own: () => null,
-      chip: "arm64",
-      published: new PublishedBuilds({
-        version: "0.13.0",
-        dir: scratchDir("infinitary-ubuntu-update-builds-"),
-        fetchImpl: standInTapFetch(debRelease(deb, "0.13.0")),
-      }),
-    });
-    const ssh = sshd.ssh({
-      remote: { ...them.env, PATH: there.path },
-      programs: {
-        "/etc/os-release": there.osRelease,
-        [UBUNTU_PACKAGE_BIN]: program,
-        [`${shellWord("sudo")} ${shellWord("-n")}`]: `${shellWord(there.sudo)} ${shellWord("-n")}`,
-      },
-    });
-    const at = await home({ ssh, bundle: null, builds });
-    const { link } = at.pairing.invite({ kind: "work", at: `127.0.0.1:${at.port}` });
-    await at.settled();
-    const grant = await claimLink(link, {
-      kind: "work",
-      name: "Ubuntu worker",
-      user: { name: "builder", uid: THEIR_UID },
-    });
-    const joined = new JoinedHome(them.work, () => {});
-    joined.join(grant, Date.now());
-    // Its crew's work is saved there before the package is sent and installed.
-    const installedWhenSaved: boolean[] = [];
-    const pause = vi.fn(async () => {
-      installedWhenSaved.push(readdirSync(record).includes("installed.deb"));
-    });
-    const options = { address: sshd.address, pause };
+    const worker = await joinedWorker("update");
+    const { sshd, them, record, deb, at, grant, joined, installedWhenSaved, pause, options } =
+      worker;
+    const { confirm, caughtUp } = worker;
     // One brought to this Mac's version meanwhile is asked nothing and refused nothing.
-    const caughtUp = new Error("It runs this Mac's version now.");
     const stillNeeded = () => {
       throw caughtUp;
     };
     await expect(at.remote.update(grant.deviceId, { ...options, stillNeeded })).rejects.toBe(
       caughtUp,
     );
-    const check = await at.remote.update(grant.deviceId, options);
-    if (!("asks" in check) || check.asks !== "confirm")
-      throw new Error("Expected the address check before installing.");
+    const confirmed = await confirm();
     expect(pause).not.toHaveBeenCalled();
     expect(readdirSync(record)).toEqual([]);
-    const confirmed = { ...options, confirm: check.line };
     joined.join({ ...grant, deviceId: "other-worker" }, Date.now());
     const heard = at.said.length;
     await expect(at.remote.update(grant.deviceId, { ...confirmed, stillNeeded })).rejects.toBe(
@@ -350,7 +312,8 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
 
   it("sends nothing to a joined Ubuntu worker brought to this Mac's version while its package was looked up or before it arrived whole", async () => {
     const worker = await joinedWorker("caught-up-early");
-    const { at, grant, record, there, confirmed, caughtUp, caughtUpOnce, refusedSince } = worker;
+    const { at, grant, record, there, caughtUp, caughtUpOnce, refusedSince } = worker;
+    const confirmed = await worker.confirm();
     const staging = watchStaging(worker);
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     onTestFinished(() => warned.mockRestore());
@@ -412,7 +375,8 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
 
   it("installs nothing on a joined Ubuntu worker brought to this Mac's version once its package arrived, and logs a staging folder root could not remove", async () => {
     const worker = await joinedWorker("caught-up-staged");
-    const { at, grant, record, there, confirmed, caughtUp, caughtUpOnce } = worker;
+    const { at, grant, record, there, caughtUp, caughtUpOnce } = worker;
+    const confirmed = await worker.confirm();
     const staging = watchStaging(worker);
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     onTestFinished(() => warned.mockRestore());
@@ -458,13 +422,14 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     ).rejects.toBe(caughtUp);
     const couldNot = `[devices] could not confirm the package sent to ${deviceLabel(worker.named)} was removed.`;
     await expect.poll(() => warned.mock.calls.map((call) => String(call[0]))).toEqual([couldNot]);
+    expect(staging.cacheNow()).toEqual(staging.cacheBefore);
     expect(worker.installedWhenSaved).toEqual([false, false]);
   });
 
   it("neither says nor asks again for a wrong password once a joined Ubuntu worker runs this Mac's version, and installs with one taken at sudo's first prompt", async () => {
     const worker = await joinedWorker("password");
-    const { at, grant, record, there, deb, confirmed, caughtUp, caughtUpOnce, refusedSince } =
-      worker;
+    const { at, grant, record, there, deb, caughtUp, caughtUpOnce, refusedSince } = worker;
+    const confirmed = await worker.confirm();
     const staging = watchStaging(worker);
     // Brought there once sudo refused its password: nothing was sent or
     // installed, so no wrong password is said or asked again. sudo asks again
@@ -527,7 +492,8 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
 
   it("says what the installer answered on a joined Ubuntu worker brought to this Mac's version once it ran, and that its work stops at logout", async () => {
     const worker = await joinedWorker("installer-ran");
-    const { at, grant, record, there, confirmed, caughtUp, caughtUpOnce, refusedSince } = worker;
+    const { at, grant, record, there, caughtUp, caughtUpOnce, refusedSince } = worker;
+    const confirmed = await worker.confirm();
     // Brought there once its installer ran: what the installer answered is said.
     const aptGet = readFileSync(join(there.bin, "apt-get"));
     writeFileSync(

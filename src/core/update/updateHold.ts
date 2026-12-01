@@ -112,7 +112,8 @@ export function crewWorkHeldThere(
           .catch(() => {});
       }, every);
       try {
-        const hold = await ask("save", now ? { now: true } : undefined);
+        // Options go only with Update now: a first mate from before them refuses a second argument.
+        const hold = await (now ? ask("save", { now: true }) : ask("save"));
         if (!hold.saved) return hold.letGo ? "let-go" : "withdrawn";
         if (!signal.aborted) return "saved";
         await ask("release");

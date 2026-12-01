@@ -785,10 +785,10 @@ Recovery restarts the page and loses unsent reply drafts, but keeps a card's pic
 
 ### Copy with the pointer
 
-Selected words copy with the pointer as with the copy key, anywhere in the window (INF-7969's approved plan, part pointer-copy).
+Selected words copy with the pointer as with the copy key, anywhere in the main window but the views below that keep their own right click (INF-7969's approved plan, part pointer-copy).
 A right click the page leaves to the window opens the window's own native menu at the pointer (`followWindowMenu`, `src/main/browserMenu.ts`): Copy alone over selected words, in a card's frame or the window's own text; Cut, Copy, Paste and Select All in a text field, each greyed out when the field's own edit flags refuse it, so a field with nothing selected has no Cut or Copy; and no menu over nothing selected.
 On a Mac a right click on a word selects it first, as in any Mac app, so that word's menu offers Copy.
-Each pick runs the window's own edit command in the frame the right click focused, the commands the editing keys run, so the window never reads the clipboard on its own (`src/main/security/permissions.ts`); the menu's words are the task browser menu's (`menuBrowserCopy`, `menuBrowserPaste`, `menuBrowserSelectAll`) and `menuEditCut`.
+Each pick runs the window's own edit command in the frame the right click focused, the commands the editing keys run, so the window never reads the clipboard on its own (`src/main/security/permissions.ts`); the task browser's menu is the same native edit menu (`popEditMenu`), with its words (`menuBrowserCopy`, `menuBrowserPaste`, `menuBrowserSelectAll`) and `menuEditCut`.
 Shift+F10 or the menu key on Windows and Linux opens the same menu at the selection, the way the system opens a right click's menu from the keyboard, so no command of the app's own is needed; a Mac has no such key, and every item keeps its own key there.
 A view that draws its own menu or keeps the right click for itself cancels the page's right click, and the window's menu stays shut over it: the picture viewer, a task's Browser tab and the knowledge graph.
 Words selected in a card also show Copy beside Annotate (`docs/card-threads.md`, "Pointing at a card").

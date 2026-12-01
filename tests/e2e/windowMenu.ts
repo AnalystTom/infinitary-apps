@@ -4,8 +4,12 @@ import { readInMain } from "./mainProcess";
 /** A row of a menu the window popped: an item with whether it can be picked, or the line between items. */
 export type ShownRow = { id: string; enabled: boolean } | "separator";
 
+/** Where a menu the window popped was placed: at a point, or at the pointer when `x` and `y` are absent. */
+export type ShownPlacement = { x?: number; y?: number; sourceType?: string };
+
 type Watch = {
   menus: Electron.Menu[];
+  placements: ShownPlacement[];
   held: () => Promise<string>;
   hold: (words: string) => Promise<void>;
 };
@@ -19,6 +23,8 @@ type Watch = {
  * CI desktop. Anywhere else they go through a private clipboard here, so a run never reads or
  * replaces the clipboard of the computer it runs on: copy keeps the selection of the frame
  * holding focus, as the system's copy would, and paste types those words where the caret is.
+ * Whether a menu's Paste can be picked still follows that computer's own clipboard, so only the
+ * disposable desktop, where the journey's copy fills the system clipboard, proves Paste enabled.
  */
 export async function watchWindowMenus(app: ElectronApplication): Promise<void> {
   const system = process.platform === "linux" && process.env.CI === "true";
@@ -27,11 +33,13 @@ export async function watchWindowMenus(app: ElectronApplication): Promise<void> 
     if (!contents) throw new Error("no window to watch");
     const watch: Watch = {
       menus: [],
+      placements: [],
       held: async () => clipboard.readText(),
       hold: async (words) => clipboard.writeText(words),
     };
-    Menu.prototype.popup = function (this: Electron.Menu) {
+    Menu.prototype.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
       watch.menus.push(this);
+      watch.placements.push({ x: options?.x, y: options?.y, sourceType: options?.sourceType });
     };
     if (!system) {
       let held = "";
@@ -76,12 +84,27 @@ export function shownMenus(app: ElectronApplication): Promise<ShownRow[][]> {
   );
 }
 
-/** Picks the item `id` in the newest menu the window popped, as the person's click would. */
+/** Where each menu the window popped since `watchWindowMenus` was placed, in order. */
+export function shownPlacements(app: ElectronApplication): Promise<ShownPlacement[]> {
+  return readInMain(() =>
+    app.evaluate(() => {
+      const watch = (globalThis as { windowMenuWatch?: Watch }).windowMenuWatch;
+      if (!watch) throw new Error("watchWindowMenus first");
+      return watch.placements;
+    }),
+  );
+}
+
+/**
+ * Picks the item `id` in the newest menu the window popped, as the person's click would; a
+ * greyed-out item refuses, since the person cannot click it.
+ */
 export async function pickInMenu(app: ElectronApplication, id: string): Promise<void> {
   await app.evaluate((_, id) => {
     const watch = (globalThis as { windowMenuWatch?: Watch }).windowMenuWatch;
     const item = watch?.menus.at(-1)?.getMenuItemById(id);
     if (!item) throw new Error(`no ${id} in the window's newest menu`);
+    if (!item.enabled) throw new Error(`${id} is greyed out in the window's newest menu`);
     item.click();
   }, id);
 }

@@ -20,6 +20,7 @@ import {
   pickInMenu,
   rightClickAt,
   shownMenus,
+  shownPlacements,
   watchWindowMenus,
 } from "./windowMenu";
 
@@ -81,6 +82,22 @@ test("selected words copy with the pointer: Copy beside Annotate and the window'
     await expect.poll(() => shownMenus(a.app)).toEqual([[{ id: "copy", enabled: true }]]);
     await pickInMenu(a.app, "copy");
     await expect.poll(() => clipboardWords(a.app)).toBe(POINTER_COPY_PARAGRAPH);
+
+    // Shift+F10 and the menu key open the same menu at the selected words, not the pointer.
+    // A Mac has neither key for a menu; this portable journey runs on the Linux desktop.
+    const words = await wordsBox(a.page);
+    for (const key of ["Shift+F10", "ContextMenu"]) {
+      const before = (await shownMenus(a.app)).length;
+      await pressKey(cardBodyElement(a.page, POINTER_COPY_TITLE), key);
+      await expect.poll(async () => (await shownMenus(a.app)).length).toBe(before + 1);
+      expect((await shownMenus(a.app)).at(-1)).toEqual([{ id: "copy", enabled: true }]);
+      const placed = (await shownPlacements(a.app)).at(-1);
+      expect(placed?.sourceType).toBe("keyboard");
+      expect(placed?.x).toBeGreaterThanOrEqual(Math.floor(words.left));
+      expect(placed?.x).toBeLessThanOrEqual(Math.ceil(words.right));
+      expect(placed?.y).toBeGreaterThanOrEqual(Math.floor(words.top));
+      expect(placed?.y).toBeLessThanOrEqual(Math.ceil(words.bottom));
+    }
     await paragraph.dispatchEvent("pointerup");
     await a.page.getByRole("button", { name: new RegExp(`^${ANNOTATE}`) }).click();
     await expect(a.page.getByRole("dialog", { name: new RegExp(`^${ANNOTATE} `) })).toBeVisible();
@@ -94,9 +111,10 @@ test("selected words copy with the pointer: Copy beside Annotate and the window'
     await focusOn(prompt);
     const field = await prompt.boundingBox();
     if (!field) throw new Error("the message box has no box");
+    const shown = (await shownMenus(a.app)).length;
     await rightClickAt(a.page, { x: field.x + field.width - 60, y: field.y + field.height / 2 });
-    await expect.poll(async () => (await shownMenus(a.app)).length).toBe(2);
-    const fieldMenu = (await shownMenus(a.app))[1];
+    await expect.poll(async () => (await shownMenus(a.app)).length).toBe(shown + 1);
+    const fieldMenu = (await shownMenus(a.app)).at(-1);
     expect(fieldMenu?.map((row) => (row === "separator" ? row : row.id))).toEqual([
       "cut",
       "copy",
@@ -104,11 +122,16 @@ test("selected words copy with the pointer: Copy beside Annotate and the window'
       "separator",
       "select-all",
     ]);
-    // Nothing is selected in the field, so there is nothing to cut or copy. Whether Paste can
-    // be picked follows what the computer's own clipboard holds, which this journey leaves alone.
+    // Nothing is selected in the field, so there is nothing to cut or copy, and the clipboard
+    // holds the copied words, so Paste can be picked (on the disposable desktop: `watchWindowMenus`).
     const can = (id: string) =>
       fieldMenu?.some((row) => row !== "separator" && row.id === id && row.enabled);
-    expect([can("cut"), can("copy"), can("select-all")]).toEqual([false, false, true]);
+    expect([can("cut"), can("copy"), can("paste"), can("select-all")]).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
     await pickInMenu(a.app, "paste");
     await expect(prompt).toHaveValue(`${TYPED}${POINTER_COPY_PARAGRAPH}`);
   } finally {
@@ -124,8 +147,10 @@ async function frameCorner(page: Page): Promise<{ x: number; y: number }> {
   return { x: box.x + box.width - 8, y: box.y + box.height - 4 };
 }
 
-/** The middle of the card's first paragraph, in the window's own coordinates. */
-async function wordsCenter(page: Page): Promise<{ x: number; y: number }> {
+/** The card's first paragraph's box, in the window's own coordinates. */
+async function wordsBox(
+  page: Page,
+): Promise<{ left: number; top: number; right: number; bottom: number }> {
   await atRest(cardBodyElement(page, POINTER_COPY_TITLE));
   const box = await cardBodyElement(page, POINTER_COPY_TITLE).boundingBox();
   const words = await cardBody(page, POINTER_COPY_TITLE)
@@ -133,10 +158,21 @@ async function wordsCenter(page: Page): Promise<{ x: number; y: number }> {
     .first()
     .evaluate((element) => {
       const rect = element.getBoundingClientRect();
-      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
     });
   if (!box) throw new Error("the card's body has no box");
-  return { x: box.x + words.x, y: box.y + words.y };
+  return {
+    left: box.x + words.left,
+    top: box.y + words.top,
+    right: box.x + words.right,
+    bottom: box.y + words.bottom,
+  };
+}
+
+/** The middle of the card's first paragraph, in the window's own coordinates. */
+async function wordsCenter(page: Page): Promise<{ x: number; y: number }> {
+  const words = await wordsBox(page);
+  return { x: (words.left + words.right) / 2, y: (words.top + words.bottom) / 2 };
 }
 
 /** Counts the right-clicks the card's body hears from now on, so a journey knows one landed. */

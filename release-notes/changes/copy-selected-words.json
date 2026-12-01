@@ -5,7 +5,7 @@
       "kind": "feature",
       "area": "cards",
       "title": "Copy selected words with the pointer",
-      "body": "Select words in a card and press Copy beside Annotate to copy them whole, as ⌘C does. A right-click on selected words anywhere in Infinitary now opens a menu with Copy, and in a text field it also has Cut, Paste and Select All.",
+      "body": "Select words in a card and press Copy beside Annotate to copy them whole, as ⌘C does. A right-click on selected words in the main window now opens a menu with Copy, and in a text field it also has Cut, Paste and Select All. A web page on a task's Browser tab, an opened picture and the knowledge graph keep their own right-click.",
       "picture": {
         "dark": "copy-selected-words-dark.webp",
         "light": "copy-selected-words-light.webp",

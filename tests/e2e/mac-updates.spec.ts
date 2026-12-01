@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { COMPUTER_LOCALE_ATTRIBUTE } from "@shared/i18n/languages";
 import * as m from "@shared/i18n/messages.generated";
 import { homebrewInstallationReceipt } from "../../src/core/update/macInstallation";
 import { INFINITARY_TAP, upgradeCommandFor } from "../../src/core/update/updateChannels";
@@ -269,17 +270,27 @@ test("an update saves running work first, and Update later installs nothing, by 
     };
 
     await update(1);
-    // INF-7992's approved plan: the saving line says when the save's limit lets the update go.
-    const at = "\u0000";
-    const [beforeTime, afterTime] = m.updateSavingUntil({ time: at }).split(at);
-    const quoted = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    await expect(panel.locator("[data-update-line]")).toHaveText(
-      new RegExp(
-        `^${quoted(`${UPDATE_WORK_WORDS.saving} ${beforeTime}`)}\\d{1,2}:\\d{2}\\s?[AP]M${quoted(afterTime ?? "")}$`,
-      ),
-    );
     await expect(panel.locator("[data-update-waiting]")).toHaveText(
       UPDATE_WORK_WORDS.waitingFor("Release notes"),
+    );
+    // INF-7992's approved plan: the saving line says when the save's limit lets
+    // the update go, as a clock time in the computer's own region (docs/i18n.md,
+    // "Dates and times"), read from the deadline the status reports.
+    const deadline = await page.evaluate(async (attribute) => {
+      const until = (await window.infinitary.update.status()).work?.until;
+      if (until === undefined) return undefined;
+      const tag = document.documentElement.getAttribute(attribute);
+      let region: string | undefined;
+      try {
+        region = tag ? Intl.getCanonicalLocales(tag)[0] : undefined;
+      } catch {
+        region = undefined;
+      }
+      return new Date(until).toLocaleTimeString(region, { hour: "numeric", minute: "2-digit" });
+    }, COMPUTER_LOCALE_ATTRIBUTE);
+    expect(deadline).toBeDefined();
+    await expect(panel.locator("[data-update-line]")).toHaveText(
+      `${UPDATE_WORK_WORDS.saving} ${m.updateSavingUntil({ time: deadline ?? "" })}`,
     );
     await regionShot(panel, test.info().outputPath("update-saving-dark.png"));
 

@@ -42,7 +42,12 @@ import type { WebSocket } from "ws";
 import { CONTRACT_CHANGES, contractChange, listsChange } from "../connection/contractChanges";
 import { FramePartsReader } from "../connection/frameParts";
 import { type LocalDoorRun, localDoorRunOf } from "../connection/localDoor";
-import { STAGE_ABOVE_BYTES, type StageFrame, stagedArgs } from "../connection/stagedText";
+import {
+  STAGE_ABOVE_BYTES,
+  STAGED_CHANNELS,
+  type StageFrame,
+  stagedArgs,
+} from "../connection/stagedText";
 import { thisDeviceSystem } from "../platform";
 import { dialHome } from "./dial";
 import { FIRST_HOME_NUMBER, type HeardTakeOver } from "./homeNumber";
@@ -1069,16 +1074,17 @@ export class HomeLink {
     const id = this.nextId++;
     const asked = { t: "invoke", id, channel: channelIn(channel, this.spelling) };
     let text = JSON.stringify({ ...asked, args: invokeArgs(args) });
-    // A request longer than a frame goes as several to a home that reads them
-    // (`stagedText.ts`); the strings go first, and the request after them.
+    // A message longer than a frame goes as several to a home that reads them
+    // (`stagedText.ts`); the strings go first, and the request marked after them.
     let ahead: StageFrame[] = [];
     if (
       Buffer.byteLength(text, "utf8") > STAGE_ABOVE_BYTES &&
+      STAGED_CHANNELS.has(channel) &&
       listsChange(this.current.homeChanges, PICTURE_SETS)
     ) {
-      const split = stagedArgs(invokeArgs(args), (index) => `${id}-${index}`);
+      const split = stagedArgs(id, invokeArgs(args));
       ahead = split.staged;
-      text = JSON.stringify({ ...asked, args: split.args });
+      text = JSON.stringify({ ...asked, args: split.args, staged: true });
     }
     // A frame past the home's limit would end the connection, every request on it included,
     // so such a request is refused here before any of it goes.

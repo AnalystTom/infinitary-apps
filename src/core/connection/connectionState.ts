@@ -68,8 +68,8 @@ export type Client = {
   readonly remote: string | undefined;
   /** A phone's catch-up while it goes (`CatchUpWatch`). */
   catchUp?: CatchUpWatch;
-  /** Strings a view sent ahead of a request longer than a frame, made at its first (`StagedTexts`). */
-  staged?: StagedTexts;
+  /** Strings a view sent ahead of a request longer than a frame (`StagedTexts`). */
+  readonly staged: StagedTexts;
   /**
    * As a view, the one that watches a task's browser through it, made at its
    * first request: its pictures go out as `live` frames to it alone.

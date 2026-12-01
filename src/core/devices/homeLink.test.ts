@@ -23,6 +23,7 @@ import {
   readContractChanges,
 } from "../connection/contractChanges";
 import { FramePartsReader } from "../connection/frameParts";
+import { STAGED_MISSING } from "../connection/stagedText";
 import type { CoreDispatch } from "../dispatcher";
 import { CoreEventBus } from "../events";
 import { PLACED_REQUEST_WAIT_MS, PLACED_TOOL_WAIT_MS } from "../helper/toolWait";
@@ -515,6 +516,64 @@ describe("the device's side of the connection", () => {
     await expect(view.link.invoke("inf:app:healthcheck", [])).resolves.toMatchObject({ ok: true });
     expect(view.sockets).toHaveLength(1);
   }, 60_000);
+
+  // INF-8051's review: a string sent ahead is read only into the one request marked as sent in
+  // parts that names it, on a request that carries a message, and only from a view.
+  it("reads strings sent ahead only into the one marked request that names them", async () => {
+    const at = await home();
+    const air = follow(await at.join());
+    air.link.start();
+    await air.until(() => air.link.state().contact === "in-reach");
+    const socket = air.sockets[0] as WebSocket;
+    const ask = async (frame: Record<string, unknown>) => {
+      const from = air.wire.heard.length;
+      const answer = () => air.wire.heard.slice(from).find((heard) => heard.id === frame.id);
+      socket.send(JSON.stringify(frame));
+      await air.until(() => answer() !== undefined);
+      return answer();
+    };
+    const said = (id: number) => ({ t: "invoke", id, channel: "inf:converse" });
+    const placeholder = [{ text: { $staged: "0" } }];
+    const argsOf = () => at.asked.filter((asked) => asked.channel === "inf:converse").at(-1)?.args;
+    socket.send(JSON.stringify({ t: "stage", id: 9001, key: "0", text: "Every screen" }));
+    // An unmarked request is read as it came, even under the id the string named, and the
+    // string is gone with it.
+    await ask({ ...said(9001), args: placeholder });
+    expect(argsOf()).toEqual(placeholder);
+    socket.send(JSON.stringify({ t: "stage", id: 9002, key: "0", text: "Every screen" }));
+    await expect(ask({ ...said(9001), args: placeholder, staged: true })).resolves.toMatchObject({
+      ok: false,
+      error: STAGED_MISSING,
+    });
+    // The marked request it names reads it back, once.
+    await expect(ask({ ...said(9002), args: placeholder, staged: true })).resolves.toMatchObject({
+      ok: true,
+    });
+    expect(argsOf()).toEqual([{ text: "Every screen" }]);
+    await expect(ask({ ...said(9003), args: placeholder, staged: true })).resolves.toMatchObject({
+      ok: false,
+      error: STAGED_MISSING,
+    });
+    // A request that carries no message is never read in parts.
+    socket.send(JSON.stringify({ t: "stage", id: 9004, key: "0", text: "card-1" }));
+    await expect(
+      ask({ t: "invoke", id: 9004, channel: "inf:cards:close", args: placeholder, staged: true }),
+    ).resolves.toMatchObject({ ok: false, error: STAGED_MISSING });
+    expect(at.asked.map((asked) => asked.channel)).not.toContain("inf:cards:close");
+
+    // A computer that runs work sends nothing in parts: its strings are never kept.
+    const work = follow(await at.joinWork());
+    work.link.start();
+    await work.until(() => work.link.state().contact === "in-reach");
+    const worker = work.sockets[0] as WebSocket;
+    worker.send(JSON.stringify({ t: "stage", id: 7, key: "0", text: "Every screen" }));
+    worker.send(JSON.stringify({ ...said(7), args: placeholder, staged: true }));
+    await work.until(() => work.wire.heard.some((heard) => heard.id === 7));
+    expect(work.wire.heard.find((heard) => heard.id === 7)).toMatchObject({
+      ok: false,
+      error: STAGED_MISSING,
+    });
+  });
 
   // A home on major 15 that does not name `every-view-asks` still says a command started it, and a view reads on.
   it("reads the welcome of an older home that still says a command started it", async () => {

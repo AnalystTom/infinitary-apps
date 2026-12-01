@@ -268,6 +268,40 @@ describe("never lose a draft", () => {
     vi.unstubAllGlobals();
   });
 
+  // INF-8051's review: a home that takes no message in parts takes one frame, so four
+  // pictures and four long pasted files past it are kept in the box with the reason, not sent.
+  it("keeps a message past one frame to an older home whole, saying why", () => {
+    const send = vi.fn(async () => ({ ok: true as const }));
+    vi.stubGlobal("window", { infinitary: { conversation: { send } } });
+    useShellStore.setState(viewOfOlderHome);
+    const four = Array.from({ length: 4 }, (_, i) => weighing(`p${i}`, 5));
+    useShellStore.getState().attachImages(four);
+    // A Windows build's log whose lines quote the JSON its tools printed, each quoting the one
+    // before: every path and quote in it escaped over and over, so JSON nearly doubles it.
+    const entry = { path: "C:\\agent\\_work\\out\\app.log", said: '"done"' };
+    let line = JSON.stringify(entry);
+    for (let quoted = 0; quoted < 5; quoted += 1) line = JSON.stringify(line);
+    line += "\n";
+    const pastes = Array.from({ length: 4 }, (_, i) => ({
+      id: `log-${i}`,
+      name: `build-${i + 1}.log`,
+      text: line.repeat(Math.floor((5 * 1024 * 1024) / line.length)),
+    }));
+    useShellStore.setState({ pastes, inputText: "Every screen and log from the failed build" });
+    useShellStore.getState().submit();
+    expect(send).not.toHaveBeenCalled();
+    const state = useShellStore.getState();
+    expect(state.composerNotice).toBe("too-large-for-home");
+    expect(state.inputText).toBe("Every screen and log from the failed build");
+    expect(state.attachments.map((a) => a.id)).toEqual(four.map((a) => a.id));
+    expect(state.pastes).toEqual(pastes);
+    // The same message with one log goes in one frame.
+    useShellStore.setState({ pastes: pastes.slice(0, 1) });
+    useShellStore.getState().submit();
+    expect(send).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
   it("refuses a fifth picture from a view whose home is older, and keeps the four", () => {
     useShellStore.setState(viewOfOlderHome);
     useShellStore.getState().attachImages([picture("a"), picture("b"), picture("c")]);

@@ -5,6 +5,7 @@ import {
   type PastedText,
   pasteRefusal,
 } from "@shared/composer";
+import { CONNECTION_MAX_FRAME_BYTES } from "@shared/connection";
 import * as m from "@shared/i18n/messages.generated";
 import { messagePicturesGo, picturesBytes, takeWithinBudget } from "@shared/pictureSets";
 import { isPreparing, MAIN_FILES_KEY, whenPrepared } from "../attachments/intake";
@@ -163,6 +164,23 @@ export function recordingIntoMain(s: Pick<ShellState, "recording" | "voiceField"
  */
 export function takesPictureSets(s: Pick<ShellState, "thisMac">): boolean {
   return !isView(s.thisMac) || s.thisMac.pictureSets === true;
+}
+
+/**
+ * Whether a message's words, pasted files and pictures fit one frame of the connection, as a
+ * view sends them to a home that takes no message in parts. The request's own envelope is left
+ * out, so a message within a few hundred bytes of the limit is refused by the link instead.
+ */
+function fitsOneFrame(
+  text: string,
+  pastes: readonly { text: string; name?: string }[],
+  images: readonly { data: string }[] | undefined,
+): boolean {
+  const files = pastes.map((paste) => ({ text: paste.text, name: paste.name }));
+  const message = JSON.stringify({ text, files, images });
+  // UTF-8 takes at most three bytes per UTF-16 unit, so a short message is never measured.
+  if (message.length * 3 <= CONNECTION_MAX_FRAME_BYTES) return true;
+  return new TextEncoder().encode(message).length <= CONNECTION_MAX_FRAME_BYTES;
 }
 
 /** The refusal a picture that does not fit gets: the budget with sets, else the count. */
@@ -354,6 +372,12 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
         const sets = takesPictureSets(get());
         if (!messagePicturesGo(attachments.length, picturesBytes(attachments), sets)) {
           set({ inputText: draft, composerNotice: picturesRefusal(sets) });
+          return undefined;
+        }
+        // A home that does not take a whole set takes a message in one frame, and the link
+        // refuses one past it whole (docs/connection.md, "A request longer than a frame").
+        if (isView(get().thisMac) && !sets && !fitsOneFrame(text, pastes, imgs)) {
+          set({ inputText: draft, composerNotice: "too-large-for-home" });
           return undefined;
         }
         if (text.length > CONVERSE_TEXT_MAX_CHARS) {

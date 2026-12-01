@@ -8,10 +8,11 @@ import type { HandedPicture } from "./handedPictures";
 
 /**
  * The one split of a message's pictures for a crewmate (`docs/task-capture.md`,
- * "Pictures stay with the task"): the first `TURN_IMAGES_MAX` ride with the
- * words, and each one past them is delivered into the task's hand-over folder
- * on the computer it runs on and named there by its path. A crewmate's brief
- * and every steer take their pictures through it.
+ * "Pictures stay with the task"): `ridingAndMore` gives the first `TURN_IMAGES_MAX`
+ * to ride with the words, and each one past them is delivered into the task's
+ * hand-over folder on the computer it runs on and named there by its path. A steer
+ * splits through `splitSteerPictures`; a crewmate's brief splits the same way and
+ * also delivers a copy of each riding picture it read (`CrewBrief.briefPictures`).
  */
 
 /** What the split reads of the task's computer. */
@@ -48,24 +49,24 @@ export const HANDOVER_UPDATE_REFUSAL =
 export const HANDOVER_UPDATE_REFUSED = `${HANDOVER_UPDATE_REFUSAL} Nothing was sent.`;
 
 /**
- * Delivers one kept picture into the task's folder, answering its path there.
- * A copy that changed since its message kept it is refused, as a riding
- * picture's read refuses it, so a name never stands for other bytes.
+ * Delivers one kept picture into the task's folder, answering its path there, or
+ * undefined when its copy is gone or changed since its message kept it: its one
+ * read checks the copy against its digest, so a name never stands for other bytes.
  */
 export async function handOverPicture(
   host: PictureHandoverHost,
   ref: AttachmentRef,
-): Promise<HandedPicture> {
-  if (!(await copyIntact(ref)))
-    throw new Error(
-      `The picture "${ref.name}" is not available (the saved copy changed or is missing).`,
-    );
-  return { name: ref.name, path: await host.deliver(attachmentPath(ref), ref.name, ref.sha256) };
+): Promise<HandedPicture | undefined> {
+  const intact = (await sha256OfFile(attachmentPath(ref)).catch(() => undefined)) === ref.sha256;
+  return intact ? handOverRead(host, ref) : undefined;
 }
 
-/** Whether a kept picture's copy is still there with the bytes its message kept. */
-export async function copyIntact(ref: AttachmentRef): Promise<boolean> {
-  return (await sha256OfFile(attachmentPath(ref)).catch(() => undefined)) === ref.sha256;
+/** Delivers a picture whose copy its caller has just read whole and checked, as `loadImages` does. */
+export async function handOverRead(
+  host: PictureHandoverHost,
+  ref: AttachmentRef,
+): Promise<HandedPicture> {
+  return { name: ref.name, path: await host.deliver(attachmentPath(ref), ref.name, ref.sha256) };
 }
 
 /**
@@ -81,6 +82,13 @@ export async function splitSteerPictures(
   if (more.length === 0) return { riding, handed: [] };
   if (!host.receives) throw new Error(HANDOVER_UPDATE_REFUSED);
   const handed: HandedPicture[] = [];
-  for (const ref of more) handed.push(await handOverPicture(host, ref));
+  for (const ref of more) {
+    const named = await handOverPicture(host, ref);
+    if (!named)
+      throw new Error(
+        `The picture "${ref.name}" is not available (the saved copy changed or is missing).`,
+      );
+    handed.push(named);
+  }
   return { riding, handed };
 }

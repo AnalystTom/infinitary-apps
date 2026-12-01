@@ -4,8 +4,9 @@ import { CONNECTION_MAX_FRAME_BYTES } from "@shared/connection";
  * A request too long for one frame, sent as several (docs/connection.md,
  * "A request longer than a frame"): a view whose home lists
  * `message-picture-sets` sends each long string of the request first, in a
- * `stage` frame of its own, then the request with a `{ "$staged": key }` in
- * each one's place, and the home puts them back before it reads the request.
+ * `stage` frame of its own naming the request's id, then the request marked
+ * `staged` with a `{ "$staged": key }` in each one's place, and the home puts
+ * them back before it reads the request.
  * A message's whole set of pictures and its four pasted files then go behind
  * one Send, each frame within `CONNECTION_MAX_FRAME_BYTES`.
  */
@@ -17,15 +18,26 @@ export const STAGE_ABOVE_BYTES = CONNECTION_MAX_FRAME_BYTES / 2;
 export const STAGED_TEXT_MIN_BYTES = 1024 * 1024;
 
 /**
- * What one connection's home keeps of strings sent ahead and not yet read
- * back into a request, in UTF-8 bytes and in count: twice a frame, more than
- * one request's longest strings.
+ * What one connection's home keeps of strings sent ahead of a request and not yet read back
+ * into it, in UTF-8 bytes and in count: twice a frame, more than one request's longest strings.
  */
 export const STAGED_MAX_BYTES = 2 * CONNECTION_MAX_FRAME_BYTES;
 export const STAGED_MAX = 64;
 
-/** The `stage` frame a view sends ahead of its request. */
-export type StageFrame = { t: "stage"; key: string; text: string };
+/**
+ * The requests a view may send in parts: those that carry a message's pictures and pasted
+ * files. Any other request is read as it came, whatever its arguments hold.
+ */
+export const STAGED_CHANNELS: ReadonlySet<string> = new Set([
+  "inf:converse",
+  "inf:cards:reply",
+  "inf:cards:act",
+  "inf:cards:note-done",
+  "inf:task:steer",
+]);
+
+/** The `stage` frame a view sends ahead of its request, naming that request's id. */
+export type StageFrame = { t: "stage"; id: number | string; key: string; text: string };
 
 type Placeholder = { $staged: string };
 
@@ -37,19 +49,19 @@ function placeholderKey(value: unknown): string | undefined {
 }
 
 /**
- * The request's arguments with each long string taken out, and the strings
- * taken in order, each under a key `keyOf` gives.
+ * The arguments of request `id` with each long string taken out, and the strings taken in
+ * order, each under its own key.
  */
 export function stagedArgs(
+  id: number | string,
   args: unknown,
-  keyOf: (index: number) => string,
 ): { args: unknown; staged: StageFrame[] } {
   const staged: StageFrame[] = [];
   const walk = (value: unknown): unknown => {
     if (typeof value === "string") {
       if (Buffer.byteLength(value, "utf8") < STAGED_TEXT_MIN_BYTES) return value;
-      const key = keyOf(staged.length);
-      staged.push({ t: "stage", key, text: value });
+      const key = String(staged.length);
+      staged.push({ t: "stage", id, key, text: value });
       return { $staged: key } satisfies Placeholder;
     }
     if (Array.isArray(value)) return value.map(walk);
@@ -65,51 +77,73 @@ export function stagedArgs(
 export const STAGED_MISSING =
   "Part of this request did not reach the first mate, so nothing was sent. Send it again.";
 
-/** One connection's strings sent ahead, until the request that names them reads them back. */
+/**
+ * One view connection's strings sent ahead of one request, until that request is answered.
+ * A view sends a request's strings and the request together, so strings for another request
+ * replace these, and the request takes them whatever its outcome.
+ */
 export class StagedTexts {
-  private readonly held = new Map<string, string>();
+  private request: number | string | undefined;
+  private held = new Map<string, string>();
   private bytes = 0;
 
   /** Keeps a string sent ahead; one past what a connection keeps is dropped, and its request refused. */
   hold(frame: StageFrame): void {
+    if (frame.id !== this.request) {
+      this.request = frame.id;
+      this.held = new Map();
+      this.bytes = 0;
+    }
     const bytes = Buffer.byteLength(frame.text, "utf8");
-    this.drop(frame.key);
+    if (this.held.has(frame.key)) return;
     if (this.held.size >= STAGED_MAX || this.bytes + bytes > STAGED_MAX_BYTES) return;
     this.held.set(frame.key, frame.text);
     this.bytes += bytes;
   }
 
   /**
-   * The request's arguments with each string sent ahead back in its place,
-   * each read once. Throws `STAGED_MISSING` when one never arrived, and
-   * forgets what this connection held: a view sends a request's strings and
-   * the request together, so what is left belongs to no later request.
+   * The strings sent ahead of request `id`, gone from here once taken; undefined when none
+   * were. Strings sent ahead of another request stay for it.
    */
-  restore(args: unknown): unknown {
-    const walk = (value: unknown): unknown => {
-      const key = placeholderKey(value);
-      if (key !== undefined) {
-        const text = this.held.get(key);
-        if (text === undefined) {
-          this.held.clear();
-          this.bytes = 0;
-          throw new Error(STAGED_MISSING);
-        }
-        this.drop(key);
-        return text;
-      }
-      if (Array.isArray(value)) return value.map(walk);
-      if (value && typeof value === "object")
-        return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, walk(item)]));
-      return value;
-    };
-    return walk(args);
+  take(id: number | string): Map<string, string> | undefined {
+    if (id !== this.request) return undefined;
+    const held = this.held;
+    this.request = undefined;
+    this.held = new Map();
+    this.bytes = 0;
+    return held;
   }
+}
 
-  private drop(key: string): void {
-    const text = this.held.get(key);
-    if (text === undefined) return;
-    this.held.delete(key);
-    this.bytes -= Buffer.byteLength(text, "utf8");
-  }
+/**
+ * The arguments request `asked` on `channel` is read with: those of a request marked as sent
+ * in parts with the strings sent ahead of it (`ahead`) back in place, and any other's as they
+ * came. Throws `STAGED_MISSING` when a marked request carries no message or a string never arrived.
+ */
+export function readStaged(
+  asked: { args: unknown; staged?: true },
+  channel: string,
+  ahead: Map<string, string> | undefined,
+): unknown {
+  if (!asked.staged) return asked.args;
+  if (!ahead || !STAGED_CHANNELS.has(channel)) throw new Error(STAGED_MISSING);
+  return restoreStaged(asked.args, ahead);
+}
+
+/** A request's arguments with each string sent ahead back in its place, each read once. */
+function restoreStaged(args: unknown, held: Map<string, string>): unknown {
+  const walk = (value: unknown): unknown => {
+    const key = placeholderKey(value);
+    if (key !== undefined) {
+      const text = held.get(key);
+      if (text === undefined) throw new Error(STAGED_MISSING);
+      held.delete(key);
+      return text;
+    }
+    if (Array.isArray(value)) return value.map(walk);
+    if (value && typeof value === "object")
+      return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, walk(item)]));
+    return value;
+  };
+  return walk(args);
 }

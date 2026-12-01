@@ -30,7 +30,7 @@ import {
 import { deviceArrival } from "@shared/deviceArrival";
 import * as m from "@shared/i18n/messages.generated";
 import { openedSection } from "@shared/integrations";
-import { messagePicturesGo, picturesBytes, picturesFit } from "@shared/pictureSets";
+import { messagePicturesGo, picturesBytes } from "@shared/pictureSets";
 import type { FrameAnswers, FrameBox } from "@shared/plugins/bridge";
 import { isPreparing } from "../attachments/intake";
 import { forgetMarked, markedPictureCount, markedPictures } from "../cards/markedPictures";
@@ -247,12 +247,14 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       replyImages: { ...s.replyImages, [cardId]: held.images },
     }));
   /**
-   * A marked picture weighs what it is drawn to, known only once drawn: past the budget the
-   * send is refused in the shared words, and the field gets everything back as on any refusal.
+   * A marked picture weighs what it is drawn to, known only once drawn, and the home may have
+   * changed while it drew: the send is checked again by the rule the home takes now, refused
+   * in the shared words past it, and the field gets everything back as on any refusal.
    */
   const drawnFit = (images: readonly TurnImage[]): void => {
-    if (takesPictureSets(get()) && !picturesFit(images))
-      throw new Error(COMPOSER_NOTICE_WORDS["pictures-budget"]);
+    const sets = takesPictureSets(get());
+    if (!messagePicturesGo(images.length, picturesBytes(images), sets))
+      throw new Error(COMPOSER_NOTICE_WORDS[picturesRefusal(sets)]);
   };
   /** The value's part beside the answers: marked pictures drawn now, before the queue clears. */
   const carriedOf = async (marked: Promise<TurnImage[]>, held: FieldHeld) => {

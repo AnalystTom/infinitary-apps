@@ -2,8 +2,9 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AttachmentRef } from "@shared/attachments";
 import { alreadyAllowedWords } from "@shared/captainAllowances";
-import { TURN_IMAGES_MAX, type TurnImage } from "@shared/cards";
+import type { TurnImage } from "@shared/cards";
 import { inheritedOverrideWords } from "@shared/holds";
+import { ridingAndMore } from "@shared/pictureSets";
 import type { Rigor } from "@shared/rigor";
 import type { RunbookFacts } from "@shared/runbooks";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
@@ -50,9 +51,9 @@ import {
 } from "./intentBrief";
 import { lostComputer, SourceOutOfReach } from "./lostStarts";
 import {
-  copyIntact,
   HANDOVER_UPDATE_REFUSAL,
   handOverPicture,
+  handOverRead,
   handoverHost,
 } from "./pictureHandover";
 import { renderSideEffectSection } from "./sideEffectBrief";
@@ -186,30 +187,25 @@ export class CrewBrief {
     const facts: BriefPictures = { riding: [], more: [], missing: 0 };
     const riding: AttachmentRef[] = [];
     const images: TurnImage[] = [];
-    // The first readable pictures ride, as a steer's do (`splitSteerPictures`); each one past
-    // them is only delivered, its copy checked against its digest, never read as an image.
-    for (const ref of refs) {
-      let image: TurnImage | undefined;
-      if (riding.length < TURN_IMAGES_MAX) {
-        try {
-          [image] = loadImages([ref]);
-        } catch {
-          facts.missing += 1;
-          continue;
-        }
-      }
-      if (!image && !(await copyIntact(ref))) {
+    // The first pictures ride, split as a steer's are (`ridingAndMore`), each read once and a
+    // copy delivered; each one past them is only delivered, its copy checked against its digest.
+    const split = ridingAndMore(refs);
+    for (const ref of split.riding) {
+      let read: TurnImage[];
+      try {
+        read = loadImages([ref]);
+      } catch {
         facts.missing += 1;
         continue;
       }
+      riding.push(ref);
+      images.push(...read);
+      facts.riding.push(await handOverRead(host, ref));
+    }
+    for (const ref of split.more) {
       const named = await handOverPicture(host, ref);
-      if (image) {
-        riding.push(ref);
-        images.push(image);
-        facts.riding.push(named);
-      } else {
-        facts.more.push(named);
-      }
+      if (named) facts.more.push(named);
+      else facts.missing += 1;
     }
     return {
       section: [

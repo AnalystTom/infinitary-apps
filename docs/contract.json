@@ -265,7 +265,11 @@
                   "minLength": 1,
                   "maxLength": 128
                 },
-                "args": {}
+                "args": {},
+                "staged": {
+                  "type": "boolean",
+                  "const": true
+                }
               },
               "required": [
                 "t",
@@ -311,6 +315,20 @@
                   "type": "string",
                   "const": "stage"
                 },
+                "id": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  ]
+                },
                 "key": {
                   "type": "string",
                   "minLength": 1,
@@ -322,6 +340,7 @@
               },
               "required": [
                 "t",
+                "id",
                 "key",
                 "text"
               ]
@@ -700,7 +719,11 @@
               "minLength": 1,
               "maxLength": 128
             },
-            "args": {}
+            "args": {},
+            "staged": {
+              "type": "boolean",
+              "const": true
+            }
           },
           "required": [
             "t",

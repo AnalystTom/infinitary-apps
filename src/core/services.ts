@@ -3,8 +3,7 @@ import { emptyTranscript } from "@shared/crewTranscript";
 import { deviceRunsWork } from "@shared/devices";
 import { settingFrom } from "@shared/envSettings";
 import type { KnownForgeHost } from "@shared/forge";
-import { formatList } from "@shared/i18n/format";
-import { said, saidLine } from "@shared/i18n/said";
+import { saidLine } from "@shared/i18n/said";
 import { speakChoice } from "@shared/i18n/start";
 import { parseOfferingKey } from "@shared/modelSlots";
 import { desktopConventions } from "@shared/platform";
@@ -19,7 +18,6 @@ import {
   type TaskView,
 } from "@shared/tasks";
 import type { WorkPosture } from "@shared/workPosture";
-import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
 import { CredentialHealthService } from "./accounts/credentialHealthService";
 import { buildProviderViews } from "./accounts/providerViews";
 import { AntigravityHome } from "./antigravity/antigravityHome";
@@ -142,6 +140,7 @@ import { WorkPresentation } from "./tasks/workPresentation";
 import { createAppTelemetry } from "./telemetry";
 import { DEV_STARTER_SETTING, readStarterSession } from "./update/devStarter";
 import { createInstalledUpdateChecker } from "./update/updateChecker";
+import { sayingLetGo } from "./update/updateWork";
 import { usageReportRoutes } from "./usageReport/usageConnection";
 import { adoptBundledGit } from "./workspace/bundledGit";
 import { ProjectContributions } from "./workspace/projectContributions";
@@ -1589,33 +1588,14 @@ export async function createServices(
     ...(host.endForInstaller ? { endForInstaller: host.endForInstaller } : {}),
     // This computer's crew saves its running work before an update
     // replaces the copy (docs/alpha.md, "Saving work before an update").
-    work: {
-      // A save its limit let go says so in the feed, naming what still ran then.
-      save: async (options) => {
-        let tasks: string[] = [];
-        const outcome = await supervisor.updates.saveForUpdate({
-          ...options,
-          waiting: (waiting) => {
-            tasks = waiting;
-            options.waiting(waiting);
-          },
-        });
-        if (outcome === "let-go") {
-          const minutes = String(UPDATE_SAVE_LIMIT_MS / 60_000);
-          broadcastEvent({
-            type: "firstmate_note",
-            ...saidLine(
-              tasks.length > 0
-                ? said("updateLetGoFeed", { tasks: formatList(tasks), minutes })
-                : said("updateLetGoFeedUnnamed", { minutes }),
-            ),
-          });
-        }
-        return outcome;
+    work: sayingLetGo(
+      {
+        save: (options) => supervisor.updates.saveForUpdate(options),
+        release: () => supervisor.updates.releaseUpdate(),
+        resuming: () => supervisor.updates.resumingAfterUpdate(),
       },
-      release: () => supervisor.updates.releaseUpdate(),
-      resuming: () => supervisor.updates.resumingAfterUpdate(),
-    },
+      (fact) => broadcastEvent({ type: "firstmate_note", ...saidLine(fact) }),
+    ),
   });
   return {
     paths,

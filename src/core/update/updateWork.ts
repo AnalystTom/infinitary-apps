@@ -1,3 +1,5 @@
+import { formatList } from "@shared/i18n/format";
+import { type Said, said } from "@shared/i18n/said";
 import type { UpdateLetGo, UpdateStatus, UpdateWork } from "@shared/update";
 import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
 
@@ -121,4 +123,36 @@ export function withUpdateWork(status: UpdateStatus, saving: UpdateSaving): Upda
   const work = saving.status();
   const letGo = saving.letGo();
   return { ...status, ...(work ? { work } : {}), ...(letGo ? { letGo } : {}) };
+}
+
+/**
+ * The crew's save, saying in the feed (`note`) when its limit let the
+ * update go, naming the tasks it still waited for then.
+ */
+export function sayingLetGo(
+  work: CrewWorkForUpdate,
+  note: (fact: Said) => void,
+): CrewWorkForUpdate {
+  return {
+    ...work,
+    save: async (options) => {
+      let tasks: string[] = [];
+      const outcome = await work.save({
+        ...options,
+        waiting: (waiting) => {
+          tasks = waiting;
+          options.waiting(waiting);
+        },
+      });
+      if (outcome === "let-go") {
+        const minutes = String(UPDATE_SAVE_LIMIT_MS / 60_000);
+        note(
+          tasks.length > 0
+            ? said("updateLetGoFeed", { tasks: formatList(tasks), minutes })
+            : said("updateLetGoFeedUnnamed", { minutes }),
+        );
+      }
+      return outcome;
+    },
+  };
 }

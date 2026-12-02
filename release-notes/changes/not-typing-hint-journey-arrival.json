@@ -3,7 +3,7 @@
   "exclusions": [
     {
       "id": "not-typing-hint-journey-arrival",
-      "reason": "Test-only: the Continue writing hint journey waits for a card shown from Tasks to finish its incoming move before running Maximize from command search, since card commands now wait for that move; nothing in the app changes."
+      "reason": "Test-only: two not-typing key journeys wait for a shown card to finish its incoming move before a card command (Maximize from command search, and a warned answer key), since card commands now wait for that move; nothing in the app changes."
     }
   ]
 }

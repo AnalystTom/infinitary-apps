@@ -101,7 +101,7 @@ Ela acompanha a tripulação e soa um sininho quando algo espera por você.
 Ela fica desligada até você ligá-la.
 
 - **Estilo** escolhe a música, entre dez estilos de quatro tipos: **Espaço**, **Piratas**, **Náutico** e **Ilha**.
-  Ele começa em **Sono criogênico**.
+  Ele começa em **Infinitary**.
 - **Sua própria música** tem **Descrever a sua**, que começa uma mensagem para o seu imediato.
   Descreva a música que você quer, e seu imediato a escreve como um estilo, listado em **Seus**, em **Estilo**.
   **Remover** aparece enquanto um dos seus próprios estilos está escolhido, e o tira da lista.

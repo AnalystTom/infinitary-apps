@@ -740,13 +740,16 @@ for (let round = 1; round <= 30; round += 1)
       "Enter",
     );
     await expect.poll(() => useState(pro.app, savedHere.request)).toBe("completed");
-    expect(
-      await pro.app.evaluate(
-        async () =>
-          (await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.view())
-            .rules.length,
-      ),
-    ).toBe(1);
+    // DIAGNOSTIC ONLY (tmp branch): the rule is saved after the run starts, so the hunt waits for it.
+    await expect
+      .poll(() =>
+        pro.app.evaluate(
+          async () =>
+            (await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.view())
+              .rules.length,
+        ),
+      )
+      .toBe(1);
 
     // A phone approves Secrets uses here, enrolled through the code card.
     await pro.app.evaluate(async (_electron, { device, label, key }) => {

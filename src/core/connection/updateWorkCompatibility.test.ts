@@ -1,6 +1,9 @@
 import { type DeviceView, deviceViewSchema } from "@shared/devices";
 import { invokeContract } from "@shared/ipc";
-import { remoteLoginUpdateOptionsSchema } from "@shared/remoteLogin";
+import {
+  remoteLoginPasswordQuestionSchema,
+  remoteLoginUpdateOptionsSchema,
+} from "@shared/remoteLogin";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { connectClient } from "../../../tests/helpers/connectionClient";
@@ -70,6 +73,43 @@ it("leaves a device's updateLetGo out of the list for a view without the change"
   const { updateLetGo: _letGo, ...without } = mini;
   expect(olderList.parse(await older.invoke("inf:devices:list", []))).toEqual([without]);
   expect(await current.invoke("inf:devices:list", [])).toEqual([mini]);
+  await older.close();
+  await current.close();
+});
+
+// Review INF-8139: a password the package route asks again past its save names
+// itself (`continues`, `update-save-limit`). A desktop that takes the package
+// route but not that change reads the question strictly, so it is answered the
+// question it knows, and its answer saves as Update does; a view naming the
+// change reads the name to send back.
+it("leaves a password question's continues out for a view without update-save-limit", async () => {
+  const question = {
+    asks: "password" as const,
+    address: "Ubuntu box",
+    for: "update" as const,
+    deviceId: "box",
+    connection: true as const,
+    wrong: true as const,
+    continues: "5f0c2a8e-3b1d-4c5e-9a7f-1e2d3c4b5a69",
+  };
+  const at = await home({
+    dispatch: (async (channel) => {
+      if (channel === "inf:devices:update") return question;
+      throw new Error("Unexpected request");
+    }) as CoreDispatch,
+  });
+  const grant = await at.join();
+  const older = await connectClient(grant, {
+    changes: ["work-update-saving", "package-install-order"],
+  });
+  const current = await connectClient(grant, {
+    changes: ["work-update-saving", "package-install-order", "update-save-limit"],
+  });
+  const olderQuestion = remoteLoginPasswordQuestionSchema.omit({ continues: true });
+  const asked = ["box", { password: "not the password", packageFallback: true, connection: true }];
+  const { continues: _continues, ...without } = question;
+  expect(olderQuestion.parse(await older.invoke("inf:devices:update", asked))).toEqual(without);
+  expect(await current.invoke("inf:devices:update", asked)).toEqual(question);
   await older.close();
   await current.close();
 });

@@ -239,7 +239,8 @@ export function threadLinesFor(
  * (`computer-updating`), `restarting` (`computer-restarting`) and
  * `systemPackage` (`system-package-hello`), `packageOrder`, `packageLine`
  * and `packageLineUbuntu` (`package-install-order`) on the device list, and an update question's
- * `line` (`package-install-order`).
+ * `line` (`package-install-order`) and a password question's `continues` (`update-save-limit`),
+ * whose answer then saves as Update does.
  */
 export function lookFor(channel: string, value: unknown, unread: readonly string[]): unknown {
   if (unread.length === 0 || !value || typeof value !== "object") return value;
@@ -247,9 +248,16 @@ export function lookFor(channel: string, value: unknown, unread: readonly string
     return without(value, unread);
   if (devicesRead(channel, unread)) {
     const fields = DEVICE_FIELDS.filter((field) => unread.includes(field));
-    // An update's question for the address carries the line by hand, which
-    // an older view's strict question cannot read either.
-    const asked = unread.includes("packageLine") && "asks" in value ? ["line", "lineUbuntu"] : [];
+    // An update's question for the address carries the line by hand, and a
+    // password asked again its name, which an older view's strict question
+    // cannot read either.
+    const asked =
+      "asks" in value
+        ? [
+            ...(unread.includes("packageLine") ? ["line", "lineUbuntu"] : []),
+            ...(unread.includes("updateLetGo") ? ["continues"] : []),
+          ]
+        : [];
     const drop = (device: unknown) => without(device, [...fields, ...asked]);
     return Array.isArray(value) ? value.map(drop) : drop(value);
   }

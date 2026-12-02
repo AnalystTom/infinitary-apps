@@ -1,9 +1,0 @@
-{
-  "entries": [],
-  "exclusions": [
-    {
-      "id": "not-typing-hint-journey-arrival",
-      "reason": "Test-only: two not-typing key journeys wait for a shown card to finish its incoming move before a card command (Maximize from command search, and a warned answer key), since card commands now wait for that move; nothing in the app changes."
-    }
-  ]
-}

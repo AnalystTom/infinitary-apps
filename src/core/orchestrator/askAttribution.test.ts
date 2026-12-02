@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { boundTool } from "../session/tools";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
+import type { AutomationOrigin } from "../tasks/taskOrigin";
 import { TaskService } from "../tasks/taskService";
 import { withAskAttribution } from "./askAttribution";
-import { AskCapture } from "./askCapture";
+import { AskCapture, type TurnOrigin } from "./askCapture";
 
 // INF-2010: unrelated work in the same turn must not acquire the captain's
 // prototype request. Exercise the shared action boundary, not text matching.
@@ -166,6 +167,121 @@ describe("per-action request attribution", () => {
       await tool.run({ ask_id: "" });
       await tool.run({ ask_id: [request.id, other.id] });
       expect(named).toEqual([[request.id], [], [], [request.id, other.id]]);
+    } finally {
+      db.close();
+    }
+  });
+});
+
+// INF-8162's rule, from the goal "keeps that run as its saved origin even
+// when a message of the captain's is still open in the same turn, or the
+// start is refused until the first mate names which one the work answers":
+// work filed in a turn that read an automation's run keeps a run it names,
+// takes a captain's message only when it names it, and the host never picks
+// between them. Checked in every combination of what a filing names and what
+// its turn read, so no seed is needed.
+describe("a filing's one source", () => {
+  const intake: AutomationOrigin = {
+    kind: "automation",
+    ruleId: "91e2cfe0",
+    name: "Outside intake",
+    run: 1277,
+  };
+  const audit: AutomationOrigin = {
+    kind: "automation",
+    ruleId: "r-audit",
+    name: "Nightly session audit",
+    run: 88,
+  };
+  // The names `origin` takes for each run: its rule's id, and that id and its number.
+  const turnOrigin = (run: AutomationOrigin): TurnOrigin => ({
+    origin: run,
+    refs: [run.ruleId, `${run.ruleId}#${run.run}`],
+  });
+  const names: Record<string, AutomationOrigin> = {
+    "91e2cfe0#1277": intake,
+    "91e2cfe0": intake,
+    "r-audit#88": audit,
+  };
+
+  it("keeps a named run, takes a message only by name, and never picks between them", async () => {
+    const db = openInMemoryDatabase();
+    const tasks = new TaskService({ db, strict: true });
+    let read: AutomationOrigin[] = [];
+    const capture = new AskCapture(tasks, undefined, () => read.map(turnOrigin));
+    let cases = 0;
+    try {
+      for (const name of ["spawn_crewmate", "create_task"])
+        for (const runs of [[], [intake], [intake, audit]])
+          for (const messageRead of [false, true])
+            for (const asks of ["omitted", "empty", "message", "list"] as const)
+              for (const origin of [undefined, "", "91e2cfe0#1277", "91e2cfe0", "r-audit#88"]) {
+                cases += 1;
+                const taskId = `case-${cases}`;
+                const message = capture.open({
+                  text: "where are we on supporting antigravity as first mate seat?",
+                });
+                capture.select(messageRead ? message.id : undefined);
+                read = runs;
+                const tool = withAskAttribution(
+                  boundTool({
+                    name,
+                    label: "File",
+                    description: "File or start work",
+                    parameters: Type.Object({}),
+                    run: async () => {
+                      seedTask(tasks, {
+                        id: taskId,
+                        title: "Outside intake round",
+                        status: "idle",
+                      });
+                      capture.attach(taskId, name, true);
+                      return { text: "filed" };
+                    },
+                  }),
+                  capture,
+                  (id) => messageRead && id === message.id,
+                );
+                const askId = {
+                  omitted: undefined,
+                  empty: "",
+                  message: message.id,
+                  list: [message.id],
+                }[asks];
+                let refused = false;
+                try {
+                  await tool.run({
+                    ...(askId !== undefined ? { ask_id: askId } : {}),
+                    ...(origin !== undefined ? { origin } : {}),
+                  });
+                } catch {
+                  refused = true;
+                }
+                const label = `${name}, runs read ${runs.length}, message read ${messageRead}, ask_id ${asks}, origin ${origin}`;
+                const filed = tasks.get(taskId) !== undefined;
+                const attached = tasks.capture.asksFor(taskId).some((ask) => ask.id === message.id);
+                const kept = tasks.capture.automationStart(taskId);
+                const namedMessage = asks === "message" || asks === "list";
+                const namedRun = origin ? runs.find((run) => run === names[origin]) : undefined;
+                expect(filed, label).toBe(!refused);
+                if (runs.length > 0) expect(!attached || namedMessage, label).toBe(true);
+                if (filed && namedRun)
+                  expect({ ruleId: kept?.ruleId, run: kept?.run, attached }, label).toEqual({
+                    ruleId: namedRun.ruleId,
+                    run: namedRun.run,
+                    attached: false,
+                  });
+                if (filed && runs.length === 1 && !attached)
+                  expect(kept?.ruleId, label).toBe("91e2cfe0");
+                expect(attached && kept !== undefined, label).toBe(false);
+                if ((namedMessage && messageRead && !origin) || (namedRun && !namedMessage))
+                  expect(filed, label).toBe(true);
+                if (runs.length > 0 && messageRead && asks === "omitted" && !origin)
+                  expect(refused, label).toBe(true);
+                if (runs.length === 0 && messageRead && asks === "omitted" && !origin)
+                  expect(attached, label).toBe(true);
+              }
+      expect(cases).toBe(240);
     } finally {
       db.close();
     }

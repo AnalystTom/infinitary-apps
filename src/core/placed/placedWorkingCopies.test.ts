@@ -33,6 +33,7 @@ import {
 } from "../../../tests/helpers/placedWorld";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import { pathsOf } from "../folderMove/due";
 import { rewriteDatabases } from "../folderMove/rewrite";
 import { PlacedTasks } from "../helper/placedTasks";
@@ -689,8 +690,9 @@ describe("a task that runs on a computer that runs work", () => {
 
   // Intent: INF-8206's review: a read taken while that computer is out of reach, as a home
   // waking before its paired connection returns does, cleared the saved reading and so ended
-  // the merge card's tip hold, bringing the card back at its old version.
-  it("keeps the saved unpushed reading while the computer there is out of reach", async () => {
+  // the merge card's tip hold, bringing the card back at its old version. A computer on a
+  // version without the unpushed answer must not read as having nothing ahead either.
+  it("keeps the saved unpushed reading while the computer there cannot answer it", async () => {
     const project = await gitProject();
     const at = await world(() => project.forge(Buffer.from("")));
     const home = at.home();
@@ -706,6 +708,21 @@ describe("a task that runs on a computer that runs work", () => {
     seedDelivery(home.tasks, "t-away", { headSha: pushed });
     await recordUnpushed(home.tasks, "t-away", home.placed);
     const saved = { pushed, head, commits: [head] };
+    expect(home.tasks.get("t-away")?.delivery?.unpushed).toEqual(saved);
+
+    const older = CONTRACT_CHANGES.names.filter((name) => name !== "working-copy-unpushed");
+    await at.restartComputer({ changes: older });
+    await expect
+      .poll(
+        () =>
+          home.devices.inReach(at.deviceId) &&
+          !home.devices.version(at.deviceId)?.changes?.includes("working-copy-unpushed"),
+      )
+      .toBe(true);
+    const onOlder = home.tasks.get("t-away");
+    if (!onOlder) throw new Error("no task");
+    expect(await unpushedCommits(onOlder, pushed, home.placed)).toBeNull();
+    await recordUnpushed(home.tasks, "t-away", home.placed);
     expect(home.tasks.get("t-away")?.delivery?.unpushed).toEqual(saved);
 
     await home.drop();

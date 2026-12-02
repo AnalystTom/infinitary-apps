@@ -95,7 +95,7 @@ export function creditedAsks(params: unknown, read: ReadonlySet<string>): readon
   const named = typeof params === "object" && params !== null ? params : {};
   const { ask_id: declared, origin } = named as Record<string, unknown>;
   if (typeof declared === "string") return declared ? [declared] : [];
-  if (typeof origin === "string" && origin) return [];
+  if (declared === undefined && typeof origin === "string" && origin) return [];
   return [...read];
 }
 

@@ -253,13 +253,10 @@ describe("FirstmateAgent capture", () => {
     await tick();
   });
 
-  // INF-8162: the captain's words waited on the lane while the first mate
-  // was busy, and the drain served them with the Outside intake rule's run.
-  // The round it started named neither, so the host took the message as its
-  // source and the round lost its automation. A start that names neither is
-  // refused; one naming the run keeps it and leaves the message open.
   // INF-8162's turn: the captain's words parked while the first mate was
-  // busy, served in one drain with rule 91e2cfe0's run 1277.
+  // busy, served in one drain with rule 91e2cfe0's run 1277. The round it
+  // started named neither, so the host took the message as its source and
+  // the round lost its automation.
   const parkedWords = "where are we on supporting antigravity as first mate seat?";
   const besideRun = () =>
     setup({
@@ -292,6 +289,7 @@ describe("FirstmateAgent capture", () => {
     goal: "Read docs/outside-intake.md in your working copy and run one round by its method.",
   };
 
+  // A start that names neither is refused; one naming the run keeps it and leaves the message open.
   it("keeps the run a start names when the turn also read the captain's parked words", async () => {
     const { agent, session, specs, tasks } = besideRun();
     agent.pokeInbox();

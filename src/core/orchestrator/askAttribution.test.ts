@@ -226,9 +226,12 @@ describe("a filing's one source", () => {
         for (const sources of [
           [],
           [ran(intake)],
+          [ran(audit)],
           [ran(intake), ran(audit)],
           [click],
           [ran(intake), click],
+          [ran(audit), click],
+          [ran(intake), ran(audit), click],
         ])
           for (const messageRead of [false, true])
             for (const asks of ["omitted", "empty", "message", "list"] as const)
@@ -302,7 +305,7 @@ describe("a filing's one source", () => {
                     attached: false,
                   });
                 if (filed && runs.length === 1 && !attached && !namedClick)
-                  expect(kept?.ruleId, label).toBe("91e2cfe0");
+                  expect(kept?.ruleId, label).toBe(runs[0]?.ruleId);
                 if (namedRun && namedMessage) expect(refused, label).toBe(true);
                 if (
                   (namedMessage && messageRead && !origin) ||
@@ -317,7 +320,7 @@ describe("a filing's one source", () => {
                 if (sources.length === 0 && messageRead && asks === "omitted" && !origin)
                   expect(attached, label).toBe(true);
               }
-      expect(cases).toBe(480);
+      expect(cases).toBe(768);
     } finally {
       db.close();
     }

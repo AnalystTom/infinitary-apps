@@ -108,8 +108,13 @@ export class LocalWindow {
       retryMs: DOOR_RETRY_MS,
       // Both ends share one process, so a long stall holds both: ping slowly.
       pingMs: 30_000,
-      onPush: (channel, payload, replayed) =>
-        options.broadcast(channel as PushChannel, payload, replayed),
+      onPush: (channel, payload, replayed) => {
+        if (channel === "inf:cards" || channel === "inf:devices:this-mac")
+          console.info(
+            `[diag] ${Date.now()} local window push ${channel} replayed ${replayed} ${channel === "inf:cards" ? JSON.stringify((payload as { id: string }[]).map((card) => card.id)) : JSON.stringify(payload).slice(0, 300)}`,
+          );
+        options.broadcast(channel as PushChannel, payload, replayed);
+      },
       onLive: (channel, payload) => {
         if (channel === "inf:browser:frame") this.browsers.show(payload);
         // The key reminder the first mate asked to switch: the rest of this
@@ -133,6 +138,9 @@ export class LocalWindow {
         if (channel === "inf:cards:draft") options.broadcast("inf:cards:draft", payload, false);
       },
       onCaughtUp: (catchUp) => {
+        console.info(
+          `[diag] ${Date.now()} local window caught up ${String(catchUp)} welcomedOnce ${this.welcomedOnce} readBeforeWelcome ${this.readBeforeWelcome}`,
+        );
         // A new connection: the first mate forgot every watch with the last one.
         this.browsers.again();
         // The first welcome comes before the window reads anything; a later
@@ -152,6 +160,9 @@ export class LocalWindow {
         if (!this.closed) options.onMoved?.();
       },
       onState: (state: HomeLinkState) => {
+        console.info(
+          `[diag] ${Date.now()} local window state ${state.contact} removed ${state.removed ?? false}`,
+        );
         // Two refusals of the key stop the link for good (docs/view.md,
         // "Leave, and Remove at the other Mac"): the shell takes the window back.
         if (state.removed && !this.closed) options.onLost?.();

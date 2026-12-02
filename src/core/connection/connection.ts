@@ -574,6 +574,10 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           channel,
           devices.any(),
         );
+        if (channel === "inf:cards")
+          console.info(
+            `[diag] ${Date.now()} connection push seq ${entry.seq} clients ${JSON.stringify([...clients].map((client) => [client.role, client.welcomed, client.closing ?? null]))} cards ${JSON.stringify((payload as { id: string }[]).map((card) => card.id))}`,
+          );
         // A whole list pushed is what a reload would read of it now.
         const read = WHOLE_LIST_READS[channel];
         if (read) reloadWeights.set(read, Buffer.byteLength(entry.frame));

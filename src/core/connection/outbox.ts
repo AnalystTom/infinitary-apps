@@ -71,6 +71,7 @@ export class Outbox {
   private readonly now: () => number;
   /** Whether the device reads a frame longer than one piece as parts (`readsFrameParts`), from its hello. */
   parts = false;
+  diag = "";
 
   constructor(
     private readonly ws: WebSocket,
@@ -155,6 +156,10 @@ export class Outbox {
     const data = Buffer.from(text, "utf8");
     const size = this.pieceSize();
     const parted = this.parts && data.length > size;
+    if (this.diag)
+      console.info(
+        `[diag] ${Date.now()} outbox write ${data.length} parted ${parted} size ${size} window ${this.window} queued ${this.queue.length} written ${this.written} answered ${this.answered} head ${text.slice(0, 48)}`,
+      );
     if (parted) this.queuePiece({ data: partsHeader(data.length), fin: true, first: true });
     let at = 0;
     do {
@@ -267,6 +272,10 @@ export class Outbox {
       const piece = this.queue.shift() as Piece;
       this.unqueue(piece);
       this.writingFrom ??= this.now();
+      if (this.diag)
+        console.info(
+          `[diag] ${Date.now()} outbox piece ${piece.data.length} fin ${piece.fin} first ${piece.first ?? false} buffered ${this.ws.bufferedAmount} head ${piece.data.subarray(0, 24).toString("utf8")}`,
+        );
       this.ws.send(piece.data, { binary: false, fin: piece.fin }, piece.done);
       this.written += piece.data.length;
       if (this.written - this.marked >= this.pieceSize()) this.mark();

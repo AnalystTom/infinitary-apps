@@ -626,20 +626,31 @@ export class HomeLink {
         heard();
       });
       socket.on("ping", heard);
+      const diag = this.grant.deviceId === "local";
       socket.on("message", (raw: unknown, isBinary: boolean) => {
-        if (isBinary) return;
+        const size = Buffer.isBuffer(raw) ? raw.length : String(raw).length;
+        if (isBinary) {
+          if (diag) console.info(`[diag] ${Date.now()} link message binary ${size} dropped`);
+          return;
+        }
         let text: string | undefined;
         try {
           text = parts.read(Buffer.isBuffer(raw) ? raw : String(raw));
-        } catch {
+        } catch (error) {
+          if (diag) console.info(`[diag] ${Date.now()} link parts threw ${String(error)}`);
           socket.terminate();
           return;
         }
         if (text === undefined) {
+          if (diag) console.info(`[diag] ${Date.now()} link message ${size} part pending`);
           heard();
           return;
         }
         const frame = parseFrame(text);
+        if (diag)
+          console.info(
+            `[diag] ${Date.now()} link message ${size} frame ${text.length} ${frame ? `${frame.t} ${"seq" in frame ? frame.seq : ""} ${"channel" in frame ? frame.channel : ""}` : `UNPARSED head ${JSON.stringify(text.slice(0, 160))} tail ${JSON.stringify(text.slice(-160))}`}`,
+          );
         if (!frame) return;
         heard();
         if (!welcomed) {

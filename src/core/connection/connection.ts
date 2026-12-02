@@ -1004,7 +1004,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         drafts: "none",
         access: "read",
         closing: false,
-        out: new Outbox(ws, pacing),
+        out: Object.assign(new Outbox(ws, pacing), { diag: viaDoor ? "door" : "" }),
         answeredPing: true,
         waitedForHello: false,
         takesWork: false,

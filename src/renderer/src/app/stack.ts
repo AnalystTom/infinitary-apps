@@ -316,39 +316,70 @@ export function newKey(entry: Pick<StackEntry, "id" | "currentUpdateId" | "offer
 }
 
 /**
+ * What "N new" remembers in this window, each entry by `newKey`: the ones its
+ * presses left or showed (`passed`), the ones whose body drew at rest while
+ * shown (`drawn`), and the ones it came back to after its pass (`returned`).
+ */
+export type NewPass = { passed: string[]; drawn: string[]; returned: string[] };
+
+export const NO_NEW_PASS: NewPass = { passed: [], drawn: [], returned: [] };
+
+/**
  * The entry a press on "N new" shows (INF-4541, the phone's rule): the first
  * new entry in the pager's order besides the shown one, most important
  * first, or -1 when none is left. It passes over the entries earlier presses
- * left or showed (`passed`, by `newKey`), whether or not those sightings
- * reached the owner, and never goes round to them again (INF-7399): a card
- * whose seen mark did not land stays new, so going round would show the same
- * cards without end.
+ * left or showed, whether or not those sightings reached the owner, and never
+ * goes round to them again (INF-7399): a card whose seen mark did not land
+ * stays new, so going round would show the same cards without end. Once it
+ * has shown each, it comes back once to one it passed before its body drew,
+ * since nobody read that one.
  */
 export function newCardIndex(
   shown: readonly StackEntry[],
   index: number,
   unread: readonly string[],
-  passed: readonly string[] = [],
+  pass: NewPass = NO_NEW_PASS,
 ): number {
-  return shown.findIndex(
-    (entry, i) => i !== index && unread.includes(entry.id) && !passed.includes(newKey(entry)),
+  const isNew = (entry: StackEntry, i: number) => i !== index && unread.includes(entry.id);
+  const unshown = shown.findIndex(
+    (entry, i) => isNew(entry, i) && !pass.passed.includes(newKey(entry)),
   );
+  if (unshown >= 0) return unshown;
+  return shown.findIndex((entry, i) => {
+    const key = newKey(entry);
+    return isNew(entry, i) && !pass.drawn.includes(key) && !pass.returned.includes(key);
+  });
 }
 
 /**
- * The entries "N new" has passed after a press from `from` brought up `to`:
- * the earlier ones still new, the one it left and the one it showed.
+ * What "N new" remembers after a press from `from` brought up `to`: each list
+ * kept to the entries still new, then the one it left and the one it showed
+ * passed, and `to` returned to when an earlier press had already passed it.
  */
-export function passedAfterNew(
+export function newPassAfter(
   shown: readonly StackEntry[],
   from: StackEntry | undefined,
   to: StackEntry,
   unread: readonly string[],
-  passed: readonly string[],
-): string[] {
+  pass: NewPass,
+): NewPass {
   const still = new Set(shown.filter((entry) => unread.includes(entry.id)).map(newKey));
-  const kept = passed.filter((key) => still.has(key));
-  return [...new Set([...kept, ...(from === undefined ? [] : [newKey(from)]), newKey(to)])];
+  const keep = (keys: string[]) => keys.filter((key) => still.has(key));
+  const passed = keep(pass.passed);
+  const returned = keep(pass.returned);
+  if (passed.includes(newKey(to))) returned.push(newKey(to));
+  const left = from === undefined ? [] : [newKey(from)];
+  return {
+    passed: [...new Set([...passed, ...left, newKey(to)])],
+    drawn: keep(pass.drawn),
+    returned,
+  };
+}
+
+/** `pass` with `entry`'s body noted as drawn at rest while shown. */
+export function newPassDrawn(pass: NewPass, entry: StackEntry): NewPass {
+  const key = newKey(entry);
+  return pass.drawn.includes(key) ? pass : { ...pass, drawn: [...pass.drawn, key] };
 }
 
 /** The part of the shell state the stack's reconciliation reads and writes. */

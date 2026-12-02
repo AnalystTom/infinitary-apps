@@ -78,7 +78,7 @@ export type RefusalState = Pick<
       | "letThroughFocus"
       | "goingAsideCardIds"
       | "cardAnswers"
-      | "newShownIds"
+      | "newPass"
     >
   >;
 
@@ -355,7 +355,7 @@ const REFUSALS: Readonly<
     const shown = stackOf(s);
     const index = Math.min(Math.max(0, s.cardIndex), shown.length - 1);
     if (newCardIndex(shown, index, s.unreadCardIds) < 0) return m.refuseNoOtherCardIsNew();
-    return newCardIndex(shown, index, s.unreadCardIds, s.newShownIds) < 0
+    return newCardIndex(shown, index, s.unreadCardIds, s.newPass) < 0
       ? m.refuseEachNewCardWasAlreadyShown()
       : null;
   },

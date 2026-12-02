@@ -206,7 +206,7 @@ describe("the audience rule (INF-2142's approved plan)", () => {
       "Write for a stranger who never used this app",
       "such as captain, first mate, crewmate, crew, card, task and merge card, unless the project's own documents use them",
       "give the ask as the need itself, and a later step by what it is and when",
-      "name them by their handle where the project lives",
+      "name them by their handle where the project lives, such as @name, which notifies them, and call them they.",
     ])
       expect(PUBLIC_WRITING, part).toContain(part);
     // A story carries no clock time, while cards, replies and reports keep them.

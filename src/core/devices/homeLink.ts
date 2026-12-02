@@ -627,30 +627,64 @@ export class HomeLink {
       });
       socket.on("ping", heard);
       const diag = this.grant.deviceId === "local";
+      const ring: string[] = [];
+      const note = (line: string) => {
+        ring.push(`${Date.now()} ${line}`);
+        if (ring.length > 80) ring.shift();
+      };
+      // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+      if (diag) ((globalThis as any).__diagLinkRings ??= []).push({ ring, parts });
+      let maxSeq = -1;
+      const gap = (said: string) => {
+        console.info(`[diag] ${Date.now()} GAP ${said}`);
+        for (const line of ring) console.info(`[diag] GAP link ${line}`);
+        // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+        for (const box of ((globalThis as any).__diagOutboxes ?? []) as Set<{
+          diag: string;
+          diagRing: string[];
+        }>)
+          for (const line of box.diagRing) console.info(`[diag] GAP outbox ${box.diag} ${line}`);
+      };
       socket.on("message", (raw: unknown, isBinary: boolean) => {
         const size = Buffer.isBuffer(raw) ? raw.length : String(raw).length;
+        // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+        const before = diag ? `${(parts as any).owed}/${(parts as any).have}` : "";
         if (isBinary) {
-          if (diag) console.info(`[diag] ${Date.now()} link message binary ${size} dropped`);
+          if (diag) {
+            note(`binary ${size} dropped`);
+            gap("binary message");
+          }
           return;
         }
         let text: string | undefined;
         try {
           text = parts.read(Buffer.isBuffer(raw) ? raw : String(raw));
         } catch (error) {
-          if (diag) console.info(`[diag] ${Date.now()} link parts threw ${String(error)}`);
+          if (diag) {
+            note(`parts threw ${String(error)}`);
+            gap("parts threw");
+          }
           socket.terminate();
           return;
         }
         if (text === undefined) {
-          if (diag) console.info(`[diag] ${Date.now()} link message ${size} part pending`);
+          if (diag) note(`${size} before ${before} part pending`);
           heard();
           return;
         }
         const frame = parseFrame(text);
-        if (diag)
-          console.info(
-            `[diag] ${Date.now()} link message ${size} frame ${text.length} ${frame ? `${frame.t} ${"seq" in frame ? frame.seq : ""} ${"channel" in frame ? frame.channel : ""}` : `UNPARSED head ${JSON.stringify(text.slice(0, 160))} tail ${JSON.stringify(text.slice(-160))}`}`,
+        if (diag) {
+          note(
+            `${size} before ${before} frame ${text.length} ${frame ? `${frame.t} ${"seq" in frame ? frame.seq : ""} ${"channel" in frame ? frame.channel : ""}` : `UNPARSED head ${JSON.stringify(text.slice(0, 120))} tail ${JSON.stringify(text.slice(-120))}`}`,
           );
+          if (!frame) gap("unparsed frame");
+          else if (frame.t === "welcome") maxSeq = frame.seq;
+          else if (frame.t === "push") {
+            if (maxSeq >= 0 && frame.seq > maxSeq + 1)
+              gap(`expected ${maxSeq + 1} got ${frame.seq} ${frame.channel}`);
+            maxSeq = Math.max(maxSeq, frame.seq);
+          }
+        }
         if (!frame) return;
         heard();
         if (!welcomed) {

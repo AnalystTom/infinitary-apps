@@ -72,6 +72,14 @@ export class Outbox {
   /** Whether the device reads a frame longer than one piece as parts (`readsFrameParts`), from its hello. */
   parts = false;
   diag = "";
+  diagRing: string[] = [];
+  private diagNote(line: string): void {
+    // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+    const all = ((globalThis as any).__diagOutboxes ??= new Set<Outbox>()) as Set<Outbox>;
+    all.add(this);
+    this.diagRing.push(`${Date.now()} ${line}`);
+    if (this.diagRing.length > 80) this.diagRing.shift();
+  }
 
   constructor(
     private readonly ws: WebSocket,
@@ -157,8 +165,8 @@ export class Outbox {
     const size = this.pieceSize();
     const parted = this.parts && data.length > size;
     if (this.diag)
-      console.info(
-        `[diag] ${Date.now()} outbox write ${data.length} parted ${parted} size ${size} window ${this.window} queued ${this.queue.length} written ${this.written} answered ${this.answered} head ${text.slice(0, 48)}`,
+      this.diagNote(
+        `write ${data.length} parted ${parted} size ${size} window ${Math.round(this.window)} queued ${this.queue.length} written ${this.written} answered ${this.answered} head ${text.slice(0, 48)}`,
       );
     if (parted) this.queuePiece({ data: partsHeader(data.length), fin: true, first: true });
     let at = 0;
@@ -273,8 +281,8 @@ export class Outbox {
       this.unqueue(piece);
       this.writingFrom ??= this.now();
       if (this.diag)
-        console.info(
-          `[diag] ${Date.now()} outbox piece ${piece.data.length} fin ${piece.fin} first ${piece.first ?? false} buffered ${this.ws.bufferedAmount} head ${piece.data.subarray(0, 24).toString("utf8")}`,
+        this.diagNote(
+          `piece ${piece.data.length} fin ${piece.fin} first ${piece.first ?? false} buffered ${this.ws.bufferedAmount} state ${this.ws.readyState} head ${piece.data.subarray(0, 24).toString("utf8")}`,
         );
       this.ws.send(piece.data, { binary: false, fin: piece.fin }, piece.done);
       this.written += piece.data.length;

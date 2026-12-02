@@ -915,6 +915,18 @@ for (let round = 1; round <= 30; round += 1)
             return `${Date.now()} core gate ${JSON.stringify(gate ? { key: gate.key ?? null, status: gate.status ?? null } : (gate ?? null))} snapshot ${JSON.stringify(cards.snapshot().map((c) => [c.id, c.minimized ?? false, c.awaiting ?? null]))} ended-stack ${JSON.stringify(cards.ended.stack().map((c) => c.id))} open ${JSON.stringify(open ? { minimized: open.minimized ?? false, awaiting: open.awaiting ?? null, status: open.status, actions: open.actions.length } : null)} row ${JSON.stringify(row ? { minimized: row.minimized ?? false, status: row.status, awaiting: row.awaiting ?? null } : null)}`;
           }, secretsCardId)
           .catch((error: unknown) => `core read failed ${String(error)}`);
+        const rings = await app
+          .evaluate(() =>
+            JSON.stringify(
+              // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+              ((globalThis as any).__diagLinkRings ?? []).map((r: any) => ({
+                owed: r.parts.owed,
+                have: r.parts.have,
+                last: r.ring.slice(-12),
+              })),
+            ),
+          )
+          .catch((error: unknown) => `rings read failed ${String(error)}`);
         const launched = await mini;
         const mainLog = (() => {
           try {
@@ -925,7 +937,7 @@ for (let round = 1; round <= 30; round += 1)
             return [`main log read failed ${String(error)}`];
           }
         })();
-        const text = [`== ${label}`, ...diag, ...rendererDiag, core, "== main", ...mainLog].join(
+        const text = [`== ${label}`, ...diag, ...rendererDiag, core, `rings ${rings}`, "== main", ...mainLog].join(
           "\n",
         );
         console.log(text);

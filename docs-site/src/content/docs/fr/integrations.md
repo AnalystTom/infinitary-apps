@@ -1,5 +1,5 @@
 ---
-source: 41ef222a45461988
+source: a43b7d24f4331dce
 title: Intégrations
 description: Connectez GitHub, GitLab, Bitbucket, Google et des serveurs MCP pour que votre second et votre équipage puissent les joindre, et choisissez ce que chacun peut faire sans vous demander.
 ---
@@ -24,6 +24,7 @@ Le menu au bout d’une ligne propose :
 
 - **En pause** : tant que son interrupteur est activé, personne n’y accède.
 - **Vérifier maintenant**, qui vérifie que la connexion fonctionne toujours.
+- **Modifier la commande**, pour un serveur MCP local.
 - **Se déconnecter et retirer**, ou **Retirer** pour un serveur MCP.
 
 Les boutons sous la liste connectent quelque chose de nouveau, comme **GitHub**, **Google** ou **Serveur MCP**.
@@ -149,7 +150,7 @@ Le serveur reçoit la clé à chaque démarrage, sans vous demander.
 Votre second et votre équipage ne la voient jamais.
 Retirer le serveur oublie ses clés.
 
-Pour changer la commande d’un serveur local, ouvrez le menu à trois points de sa ligne, choisissez **Modifier la commande**, puis **Enregistrer**.
+Pour changer la commande d’un serveur local, ouvrez le menu au bout de sa ligne, choisissez **Modifier la commande**, puis **Enregistrer**.
 Infinitary conserve les clés, vérifie les actions du nouveau programme et ne retire les autorisations précédentes qu’après sa réponse.
 Si le nouveau programme ne peut pas se connecter, la commande enregistrée reste inchangée.
 Vous pouvez aussi demander à votre second de la modifier en lui donnant la nouvelle commande sans les clés.

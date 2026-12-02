@@ -1,5 +1,5 @@
 ---
-source: 41ef222a45461988
+source: a43b7d24f4331dce
 title: Integrationen
 description: Verbinde GitHub, GitLab, Bitbucket, Google und MCP-Server, damit dein erster Offizier und deine Crew sie erreichen, und lege fest, was jede Integration ohne Rückfrage tun darf.
 ---
@@ -24,6 +24,7 @@ Das Menü am Ende einer Zeile enthält:
 
 - **Pausiert**: Solange der Schalter an ist, erreicht sie niemand.
 - **Jetzt prüfen**: Es prüft, ob die Verbindung noch funktioniert.
+- **Befehl bearbeiten**, verfügbar für einen lokalen MCP-Server.
 - **Abmelden und entfernen**, bei einem MCP-Server **Entfernen**.
 
 Die Schaltflächen unter der Liste verbinden etwas Neues, zum Beispiel **GitHub**, **Google** oder **MCP-Server**.
@@ -149,7 +150,7 @@ Der Server bekommt den Schlüssel bei jedem Start, ohne dich zu fragen.
 Dein erster Offizier und deine Crew sehen ihn nie.
 Wenn du den Server entfernst, vergisst Infinitary seine Schlüssel.
 
-Um den Befehl eines lokalen Servers zu ändern, öffne das Drei-Punkte-Menü in seiner Zeile, wähle **Befehl bearbeiten** und dann **Speichern**.
+Um den Befehl eines lokalen Servers zu ändern, öffne das Menü am Ende seiner Zeile, wähle **Befehl bearbeiten** und dann **Speichern**.
 Infinitary behält die gespeicherten Schlüssel, prüft die Aktionen des neuen Programms und widerruft frühere Freigaben erst, wenn das neue Programm antwortet.
 Kann das neue Programm keine Verbindung herstellen, bleibt der gespeicherte Befehl unverändert.
 Du kannst auch deinen ersten Offizier darum bitten; gib ihm den neuen Befehl ohne Schlüssel.

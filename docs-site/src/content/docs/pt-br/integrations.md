@@ -1,5 +1,5 @@
 ---
-source: 41ef222a45461988
+source: a43b7d24f4331dce
 title: Integrações
 description: Conecte GitHub, GitLab, Bitbucket, Google e servidores MCP para que seu imediato e sua tripulação possam alcançá-los, e escolha o que cada um pode fazer sem perguntar a você.
 ---
@@ -24,6 +24,7 @@ O menu no fim de uma linha tem:
 
 - **Pausada**: enquanto o interruptor estiver ligado, ninguém a alcança.
 - **Verificar agora**, que verifica se a conexão ainda funciona.
+- **Editar comando**, disponível para um servidor MCP local.
 - **Sair e remover**, ou **Remover** para um servidor MCP.
 
 Os botões abaixo da lista conectam algo novo, como **GitHub**, **Google** ou **Servidor MCP**.
@@ -149,7 +150,7 @@ O servidor recebe a chave toda vez que é iniciado, sem perguntar a você.
 Seu imediato e sua tripulação nunca a veem.
 Remover o servidor esquece as chaves dele.
 
-Para mudar o comando de um servidor local, abra o menu de três pontos na linha dele, escolha **Editar comando** e depois **Salvar**.
+Para mudar o comando de um servidor local, abra o menu no fim da linha dele, escolha **Editar comando** e depois **Salvar**.
 O Infinitary mantém as chaves salvas, verifica as ações do novo programa e só remove as aprovações anteriores quando ele responde.
 Se o novo programa não conseguir se conectar, o comando salvo permanece.
 Você também pode pedir ao imediato que faça a mudança; dê a ele o novo comando sem as chaves.

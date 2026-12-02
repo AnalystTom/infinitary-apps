@@ -1,11 +1,13 @@
-import { type FormEvent, type ReactNode } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
+import type { FormEvent, ReactNode } from "react";
+import { Icon } from "./icons.tsx";
 
 export function Loading({ what }: { what: string }) {
   return (
-    <p className="quiet" role="status">
+    <div className="loading" role="status">
+      <span className="spinner" aria-hidden="true" />
       Loading {what}…
-    </p>
+    </div>
   );
 }
 
@@ -14,7 +16,7 @@ export function Problem({ error, retry }: { error: Error; retry?: () => void }) 
     <div className="problem" role="alert">
       <p>{error.message}</p>
       {retry ? (
-        <button type="button" className="secondary" onClick={retry}>
+        <button type="button" className="secondary small" onClick={retry}>
           Try again
         </button>
       ) : null}
@@ -22,11 +24,16 @@ export function Problem({ error, retry }: { error: Error; retry?: () => void }) 
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <p className="empty">{children}</p>;
+export function Empty({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <div className="empty">
+      {title ? <p className="empty-title">{title}</p> : null}
+      <p>{children}</p>
+    </div>
+  );
 }
 
-export function whenOf(iso: string): string {
+export function whenOf(iso: string | number): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
   const minutes = Math.round((Date.now() - at.getTime()) / 60_000);
@@ -35,6 +42,19 @@ export function whenOf(iso: string): string {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
   return at.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+export function clockOf(at: number): string {
+  return new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+export function dayOf(at: number): string {
+  const day = new Date(at);
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  if (day.toDateString() === today.toDateString()) return "Today";
+  if (day.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return day.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
 
 type ComposerProps = {
@@ -49,33 +69,41 @@ export function Composer({ label, placeholder, send, sendLabel = "Send" }: Compo
     event.preventDefault();
     const form = event.currentTarget;
     const text = String(new FormData(form).get("text") ?? "").trim();
-    if (!text) return;
-    send.mutate(text, { onSuccess: () => form.reset() });
+    if (!text || send.isPending) return;
+    form.reset();
+    send.mutate(text, {
+      onError: () => {
+        const field = form.elements.namedItem("text");
+        if (field instanceof HTMLTextAreaElement && field.value === "") field.value = text;
+      },
+    });
   }
 
   return (
     <form className="composer" onSubmit={submit}>
-      <label className="visually-hidden" htmlFor={`composer-${label}`}>
-        {label}
-      </label>
-      <textarea
-        id={`composer-${label}`}
-        name="text"
-        rows={1}
-        placeholder={placeholder}
-        disabled={send.isPending}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }
-        }}
-      />
-      <button type="submit" disabled={send.isPending}>
-        {send.isPending ? "Sending…" : sendLabel}
-      </button>
-      {send.error ? <p className="inline-problem" role="alert">{send.error.message}</p> : null}
-      {send.isSuccess && !send.isPending ? <p className="sent" role="status">Sent</p> : null}
+      <div className="composer-row">
+        <textarea
+          aria-label={label}
+          name="text"
+          rows={1}
+          placeholder={placeholder}
+          enterKeyHint="send"
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+        />
+        <button type="submit" className="send" aria-label={sendLabel} disabled={send.isPending}>
+          <Icon name="send" size={20} />
+        </button>
+      </div>
+      {send.error ? (
+        <p className="inline-problem" role="alert">
+          Not sent: {send.error.message}
+        </p>
+      ) : null}
     </form>
   );
 }

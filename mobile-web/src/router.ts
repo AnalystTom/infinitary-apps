@@ -1,24 +1,34 @@
 import { useSyncExternalStore } from "react";
 
+export const LANE_IDS = ["waiting", "working", "queued", "backlog", "done"] as const;
+export type Lane = (typeof LANE_IDS)[number];
+
 export type Place =
-  | { screen: "home" }
-  | { screen: "tasks" }
+  | { screen: "chat" }
+  | { screen: "cards" }
+  | { screen: "tasks"; lane?: Lane }
   | { screen: "activity" }
   | { screen: "card"; id: string }
   | { screen: "task"; key: string };
+
+function isLane(value: string): value is Lane {
+  return (LANE_IDS as readonly string[]).includes(value);
+}
 
 function placeOf(hash: string): Place {
   const [screen = "", value = ""] = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
   if (screen === "card" && value) return { screen, id: value };
   if (screen === "task" && value) return { screen, key: value };
-  if (screen === "tasks" || screen === "activity") return { screen };
-  return { screen: "home" };
+  if (screen === "tasks") return isLane(value) ? { screen, lane: value } : { screen };
+  if (screen === "cards" || screen === "activity") return { screen };
+  return { screen: "chat" };
 }
 
 export function hrefOf(place: Place): string {
   if (place.screen === "card") return `#/card/${encodeURIComponent(place.id)}`;
   if (place.screen === "task") return `#/task/${encodeURIComponent(place.key)}`;
-  return `#/${place.screen === "home" ? "" : place.screen}`;
+  if (place.screen === "tasks") return place.lane ? `#/tasks/${place.lane}` : "#/tasks";
+  return place.screen === "chat" ? "#/" : `#/${place.screen}`;
 }
 
 export function navigate(place: Place) {

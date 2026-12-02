@@ -109,6 +109,7 @@ if (command === "activity") {
 
 if (command === "say") {
   const text = positional.join(" ");
+  if (state.sayDelayMs) await new Promise((resolve) => setTimeout(resolve, state.sayDelayMs));
   state.rounds.unshift({ id: `m-${state.version}`, at: Date.now(), kind: "message", you: text, reply: { text: `On it: ${text}` } });
   state.activity.push({ when: now(), kind: "you", text: `Captain: ${text}`, task: "" });
   save(state);

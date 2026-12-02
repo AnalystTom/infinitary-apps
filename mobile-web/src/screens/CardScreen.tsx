@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { type Answers, api, type CardQuestion } from "../api.ts";
 import { navigate } from "../router.ts";
+import { RichText } from "../rich.tsx";
 import { Composer, Empty, Loading, Problem, whenOf } from "../ui.tsx";
 
 function Question({ question }: { question: CardQuestion }) {
@@ -12,7 +13,7 @@ function Question({ question }: { question: CardQuestion }) {
       <fieldset className="question">
         <legend>{label}</legend>
         {options.map((option) => (
-          <label key={option} className="choice-option">
+          <label key={option} className="option">
             <input type={question.kind} name={question.name} value={option} />
             {option.replaceAll("_", " ")}
           </label>
@@ -70,14 +71,14 @@ export function CardScreen({ id }: { id: string }) {
       api.act(id, action, card.data?.version, answers),
     onSuccess: async () => {
       await refresh();
-      navigate({ screen: "home" });
+      navigate({ screen: "cards" });
     },
   });
   const close = useMutation({
     mutationFn: () => api.close(id),
     onSuccess: async () => {
       await refresh();
-      navigate({ screen: "home" });
+      navigate({ screen: "cards" });
     },
   });
   const reply = useMutation({ mutationFn: (text: string) => api.reply(id, text), onSuccess: refresh });
@@ -94,14 +95,15 @@ export function CardScreen({ id }: { id: string }) {
   }
 
   return (
-    <article className="card-detail">
-      <a className="back" href="#/">
-        ‹ Home
-      </a>
-      <p className={`kind kind-${shown.kind}`}>{shown.kind}</p>
+    <article className="detail">
+      <div className="detail-head">
+        <span className={`pill pill-${shown.kind}`}>{shown.kind}</span>
+        {shown.from ? <span className="muted">from {shown.from}</span> : null}
+      </div>
       <h2>{shown.title}</h2>
-      {shown.from ? <p className="meta">From {shown.from}</p> : null}
-      <div className="body">{shown.body}</div>
+      <div className="panel prose">
+        <RichText text={shown.body} />
+      </div>
       {shown.closed ? (
         <Empty>This card is closed.</Empty>
       ) : (
@@ -110,7 +112,7 @@ export function CardScreen({ id }: { id: string }) {
             <Question key={question.name} question={question} />
           ))}
           {shown.actions.length > 0 ? (
-            <div className="actions">
+            <div className="action-stack">
               {shown.actions.map((action) => (
                 <button
                   key={action.id}
@@ -128,24 +130,26 @@ export function CardScreen({ id }: { id: string }) {
         </form>
       )}
       {!shown.closed ? (
-        <section className="thread" aria-labelledby="thread-heading">
+        <section className="card-thread" aria-labelledby="thread-heading">
           <h3 id="thread-heading">Replies</h3>
-          {thread.data?.length === 0 ? <Empty>No replies yet.</Empty> : null}
-          <ol className="rounds">
-            {thread.data?.map((line) => (
-              <li key={`${line.at}-${line.who}`} className="round">
-                <p className={line.who === "captain" || line.who === "you" ? "bubble you" : "bubble mate"}>
-                  {line.text}
-                </p>
-                <span className="meta">
-                  {line.who} · {whenOf(line.at)}
-                </span>
-              </li>
-            ))}
+          {thread.data?.length === 0 ? <p className="muted small">Ask about this card, or add what the buttons miss.</p> : null}
+          <ol className="thread">
+            {thread.data?.map((line) => {
+              const mine = line.who === "captain" || line.who === "you";
+              return (
+                <li key={`${line.at}-${line.who}`} className={mine ? "message mine" : "message theirs"}>
+                  {mine ? null : <span className="who">{line.who}</span>}
+                  <div className="bubble">
+                    <RichText text={line.text} />
+                  </div>
+                  <span className="stamp">{whenOf(line.at)}</span>
+                </li>
+              );
+            })}
           </ol>
           <Composer label="Reply on this card" placeholder="Reply on this card" send={reply} />
-          <button type="button" className="secondary close" onClick={() => close.mutate()} disabled={close.isPending}>
-            Close card
+          <button type="button" className="ghost" onClick={() => close.mutate()} disabled={close.isPending}>
+            Close card without answering
           </button>
           {close.error ? <p className="inline-problem" role="alert">{close.error.message}</p> : null}
         </section>

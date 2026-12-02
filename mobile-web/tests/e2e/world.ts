@@ -36,6 +36,7 @@ export type World = {
   activity: { when: string; kind: string; text: string; task: string }[];
   rounds: unknown[];
   pressed: { card: string; action: string; version?: string; answers: string[] }[];
+  sayDelayMs?: number;
 };
 
 export const decisionCard: Card = {

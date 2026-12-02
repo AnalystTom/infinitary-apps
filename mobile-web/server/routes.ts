@@ -96,7 +96,7 @@ export const routes: Route[] = [
   }),
   route("GET", "/api/conversation", async (axi) => {
     const [thread, state] = await Promise.all([
-      axi<{ value: unknown }>({ command: "api", positional: ["inf:conversation:thread", JSON.stringify({ limit: 40 })] }),
+      axi<{ value: unknown }>({ command: "api", positional: ["inf:conversation:thread", JSON.stringify({ limit: 80 })] }),
       axi<{ value: { busy?: boolean } }>({ command: "api", positional: ["inf:conversation:state"] }),
     ]);
     return { ...(thread.value as object), busy: state.value.busy === true };

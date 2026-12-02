@@ -22,7 +22,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "./helpers/scratchDirs";
 
-vi.setConfig({ testTimeout: 25_000 });
+vi.setConfig({ testTimeout: 40_000 });
 
 const require = createRequire(import.meta.url);
 

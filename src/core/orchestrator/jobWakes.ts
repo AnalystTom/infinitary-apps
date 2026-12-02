@@ -228,7 +228,7 @@ export function jobBoundWake(task: WakeTask, job: BoundJob, now: number): TypedW
       kind: "job-bound",
       task: { id: task.id, title: task.title },
       jobId: job.jobId,
-      command: job.command,
+      command: capWithOverflow(job.command, "job-bound-command"),
       runMs: now - job.startedAt,
       ...(job.lineState ? { lineState: job.lineState } : {}),
     },

@@ -857,13 +857,7 @@ export class IdleLadder {
       this.host.oldestBoundJob?.(record.id, now) ?? this.host.oldestRunningJob?.(record.id);
     if (!job || now - job.startedAt < JOB_BOUND_MS) return;
     if (this.host.inbox.woken(record.id, jobBoundOnce(job))) return;
-    // The command's excerpt spills to an overflow file: computed once, here,
-    // and carried as the fact.
-    const wake = jobBoundWake(
-      record,
-      { ...job, command: capWithOverflow(job.command, "job-bound-command") },
-      now,
-    );
+    const wake = jobBoundWake(record, job, now);
     this.host.recordSort(
       record.id,
       record.title,

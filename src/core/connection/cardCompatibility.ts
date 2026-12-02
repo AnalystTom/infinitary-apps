@@ -367,7 +367,7 @@ function readsEveryCardField(reads: CardReads): boolean {
     reads.fileOrigins &&
     reads.liveReads &&
     reads.answeredByCrewmate &&
-    reads.planSteps
+    reads.planSteps === true
   );
 }
 

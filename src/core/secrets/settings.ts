@@ -1020,6 +1020,7 @@ export class SecretsSettings {
 
   /** A restore or start-over replaced the home: earlier offers no longer apply, and the next read reopens. */
   private homeReplaced(): void {
+    console.info(`[diag] ${Date.now()} secrets homeReplaced offers ${JSON.stringify([...this.offers.values()].map((o) => o.group))}`);
     const groups = new Set(
       [...this.offers.values()].filter((offer) => offer.place === "card").map((o) => o.group),
     );
@@ -1279,8 +1280,10 @@ export class SecretsSettings {
     notice?: string,
     revises?: string,
   ): Promise<void> {
+    console.info(`[diag] ${Date.now()} offerUse start ${request} owner-current ${owner === this.owner}`);
     const saved = await savedIdentities(owner);
     const pending = owner.requests.pending(request);
+    console.info(`[diag] ${Date.now()} offerUse ${request} pending ${!!pending} owner-current ${owner === this.owner}`);
     if (!pending) return;
     const use = receiptView(owner, { request, state: "waiting" });
     const ask = this.ask(owner, request);

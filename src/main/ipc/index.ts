@@ -1,4 +1,6 @@
 import { join } from "node:path";
+import { cardsSnapshotSchema } from "@shared/cards";
+import { readKeepingUnknown } from "@shared/openLists";
 import { importChosenFile, inspectPath } from "@core/attachments";
 import type { BrowserViewer } from "@core/browser/browserViews";
 import { setUpHere, setUpStandIns } from "@core/devices/setUpHere";
@@ -76,10 +78,16 @@ export function broadcast<C extends PushChannel>(channel: C, payload: PushPayloa
 }
 
 function send<C extends PushChannel>(channel: C, payload: PushPayload<C>): void {
-  if (channel === "inf:cards")
+  if (channel === "inf:cards") {
     console.info(
       `[diag] ${Date.now()} window send to ${pushWindows().length} ${JSON.stringify((payload as { id: string }[]).map((card) => card.id))}`,
     );
+    const checked = readKeepingUnknown(cardsSnapshotSchema, payload);
+    if (!checked.success)
+      console.info(
+        `[diag] ${Date.now()} cards push refused by its schema ${JSON.stringify(checked.error.issues).slice(0, 3000)}`,
+      );
+  }
   for (const win of pushWindows()) win.webContents.send(channel, payload);
 }
 

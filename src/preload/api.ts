@@ -103,6 +103,10 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
     },
     (channel, raw) => {
       const parsed = readKeepingUnknown(pushContract[channel as PushChannel].payload, raw);
+      if (!parsed.success)
+        console.warn(
+          `[diag] ${Date.now()} preload refused ${channel} ${JSON.stringify(parsed.error.issues).slice(0, 2000)}`,
+        );
       return parsed.success ? { ok: true, value: parsed.data } : { ok: false };
     },
   );

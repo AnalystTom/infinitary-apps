@@ -1385,6 +1385,7 @@ export class CardService {
    */
   setMinimized(cardId: string, minimized: boolean): void {
     const card = this.cards.get(cardId);
+    console.info(`[diag] ${Date.now()} card setMinimized ${cardId} ${minimized} has ${!!card}`);
     if (!card || Boolean(card.minimized || this.stage.of(card).aside) === minimized) return;
     this.stage.release(card, "aside");
     if (Boolean(card.minimized) !== minimized) {
@@ -1454,6 +1455,9 @@ export class CardService {
       });
     });
     this.cards.set(card.id, card);
+    console.info(
+      `[diag] ${Date.now()} card put ${card.id} minimized ${card.minimized ?? false} awaiting ${card.awaiting ?? null} actions ${card.actions.length}`,
+    );
     this.placed(card);
     this.scheduleBroadcast();
   }
@@ -1508,6 +1512,9 @@ export class CardService {
   }
 
   private drop(id: string): void {
+    console.info(
+      `[diag] ${Date.now()} card drop ${id} ${(new Error().stack ?? "").split("\n").slice(2, 8).map((l) => l.trim()).join(" < ")}`,
+    );
     this.cards.delete(id);
     this.stage.leave(id);
   }

@@ -616,10 +616,12 @@ test("a destination that never answers: Start my first mate here again from the 
  * Platform prerequisites: none beyond git; it runs on Linux and the Mac.
  * Shared resources: two loopback ports this journey claims.
  */
-for (let round = 1; round <= 10; round += 1)
+for (let round = 1; round <= 30; round += 1)
 test(`Secrets go along: one confirmation on the old home at Move now, and the new home runs an approved use with no restore by hand (diag ${round})`, async () => {
   test.setTimeout(300_000);
-  for (let n = 0; n < Math.max(1, Math.floor(cpus().length / 2)); n += 1)
+  // Rounds alternate between no extra load, half the processors and all of them.
+  const spinners = [0, Math.max(1, Math.floor(cpus().length / 2)), cpus().length][round % 3] ?? 0;
+  for (let n = 0; n < spinners; n += 1)
     loads.push(spawn(process.execPath, ["-e", "for(;;){}"], { stdio: "ignore" }));
   const TOKEN = "ya29.invented-moved-calendar";
   const SECRET = { ref: "planning-calendar", label: "Planning calendar", environment: "Personal" };
@@ -873,8 +875,11 @@ test(`Secrets go along: one confirmation on the old home at Move now, and the ne
     const diag: string[] = [];
     const stamp = (line: string) => diag.push(`${Date.now()} ${line}`);
     page.on("console", (message) => {
-      if (message.text().includes("[diag]")) stamp(`console ${message.text()}`);
+      if (message.text().includes("[diag]") || message.type() === "error")
+        stamp(`console ${message.type()} ${message.text().slice(0, 2000)}`);
     });
+    page.on("pageerror", (error) => stamp(`pageerror ${String(error.stack ?? error).slice(0, 2000)}`));
+    let secretsCardId = "";
     await page.evaluate(() => {
       // biome-ignore lint/suspicious/noExplicitAny: diagnostic
       const w = window as any;
@@ -921,11 +926,13 @@ test(`Secrets go along: one confirmation on the old home at Move now, and the ne
         })
         .catch((error: unknown) => [`renderer read failed ${String(error)}`]);
       const core = await app
-        .evaluate(() => {
+        .evaluate((_electron, id) => {
           const cards = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.supervisor
             .cards;
-          return `${Date.now()} core snapshot ${JSON.stringify(cards.snapshot().map((c) => [c.id, c.minimized ?? false, c.awaiting ?? null]))} ended-stack ${JSON.stringify(cards.ended.stack().map((c) => c.id))}`;
-        })
+          const open = cards.get(id);
+          const row = cards.stored(id);
+          return `${Date.now()} core snapshot ${JSON.stringify(cards.snapshot().map((c) => [c.id, c.minimized ?? false, c.awaiting ?? null]))} ended-stack ${JSON.stringify(cards.ended.stack().map((c) => c.id))} open ${JSON.stringify(open ? { minimized: open.minimized ?? false, awaiting: open.awaiting ?? null, status: open.status, actions: open.actions.length } : null)} row ${JSON.stringify(row ? { minimized: row.minimized ?? false, status: row.status, awaiting: row.awaiting ?? null } : null)}`;
+        }, secretsCardId)
         .catch((error: unknown) => `core read failed ${String(error)}`);
       const launched = await mini;
       const mainLog = (() => {
@@ -989,6 +996,7 @@ test(`Secrets go along: one confirmation on the old home at Move now, and the ne
       )
       // The sign-in's key crossed with the rest, under the reference the integration's record names.
       .toEqual([SECRET.ref, signIn].sort());
+    stamp("calling broker");
     const receipt = await app.evaluate(async () =>
       (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.broker(
         {
@@ -1001,7 +1009,8 @@ test(`Secrets go along: one confirmation on the old home at Move now, and the ne
       ),
     );
     expect(receipt.state).toBe("waiting");
-    stamp("broker returned waiting");
+    secretsCardId = `card-secrets-use-${receipt.request}`;
+    stamp(`broker returned waiting ${receipt.request}`);
     const section = settingsSection(page, "secrets");
     await runFromSearch(app, page, "settings.secrets");
     stamp("pressing Review");

@@ -76,6 +76,10 @@ export function broadcast<C extends PushChannel>(channel: C, payload: PushPayloa
 }
 
 function send<C extends PushChannel>(channel: C, payload: PushPayload<C>): void {
+  if (channel === "inf:cards")
+    console.info(
+      `[diag] ${Date.now()} window send to ${pushWindows().length} ${JSON.stringify((payload as { id: string }[]).map((card) => card.id))}`,
+    );
   for (const win of pushWindows()) win.webContents.send(channel, payload);
 }
 

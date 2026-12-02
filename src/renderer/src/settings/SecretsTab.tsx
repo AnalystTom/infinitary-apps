@@ -215,7 +215,12 @@ function SecretsPage() {
       if (next.offeredCard) {
         const shell = useShellStore.getState();
         shell.setView("home");
-        shell.focusCard(next.offeredCard);
+        const focused = shell.focusCard(next.offeredCard);
+        console.info(
+          `[diag] review focus ${next.offeredCard} -> ${focused}; window cards ${JSON.stringify(
+            useShellStore.getState().cards.map((card) => [card.id, card.minimized ?? false, card.awaiting ?? null]),
+          )} index ${useShellStore.getState().cardIndex}`,
+        );
       }
     } catch {
       setActError(SECRETS_WORDS.unavailable);

@@ -726,6 +726,9 @@ export class SecretsSettings {
         const group = `use-${action.request}`;
         const id = this.useCards.card(action.request);
         const card = this.options.openCard?.(id);
+        console.info(
+          `[diag] ${Date.now()} review-use ${action.request} card ${id} open ${!!card} actions ${card?.actions.length ?? -1} matched ${!!card?.actions.every(({ id: pass }) => this.offers.get(pass)?.group === group)} pending ${!!owner.requests.pending(action.request)} deciding ${this.deciding.has(group)}`,
+        );
         if (
           owner.requests.pending(action.request) &&
           card?.actions.length &&

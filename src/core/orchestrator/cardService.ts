@@ -1723,6 +1723,9 @@ export class CardService {
 
   private broadcastSnapshot(): void {
     const snapshot = this.ended.stack();
+    console.info(
+      `[diag] ${Date.now()} cards broadcast ${JSON.stringify(snapshot.map((card) => [card.id, card.minimized ?? false, card.awaiting ?? null]))}`,
+    );
     this.host.broadcastCards(snapshot);
     for (const card of snapshot) {
       if (this.threadOffers.get(card.id) === card.offerId) continue;

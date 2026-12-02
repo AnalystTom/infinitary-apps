@@ -612,7 +612,8 @@ test("a destination that never answers: Start my first mate here again from the 
  * Platform prerequisites: none beyond git; it runs on Linux and the Mac.
  * Shared resources: two loopback ports this journey claims.
  */
-test("Secrets go along: one confirmation on the old home at Move now, and the new home runs an approved use with no restore by hand", async () => {
+for (let round = 1; round <= 6; round += 1)
+test(`Secrets go along: one confirmation on the old home at Move now, and the new home runs an approved use with no restore by hand (diag ${round})`, async () => {
   test.setTimeout(300_000);
   const TOKEN = "ya29.invented-moved-calendar";
   const SECRET = { ref: "planning-calendar", label: "Planning calendar", environment: "Personal" };
@@ -919,18 +920,102 @@ test("Secrets go along: one confirmation on the old home at Move now, and the ne
       ),
     );
     expect(receipt.state).toBe("waiting");
+    // DIAGNOSTIC ONLY (tmp branch): what the window and the core hold around the Review press.
+    const diag: string[] = [];
+    const stamp = (line: string) => diag.push(`${Date.now()} ${line}`);
+    page.on("console", (message) => {
+      if (message.text().includes("[diag]")) stamp(`console ${message.text()}`);
+    });
+    await page.evaluate(() => {
+      // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+      const w = window as any;
+      w.__diag = [];
+      // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+      const ids = (cards: any[]) =>
+        JSON.stringify(
+          cards.map((c) => [c.id, c.minimized ?? false, c.awaiting ?? null, c.sentBackAt ?? null]),
+        );
+      // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+      w.infinitary.cards.onCards((cards: any[]) =>
+        w.__diag.push(`${Date.now()} onCards ${ids(cards)}`),
+      );
+      // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+      const line = (s: any) =>
+        `view ${s.view} index ${s.cardIndex} cards ${ids(s.cards)} held ${JSON.stringify(s.heldBackCardIds)} records ${s.records.length} going ${JSON.stringify(s.goingAsideCardIds)} seeded ${s.cardsSeeded}`;
+      // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+      w.__infShellStore.subscribe((s: any, p: any) => {
+        if (
+          s.cards !== p.cards ||
+          s.cardIndex !== p.cardIndex ||
+          s.view !== p.view ||
+          s.heldBackCardIds !== p.heldBackCardIds ||
+          s.records !== p.records
+        )
+          w.__diag.push(`${Date.now()} store ${line(s)}`);
+      });
+      w.__diag.push(`${Date.now()} initial ${line(w.__infShellStore.getState())}`);
+    });
+    const dump = async (label: string) => {
+      const rendererDiag = await page
+        .evaluate(async () => {
+          // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+          const w = window as any;
+          // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+          const listed = (await w.infinitary.cards.list()) as any[];
+          return [
+            ...(w.__diag as string[]),
+            `${Date.now()} list ${JSON.stringify(listed.map((c) => [c.id, c.minimized ?? false, c.awaiting ?? null]))}`,
+            `${Date.now()} pager ${document.querySelectorAll("[data-card-pager]").length} frames ${document.querySelectorAll("iframe").length}`,
+          ];
+        })
+        .catch((error: unknown) => [`renderer read failed ${String(error)}`]);
+      const core = await app
+        .evaluate(() => {
+          const cards = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.supervisor
+            .cards;
+          return `${Date.now()} core snapshot ${JSON.stringify(cards.snapshot().map((c) => [c.id, c.minimized ?? false, c.awaiting ?? null]))} ended-stack ${JSON.stringify(cards.ended.stack().map((c) => c.id))}`;
+        })
+        .catch((error: unknown) => `core read failed ${String(error)}`);
+      const launched = await mini;
+      const mainLog = (() => {
+        try {
+          return readFileSync(join(launched?.diagnosticsDir ?? "", "main.stdout.log"), "utf8")
+            .split("\n")
+            .filter((line) => line.includes("[diag]"));
+        } catch (error) {
+          return [`main log read failed ${String(error)}`];
+        }
+      })();
+      const text = [`== ${label}`, ...diag, ...rendererDiag, core, "== main", ...mainLog].join(
+        "\n",
+      );
+      console.log(text);
+      mkdirSync(test.info().outputPath("evidence"), { recursive: true });
+      writeFileSync(test.info().outputPath("evidence", `diag-${label}.txt`), text);
+    };
     const section = settingsSection(page, "secrets");
     await runFromSearch(app, page, "settings.secrets");
+    stamp("pressing Review");
     await pressKey(
       section.getByRole("button", { name: SECRETS_WORDS.waiting, exact: true }),
       "Enter",
     );
+    stamp("pressed Review");
     const title = SECRET_APPROVAL_CARD_WORDS.title(
       secretsNamed([secretName([SECRET], SECRET.ref)]),
       null,
     );
     const card = shownCard(page, title);
-    await expect(cardBody(page, title).locator("body")).toBeVisible();
+    stamp("waiting for the card body");
+    try {
+      await expect(cardBody(page, title).locator("body")).toBeVisible();
+      stamp("card body visible");
+      await dump("passed");
+    } catch (error) {
+      stamp("card body never showed");
+      await dump("failed");
+      throw error;
+    }
     await runFromSearch(app, page, "focus.card-actions");
     await pressKey(card.getByRole("button", { name: SECRETS_WORDS.once, exact: true }), "Enter");
     await expect

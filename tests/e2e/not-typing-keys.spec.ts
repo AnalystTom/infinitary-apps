@@ -496,6 +496,7 @@ test("the first letter shortcut shows the Continue writing hint until writing re
     await expect(mark).toBeVisible();
     await pressRow(page, taskKey);
     await expect(shownCard(page, cardTitle)).toBeVisible();
+    await stageAtRest(page);
 
     await runFromSearch(app, page, "cards.maximize");
     await stageAtRest(page);

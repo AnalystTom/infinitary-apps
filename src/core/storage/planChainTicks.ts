@@ -27,9 +27,10 @@ type SavedOffer = {
  * - an open card of two or more parts: its own careful checkbox list is
  *   renamed to `careful`, and the chain is stamped;
  * - an open card that offers careful review as an option of a part's question
- *   (`when.careful`), or whose part's condition is itself named `careful`,
- *   cannot be carried, so it is retired as a closed card's `obsolete`, as a
- *   dropped task's cards are, and its task's history says why.
+ *   (`when.careful`), or whose careful list would take the name of a part's
+ *   condition named `careful`, cannot be carried, so it is retired as a
+ *   closed card's `obsolete`, as a dropped task's cards are, and its task's
+ *   history says why.
  *
  * A chain whose reading is empty is left as it is: an unticked chain reads
  * none. Reversible: each changed offer, card answer and card body is kept
@@ -123,13 +124,16 @@ export function stampPlanChainTicks(db: AppDatabase): void {
       stamp(row.task_id, offer, row.offer, moved);
       continue;
     }
-    if (parts.some((part) => part.when?.careful?.length) || gating.has(TICKS)) {
+    const list =
+      parts.length < 2
+        ? undefined
+        : carefulList(card.body, new Set(parts.map((part) => part.id)), gating);
+    // A list renamed to `careful` would collide with a part's condition of that name.
+    if (parts.some((part) => part.when?.careful?.length) || (list && gating.has(TICKS))) {
       retire.run(now, card.id);
       event.run(row.task_id, now);
       continue;
     }
-    if (parts.length < 2) continue;
-    const list = carefulList(card.body, new Set(parts.map((part) => part.id)), gating);
     if (!list) continue;
     if (list !== TICKS) {
       keep.run("body", card.id, card.body, now);

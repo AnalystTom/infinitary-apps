@@ -186,7 +186,7 @@ describe("plan chains saved before the careful review ticks (INF-8230)", () => {
     });
   });
 
-  it("leaves a filed chain, a ticked chain and a plan of one part as they were", () => {
+  it("leaves a filed chain, a ticked chain, a plan of one part and a card with nothing to rename as they were", () => {
     const saved = savedProfile();
     saved.plan(
       "filed",
@@ -202,8 +202,21 @@ describe("plan chains saved before the careful review ticks (INF-8230)", () => {
       },
       CAREFUL_LIST,
     );
-    saved.plan("ticked", { parts: [GUARD, PRIVACY], stepNeeds: {}, rowTicks: true }, "");
-    saved.plan("single", { parts: [GUARD], stepNeeds: {} }, "");
+    saved.plan("ticked", { parts: [GUARD, PRIVACY], stepNeeds: {}, rowTicks: true }, CAREFUL_LIST);
+    saved.plan(
+      "single",
+      { parts: [GUARD], stepNeeds: {} },
+      '<label><input type="checkbox" name="review" value="guard"> The guard</label>',
+    );
+    // A part's condition named as the ticks are, on a card with no careful list, reads as before.
+    saved.plan(
+      "gated",
+      {
+        parts: [{ ...GUARD, when: { question: "careful", values: ["build"] } }, PRIVACY],
+        stepNeeds: {},
+      },
+      '<label><input type="radio" name="careful" value="build"> Build the guard</label>',
+    );
     saved.older.close();
 
     const after = reopened(saved.dir);
@@ -212,6 +225,8 @@ describe("plan chains saved before the careful review ticks (INF-8230)", () => {
     expect(after.chain("ticked")?.rowTicks).toBe(true);
     expect(after.chain("single")?.rowTicks).toBeUndefined();
     expect(after.card("single").resolved_at).toBeNull();
+    expect(after.card("gated").resolved_at).toBeNull();
+    expect(after.chain("gated")?.rowTicks).toBeUndefined();
     expect(after.backfill()).toEqual([]);
   });
 });

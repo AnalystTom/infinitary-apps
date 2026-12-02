@@ -784,7 +784,7 @@ A migration (`planChainTicks.ts`) carries each plan chain that `start_plan` has 
 On a card the captain answered, what the readings before the ticks made of the answers becomes the card's `careful` answer and the chain records `rowTicks`: the first answer, not a part's condition, whose every value is a part id, and each part whose own condition's answer holds one of its `when.careful` values.
 A part's condition named `careful` moves aside to `careful-answer`, its answer with it, so the ticks' answer never decides whether a part is built.
 On an open card of two or more parts, its own careful checkbox list, the first checkbox group, not a part's condition, whose every value is a part id, is renamed `careful` and the chain records `rowTicks`.
-An open card that offers careful review as an option of a part's question (`when.careful`), or whose part's condition is named `careful`, cannot be carried: it is resolved as `obsolete`, and its task gets a status line saying the plan can be asked again with the ticks.
+An open card that offers careful review as an option of a part's question (`when.careful`), or whose careful list would take the name of a part's condition named `careful`, cannot be carried: it is resolved as `obsolete`, and its task gets a status line saying the plan can be asked again with the ticks.
 A chain the readings before the ticks would read as no careful part is left as it is, since a chain without ticks reads none.
 
 `plan_chain_tick_backfill` keeps, keyed by the column and the task or card id with the migration time, each changed offer (`required_action_offer_json`), card answers (`answers_json`) and card body (`body`) as they were saved.

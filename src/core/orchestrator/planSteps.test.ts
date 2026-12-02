@@ -643,7 +643,7 @@ describe("an approved plan's chain", () => {
       expect(body).toContain('</section><section class="inf-plan-steps" data-inf-plan-steps>');
       // INF-8102 words why only the captain can do a step beside it; the steps drawn in the
       // body keep that line, in each language the views word it in.
-      const steps = body.slice(body.indexOf("<section class=\"inf-plan-steps\""));
+      const steps = body.slice(body.indexOf('<section class="inf-plan-steps"'));
       expect(steps).toContain(
         ">Why only you: The provider requires the account owner to make the verification request.</p>",
       );

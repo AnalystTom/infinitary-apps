@@ -21,7 +21,15 @@ import {
   FIND_RECORD_VERDICT,
   findRecordUpdate,
 } from "./scenarios/findRecordUpdate";
-import { cardReply, cardScroller, factsStrip, pushCards, showCard, shownEntry } from "./stack";
+import {
+  cardReply,
+  cardScroller,
+  factsStrip,
+  pushCards,
+  showCard,
+  shownEntry,
+  stageAtRest,
+} from "./stack";
 import { focusOn, pressKey, pressWindowKey, typeInto } from "./windowKeys";
 
 /**
@@ -305,6 +313,8 @@ test("⌘F finds words across a card's title, body, folded section and thread", 
       await expect.poll(() => pageLit(page, TITLE)).toBe(0);
       await expect.poll(() => pageLit(page, NEIGHBOR)).toBe(2);
       // The third match is in the fold inside a fold: both open for it.
+      // Find waits for the paged card to come forward (docs/keyboard.md).
+      await stageAtRest(page);
       await pressWindowKey(app, "g", ["meta"]);
       await pressWindowKey(app, "g", ["meta"]);
       await expect(findCount(page)).toHaveText(m.uiCardFindCount({ current: "3", total: "4" }));
@@ -352,6 +362,7 @@ test("⌘F finds words across a card's title, body, folded section and thread", 
     });
 
     await test.step("an Esc in the card's body closes Find before anything else", async () => {
+      await stageAtRest(page);
       const summary = cardBody(page, TITLE).locator("summary");
       await focusOn(summary);
       await page.keyboard.press("Escape");

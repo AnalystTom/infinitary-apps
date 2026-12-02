@@ -1,5 +1,5 @@
 ---
-source: be6e17fdd81e4779
+source: 5d928a0d387810c0
 title: 卡片與決定
 description: 你的大副和船員如何用卡片帶給你答案和決定，以及你要怎麼回覆。
 ---

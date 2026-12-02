@@ -1,5 +1,5 @@
 ---
-source: be6e17fdd81e4779
+source: 5d928a0d387810c0
 title: Tarjetas y decisiones
 description: Cómo tu primer oficial y tu tripulación te traen respuestas y decisiones como tarjetas, y cómo responderlas.
 ---

@@ -60,7 +60,7 @@ const FILING_TOOLS = new Set(["spawn_crewmate", "create_task"]);
 const ORIGIN = Type.Optional(
   Type.String({
     description:
-      "When this turn read several automation runs, card choices, crewmate reports or captain messages: the one answered, by automation id, card id or reporting task key, in place of a message.",
+      "When this turn read several automation runs, card choices or crewmate reports, or one beside a captain message: the one answered, by automation id, card id or reporting task key, in place of a message.",
   }),
 );
 
@@ -91,11 +91,12 @@ function messageBesideRunRefusal(askId: string, runs: ReturnType<AskCapture["run
   return `This turn read the captain's message ${askId} and ${runs.length > 1 ? "automation runs" : "an automation's run"}: name the one this work answers, the message with ask_id or the run with origin, one of ${runList(runs)}.`;
 }
 
-// Work keeps one source: a message makes it the captain's, an origin the
-// run's, click's or report's, and the host never keeps one and drops the other.
+// Work keeps one source: a message makes it the captain's, a run its rule's,
+// and the host never keeps one and drops the other. A click or a report named
+// beside a message keeps the message, as the core's ask_id line asks.
 // i18n-exempt: a refusal served to the first mate, never shown to a person
 const BOTH_NAMED =
-  "Name one source this work answers: ask_id for a captain's message, or origin for an automation run, card choice or crewmate report, not both.";
+  "Name one source this work answers: ask_id for a captain's message, or origin for an automation run, not both.";
 
 // spawn_crewmate's points at create_task's, as its title does, so the rule is said once.
 // i18n-exempt: a tool description served to the first mate
@@ -175,7 +176,9 @@ export function withAskAttribution<Tool extends BoundTool>(
       }
       const [first, ...also] = declaredIds;
       const namesOrigin = named !== undefined && named !== "";
-      if (namesOrigin && declaredIds.length > 0) throw new Error(BOTH_NAMED);
+      const answered = typeof named === "string" && named ? capture.readOrigin(named) : undefined;
+      if (answered?.origin.kind === "automation" && declaredIds.length > 0)
+        throw new Error(BOTH_NAMED);
       // A named origin is the work's source in place of the turn's latest message.
       const askId = given === undefined && !namesOrigin ? capture.current()?.id : first;
       const declares = declaredIds.length > 0;
@@ -195,7 +198,6 @@ export function withAskAttribution<Tool extends BoundTool>(
           also,
         );
       }
-      const answered = typeof named === "string" ? capture.readOrigin(named) : undefined;
       const runs = answered || !filing ? [] : capture.severalRuns();
       if (runs.length > 0) throw new Error(severalRunsRefusal(capture.runNames()));
       if (!answered)

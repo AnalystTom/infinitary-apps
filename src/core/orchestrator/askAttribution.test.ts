@@ -178,8 +178,10 @@ describe("per-action request attribution", () => {
 // start is refused until the first mate names which one the work answers":
 // work filed in a turn that read an automation's run keeps a run it names,
 // takes a captain's message only when it names it, and the host never picks
-// between them. Checked in every combination of what a filing names and what
-// its turn read, so no seed is needed.
+// between them. A card choice keeps the core's ask_id line: named beside a
+// message, the message is the work's source. Checked in every combination of
+// what a filing names and what its turn read from up to two runs, one card
+// choice and one message, so no seed is needed.
 describe("a filing's one source", () => {
   const intake: AutomationOrigin = {
     kind: "automation",
@@ -194,10 +196,19 @@ describe("a filing's one source", () => {
     run: 88,
   };
   // The names `origin` takes for each run: its rule's id, and that id and its number.
-  const turnOrigin = (run: AutomationOrigin): TurnOrigin => ({
+  const ran = (run: AutomationOrigin): TurnOrigin => ({
     origin: run,
     refs: [run.ruleId, `${run.ruleId}#${run.run}`],
   });
+  const click: TurnOrigin = {
+    origin: {
+      kind: "chose",
+      cardId: "card-intake-plan",
+      card: "Plan the meter's wake-up check",
+      choice: "Start it",
+    },
+    refs: ["card-intake-plan"],
+  };
   const names: Record<string, AutomationOrigin> = {
     "91e2cfe0#1277": intake,
     "91e2cfe0": intake,
@@ -207,22 +218,35 @@ describe("a filing's one source", () => {
   it("keeps a named run, takes a message only by name, and never picks between them", async () => {
     const db = openInMemoryDatabase();
     const tasks = new TaskService({ db, strict: true });
-    let read: AutomationOrigin[] = [];
-    const capture = new AskCapture(tasks, undefined, () => read.map(turnOrigin));
+    let read: TurnOrigin[] = [];
+    const capture = new AskCapture(tasks, undefined, () => read);
     let cases = 0;
     try {
       for (const name of ["spawn_crewmate", "create_task"])
-        for (const runs of [[], [intake], [intake, audit]])
+        for (const sources of [
+          [],
+          [ran(intake)],
+          [ran(intake), ran(audit)],
+          [click],
+          [ran(intake), click],
+        ])
           for (const messageRead of [false, true])
             for (const asks of ["omitted", "empty", "message", "list"] as const)
-              for (const origin of [undefined, "", "91e2cfe0#1277", "91e2cfe0", "r-audit#88"]) {
+              for (const origin of [
+                undefined,
+                "",
+                "91e2cfe0#1277",
+                "91e2cfe0",
+                "r-audit#88",
+                "card-intake-plan",
+              ]) {
                 cases += 1;
                 const taskId = `case-${cases}`;
                 const message = capture.open({
                   text: "where are we on supporting antigravity as first mate seat?",
                 });
                 capture.select(messageRead ? message.id : undefined);
-                read = runs;
+                read = sources;
                 const tool = withAskAttribution(
                   boundTool({
                     name,
@@ -257,13 +281,19 @@ describe("a filing's one source", () => {
                 } catch {
                   refused = true;
                 }
-                const label = `${name}, runs read ${runs.length}, message read ${messageRead}, ask_id ${asks}, origin ${origin}`;
+                const runs = sources.flatMap(({ origin: one }) =>
+                  one.kind === "automation" ? [one] : [],
+                );
+                const label = `${name}, read ${sources.map(({ refs }) => refs[0]).join("+") || "nothing"}, message read ${messageRead}, ask_id ${asks}, origin ${origin}`;
                 const filed = tasks.get(taskId) !== undefined;
                 const attached = tasks.capture.asksFor(taskId).some((ask) => ask.id === message.id);
+                const saved = tasks.capture.savedOrigin(taskId);
                 const kept = tasks.capture.automationStart(taskId);
                 const namedMessage = asks === "message" || asks === "list";
                 const namedRun = origin ? runs.find((run) => run === names[origin]) : undefined;
+                const namedClick = origin === "card-intake-plan" && sources.includes(click);
                 expect(filed, label).toBe(!refused);
+                expect(attached && saved !== undefined, label).toBe(false);
                 if (runs.length > 0) expect(!attached || namedMessage, label).toBe(true);
                 if (filed && namedRun)
                   expect({ ruleId: kept?.ruleId, run: kept?.run, attached }, label).toEqual({
@@ -271,17 +301,23 @@ describe("a filing's one source", () => {
                     run: namedRun.run,
                     attached: false,
                   });
-                if (filed && runs.length === 1 && !attached)
+                if (filed && runs.length === 1 && !attached && !namedClick)
                   expect(kept?.ruleId, label).toBe("91e2cfe0");
-                expect(attached && kept !== undefined, label).toBe(false);
-                if ((namedMessage && messageRead && !origin) || (namedRun && !namedMessage))
+                if (namedRun && namedMessage) expect(refused, label).toBe(true);
+                if (
+                  (namedMessage && messageRead && !origin) ||
+                  (namedRun && !namedMessage) ||
+                  (namedClick && (!namedMessage || messageRead))
+                )
                   expect(filed, label).toBe(true);
+                if (namedClick && namedMessage && messageRead) expect(attached, label).toBe(true);
+                if (namedClick && !namedMessage) expect(saved, label).toEqual(click.origin);
                 if (runs.length > 0 && messageRead && asks === "omitted" && !origin)
                   expect(refused, label).toBe(true);
-                if (runs.length === 0 && messageRead && asks === "omitted" && !origin)
+                if (sources.length === 0 && messageRead && asks === "omitted" && !origin)
                   expect(attached, label).toBe(true);
               }
-      expect(cases).toBe(240);
+      expect(cases).toBe(480);
     } finally {
       db.close();
     }

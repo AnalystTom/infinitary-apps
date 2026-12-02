@@ -1,0 +1,15 @@
+[Unit]
+Description=Infinitary mobile web
+After=com.getinfinitary.infinitary.run.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/DEV/infinitary-apps-mobile-web/mobile-web
+EnvironmentFile=%h/.config/infinitary-mobile-web/env
+ExecStart=/usr/bin/node server/main.ts
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=78
+
+[Install]
+WantedBy=default.target

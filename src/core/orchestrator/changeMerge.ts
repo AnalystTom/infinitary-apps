@@ -670,7 +670,9 @@ export class ChangeMerge {
     approved: boolean,
   ): Promise<MergeAttempt | undefined> {
     const record = this.options.tasks.get(taskId);
-    const unpushed = record ? await unpushedCommits(record, head) : undefined;
+    const unpushed = record
+      ? await unpushedCommits(record, head, { unpushed: this.options.unpushed })
+      : undefined;
     if (!unpushed) return undefined;
     const count = unpushed.commits.length;
     const commits =

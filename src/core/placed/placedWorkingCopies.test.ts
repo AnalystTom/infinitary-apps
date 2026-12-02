@@ -36,6 +36,7 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { pathsOf } from "../folderMove/due";
 import { rewriteDatabases } from "../folderMove/rewrite";
 import { PlacedTasks } from "../helper/placedTasks";
+import { unpushedCommits } from "../orchestrator/checkedOutHead";
 import { crewmateCardPicturesDir, crewmateSessionsDir } from "../paths";
 import { seedTask } from "../tasks/seedTask";
 import { git } from "../workspace/git";
@@ -658,6 +659,32 @@ describe("a task that runs on a computer that runs work", () => {
       dirty: false,
       renamedFrom: [branch],
     });
+  });
+
+  // Intent: INF-8206's goal, a bug being fixed: on INF-8100 a crewmate there committed the
+  // captain's revision and pushed nothing, and this Mac, which read unpushed commits only in a
+  // working copy here, kept Merge on at the version the card showed.
+  it("reads the commits a working copy there holds past the pushed version", async () => {
+    const project = await gitProject();
+    const at = await world(() => project.forge(Buffer.from("")));
+    const home = at.home();
+    const { repo } = await adoptHere(home.repos, project.home);
+    model([{ text: "Started on the units fix." }]);
+    await at.start("t-unpushed", "Keep the units with the meter.", repo.id);
+    await expect.poll(() => home.tasks.get("t-unpushed")?.activity).toBe("idle");
+    const work = at.folders("t-unpushed").work;
+    writeFileSync(join(work, "units.ts"), "export const unit = 'mWh';\n");
+    const pushed = await commit(work, "fix: keep the units");
+    writeFileSync(join(work, "scale.ts"), "export const scale = 1000;\n");
+    const head = await commit(work, "fix: scale the units");
+    const record = home.tasks.get("t-unpushed");
+    if (!record) throw new Error("no task");
+    expect(await unpushedCommits(record, pushed, home.placed)).toEqual({
+      pushed,
+      head,
+      commits: [head],
+    });
+    expect(await unpushedCommits(record, head, home.placed)).toBeUndefined();
   });
 
   // R3: prepared contribution routing survives the actual move/pack owners in both directions.

@@ -206,6 +206,18 @@ export class CardRelease {
     return true;
   }
 
+  /**
+   * A card was shown (`show-card`). A crewmate's card still waiting for its
+   * close-out has never been on the stage, so focusing it alone found
+   * nothing to show (INF-8284): a crewmate that raises a card mid-turn and
+   * keeps working may not close out for a long time. Showing it is its
+   * arrival; a story note's merge or a rework's checks still hold it.
+   */
+  shown(cardId: string): void {
+    const card = this.cards.get(cardId);
+    if (card?.author === "crewmate" && card.awaiting === "close-out") this.release(card, "idle");
+  }
+
   /** Keep a reworked merge card off the stage for what holds it. */
   private holdRework(card: Card, { hold, checking }: ReworkVerdict): void {
     this.stage.hold(card, { forChecks: hold });

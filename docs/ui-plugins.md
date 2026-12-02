@@ -248,7 +248,7 @@ The key reminder hears it too, and a press inside a frame takes a shown reminder
 A frame's script that sends `pressed` itself can only keep a card from taking focus or take a key reminder away.
 A frame reports `typing` on focus changes using the same typing-control test as its unused key offers.
 The host reads it only from the focused frame's current document; no report counts as typing.
-This word changes only the **Not typing** mark, never focus, a command, a native press witness or permissions.
+This word changes only the **Continue writing** hint, never focus, a command, a native press witness or permissions.
 A panel's pointing asks its frame to answer a ping before that card decides (`FrameController.heard`), so a `pressed` the frame's process sent late, just after the pointing, still counts.
 Where the pointer never crossed the page, a script may still take focus back in the task right after its frame lost it; for the activation's lifespan after focus left a frame for another, focus that lands back in it while no click or key of the captain's holds the page goes back to the frame the captain moved to (`giveFocusBack`).
 The window's own gates read the captain's gesture through `windowGesture`, which keeps counting a spent one for as long as it would have lasted, so a press that brings focus back from a frame still counts as the captain's.

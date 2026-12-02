@@ -1,7 +1,7 @@
 import type { Card } from "@shared/cards";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { takeCharacterNotice } from "../character/emoteSignal";
-import { newCardIndex, shownEntry, stackOf, unreadAround } from "./stack";
+import { newCardIndex, passedAfterNew, shownEntry, stackOf, unreadAround } from "./stack";
 import { useShellStore } from "./store";
 import { card, DECIDE, resetShell } from "./storeTestKit";
 
@@ -129,5 +129,43 @@ describe('"N new" on the stack (INF-4541)', () => {
     expect(shownId()).toBe("e");
     state().showNewCard();
     expect(shownId()).toBe("e");
+  });
+});
+
+// INF-8231 gap 6, as a rule for every stack: with no seen mark landing, "N new" from any shown
+// entry shows each other new entry exactly once, in the pager's order, and then shows nothing.
+// A seeded loop over generated stacks (the project adds no property-test package).
+describe('"N new" over generated stacks with no seen mark landing', () => {
+  it("shows each other new entry once, in order, then stops (2,000 stacks, seed 8231)", () => {
+    let seed = 8231;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    };
+    for (let round = 0; round < 2_000; round++) {
+      const count = 1 + Math.floor(random() * 8);
+      const shown = Array.from({ length: count }, (_, i) =>
+        card({ id: `c${i}`, status: "ready", currentUpdateId: `c${i}-${round}` }),
+      );
+      const unread = shown.filter(() => random() < 0.6).map((entry) => entry.id);
+      const start = Math.floor(random() * count);
+      const expected = shown
+        .filter((entry, i) => i !== start && unread.includes(entry.id))
+        .map((entry) => entry.id);
+      let at = start;
+      let passed: string[] = [];
+      const pressed: string[] = [];
+      for (let press = 0; press <= count; press++) {
+        const to = newCardIndex(shown, at, unread, passed);
+        const entry = shown[to];
+        if (!entry) break;
+        passed = passedAfterNew(shown, shown[at], entry, unread, passed);
+        pressed.push(entry.id);
+        at = to;
+      }
+      expect(pressed, `round ${round}`).toEqual(expected);
+    }
   });
 });

@@ -18446,8 +18446,9 @@ ${events}` : prompt;
      */
     connection: literal(true).optional(),
     /**
-     * A password asked again past a save Update now cut: its answer sends this
-     * back (`continues`), and only that answer cuts again with no wait.
+     * A password asked again past the update's save: its answer sends this
+     * back (`continues`), and cuts again with no wait only past a save Update
+     * now cut, never for an Update now the row offers since.
      */
     continues: string().min(1).max(64).optional()
   });

@@ -1397,6 +1397,7 @@
   "settingsSubscriptionsAsOfMinutes": "Stand: vor {minutes} Min.",
   "settingsSubscriptionsAsOfTime": "Stand: {time}",
   "settingsSubscriptionsClaudeFirstRun": "Melde dich auf {here} mit Claude an.",
+  "settingsSubscriptionsClaudeSignIn": "Claude-Code-Anmeldung auf {here}",
   "settingsSubscriptionsConnecting": "Verbinden …",
   "settingsSubscriptionsCreditsClaudeAvailable": "Zusätzliche Nutzung an",
   "settingsSubscriptionsCreditsClaudeAvailableUsed": "Zusätzliche Nutzung an · {percent} % deines Monatslimits verbraucht",

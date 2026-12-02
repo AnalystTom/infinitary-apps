@@ -1517,6 +1517,7 @@
   "settingsSubscriptionsAsOfMinutes": "قبل {minutes} د",
   "settingsSubscriptionsAsOfTime": "عند {time}",
   "settingsSubscriptionsClaudeFirstRun": "سجّل الدخول بـ Claude على {here}.",
+  "settingsSubscriptionsClaudeSignIn": "تسجيل الدخول إلى Claude Code على {here}",
   "settingsSubscriptionsConnecting": "جارٍ الاتصال...",
   "settingsSubscriptionsCreditsClaudeAvailable": "الاستخدام الإضافي مفعّل",
   "settingsSubscriptionsCreditsClaudeAvailableUsed": "الاستخدام الإضافي مفعّل · استُخدم {percent}% من حدّك الشهري",

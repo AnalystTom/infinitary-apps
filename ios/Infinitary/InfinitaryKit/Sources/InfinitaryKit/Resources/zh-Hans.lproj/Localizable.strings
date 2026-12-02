@@ -44,6 +44,9 @@
 "accountsConnectCancel" = "取消";
 "accountsConnectClaudeLoginOn" = "Claude 使用 %1$@ 上的登录";
 "accountsConnectClaudeLoginThere" = "Claude 使用那里的登录";
+"accountsConnectClaudeSignInNote" = "每台电脑一个登录";
+"accountsConnectClaudeSignInRest" = "Claude 使用 %2$@ 上的 Claude Code 登录：%1$@。要使用另一个 Claude 账户，请在 Claude Code 中用 /login 登录该账户，Infinitary 会随之切换。";
+"accountsConnectClaudeSignInRestThere" = "Claude 使用那里的 Claude Code 登录：%1$@。要使用另一个 Claude 账户，请在那里的 Claude Code 中用 /login 登录该账户，Infinitary 会随之切换。";
 "accountsConnectConnected" = "%1$@ 已连接";
 "accountsConnectConnecting" = "正在连接...";
 "accountsConnectCrewOnly" = "仅限船员";
@@ -4450,6 +4453,7 @@
 "settingsSubscriptionsAsOfMinutes" = "截至 %1$@ 分钟前";
 "settingsSubscriptionsAsOfTime" = "截至 %1$@";
 "settingsSubscriptionsClaudeFirstRun" = "在 %1$@ 上用 Claude 登录。";
+"settingsSubscriptionsClaudeSignIn" = "%1$@ 上的 Claude Code 登录";
 "settingsSubscriptionsConnecting" = "正在连接...";
 "settingsSubscriptionsCreditsClaudeAvailable" = "额外用量已开启";
 "settingsSubscriptionsCreditsClaudeAvailableUsed" = "额外用量已开启 · 已用每月上限的 %1$@%%";

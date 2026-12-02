@@ -1,5 +1,5 @@
 ---
-source: 8e4ce8d09d342bd0
+source: be6e17fdd81e4779
 title: 카드와 결정
 description: 일등항해사와 선원들이 답과 결정을 카드로 가져오는 방식과, 카드에 답하는 방법이에요.
 ---

@@ -1,5 +1,5 @@
 ---
-source: 8e4ce8d09d342bd0
+source: be6e17fdd81e4779
 title: カードと判断
 description: 一等航海士と乗組員が答えや判断をカードで届ける仕組みと、カードへの答え方を説明します。
 ---

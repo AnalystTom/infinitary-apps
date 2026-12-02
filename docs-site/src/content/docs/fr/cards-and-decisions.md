@@ -1,5 +1,5 @@
 ---
-source: 8e4ce8d09d342bd0
+source: be6e17fdd81e4779
 title: Cartes et décisions
 description: Comment votre second et votre équipage vous apportent réponses et décisions sous forme de cartes, et comment y répondre.
 ---

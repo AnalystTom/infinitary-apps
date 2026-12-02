@@ -1,5 +1,5 @@
 ---
-source: 8e4ce8d09d342bd0
+source: be6e17fdd81e4779
 title: 卡片和决定
 description: 你的大副和船员们如何以卡片的形式给你带来回答和决定，以及如何回应它们。
 ---

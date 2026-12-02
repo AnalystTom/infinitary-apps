@@ -641,6 +641,15 @@ describe("an approved plan's chain", () => {
       expect(body.startsWith("<p>Part 1 adds the guard.")).toBe(true);
       expect(body).toContain('once Google answers.</p><section class="inf-plan-parts"');
       expect(body).toContain('</section><section class="inf-plan-steps" data-inf-plan-steps>');
+      // INF-8102 words why only the captain can do a step beside it; the steps drawn in the
+      // body keep that line, in each language the views word it in.
+      const steps = body.slice(body.indexOf("<section class=\"inf-plan-steps\""));
+      expect(steps).toContain(
+        ">Why only you: The provider requires the account owner to make the verification request.</p>",
+      );
+      expect(inLanguage("de", () => wordSaidMarks(steps))).toContain(
+        ">Warum nur du: The provider requires the account owner to make the verification request.</p>",
+      );
       expect(lines(strip(body))).toEqual([
         "When each part and step starts",
         "Starts when you approve this plan",

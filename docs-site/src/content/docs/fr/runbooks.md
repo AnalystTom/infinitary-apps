@@ -1,5 +1,5 @@
 ---
-source: 58914135720b7fbc
+source: b24ee81ab493fe13
 title: Procédures
 description: Les consignes écrites que suivent votre second et votre équipage pour certains types de travail, et comment les activer ou les désactiver, les lire, créer les vôtres ou en ajouter.
 ---
@@ -71,6 +71,7 @@ Cinq restent désactivées jusqu’à ce que vous les activiez : **Demandes de 
 - **Architecture avancée** : cartographie les parties d’un projet et leurs liens, et montre ce qu’une modification déplace sur cette carte.
   C’est une expérimentation.
 - **Vérification formelle** : quand une modification crée ou change une règle qui doit tenir dans tous les cas, comme qui peut faire quoi ou dans quel ordre les choses peuvent arriver, un membre d’équipage vérifie cette règle sur le vrai code de votre projet, par défaut à travers de nombreux cas générés, ou avec un petit modèle ou une preuve quand ils conviennent, et sa carte de fusion nomme la règle, la manière dont elle a été vérifiée et ce qui reste non vérifié.
+  La carte les montre dans un bloc intitulé Vérification formelle qui dit la force de chaque vérification, par exemple 2 000 cas générés essayés, pas une preuve, et ne dit prouvé que pour une vraie preuve ; le pied de la carte compte les règles vérifiées.
   Une modification sans règle de ce genre ne coûte qu’une ligne dans son rapport.
   C’est une expérimentation.
 

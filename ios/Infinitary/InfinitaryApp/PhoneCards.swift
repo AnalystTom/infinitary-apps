@@ -186,7 +186,7 @@ struct PhoneCards<Content: View>: View {
                 let shown = place.slot == 0
                 if let entry = card.panelEntryID, let panels {
                     PhonePanelCardPane(entryID: entry, model: panels, shown: shown,
-                                       visible: shown && !moving && messageContext.cardsVisible)
+                                       visible: shown && !moving && messageContext.cardsVisible, row: row)
                         .modifier(PhoneCardRowPlace(row: row, slot: place.slot))
                 } else if !place.built {
                     PhoneCardRowEdge(row: row)
@@ -220,7 +220,7 @@ struct PhoneCards<Content: View>: View {
         .clipShape(PhoneCardRowClip(room: PhoneTheme.space4))
         .overlay(alignment: .topLeading) {
             if let probe = PhoneCardRowProbe.shared {
-                PhoneCardRowProbeReading(probe: probe, beside: bodies.drawn(rowCards.filter { $0.slot != 0 }.map(\.card)))
+                PhoneCardRowProbeReading(probe: probe, beside: bodies.drawn(rowCards.filter { $0.slot != 0 }.map(\.card)), row: row)
             }
         }
         // A finger that touches the row while it glides takes it where the count already points.
@@ -846,6 +846,17 @@ struct PhoneCardPane: View {
 
     /// INF-6136: the bar stays on an upright phone or with the choices at the foot; else the whole card scrolls (docs/ios.md).
     var barStays: Bool { pinsFrame || !phoneOnItsSide(verticalSize) }
+
+    /// The face's height from its parts: the bar when it stays, the scroller at its content's height up to the room the
+    /// stage leaves it, and the foot when pinned. The plain edges beside the shown card take this, not the face's own
+    /// reported height: once the choices move into the scroller, SwiftUI reports the face at the scroller's old content
+    /// height and never reports the height it then draws at, while each part's own reading arrives.
+    var faceHeight: CGFloat {
+        let bar = barStays ? barHeight : 0
+        let foot = hasFoot && pinsFrame ? footHeight : 0
+        let room = max(0, paneHeight - bar - foot)
+        return bar + foot + (contentHeight > 0 ? min(contentHeight, room) : room)
+    }
 
     var measuredBar: some View {
         bar.fixedSize(horizontal: false, vertical: true)

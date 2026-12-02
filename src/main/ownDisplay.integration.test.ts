@@ -37,9 +37,12 @@ function xAnswer(display: string, key?: Buffer): Promise<number> {
   return new Promise((resolve, reject) => {
     const socket = connect({ path: `\0/tmp/.X11-unix/X${display.slice(1)}` });
     socket.once("error", reject);
+    socket.once("close", () =>
+      reject(new Error(`display ${display} closed the connection unanswered`)),
+    );
     socket.once("data", (answer) => {
-      socket.destroy();
       resolve(answer[0] ?? -1);
+      socket.destroy();
     });
     socket.write(Buffer.concat([setup, padded(name), padded(data)]));
   });
@@ -75,8 +78,11 @@ describe.runIf(process.platform === "linux")("the work mode's own display on Lin
   async function reachedOnAbstractSocketAlone(socketDir: string) {
     const { display, auth } = await start(socketDir);
     expect(existsSync(`/tmp/.X11-unix/X${display.slice(1)}`)).toBe(false);
-    expect(await xAnswer(display, keyIn(auth))).toBe(1);
+    // The refused connection goes first. An X server resets when its last accepted client leaves,
+    // and the reset drops every connection it has taken but not yet answered, so a connection
+    // opened right after the accepted one closes can be cut off with no answer.
     expect(await xAnswer(display)).toBe(0);
+    expect(await xAnswer(display, keyIn(auth))).toBe(1);
   }
 
   // Root writes any folder that is not on a read-only mount, which a test cannot make.

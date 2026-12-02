@@ -347,6 +347,9 @@ export const useShellStore = create<ShellState>()((set, get) => ({
   secretsCrewOff: false,
   applyThisMac: (thisMac) => {
     const before = get().thisMac;
+    console.info(
+      `[diag] ${Date.now()} renderer this mac ${thisMac.role} caughtUp ${(thisMac as { caughtUp?: number }).caughtUp ?? null} linkBack ${(thisMac as { linkBack?: number }).linkBack ?? null} before ${before?.role ?? null}/${(before as { caughtUp?: number } | null)?.caughtUp ?? null}`,
+    );
     set({ thisMac });
     // The window's own first reads cover what the first answer counts.
     if (get().rereadThrough < 0 && isView(thisMac)) set({ rereadThrough: thisMac.caughtUp });
@@ -430,7 +433,15 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     readDevicesShown();
     // Asked once too: a build keeps protected storage or not for as long as it runs.
     readSecretsShown();
-    window.infinitary.cards.onCards((cards) => get().applyCards(cards));
+    window.infinitary.cards.onCards((cards) => {
+      console.info(
+        `[diag] ${Date.now()} renderer cards push ${JSON.stringify(cards.map((card) => [card.id, card.minimized ?? false]))}`,
+      );
+      get().applyCards(cards);
+      console.info(
+        `[diag] ${Date.now()} renderer cards now ${JSON.stringify(get().cards.map((card) => card.id))} view ${get().view} index ${get().cardIndex}`,
+      );
+    });
     // The project focus holds other projects' cards back (docs/project-focus.md "The card stack").
     projectFocus.subscribe(() => get().applyHold());
     window.infinitary.cards.onThread((thread) => get().applyThread(thread.cardId, thread.messages));
@@ -701,5 +712,6 @@ export const useShellStore = create<ShellState>()((set, get) => ({
 useShellStore.subscribe((state, previous) =>
   mirrorCardAnswers(state.cardAnswers, previous.cardAnswers),
 );
-// DIAGNOSTIC ONLY (tmp branch): the journey reads the shell store.
+// DIAGNOSTIC ONLY (tmp branch): the journey reads the shell store once its wait ends.
 (globalThis as Record<string, unknown>).__infShellStore = useShellStore;
+console.info(`[diag] ${Date.now()} renderer store module loaded`);

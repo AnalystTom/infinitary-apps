@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
-import { cpus } from "node:os";
 import { generateKeyPairSync, type KeyObject, randomUUID, sign } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpus } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { readHomeNumber } from "../../src/core/devices/homeNumber";
@@ -617,508 +617,495 @@ test("a destination that never answers: Start my first mate here again from the 
  * Shared resources: two loopback ports this journey claims.
  */
 for (let round = 1; round <= 30; round += 1)
-test(`Secrets go along: one confirmation on the old home at Move now, and the new home runs an approved use with no restore by hand (diag ${round})`, async () => {
-  test.setTimeout(300_000);
-  // Rounds alternate between no extra load, half the processors and all of them.
-  const spinners = [0, Math.max(1, Math.floor(cpus().length / 2)), cpus().length][round % 3] ?? 0;
-  for (let n = 0; n < spinners; n += 1)
-    loads.push(spawn(process.execPath, ["-e", "for(;;){}"], { stdio: "ignore" }));
-  const TOKEN = "ya29.invented-moved-calendar";
-  const SECRET = { ref: "planning-calendar", label: "Planning calendar", environment: "Personal" };
-  const proDir = scratchDir("infinitary-home-move-secrets-pro-");
-  const approvalKey = () => {
-    const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
-    const key = pair.publicKey.export({ format: "der", type: "spki" }).toString("base64");
-    return { privateKey: pair.privateKey, key };
-  };
-  const phone = { device: randomUUID(), label: "Pocket phone", ...approvalKey() };
-  const own = { device: randomUUID(), ...approvalKey() };
-  const pro = await launchSecrets({
-    userDataDir: proDir,
-    approver: Buffer.from(
-      JSON.stringify({
-        device: own.device,
-        privateKey: own.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"),
-        publicKey: own.key,
-      }),
-    ),
-    env: { ...MACBOOK, INFINITARY_CONNECTION_LOOPBACK_PORT: String(await claimedPort()) },
-  });
-  apps.push(pro);
-  await pro.app.evaluate(
-    async (_electron, { secret, value }) => {
-      await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.put({
-        ...secret,
-        value,
-        expectedVersion: 0,
-        expectedRevision: null,
-      });
-    },
-    { secret: SECRET, value: TOKEN },
-  );
-  // A sign-in kept as Google's is, in a hidden entry (docs/secrets.md, "App services").
-  const signIn = await pro.app.evaluate(async () => {
-    const settings = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets;
-    return settings.keepHidden({
-      label: "Google sign-in",
-      value: Buffer.from("1//invented-google-refresh-token"),
+  test(`Secrets go along: one confirmation on the old home at Move now, and the new home runs an approved use with no restore by hand (diag ${round})`, async () => {
+    test.setTimeout(300_000);
+    // Rounds alternate between no extra load, half the processors and all of them.
+    const spinners = [0, Math.max(1, Math.floor(cpus().length / 2)), cpus().length][round % 3] ?? 0;
+    for (let n = 0; n < spinners; n += 1)
+      loads.push(spawn(process.execPath, ["-e", "for(;;){}"], { stdio: "ignore" }));
+    const TOKEN = "ya29.invented-moved-calendar";
+    const SECRET = {
+      ref: "planning-calendar",
+      label: "Planning calendar",
+      environment: "Personal",
+    };
+    const proDir = scratchDir("infinitary-home-move-secrets-pro-");
+    const approvalKey = () => {
+      const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+      const key = pair.publicKey.export({ format: "der", type: "spki" }).toString("base64");
+      return { privateKey: pair.privateKey, key };
+    };
+    const phone = { device: randomUUID(), label: "Pocket phone", ...approvalKey() };
+    const own = { device: randomUUID(), ...approvalKey() };
+    const pro = await launchSecrets({
+      userDataDir: proDir,
+      approver: Buffer.from(
+        JSON.stringify({
+          device: own.device,
+          privateKey: own.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"),
+          publicKey: own.key,
+        }),
+      ),
+      env: { ...MACBOOK, INFINITARY_CONNECTION_LOOPBACK_PORT: String(await claimedPort()) },
     });
-  });
-  if (!signIn) throw new Error("Secrets kept no sign-in.");
-  /**
-   * A calendar broker that adds a meeting: not a read, so its card offers
-   * Always allow. Both homes register the same one, so a decision saved
-   * here would match its uses there.
-   */
-  const addingBroker = (app: LaunchedApp["app"]) =>
-    app.evaluate(async (_electron, ref) => {
-      const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
-      fixture.core.services.secrets.registerBroker(
-        fixture.httpBroker({
-          id: "calendar-add",
-          label: "Planning calendar",
-          resolve: () => ({
-            url: "https://www.googleapis.com/calendar/v3/calendars/primary/events",
-            method: "POST",
-            body: JSON.stringify({ summary: "Planning" }),
-            credentials: {
-              access: {
-                ref,
-                delivery: { kind: "header", name: "authorization", prefix: "Bearer " },
+    apps.push(pro);
+    await pro.app.evaluate(
+      async (_electron, { secret, value }) => {
+        await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.put({
+          ...secret,
+          value,
+          expectedVersion: 0,
+          expectedRevision: null,
+        });
+      },
+      { secret: SECRET, value: TOKEN },
+    );
+    // A sign-in kept as Google's is, in a hidden entry (docs/secrets.md, "App services").
+    const signIn = await pro.app.evaluate(async () => {
+      const settings = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets;
+      return settings.keepHidden({
+        label: "Google sign-in",
+        value: Buffer.from("1//invented-google-refresh-token"),
+      });
+    });
+    if (!signIn) throw new Error("Secrets kept no sign-in.");
+    /**
+     * A calendar broker that adds a meeting: not a read, so its card offers
+     * Always allow. Both homes register the same one, so a decision saved
+     * here would match its uses there.
+     */
+    const addingBroker = (app: LaunchedApp["app"]) =>
+      app.evaluate(async (_electron, ref) => {
+        const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+        fixture.core.services.secrets.registerBroker(
+          fixture.httpBroker({
+            id: "calendar-add",
+            label: "Planning calendar",
+            resolve: () => ({
+              url: "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+              method: "POST",
+              body: JSON.stringify({ summary: "Planning" }),
+              credentials: {
+                access: {
+                  ref,
+                  delivery: { kind: "header", name: "authorization", prefix: "Bearer " },
+                },
               },
+              operation: "Add a planning meeting",
+              read: false,
+              result: "The new meeting's id to the trusted owner only",
+            }),
+            send: async (_url, options) => {
+              const probe = fixture.readProbe;
+              if (probe) {
+                probe.deliveries += 1;
+                probe.credentialMatched &&=
+                  new Headers(options?.headers).get("authorization") ===
+                  "Bearer ya29.invented-moved-calendar";
+              }
+              return new Response(JSON.stringify({ id: "meeting-1" }));
             },
-            operation: "Add a planning meeting",
-            read: false,
-            result: "The new meeting's id to the trusted owner only",
           }),
-          send: async (_url, options) => {
-            const probe = fixture.readProbe;
-            if (probe) {
+        );
+      }, SECRET.ref);
+    const brokered = (app: LaunchedApp["app"], id: string, broker: string) =>
+      app.evaluate(
+        async (_electron, { id, broker }) =>
+          (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.broker(
+            { id, reason: "Plan the week", broker, input: { calendar: "primary" } },
+            "",
+          ),
+        { id, broker },
+      );
+    const useState = (app: LaunchedApp["app"], request: string) =>
+      app.evaluate(async (_electron, request) => {
+        const view = await (
+          globalThis as SecretsJourneyGlobal
+        ).secretsJourney.core.services.secrets.view();
+        return view.uses.find((one) => one.request === request)?.state;
+      }, request);
+    // A decision saved here, Always allow on adding a meeting, which never crosses.
+    await addingBroker(pro.app);
+    const savedHere = await brokered(pro.app, "add-before-move", "calendar-add");
+    expect(savedHere.state).toBe("waiting");
+    const addTitle = SECRET_APPROVAL_CARD_WORDS.title(
+      secretsNamed([secretName([SECRET], SECRET.ref)]),
+      null,
+    );
+    const adding = shownCard(pro.page, addTitle);
+    await expect(adding).toBeVisible();
+    await runFromSearch(pro.app, pro.page, "focus.card-actions");
+    await pressKey(
+      adding.getByRole("button", { name: SECRETS_WORDS.always, exact: true }),
+      "Enter",
+    );
+    await expect.poll(() => useState(pro.app, savedHere.request)).toBe("completed");
+    expect(
+      await pro.app.evaluate(
+        async () =>
+          (await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.view())
+            .rules.length,
+      ),
+    ).toBe(1);
+
+    // A phone approves Secrets uses here, enrolled through the code card.
+    await pro.app.evaluate(async (_electron, { device, label, key }) => {
+      const settings = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets;
+      await settings.enroll({ device, label, key });
+    }, phone);
+    const enrollment = shownCard(pro.page, SECRET_DEVICE_WORDS.enrollTitle(phone.label));
+    await expect(enrollment).toBeVisible();
+    await runFromSearch(pro.app, pro.page, "focus.card-actions");
+    await pressKey(
+      enrollment.getByRole("button", { name: SECRET_DEVICE_WORDS.confirm, exact: true }),
+      "Enter",
+    );
+    await expect(enrollment).toHaveCount(0);
+
+    const miniRoot = scratchDir("infinitary-home-move-secrets-mini-");
+    const dataDir = join(miniRoot, "work");
+    const miniPort = await claimedPort();
+    const invite = await pro.page.evaluate(() =>
+      window.infinitary.devices.invite({ kind: "work" }),
+    );
+    const joined = await joinHome({
+      text: invite.link,
+      dataDir,
+      io: { say: () => {}, ask: async () => "yes" },
+      device: { name: "Mac mini", user: BUILDER },
+      timeoutMs: 5_000,
+    });
+    if (!joined.ok) throw new Error(joined.reason);
+    const lock = disposableCustody();
+    let miniConfirmations = 0;
+    const authentication: FreshAuthentication = {
+      available: async () => true,
+      confirm: async () => {
+        miniConfirmations += 1;
+        return true;
+      },
+    };
+    let mini: Promise<LaunchedApp> | null = null;
+    const started = startHelper({
+      dataDir,
+      say: () => {},
+      retryMs: [50],
+      log: () => {},
+      // The app the harness starts reports its own version, which the work mode must share.
+      appVersion: await pro.app.evaluate(({ app }) => app.getVersion()),
+      homeAddresses: () => [`127.0.0.1:${miniPort}`],
+      homeFolder: join(miniRoot, "home"),
+      standbyLock: { custody: lock, authentication },
+      // The first mate starts there with Secrets custody of its own and the lock Mac mini made.
+      startHome: async () => {
+        const made = lock.slots.get("root");
+        if (!made) return false;
+        mini = launchSecrets({
+          userDataDir: dirname(dataDir),
+          standbyLock: made,
+          env: {
+            INFINITARY_DEVICE_NAME: "Mac mini",
+            INFINITARY_CONNECTION_LOOPBACK_PORT: String(miniPort),
+          },
+        });
+        void mini.then((app) => apps.push(app));
+        return true;
+      },
+    });
+    if (!started.ok) throw new Error(started.reason);
+    runs.push(started.run);
+    await expect
+      .poll(() => started.run.state().contact, { timeout: FIRST_CONTACT_TIMEOUT_MS })
+      .toBe("in-reach");
+
+    const deviceId = joined.grant.deviceId;
+    const ready = pro.page.locator(`[data-home-move="${deviceId}"]`);
+    const now = ready.getByRole("button", { name: m.settingsDevicesMoveNow() });
+    const confirmations = () =>
+      pro.app.evaluate(() => (globalThis as SecretsJourneyGlobal).secretsJourney.confirmations);
+    await test.step("the Ready list says the Secrets go along once the captain confirms here", async () => {
+      await openDevices(pro.page);
+      const row = await selectDevice(pro.page, deviceId);
+      await pressKey(await rowAction(pro.page, deviceId, "home-move"), "Enter");
+      await expect(ready.locator('[data-gap="secrets"]')).toHaveText(
+        HOME_MOVE_WORDS.secretsMove("Mac mini", false, "here"),
+        { timeout: 30_000 },
+      );
+      await expect(now).toBeEnabled();
+      await pro.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await regionShot(ready, test.info().outputPath("home-move-secrets-ready.png"));
+      if (test.info().repeatEachIndex === 0 && process.env.INFINITARY_TASK_EVIDENCE_DIR)
+        await heroShot(pro.app, pro.page, {
+          region: ready,
+          anchors: [row],
+          name: "secrets-cross-in-a-move",
+        });
+    });
+
+    await test.step("a refusal here starts no move, and Mac mini keeps no lock for it", async () => {
+      await pro.app.evaluate(() => {
+        (globalThis as SecretsJourneyGlobal).secretsJourney.confirmation = false;
+      });
+      const before = await confirmations();
+      await pressKey(now, "Enter");
+      await expect(ready.locator('[role="alert"]')).toHaveText(HOME_MOVE_WORDS.secretsRefused, {
+        timeout: 30_000,
+      });
+      expect(await confirmations()).toBe(before + 1);
+      await regionShot(ready, test.info().outputPath("home-move-secrets-refused.png"));
+      expect(lock.slots.size).toBe(0);
+      // Nothing crossed: Mac mini holds no record.
+      expect(existsSync(join(miniRoot, "firstmate.db"))).toBe(false);
+      await expect(now).toBeEnabled();
+    });
+
+    const exited = new Promise<void>((resolve) => pro.app.process().once("exit", () => resolve()));
+    await test.step("Move now with one yes here: the values cross sealed to Mac mini's lock alone, and nobody there is asked", async () => {
+      await pro.app.evaluate(() => {
+        (globalThis as SecretsJourneyGlobal).secretsJourney.confirmation = true;
+      });
+      const before = await confirmations();
+      await pressKey(now, "Enter");
+      await expect(ready.locator('[role="status"]')).toBeVisible();
+      await expect.poll(confirmations).toBe(before + 1);
+      await exited;
+      expect(readHomeNumber(join(miniRoot, "devices"))).toBe(2);
+      expect(miniConfirmations).toBe(0);
+      expect(lock.slots.has("root")).toBe(true);
+      expect(readSealedSecrets(miniRoot)?.keys.map((each) => each.device)).toEqual([deviceId]);
+      // The move's lock is never one a copy is sealed to.
+      expect(readStandbyLocks(miniRoot).locks).toEqual([]);
+    });
+
+    await test.step("the new home runs an approved use with the value, with no restore by hand", async () => {
+      if (!mini) throw new Error("The work mode never started the first mate.");
+      const { app, page } = await mini;
+      // DIAGNOSTIC ONLY (tmp branch): nothing reads the window before the wait ends, so the
+      // journey's timing stays as it is; the dump reads the window, the core and the main log after.
+      const diag: string[] = [];
+      const stamp = (line: string) => diag.push(`${Date.now()} ${line}`);
+      stamp("mini ready");
+      let secretsCardId = "";
+      const dump = async (label: string) => {
+        const rendererDiag = await page
+          .evaluate(async () => {
+            // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+            const w = window as any;
+            // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+            const s = w.__infShellStore?.getState() as any;
+            // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+            const listed = (await w.infinitary.cards.list()) as any[];
+            return [
+              // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+              `${Date.now()} store view ${s?.view} index ${s?.cardIndex} cards ${JSON.stringify((s?.cards ?? []).map((c: any) => [c.id, c.minimized ?? false, c.awaiting ?? null]))} held ${JSON.stringify(s?.heldBackCardIds)} records ${s?.records?.length} going ${JSON.stringify(s?.goingAsideCardIds)} seeded ${s?.cardsSeeded} loaded ${s?.cardsSnapshotLoaded} mac ${s?.thisMac?.role ?? null}/${s?.thisMac?.caughtUp ?? null}/${s?.thisMac?.linkBack ?? null}`,
+              `${Date.now()} list ${JSON.stringify(listed.map((c) => [c.id, c.minimized ?? false, c.awaiting ?? null]))}`,
+              `${Date.now()} pager ${document.querySelectorAll("[data-card-pager]").length} frames ${document.querySelectorAll("iframe").length} visibility ${document.visibilityState}`,
+              `${Date.now()} tasks ${(document.querySelector('[aria-label="Tasks"]') as HTMLElement | null)?.innerText?.replace(/\s+/g, " ").slice(0, 120) ?? null}`,
+            ];
+          })
+          .catch((error: unknown) => [`renderer read failed ${String(error)}`]);
+        const core = await app
+          .evaluate((_electron, id) => {
+            const cards = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services
+              .supervisor.cards;
+            const open = cards.get(id);
+            const row = cards.stored(id);
+            // biome-ignore lint/suspicious/noExplicitAny: diagnostic
+            const gate = (cards as any).host?.tasks?.capture?.openCardTaskFor?.(id);
+            return `${Date.now()} core gate ${JSON.stringify(gate ? { key: gate.key ?? null, status: gate.status ?? null } : (gate ?? null))} snapshot ${JSON.stringify(cards.snapshot().map((c) => [c.id, c.minimized ?? false, c.awaiting ?? null]))} ended-stack ${JSON.stringify(cards.ended.stack().map((c) => c.id))} open ${JSON.stringify(open ? { minimized: open.minimized ?? false, awaiting: open.awaiting ?? null, status: open.status, actions: open.actions.length } : null)} row ${JSON.stringify(row ? { minimized: row.minimized ?? false, status: row.status, awaiting: row.awaiting ?? null } : null)}`;
+          }, secretsCardId)
+          .catch((error: unknown) => `core read failed ${String(error)}`);
+        const launched = await mini;
+        const mainLog = (() => {
+          try {
+            return readFileSync(join(launched?.diagnosticsDir ?? "", "main.stdout.log"), "utf8")
+              .split("\n")
+              .filter((line) => line.includes("[diag]"));
+          } catch (error) {
+            return [`main log read failed ${String(error)}`];
+          }
+        })();
+        const text = [`== ${label}`, ...diag, ...rendererDiag, core, "== main", ...mainLog].join(
+          "\n",
+        );
+        console.log(text);
+        mkdirSync(test.info().outputPath("evidence"), { recursive: true });
+        writeFileSync(test.info().outputPath("evidence", `diag-${label}.txt`), text);
+      };
+      await app.evaluate(async (_electron, ref) => {
+        const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+        fixture.readProbe = { deliveries: 0, credentialMatched: true };
+        fixture.core.services.secrets.registerBroker(
+          fixture.httpBroker({
+            id: "calendar-after-move",
+            label: "Planning calendar",
+            resolve: () => ({
+              url: "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+              method: "GET",
+              credentials: {
+                access: {
+                  ref,
+                  delivery: { kind: "header", name: "authorization", prefix: "Bearer " },
+                },
+              },
+              operation: "Read planning meetings",
+              read: true,
+              result: "Calendar response to the trusted owner only",
+            }),
+            send: async (_url, options) => {
+              const probe = fixture.readProbe;
+              if (!probe) throw new Error("No calendar proof was prepared.");
               probe.deliveries += 1;
               probe.credentialMatched &&=
                 new Headers(options?.headers).get("authorization") ===
                 "Bearer ya29.invented-moved-calendar";
-            }
-            return new Response(JSON.stringify({ id: "meeting-1" }));
-          },
-        }),
-      );
-    }, SECRET.ref);
-  const brokered = (app: LaunchedApp["app"], id: string, broker: string) =>
-    app.evaluate(
-      async (_electron, { id, broker }) =>
+              return new Response(JSON.stringify({ items: [] }));
+            },
+          }),
+        );
+      }, SECRET.ref);
+      await expect
+        .poll(
+          () =>
+            app.evaluate(async () => {
+              const view = await (
+                globalThis as SecretsJourneyGlobal
+              ).secretsJourney.core.services.secrets.view();
+              return view.entries.map((entry) => entry.ref).sort();
+            }),
+          { timeout: 60_000 },
+        )
+        // The sign-in's key crossed with the rest, under the reference the integration's record names.
+        .toEqual([SECRET.ref, signIn].sort());
+      stamp("calling broker");
+      const receipt = await app.evaluate(async () =>
         (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.broker(
-          { id, reason: "Plan the week", broker, input: { calendar: "primary" } },
+          {
+            id: "after-move",
+            reason: "Read the next planning meeting",
+            broker: "calendar-after-move",
+            input: { calendar: "primary" },
+          },
           "",
         ),
-      { id, broker },
-    );
-  const useState = (app: LaunchedApp["app"], request: string) =>
-    app.evaluate(async (_electron, request) => {
-      const view = await (
-        globalThis as SecretsJourneyGlobal
-      ).secretsJourney.core.services.secrets.view();
-      return view.uses.find((one) => one.request === request)?.state;
-    }, request);
-  // A decision saved here, Always allow on adding a meeting, which never crosses.
-  await addingBroker(pro.app);
-  const savedHere = await brokered(pro.app, "add-before-move", "calendar-add");
-  expect(savedHere.state).toBe("waiting");
-  const addTitle = SECRET_APPROVAL_CARD_WORDS.title(
-    secretsNamed([secretName([SECRET], SECRET.ref)]),
-    null,
-  );
-  const adding = shownCard(pro.page, addTitle);
-  await expect(adding).toBeVisible();
-  await runFromSearch(pro.app, pro.page, "focus.card-actions");
-  await pressKey(adding.getByRole("button", { name: SECRETS_WORDS.always, exact: true }), "Enter");
-  await expect.poll(() => useState(pro.app, savedHere.request)).toBe("completed");
-  expect(
-    await pro.app.evaluate(
-      async () =>
-        (await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.view())
-          .rules.length,
-    ),
-  ).toBe(1);
-
-  // A phone approves Secrets uses here, enrolled through the code card.
-  await pro.app.evaluate(async (_electron, { device, label, key }) => {
-    const settings = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets;
-    await settings.enroll({ device, label, key });
-  }, phone);
-  const enrollment = shownCard(pro.page, SECRET_DEVICE_WORDS.enrollTitle(phone.label));
-  await expect(enrollment).toBeVisible();
-  await runFromSearch(pro.app, pro.page, "focus.card-actions");
-  await pressKey(
-    enrollment.getByRole("button", { name: SECRET_DEVICE_WORDS.confirm, exact: true }),
-    "Enter",
-  );
-  await expect(enrollment).toHaveCount(0);
-
-  const miniRoot = scratchDir("infinitary-home-move-secrets-mini-");
-  const dataDir = join(miniRoot, "work");
-  const miniPort = await claimedPort();
-  const invite = await pro.page.evaluate(() => window.infinitary.devices.invite({ kind: "work" }));
-  const joined = await joinHome({
-    text: invite.link,
-    dataDir,
-    io: { say: () => {}, ask: async () => "yes" },
-    device: { name: "Mac mini", user: BUILDER },
-    timeoutMs: 5_000,
-  });
-  if (!joined.ok) throw new Error(joined.reason);
-  const lock = disposableCustody();
-  let miniConfirmations = 0;
-  const authentication: FreshAuthentication = {
-    available: async () => true,
-    confirm: async () => {
-      miniConfirmations += 1;
-      return true;
-    },
-  };
-  let mini: Promise<LaunchedApp> | null = null;
-  const started = startHelper({
-    dataDir,
-    say: () => {},
-    retryMs: [50],
-    log: () => {},
-    // The app the harness starts reports its own version, which the work mode must share.
-    appVersion: await pro.app.evaluate(({ app }) => app.getVersion()),
-    homeAddresses: () => [`127.0.0.1:${miniPort}`],
-    homeFolder: join(miniRoot, "home"),
-    standbyLock: { custody: lock, authentication },
-    // The first mate starts there with Secrets custody of its own and the lock Mac mini made.
-    startHome: async () => {
-      const made = lock.slots.get("root");
-      if (!made) return false;
-      mini = launchSecrets({
-        userDataDir: dirname(dataDir),
-        standbyLock: made,
-        env: {
-          INFINITARY_DEVICE_NAME: "Mac mini",
-          INFINITARY_CONNECTION_LOOPBACK_PORT: String(miniPort),
-        },
-      });
-      void mini.then((app) => apps.push(app));
-      return true;
-    },
-  });
-  if (!started.ok) throw new Error(started.reason);
-  runs.push(started.run);
-  await expect
-    .poll(() => started.run.state().contact, { timeout: FIRST_CONTACT_TIMEOUT_MS })
-    .toBe("in-reach");
-
-  const deviceId = joined.grant.deviceId;
-  const ready = pro.page.locator(`[data-home-move="${deviceId}"]`);
-  const now = ready.getByRole("button", { name: m.settingsDevicesMoveNow() });
-  const confirmations = () =>
-    pro.app.evaluate(() => (globalThis as SecretsJourneyGlobal).secretsJourney.confirmations);
-  await test.step("the Ready list says the Secrets go along once the captain confirms here", async () => {
-    await openDevices(pro.page);
-    const row = await selectDevice(pro.page, deviceId);
-    await pressKey(await rowAction(pro.page, deviceId, "home-move"), "Enter");
-    await expect(ready.locator('[data-gap="secrets"]')).toHaveText(
-      HOME_MOVE_WORDS.secretsMove("Mac mini", false, "here"),
-      { timeout: 30_000 },
-    );
-    await expect(now).toBeEnabled();
-    await pro.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await regionShot(ready, test.info().outputPath("home-move-secrets-ready.png"));
-    if (test.info().repeatEachIndex === 0 && process.env.INFINITARY_TASK_EVIDENCE_DIR)
-      await heroShot(pro.app, pro.page, {
-        region: ready,
-        anchors: [row],
-        name: "secrets-cross-in-a-move",
-      });
-  });
-
-  await test.step("a refusal here starts no move, and Mac mini keeps no lock for it", async () => {
-    await pro.app.evaluate(() => {
-      (globalThis as SecretsJourneyGlobal).secretsJourney.confirmation = false;
-    });
-    const before = await confirmations();
-    await pressKey(now, "Enter");
-    await expect(ready.locator('[role="alert"]')).toHaveText(HOME_MOVE_WORDS.secretsRefused, {
-      timeout: 30_000,
-    });
-    expect(await confirmations()).toBe(before + 1);
-    await regionShot(ready, test.info().outputPath("home-move-secrets-refused.png"));
-    expect(lock.slots.size).toBe(0);
-    // Nothing crossed: Mac mini holds no record.
-    expect(existsSync(join(miniRoot, "firstmate.db"))).toBe(false);
-    await expect(now).toBeEnabled();
-  });
-
-  const exited = new Promise<void>((resolve) => pro.app.process().once("exit", () => resolve()));
-  await test.step("Move now with one yes here: the values cross sealed to Mac mini's lock alone, and nobody there is asked", async () => {
-    await pro.app.evaluate(() => {
-      (globalThis as SecretsJourneyGlobal).secretsJourney.confirmation = true;
-    });
-    const before = await confirmations();
-    await pressKey(now, "Enter");
-    await expect(ready.locator('[role="status"]')).toBeVisible();
-    await expect.poll(confirmations).toBe(before + 1);
-    await exited;
-    expect(readHomeNumber(join(miniRoot, "devices"))).toBe(2);
-    expect(miniConfirmations).toBe(0);
-    expect(lock.slots.has("root")).toBe(true);
-    expect(readSealedSecrets(miniRoot)?.keys.map((each) => each.device)).toEqual([deviceId]);
-    // The move's lock is never one a copy is sealed to.
-    expect(readStandbyLocks(miniRoot).locks).toEqual([]);
-  });
-
-  await test.step("the new home runs an approved use with the value, with no restore by hand", async () => {
-    if (!mini) throw new Error("The work mode never started the first mate.");
-    const { app, page } = await mini;
-    // DIAGNOSTIC ONLY (tmp branch): what the window and the core hold around the Review press.
-    const diag: string[] = [];
-    const stamp = (line: string) => diag.push(`${Date.now()} ${line}`);
-    page.on("console", (message) => {
-      if (message.text().includes("[diag]") || message.type() === "error")
-        stamp(`console ${message.type()} ${message.text().slice(0, 2000)}`);
-    });
-    page.on("pageerror", (error) => stamp(`pageerror ${String(error.stack ?? error).slice(0, 2000)}`));
-    let secretsCardId = "";
-    await page.evaluate(() => {
-      // biome-ignore lint/suspicious/noExplicitAny: diagnostic
-      const w = window as any;
-      w.__diag = [];
-      // biome-ignore lint/suspicious/noExplicitAny: diagnostic
-      const ids = (cards: any[]) =>
-        JSON.stringify(
-          cards.map((c) => [c.id, c.minimized ?? false, c.awaiting ?? null, c.sentBackAt ?? null]),
-        );
-      // biome-ignore lint/suspicious/noExplicitAny: diagnostic
-      w.infinitary.cards.onCards((cards: any[]) =>
-        w.__diag.push(`${Date.now()} onCards ${ids(cards)}`),
       );
-      // biome-ignore lint/suspicious/noExplicitAny: diagnostic
-      const line = (s: any) =>
-        `view ${s.view} index ${s.cardIndex} cards ${ids(s.cards)} held ${JSON.stringify(s.heldBackCardIds)} records ${s.records.length} going ${JSON.stringify(s.goingAsideCardIds)} seeded ${s.cardsSeeded} loaded ${s.cardsSnapshotLoaded} mac ${s.thisMac?.role ?? null}/${s.thisMac?.caughtUp ?? null}/${s.thisMac?.linkBack ?? null}`;
-      // biome-ignore lint/suspicious/noExplicitAny: diagnostic
-      w.__infShellStore.subscribe((s: any, p: any) => {
-        if (
-          s.cards !== p.cards ||
-          s.cardIndex !== p.cardIndex ||
-          s.view !== p.view ||
-          s.heldBackCardIds !== p.heldBackCardIds ||
-          s.records !== p.records ||
-          s.thisMac !== p.thisMac ||
-          s.cardsSnapshotLoaded !== p.cardsSnapshotLoaded
+      expect(receipt.state).toBe("waiting");
+      secretsCardId = `card-secrets-use-${receipt.request}`;
+      stamp(`broker returned waiting ${receipt.request}`);
+      const section = settingsSection(page, "secrets");
+      await runFromSearch(app, page, "settings.secrets");
+      stamp("pressing Review");
+      await pressKey(
+        section.getByRole("button", { name: SECRETS_WORDS.waiting, exact: true }),
+        "Enter",
+      );
+      stamp("pressed Review");
+      const title = SECRET_APPROVAL_CARD_WORDS.title(
+        secretsNamed([secretName([SECRET], SECRET.ref)]),
+        null,
+      );
+      const card = shownCard(page, title);
+      stamp("waiting for the card body");
+      try {
+        await expect(cardBody(page, title).locator("body")).toBeVisible();
+        stamp("card body visible");
+        await dump("passed");
+      } catch (error) {
+        stamp("card body never showed");
+        await dump("failed");
+        throw error;
+      }
+      await runFromSearch(app, page, "focus.card-actions");
+      await pressKey(card.getByRole("button", { name: SECRETS_WORDS.once, exact: true }), "Enter");
+      await expect
+        .poll(() =>
+          app.evaluate(async (_electron, request) => {
+            const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+            const view = await fixture.core.services.secrets.view();
+            return view.uses.find((use) => use.request === request)?.state;
+          }, receipt.request),
         )
-          w.__diag.push(`${Date.now()} store ${line(s)}`);
-      });
-      w.__diag.push(`${Date.now()} initial ${line(w.__infShellStore.getState())}`);
+        .toBe("completed");
+      expect(
+        await app.evaluate(() => (globalThis as SecretsJourneyGlobal).secretsJourney.readProbe),
+      ).toEqual({ deliveries: 1, credentialMatched: true });
     });
-    const dump = async (label: string) => {
-      const rendererDiag = await page
-        .evaluate(async () => {
-          // biome-ignore lint/suspicious/noExplicitAny: diagnostic
-          const w = window as any;
-          // biome-ignore lint/suspicious/noExplicitAny: diagnostic
-          const listed = (await w.infinitary.cards.list()) as any[];
-          return [
-            ...(w.__diag as string[]),
-            `${Date.now()} list ${JSON.stringify(listed.map((c) => [c.id, c.minimized ?? false, c.awaiting ?? null]))}`,
-            `${Date.now()} pager ${document.querySelectorAll("[data-card-pager]").length} frames ${document.querySelectorAll("iframe").length}`,
-          ];
-        })
-        .catch((error: unknown) => [`renderer read failed ${String(error)}`]);
-      const core = await app
-        .evaluate((_electron, id) => {
-          const cards = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.supervisor
-            .cards;
-          const open = cards.get(id);
-          const row = cards.stored(id);
-          return `${Date.now()} core snapshot ${JSON.stringify(cards.snapshot().map((c) => [c.id, c.minimized ?? false, c.awaiting ?? null]))} ended-stack ${JSON.stringify(cards.ended.stack().map((c) => c.id))} open ${JSON.stringify(open ? { minimized: open.minimized ?? false, awaiting: open.awaiting ?? null, status: open.status, actions: open.actions.length } : null)} row ${JSON.stringify(row ? { minimized: row.minimized ?? false, status: row.status, awaiting: row.awaiting ?? null } : null)}`;
-        }, secretsCardId)
-        .catch((error: unknown) => `core read failed ${String(error)}`);
-      const launched = await mini;
-      const mainLog = (() => {
-        try {
-          return readFileSync(join(launched?.diagnosticsDir ?? "", "main.stdout.log"), "utf8")
-            .split("\n")
-            .filter((line) => line.includes("[diag]"));
-        } catch (error) {
-          return [`main log read failed ${String(error)}`];
-        }
-      })();
-      const text = [`== ${label}`, ...diag, ...rendererDiag, core, "== main", ...mainLog].join(
-        "\n",
-      );
-      console.log(text);
-      mkdirSync(test.info().outputPath("evidence"), { recursive: true });
-      writeFileSync(test.info().outputPath("evidence", `diag-${label}.txt`), text);
-    };
-    await app.evaluate(async (_electron, ref) => {
-      const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
-      fixture.readProbe = { deliveries: 0, credentialMatched: true };
-      fixture.core.services.secrets.registerBroker(
-        fixture.httpBroker({
-          id: "calendar-after-move",
-          label: "Planning calendar",
-          resolve: () => ({
-            url: "https://www.googleapis.com/calendar/v3/calendars/primary/events",
-            method: "GET",
-            credentials: {
-              access: {
-                ref,
-                delivery: { kind: "header", name: "authorization", prefix: "Bearer " },
-              },
-            },
-            operation: "Read planning meetings",
-            read: true,
-            result: "Calendar response to the trusted owner only",
-          }),
-          send: async (_url, options) => {
-            const probe = fixture.readProbe;
-            if (!probe) throw new Error("No calendar proof was prepared.");
-            probe.deliveries += 1;
-            probe.credentialMatched &&=
-              new Headers(options?.headers).get("authorization") ===
-              "Bearer ya29.invented-moved-calendar";
-            return new Response(JSON.stringify({ items: [] }));
-          },
-        }),
-      );
-    }, SECRET.ref);
-    await expect
-      .poll(
-        () =>
-          app.evaluate(async () => {
-            const view = await (
-              globalThis as SecretsJourneyGlobal
-            ).secretsJourney.core.services.secrets.view();
-            return view.entries.map((entry) => entry.ref).sort();
-          }),
-        { timeout: 60_000 },
-      )
-      // The sign-in's key crossed with the rest, under the reference the integration's record names.
-      .toEqual([SECRET.ref, signIn].sort());
-    stamp("calling broker");
-    const receipt = await app.evaluate(async () =>
-      (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.broker(
-        {
-          id: "after-move",
-          reason: "Read the next planning meeting",
-          broker: "calendar-after-move",
-          input: { calendar: "primary" },
-        },
-        "",
-      ),
-    );
-    expect(receipt.state).toBe("waiting");
-    secretsCardId = `card-secrets-use-${receipt.request}`;
-    stamp(`broker returned waiting ${receipt.request}`);
-    const section = settingsSection(page, "secrets");
-    await runFromSearch(app, page, "settings.secrets");
-    stamp("pressing Review");
-    await pressKey(
-      section.getByRole("button", { name: SECRETS_WORDS.waiting, exact: true }),
-      "Enter",
-    );
-    stamp("pressed Review");
-    const title = SECRET_APPROVAL_CARD_WORDS.title(
-      secretsNamed([secretName([SECRET], SECRET.ref)]),
-      null,
-    );
-    const card = shownCard(page, title);
-    stamp("waiting for the card body");
-    try {
-      await expect(cardBody(page, title).locator("body")).toBeVisible();
-      stamp("card body visible");
-      await dump("passed");
-    } catch (error) {
-      stamp("card body never showed");
-      await dump("failed");
-      throw error;
-    }
-    await runFromSearch(app, page, "focus.card-actions");
-    await pressKey(card.getByRole("button", { name: SECRETS_WORDS.once, exact: true }), "Enter");
-    await expect
-      .poll(() =>
-        app.evaluate(async (_electron, request) => {
-          const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
-          const view = await fixture.core.services.secrets.view();
-          return view.uses.find((use) => use.request === request)?.state;
-        }, receipt.request),
-      )
-      .toBe("completed");
-    expect(
-      await app.evaluate(() => (globalThis as SecretsJourneyGlobal).secretsJourney.readProbe),
-    ).toEqual({ deliveries: 1, credentialMatched: true });
-  });
 
-  await test.step("the phone and the old computer approve there, and a key never enrolled does not", async () => {
-    if (!mini) throw new Error("The work mode never started the first mate.");
-    const { app, page } = await mini;
-    expect(
-      await app.evaluate(async () =>
-        (
-          await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.view()
-        ).devices.map(({ device, label, generation }) => ({ device, label, generation })),
-      ),
-    ).toEqual([
-      { device: phone.device, label: phone.label, generation: 1 },
-      { device: own.device, label: MACBOOK.INFINITARY_DEVICE_NAME, generation: 1 },
-    ]);
-    await runFromSearch(app, page, "settings.secrets");
-    await secretsArea(page, "phone");
-    const approving = settingsSection(page, "secrets").locator(
-      'details[data-secrets-area="phone"]',
-    );
-    await expect(approving).toContainText(phone.label);
-    await expect(approving).toContainText(MACBOOK.INFINITARY_DEVICE_NAME);
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await regionShot(approving, test.info().outputPath("home-move-approving-devices.png"));
-    if (test.info().repeatEachIndex === 0 && process.env.INFINITARY_TASK_EVIDENCE_DIR)
-      await heroShot(app, page, { region: approving, name: "approvals-carry-in-a-move" });
-    /** A device's signed Allow on one waiting use, as a phone sends it. */
-    const allow = async (request: string, device: string, privateKey: KeyObject) => {
-      const approvals = await app.evaluate(
-        async (_electron, device) =>
-          (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.approvals(
-            device,
-          ),
-        phone.device,
-      );
-      const waiting = approvals.waiting.find((one) => one.request === request);
-      if (!waiting?.nonce || !approvals.home) throw new Error("No challenge for the phone.");
-      const fields = { ...waiting, nonce: waiting.nonce, home: approvals.home, device };
-      const signature = sign("sha256", Buffer.from(decisionMessage({ ...fields, generation: 1 })), {
-        key: privateKey,
-        dsaEncoding: "der",
-      }).toString("base64");
-      const decision = { kind: "allow" as const, request, device, generation: 1 };
-      return app.evaluate(
-        async (_electron, input) =>
+    await test.step("the phone and the old computer approve there, and a key never enrolled does not", async () => {
+      if (!mini) throw new Error("The work mode never started the first mate.");
+      const { app, page } = await mini;
+      expect(
+        await app.evaluate(async () =>
           (
-            await (
-              globalThis as SecretsJourneyGlobal
-            ).secretsJourney.core.services.secrets.decideRemotely(input)
-          ).state,
-        { ...decision, nonce: fields.nonce, signature },
+            await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.view()
+          ).devices.map(({ device, label, generation }) => ({ device, label, generation })),
+        ),
+      ).toEqual([
+        { device: phone.device, label: phone.label, generation: 1 },
+        { device: own.device, label: MACBOOK.INFINITARY_DEVICE_NAME, generation: 1 },
+      ]);
+      await runFromSearch(app, page, "settings.secrets");
+      await secretsArea(page, "phone");
+      const approving = settingsSection(page, "secrets").locator(
+        'details[data-secrets-area="phone"]',
       );
-    };
-    const completed = (request: string) =>
-      expect.poll(() => useState(app, request)).toBe("completed");
-    // The decision saved on the old home stayed there: the same use waits here.
-    await addingBroker(app);
-    const added = await brokered(app, "phone-after-move", "calendar-add");
-    expect(added.state).toBe("waiting");
-    const byPhone = added.request;
-    expect(await allow(byPhone, phone.device, approvalKey().privateKey)).toBe("waiting");
-    expect(await allow(byPhone, randomUUID(), phone.privateKey)).toBe("waiting");
-    expect(["executing", "completed"]).toContain(
-      await allow(byPhone, phone.device, phone.privateKey),
-    );
-    await completed(byPhone);
-    const byOldMac = (await brokered(app, "old-mac-after-move", "calendar-after-move")).request;
-    expect(["executing", "completed"]).toContain(await allow(byOldMac, own.device, own.privateKey));
-    await completed(byOldMac);
-    expect(
-      await app.evaluate(() => (globalThis as SecretsJourneyGlobal).secretsJourney.readProbe),
-    ).toEqual({ deliveries: 3, credentialMatched: true });
+      await expect(approving).toContainText(phone.label);
+      await expect(approving).toContainText(MACBOOK.INFINITARY_DEVICE_NAME);
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await regionShot(approving, test.info().outputPath("home-move-approving-devices.png"));
+      if (test.info().repeatEachIndex === 0 && process.env.INFINITARY_TASK_EVIDENCE_DIR)
+        await heroShot(app, page, { region: approving, name: "approvals-carry-in-a-move" });
+      /** A device's signed Allow on one waiting use, as a phone sends it. */
+      const allow = async (request: string, device: string, privateKey: KeyObject) => {
+        const approvals = await app.evaluate(
+          async (_electron, device) =>
+            (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.approvals(
+              device,
+            ),
+          phone.device,
+        );
+        const waiting = approvals.waiting.find((one) => one.request === request);
+        if (!waiting?.nonce || !approvals.home) throw new Error("No challenge for the phone.");
+        const fields = { ...waiting, nonce: waiting.nonce, home: approvals.home, device };
+        const signature = sign(
+          "sha256",
+          Buffer.from(decisionMessage({ ...fields, generation: 1 })),
+          {
+            key: privateKey,
+            dsaEncoding: "der",
+          },
+        ).toString("base64");
+        const decision = { kind: "allow" as const, request, device, generation: 1 };
+        return app.evaluate(
+          async (_electron, input) =>
+            (
+              await (
+                globalThis as SecretsJourneyGlobal
+              ).secretsJourney.core.services.secrets.decideRemotely(input)
+            ).state,
+          { ...decision, nonce: fields.nonce, signature },
+        );
+      };
+      const completed = (request: string) =>
+        expect.poll(() => useState(app, request)).toBe("completed");
+      // The decision saved on the old home stayed there: the same use waits here.
+      await addingBroker(app);
+      const added = await brokered(app, "phone-after-move", "calendar-add");
+      expect(added.state).toBe("waiting");
+      const byPhone = added.request;
+      expect(await allow(byPhone, phone.device, approvalKey().privateKey)).toBe("waiting");
+      expect(await allow(byPhone, randomUUID(), phone.privateKey)).toBe("waiting");
+      expect(["executing", "completed"]).toContain(
+        await allow(byPhone, phone.device, phone.privateKey),
+      );
+      await completed(byPhone);
+      const byOldMac = (await brokered(app, "old-mac-after-move", "calendar-after-move")).request;
+      expect(["executing", "completed"]).toContain(
+        await allow(byOldMac, own.device, own.privateKey),
+      );
+      await completed(byOldMac);
+      expect(
+        await app.evaluate(() => (globalThis as SecretsJourneyGlobal).secretsJourney.readProbe),
+      ).toEqual({ deliveries: 3, credentialMatched: true });
+    });
   });
-});

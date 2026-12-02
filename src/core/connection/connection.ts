@@ -574,10 +574,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           channel,
           devices.any(),
         );
-        if (channel === "inf:cards")
-          console.info(
-            `[diag] ${Date.now()} connection push seq ${entry.seq} clients ${JSON.stringify([...clients].map((client) => [client.role, client.welcomed, client.closing ?? null]))} cards ${JSON.stringify((payload as { id: string }[]).map((card) => card.id))}`,
-          );
+        console.info(
+          `[diag] ${Date.now()} connection push seq ${entry.seq} ${channel} clients ${JSON.stringify([...clients].map((client) => [client.role, client.local ?? false, client.welcomed, client.closing ?? null, client.ws.readyState, client.out.waiting, client.out.unanswered, client.ws.bufferedAmount]))}${channel === "inf:cards" ? ` cards ${JSON.stringify((payload as { id: string }[]).map((card) => card.id))}` : ""}`,
+        );
         // A whole list pushed is what a reload would read of it now.
         const read = WHOLE_LIST_READS[channel];
         if (read) reloadWeights.set(read, Buffer.byteLength(entry.frame));
@@ -810,6 +809,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
               ),
         );
       client.welcomed = true;
+      console.info(
+        `[diag] ${Date.now()} connection welcomed ${role} local ${client.local ?? false} seq ${journal.seq} catchUp ${missed ? `replay ${missed.length}` : "reload"} cursor ${JSON.stringify(hello.cursor ?? null)}`,
+      );
       if (client.catchUp && !client.catchUp.waiting) settleCatchUp(client);
       if (client.local) return; // The local door is not a paired device.
       if (hello.system || hello.chip || hello.automaticStartup)
@@ -1017,7 +1019,10 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       ws.on("pong", () => {
         client.answeredPing = true;
       });
-      ws.on("close", () => {
+      ws.on("close", (code: number) => {
+        console.info(
+          `[diag] ${Date.now()} connection client closed ${client.role ?? null} local ${client.local ?? false} welcomed ${client.welcomed} code ${code}`,
+        );
         clients.delete(client);
         client.catchUp?.gone();
         windowAsked.left(client);
@@ -1509,6 +1514,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
   }
 
   function cut(client: Client, code: number, reason: string) {
+    console.info(
+      `[diag] ${Date.now()} connection cut ${client.role ?? null} local ${client.local ?? false} code ${code} ${reason} closing ${client.closing ?? null}`,
+    );
     if (client.closing) return;
     client.closing = true;
     if (

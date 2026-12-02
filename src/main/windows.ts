@@ -27,12 +27,20 @@ const startingOver = new WeakSet<WebContents>();
  * (`pushWindows`); the new page reads what is current as it starts.
  */
 export function startWindowsOver(): void {
+  console.info(
+    `[diag] ${Date.now()} windows start over ${appWindows().length} ${new Error().stack
+      ?.split("\n")
+      .slice(2, 7)
+      .map((l) => l.trim())
+      .join(" < ")}`,
+  );
   for (const win of appWindows()) {
     if (win.isDestroyed()) continue;
     const contents = win.webContents;
     if (!startingOver.has(contents)) {
       startingOver.add(contents);
       const begun = () => {
+        console.info(`[diag] ${Date.now()} windows start over begun`);
         startingOver.delete(contents);
         contents.off("did-navigate", begun);
         contents.off("did-stop-loading", begun);

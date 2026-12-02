@@ -301,7 +301,14 @@ function freshPanelCardId(open: readonly { panelCard: PanelCardEntry }[]): strin
  */
 export function readCardsAgain(get: ShellGet, settled?: () => void): Promise<void> {
   const stackAtRead = get().cards;
+  const asked = Date.now();
+  console.info(
+    `[diag] ${asked} read cards again asked ${JSON.stringify(stackAtRead.map((card) => card.id))}`,
+  );
   return window.infinitary.cards.list().then((cards) => {
+    console.info(
+      `[diag] ${Date.now()} read cards again (asked ${asked}) answered ${JSON.stringify(cards.map((card) => card.id))} ${get().cards === stackAtRead ? "applied" : "discarded"}`,
+    );
     if (get().cards === stackAtRead) get().applyCards(cards);
     settled?.();
   });

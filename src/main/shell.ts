@@ -899,6 +899,7 @@ export class Shell {
           if (channel === "inf:window:captain-on-phone") this.attendance?.phoneActed();
         })
       : () => {};
+    console.info(`[diag] ${Date.now()} shell home mode set window ${window !== null}`);
     this.mode = {
       kind: "home",
       core,
@@ -944,12 +945,14 @@ export class Shell {
 
   /** The window here reads everything again, as a view does after a gap. */
   private readAgainHere(): void {
+    console.info(`[diag] ${Date.now()} shell read again here ${this.homeCaughtUp + 1}`);
     this.homeCaughtUp += 1;
     this.options.broadcast("inf:devices:this-mac", this.thisMac());
   }
 
   /** The window's link came back after a drop: it asks what it read only once again. */
   private linkBackHere(): void {
+    console.info(`[diag] ${Date.now()} shell link back here ${this.homeLinkBack + 1}`);
     this.homeLinkBack += 1;
     this.options.broadcast("inf:devices:this-mac", this.thisMac());
   }

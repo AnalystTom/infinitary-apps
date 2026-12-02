@@ -109,10 +109,9 @@ export class LocalWindow {
       // Both ends share one process, so a long stall holds both: ping slowly.
       pingMs: 30_000,
       onPush: (channel, payload, replayed) => {
-        if (channel === "inf:cards" || channel === "inf:devices:this-mac")
-          console.info(
-            `[diag] ${Date.now()} local window push ${channel} replayed ${replayed} ${channel === "inf:cards" ? JSON.stringify((payload as { id: string }[]).map((card) => card.id)) : JSON.stringify(payload).slice(0, 300)}`,
-          );
+        console.info(
+          `[diag] ${Date.now()} local window push ${channel} replayed ${replayed}${channel === "inf:cards" ? ` ${JSON.stringify((payload as { id: string }[]).map((card) => card.id))}` : channel === "inf:devices:this-mac" ? ` ${JSON.stringify(payload).slice(0, 300)}` : ""}`,
+        );
         options.broadcast(channel as PushChannel, payload, replayed);
       },
       onLive: (channel, payload) => {

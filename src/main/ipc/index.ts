@@ -1,6 +1,4 @@
 import { join } from "node:path";
-import { cardsSnapshotSchema } from "@shared/cards";
-import { readKeepingUnknown } from "@shared/openLists";
 import { importChosenFile, inspectPath } from "@core/attachments";
 import type { BrowserViewer } from "@core/browser/browserViews";
 import { setUpHere, setUpStandIns } from "@core/devices/setUpHere";
@@ -16,6 +14,7 @@ import { recordStarPageOpened } from "@core/releaseNotes/starAsk";
 import { writePrivateFile } from "@core/secrets/custody";
 import { readStandIns } from "@core/standIns";
 import { CHOSEN_FILES_MAX } from "@shared/attachments";
+import { cardsSnapshotSchema } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import {
   CORE_INVOKE_CHANNELS,
@@ -24,6 +23,7 @@ import {
   type PushPayload,
 } from "@shared/ipc";
 import { isMoveCommand } from "@shared/keyboard";
+import { readKeepingUnknown } from "@shared/openLists";
 import { STAR_PAGE_URL } from "@shared/releaseTracking";
 import type { ResetAnswer } from "@shared/reset";
 import type { RecognizerClient, RecognizerPlace } from "@shared/voiceRecognizer";
@@ -47,7 +47,7 @@ import type { RendererSourceOptions } from "../security/rendererSource";
 import type { Shell } from "../shell";
 import { micAccess, micSettingsUrl } from "../voice/micAccess";
 import { controlWindow, windowState } from "../windowControls";
-import { pushWindows } from "../windows";
+import { appWindows, pushWindows } from "../windows";
 import { markDownload } from "./downloadMark";
 import { eventBatch } from "./eventBatch";
 import { pictureFile } from "./pictureSave";
@@ -78,10 +78,10 @@ export function broadcast<C extends PushChannel>(channel: C, payload: PushPayloa
 }
 
 function send<C extends PushChannel>(channel: C, payload: PushPayload<C>): void {
+  console.info(
+    `[diag] ${Date.now()} window send ${channel} to ${pushWindows().length} of ${appWindows().length}${channel === "inf:cards" ? ` ${JSON.stringify((payload as { id: string }[]).map((card) => card.id))}` : ""}`,
+  );
   if (channel === "inf:cards") {
-    console.info(
-      `[diag] ${Date.now()} window send to ${pushWindows().length} ${JSON.stringify((payload as { id: string }[]).map((card) => card.id))}`,
-    );
     const checked = readKeepingUnknown(cardsSnapshotSchema, payload);
     if (!checked.success)
       console.info(

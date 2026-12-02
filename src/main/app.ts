@@ -350,6 +350,17 @@ function createMainWindow(
   }
 
   markMainWindow(win);
+  // DIAGNOSTIC ONLY (tmp branch): the renderer's diagnostic lines reach the main log.
+  win.webContents.on("console-message", (event) => {
+    if (event.message.includes("[diag]")) console.info(`[diag] renderer ${event.message}`);
+  });
+  win.webContents.on("did-start-navigation", (details) => {
+    if (details.isMainFrame)
+      console.info(`[diag] ${Date.now()} main frame navigation ${details.url.slice(0, 80)}`);
+  });
+  win.webContents.on("render-process-gone", (_event, details) =>
+    console.info(`[diag] ${Date.now()} renderer gone ${details.reason}`),
+  );
   return win;
 }
 

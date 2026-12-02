@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "escape-waits-for-held-entry-arrival-journeys",
+      "reason": "Three journeys wait for the card stage to come to rest before Escape closes a past card, a What's new note or the conversation, matching the card command wait; no app behavior changes."
+    }
+  ]
+}

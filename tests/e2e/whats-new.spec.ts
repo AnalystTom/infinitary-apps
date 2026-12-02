@@ -15,7 +15,7 @@ import { launchApp } from "./launch";
 import { APP_CATALOG_PROMPT_MARKER } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { settingRow } from "./settings";
-import { SHOWN_ENTRY, shownCardFrame } from "./stack";
+import { SHOWN_ENTRY, shownCardFrame, stageAtRest } from "./stack";
 import { MAC_ONLY_TAG } from "./tags";
 import {
   commandSearch,
@@ -176,12 +176,15 @@ test("What's new brings the release note back from the Help menu, command search
       // The note reads as it was shown, ending on where to read it again.
       await expect(shownCardFrame(page).getByText(READ_AGAIN)).toBeVisible();
       await page.screenshot({ path: test.info().outputPath("whats-new-past-note.png") });
+      // Escape hides a past card only once it has come forward (docs/keyboard.md).
+      await stageAtRest(page);
       await page.keyboard.press("Escape");
       await expect(pastNote).toHaveCount(0);
 
       if (HAS_APP_MENU) {
         await chooseHelpItem(app);
         await expect(pastNote).toBeVisible();
+        await stageAtRest(page);
         await page.keyboard.press("Escape");
         await expect(pastNote).toHaveCount(0);
       }
@@ -201,6 +204,7 @@ test("What's new brings the release note back from the Help menu, command search
         "Settings",
       );
       await expect(pastNote).toBeVisible();
+      await stageAtRest(page);
       await page.keyboard.press("Escape");
       await expect(pastNote).toHaveCount(0);
     });
@@ -213,6 +217,7 @@ test("What's new brings the release note back from the Help menu, command search
         `${APP_CATALOG_PROMPT_MARKER}${JSON.stringify({ action: "show-whats-new", value: {} })}`,
       );
       await expect(pastNote).toBeVisible();
+      await stageAtRest(page);
       await page.keyboard.press("Escape");
       await expect(pastNote).toHaveCount(0);
     });

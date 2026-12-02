@@ -441,7 +441,7 @@ export function AccountRow({
   // Its words say "this computer" of the computer the account is on.
   if (view.stateText)
     view.stateText = place === undefined ? here(view.stateText) : hereAs(view.stateText, place);
-  // A Claude row is the computer's own Claude Code sign-in, which the
+  // A Claude row is the computer's own Claude sign-in, which the
   // terminal shares, so it says so: switching that sign-in switches the row.
   if (account.providerId === CLAUDE_PROVIDER_ID && !account.access) {
     view.sub = [

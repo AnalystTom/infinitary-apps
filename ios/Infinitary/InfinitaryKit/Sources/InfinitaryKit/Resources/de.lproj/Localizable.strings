@@ -45,8 +45,8 @@
 "accountsConnectClaudeLoginOn" = "Claude nutzt die Anmeldung auf %1$@";
 "accountsConnectClaudeLoginThere" = "Claude nutzt die Anmeldung dort";
 "accountsConnectClaudeSignInNote" = "eine Anmeldung pro Computer";
-"accountsConnectClaudeSignInRest" = "Claude nutzt die Claude-Code-Anmeldung auf %2$@: %1$@. Um ein anderes Claude-Konto zu nutzen, melde Claude Code mit /login daran an, und Infinitary folgt.";
-"accountsConnectClaudeSignInRestThere" = "Claude nutzt die Claude-Code-Anmeldung dort: %1$@. Um ein anderes Claude-Konto zu nutzen, melde Claude Code dort mit /login daran an, und Infinitary folgt.";
+"accountsConnectClaudeSignInRest" = "Claude nutzt die Claude-Anmeldung auf %2$@: %1$@. Um ein anderes Claude-Konto zu nutzen, melde dich in deinem Terminal damit an, und Infinitary folgt.";
+"accountsConnectClaudeSignInRestThere" = "Claude nutzt die Claude-Anmeldung dort: %1$@. Um ein anderes Claude-Konto zu nutzen, melde dich dort in einem Terminal damit an, und Infinitary folgt.";
 "accountsConnectConnected" = "%1$@ ist verbunden";
 "accountsConnectConnecting" = "Wird verbunden ...";
 "accountsConnectCrewOnly" = "nur für die Crew";
@@ -4426,7 +4426,7 @@
 "settingsSubscriptionsAsOfMinutes" = "Stand: vor %1$@ Min.";
 "settingsSubscriptionsAsOfTime" = "Stand: %1$@";
 "settingsSubscriptionsClaudeFirstRun" = "Melde dich auf %1$@ mit Claude an.";
-"settingsSubscriptionsClaudeSignIn" = "Claude-Code-Anmeldung auf %1$@";
+"settingsSubscriptionsClaudeSignIn" = "Claude-Anmeldung auf %1$@";
 "settingsSubscriptionsConnecting" = "Verbinden …";
 "settingsSubscriptionsCreditsClaudeAvailable" = "Zusätzliche Nutzung an";
 "settingsSubscriptionsCreditsClaudeAvailableUsed" = "Zusätzliche Nutzung an · %1$@ %% deines Monatslimits verbraucht";

@@ -595,7 +595,7 @@ test.describe("the real quota sensor, end to end", () => {
     await expect(row).toContainText("70%");
     expect(stub.seen).toContain("first-token");
     // INF-7876: the row says it is this computer's
-    // Claude Code sign-in, and the dimmed Claude chip says why in place and
+    // Claude sign-in, and the dimmed Claude chip says why in place and
     // names the account in use on rest.
     await expect(row).toContainText(
       m.settingsSubscriptionsClaudeSignIn({ here: m.placeThisComputer() }),

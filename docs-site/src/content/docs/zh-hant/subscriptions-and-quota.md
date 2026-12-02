@@ -1,5 +1,5 @@
 ---
-source: d9a08b883c5047ad
+source: bf01661660f5d1b2
 title: 訂閱方案與額度
 description: 如何加入你的 AI 訂閱方案、查看方案額度還剩多少，以及額度用完時船員會怎麼做。
 ---
@@ -31,7 +31,7 @@ Claude 帳號不太一樣。
 ## 多個 Claude 訂閱方案 {#more-than-one-claude-subscription}
 
 Infinitary 在每台電腦上使用一個 Claude 帳號：那裡的 Claude Code 登入的帳號，也就是你終端機裡 Claude Code 使用的同一個登入。
-Claude 那一列會在名稱下方寫明 **這台電腦 上的 Claude Code 登入**。
+Claude 那一列會在名稱下方寫明 **這台電腦 上的 Claude 登入**。
 連接後，**新增帳號** 底下的 **Claude** 按鈕會變暗，並顯示 **每台電腦一個登入**。
 把指標停在上面，或用 Tab 移到它上面，就能看到正在使用哪個帳號。
 

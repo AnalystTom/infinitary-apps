@@ -1,5 +1,5 @@
 ---
-source: d9a08b883c5047ad
+source: bf01661660f5d1b2
 title: Abos und Kontingent
 description: Wie du deine KI-Abos hinzufügst, das Kontingent deines Tarifs ablesen kannst und was deine Crew tut, wenn es aufgebraucht ist.
 ---
@@ -31,7 +31,7 @@ Es hat kein **Umbenennen**, und wenn du die Claude-Code-Anmeldung wechselst, fol
 ## Mehr als ein Claude-Abo {#more-than-one-claude-subscription}
 
 Infinitary nutzt auf jedem Computer ein Claude-Konto: das, bei dem Claude Code dort angemeldet ist, dieselbe Anmeldung, die Claude Code in deinem Terminal nutzt.
-Die Claude-Zeile sagt das mit **Claude-Code-Anmeldung auf diesem Computer** unter ihrem Namen.
+Die Claude-Zeile sagt das mit **Claude-Anmeldung auf diesem Computer** unter ihrem Namen.
 Sobald es verbunden ist, ist die Schaltfläche **Claude** unter **Konto hinzufügen** gedimmt und zeigt **eine Anmeldung pro Computer**.
 Lass den Mauszeiger darauf ruhen oder geh mit Tab dorthin, um zu sehen, welches Konto genutzt wird.
 

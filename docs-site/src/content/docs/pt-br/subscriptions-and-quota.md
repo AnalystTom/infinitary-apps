@@ -1,5 +1,5 @@
 ---
-source: d9a08b883c5047ad
+source: bf01661660f5d1b2
 title: Assinaturas e franquia
 description: Como adicionar suas assinaturas de IA, ver quanto ainda resta da franquia do seu plano e o que sua tripulação faz quando ela acaba.
 ---
@@ -31,7 +31,7 @@ Ela não tem **Renomear**, e se você trocar o login do Claude Code, a linha aco
 ## Mais de uma assinatura do Claude {#more-than-one-claude-subscription}
 
 O Infinitary usa uma conta do Claude em cada computador: aquela em que o Claude Code está com login feito ali, o mesmo login que o Claude Code usa no seu terminal.
-A linha do Claude diz isso, com **login do Claude Code em este computador** abaixo do nome.
+A linha do Claude diz isso, com **login do Claude em este computador** abaixo do nome.
 Depois de conectada, o botão **Claude** em **Adicionar conta** fica esmaecido e mostra **um login por computador**.
 Deixe o ponteiro sobre ele, ou chegue a ele com Tab, para ver qual conta está em uso.
 

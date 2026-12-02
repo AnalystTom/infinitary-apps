@@ -226,9 +226,10 @@ export function ProviderChips({
     const loginTaken = ONE_LOGIN_PROVIDERS.has(provider.id) && account !== undefined;
     const claudeTaken = loginTaken && provider.id === CLAUDE_PROVIDER_ID;
     // Claude's chip says in place why it is off; its rest label names the
-    // account the sign-in holds and how to change it, since a switch made in
-    // Claude Code is the one way to another Claude account and the row
-    // follows it (docs/quota.md, "A changed login").
+    // account the sign-in holds and how to change it, since signing in to
+    // another account in the terminal is the one way to another Claude account
+    // and the row follows it (docs/quota.md, "A changed login"). Neither names
+    // the client behind Claude (tests/e2e/phase5-quota.spec.ts).
     const note =
       unavailable && provider.id === CLAUDE_PROVIDER_ID && place === "there"
         ? CONNECT_CHIP_NOTES.installClaudeThere

@@ -1,5 +1,5 @@
 ---
-source: d9a08b883c5047ad
+source: bf01661660f5d1b2
 title: Abonnements et allocation
 description: Comment ajouter vos abonnements d’IA, voir ce qui reste de l’allocation de votre forfait, et ce que fait votre équipage quand elle est épuisée.
 ---
@@ -31,7 +31,7 @@ Il n’a pas de **Renommer**, et si vous changez la connexion de Claude Code, la
 ## Plus d’un abonnement Claude {#more-than-one-claude-subscription}
 
 Infinitary utilise un compte Claude sur chaque ordinateur : celui auquel Claude Code y est connecté, la même connexion que celle de Claude Code dans votre terminal.
-La ligne Claude le dit, avec **connexion Claude Code de cet ordinateur** sous son nom.
+La ligne Claude le dit, avec **connexion Claude de cet ordinateur** sous son nom.
 Une fois connecté, le bouton **Claude** sous **Ajouter un compte** est grisé et indique **une connexion par ordinateur**.
 Laissez le pointeur dessus, ou atteignez-le avec Tab, pour voir quel compte est utilisé.
 

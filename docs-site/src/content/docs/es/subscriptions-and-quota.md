@@ -1,5 +1,5 @@
 ---
-source: d9a08b883c5047ad
+source: bf01661660f5d1b2
 title: Suscripciones y asignación
 description: Cómo agregar tus suscripciones de IA, leer cuánto queda de la asignación de tu plan y qué hace tu tripulación cuando se agota.
 ---
@@ -31,7 +31,7 @@ No tiene **Cambiar nombre**, y si cambias el inicio de sesión de Claude Code, l
 ## Más de una suscripción de Claude {#more-than-one-claude-subscription}
 
 Infinitary usa una cuenta de Claude en cada computadora: aquella con la que Claude Code tiene la sesión iniciada ahí, el mismo inicio de sesión que usa Claude Code en tu terminal.
-La fila de Claude lo dice, con **inicio de sesión de Claude Code de esta computadora** bajo su nombre.
+La fila de Claude lo dice, con **inicio de sesión de Claude de esta computadora** bajo su nombre.
 Una vez conectada, el botón **Claude** en **Agregar cuenta** se ve atenuado y dice **un inicio de sesión por computadora**.
 Deja el puntero sobre él, o llega a él con Tab, para ver qué cuenta se está usando.
 

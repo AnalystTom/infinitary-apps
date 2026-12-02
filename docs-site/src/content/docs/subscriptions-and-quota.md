@@ -30,7 +30,7 @@ It has no **Rename**, and if you switch the Claude Code sign-in, the row follows
 ## More than one Claude subscription
 
 Infinitary uses one Claude account on each computer: the one Claude Code is signed in to there, the same sign-in Claude Code in your terminal uses.
-The Claude row says so, with **Claude Code sign-in on this computer** under its name.
+The Claude row says so, with **Claude sign-in on this computer** under its name.
 Once it is connected, the **Claude** button under **Add account** is dimmed and reads **one sign-in per computer**.
 Rest the pointer on it, or move to it with Tab, to see which account is in use.
 

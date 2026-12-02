@@ -1,5 +1,5 @@
 ---
-source: d9a08b883c5047ad
+source: bf01661660f5d1b2
 title: 구독과 사용 한도
 description: AI 구독을 추가하는 방법, 요금제의 사용 한도가 얼마나 남았는지 읽는 방법, 그리고 다 썼을 때 선원들이 하는 일이에요.
 ---
@@ -31,7 +31,7 @@ Claude 계정은 달라요.
 ## Claude 구독 여러 개 {#more-than-one-claude-subscription}
 
 Infinitary는 컴퓨터마다 Claude 계정 하나를 써요. 그곳의 Claude Code가 로그인한 계정으로, 터미널의 Claude Code가 쓰는 것과 같은 로그인이에요.
-Claude 줄의 이름 아래에 **이 컴퓨터의 Claude Code 로그인**이라고 보여요.
+Claude 줄의 이름 아래에 **이 컴퓨터의 Claude 로그인**이라고 보여요.
 연결하고 나면 **계정 추가**의 **Claude** 버튼이 흐리게 보이고 **컴퓨터마다 로그인 하나**라고 보여요.
 포인터를 올려 두거나 Tab으로 이동하면 어떤 계정을 쓰고 있는지 볼 수 있어요.
 

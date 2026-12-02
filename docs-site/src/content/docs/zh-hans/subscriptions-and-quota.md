@@ -1,5 +1,5 @@
 ---
-source: d9a08b883c5047ad
+source: bf01661660f5d1b2
 title: 订阅和额度
 description: 如何添加你的 AI 订阅、查看你的套餐额度还剩多少，以及额度用完时你的船员们会怎么做。
 ---
@@ -31,7 +31,7 @@ Claude 账户有所不同。
 ## 多个 Claude 订阅 {#more-than-one-claude-subscription}
 
 Infinitary 在每台电脑上使用一个 Claude 账户：那里的 Claude Code 登录的账户，也就是你终端里 Claude Code 使用的同一个登录。
-Claude 这一行会在名称下方写明 **这台电脑 上的 Claude Code 登录**。
+Claude 这一行会在名称下方写明 **这台电脑 上的 Claude 登录**。
 连接后，**添加账户** 下的 **Claude** 按钮会变暗，并显示 **每台电脑一个登录**。
 把指针停在上面，或用 Tab 移到它上面，就能看到正在使用哪个账户。
 

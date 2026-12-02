@@ -7760,57 +7760,57 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const here = input2.here;
     switch (currentLanguage()) {
       case "ar":
-        return `يستخدم Claude تسجيل الدخول إلى Claude Code على ${here}: ${account}. لاستخدام حساب Claude آخر، سجّل الدخول إليه في Claude Code باستخدام /login، وسيتبعه Infinitary.`;
+        return `يستخدم Claude تسجيل الدخول إلى Claude على ${here}: ${account}. لاستخدام حساب Claude آخر، سجّل الدخول إليه في الطرفية، وسيتبعه Infinitary.`;
       case "de":
-        return `Claude nutzt die Claude-Code-Anmeldung auf ${here}: ${account}. Um ein anderes Claude-Konto zu nutzen, melde Claude Code mit /login daran an, und Infinitary folgt.`;
+        return `Claude nutzt die Claude-Anmeldung auf ${here}: ${account}. Um ein anderes Claude-Konto zu nutzen, melde dich in deinem Terminal damit an, und Infinitary folgt.`;
       case "es":
-        return `Claude usa el inicio de sesión de Claude Code de ${here}: ${account}. Para usar otra cuenta de Claude, inicia sesión con ella en Claude Code con /login, e Infinitary la sigue.`;
+        return `Claude usa el inicio de sesión de Claude de ${here}: ${account}. Para usar otra cuenta de Claude, inicia sesión con ella en tu terminal, e Infinitary la sigue.`;
       case "fr":
-        return `Claude utilise la connexion Claude Code de ${here} : ${account}. Pour utiliser un autre compte Claude, connectez Claude Code à ce compte avec /login, et Infinitary suit.`;
+        return `Claude utilise la connexion Claude de ${here} : ${account}. Pour utiliser un autre compte Claude, connectez-vous à ce compte dans votre terminal, et Infinitary suit.`;
       case "ja":
-        return `Claude は ${here} の Claude Code のサインインを使います: ${account}。別の Claude アカウントを使うには、Claude Code で /login を使ってそのアカウントにサインインしてください。Infinitary はそれに従います。`;
+        return `Claude は ${here} の Claude のサインインを使います: ${account}。別の Claude アカウントを使うには、ターミナルでそのアカウントにサインインしてください。Infinitary はそれに従います。`;
       case "ko":
-        return `Claude는 ${here}의 Claude Code 로그인을 사용해요: ${account}. 다른 Claude 계정을 쓰려면 Claude Code에서 /login으로 그 계정에 로그인하세요. Infinitary가 따라가요.`;
+        return `Claude는 ${here}의 Claude 로그인을 사용해요: ${account}. 다른 Claude 계정을 쓰려면 터미널에서 그 계정에 로그인하세요. Infinitary가 따라가요.`;
       case "pt-BR":
-        return `O Claude usa o login do Claude Code em ${here}: ${account}. Para usar outra conta do Claude, faça login nela no Claude Code com /login, e o Infinitary acompanha.`;
+        return `O Claude usa o login do Claude em ${here}: ${account}. Para usar outra conta do Claude, faça login nela no seu terminal, e o Infinitary acompanha.`;
       case "zh-Hans":
-        return `Claude 使用 ${here} 上的 Claude Code 登录：${account}。要使用另一个 Claude 账户，请在 Claude Code 中用 /login 登录该账户，Infinitary 会随之切换。`;
+        return `Claude 使用 ${here} 上的 Claude 登录：${account}。要使用另一个 Claude 账户，请在终端中登录该账户，Infinitary 会随之切换。`;
       case "zh-Hant":
-        return `Claude 使用 ${here} 上的 Claude Code 登入：${account}。要使用另一個 Claude 帳號，請在 Claude Code 中用 /login 登入該帳號，Infinitary 會隨之切換。`;
+        return `Claude 使用 ${here} 上的 Claude 登入：${account}。要使用另一個 Claude 帳號，請在終端機中登入該帳號，Infinitary 會隨之切換。`;
       case "en-XA":
-        return `[Çļáûðé ûšéš ţĥé Çļáûðé Çöðé šîĝñ-îñ öñ ${here}: ${account}. Ţö ûšé áñöţĥéŕ Çļáûðé áççöûñţ, šîĝñ Çļáûðé Çöðé îñ ţö îţ ŵîţĥ /ļöĝîñ, áñð Îñƒîñîţáŕý ƒöļļöŵš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Çļáûðé ûšéš ţĥé Çļáûðé šîĝñ-îñ öñ ${here}: ${account}. Ţö ûšé áñöţĥéŕ Çļáûðé áççöûñţ, šîĝñ îñ ţö îţ îñ ýöûŕ ţéŕɱîñáļ, áñð Îñƒîñîţáŕý ƒöļļöŵš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Claude uses the Claude Code sign-in on ‬${here}‮: ‬${account}‮. To use another Claude account, sign Claude Code in to it with /login, and Infinitary follows.‬`;
+        return `‮Claude uses the Claude sign-in on ‬${here}‮: ‬${account}‮. To use another Claude account, sign in to it in your terminal, and Infinitary follows.‬`;
     }
-    return `Claude uses the Claude Code sign-in on ${here}: ${account}. To use another Claude account, sign Claude Code in to it with /login, and Infinitary follows.`;
+    return `Claude uses the Claude sign-in on ${here}: ${account}. To use another Claude account, sign in to it in your terminal, and Infinitary follows.`;
   }
   function accountsConnectClaudeSignInRestThere(input2) {
     const account = input2.account;
     switch (currentLanguage()) {
       case "ar":
-        return `يستخدم Claude تسجيل الدخول إلى Claude Code هناك: ${account}. لاستخدام حساب Claude آخر، سجّل الدخول إليه في Claude Code هناك باستخدام /login، وسيتبعه Infinitary.`;
+        return `يستخدم Claude تسجيل الدخول إلى Claude هناك: ${account}. لاستخدام حساب Claude آخر، سجّل الدخول إليه في طرفية هناك، وسيتبعه Infinitary.`;
       case "de":
-        return `Claude nutzt die Claude-Code-Anmeldung dort: ${account}. Um ein anderes Claude-Konto zu nutzen, melde Claude Code dort mit /login daran an, und Infinitary folgt.`;
+        return `Claude nutzt die Claude-Anmeldung dort: ${account}. Um ein anderes Claude-Konto zu nutzen, melde dich dort in einem Terminal damit an, und Infinitary folgt.`;
       case "es":
-        return `Claude usa el inicio de sesión de Claude Code de allí: ${account}. Para usar otra cuenta de Claude, inicia sesión con ella en Claude Code allí con /login, e Infinitary la sigue.`;
+        return `Claude usa el inicio de sesión de Claude de allí: ${account}. Para usar otra cuenta de Claude, inicia sesión con ella en una terminal allí, e Infinitary la sigue.`;
       case "fr":
-        return `Claude utilise la connexion Claude Code de là-bas : ${account}. Pour utiliser un autre compte Claude, connectez Claude Code à ce compte là-bas avec /login, et Infinitary suit.`;
+        return `Claude utilise la connexion Claude de là-bas : ${account}. Pour utiliser un autre compte Claude, connectez-vous à ce compte dans un terminal là-bas, et Infinitary suit.`;
       case "ja":
-        return `Claude はそちらの Claude Code のサインインを使います: ${account}。別の Claude アカウントを使うには、そちらの Claude Code で /login を使ってそのアカウントにサインインしてください。Infinitary はそれに従います。`;
+        return `Claude はそちらの Claude のサインインを使います: ${account}。別の Claude アカウントを使うには、そちらのターミナルでそのアカウントにサインインしてください。Infinitary はそれに従います。`;
       case "ko":
-        return `Claude는 그곳의 Claude Code 로그인을 사용해요: ${account}. 다른 Claude 계정을 쓰려면 그곳의 Claude Code에서 /login으로 그 계정에 로그인하세요. Infinitary가 따라가요.`;
+        return `Claude는 그곳의 Claude 로그인을 사용해요: ${account}. 다른 Claude 계정을 쓰려면 그곳의 터미널에서 그 계정에 로그인하세요. Infinitary가 따라가요.`;
       case "pt-BR":
-        return `O Claude usa o login do Claude Code de lá: ${account}. Para usar outra conta do Claude, faça login nela no Claude Code de lá com /login, e o Infinitary acompanha.`;
+        return `O Claude usa o login do Claude de lá: ${account}. Para usar outra conta do Claude, faça login nela em um terminal de lá, e o Infinitary acompanha.`;
       case "zh-Hans":
-        return `Claude 使用那里的 Claude Code 登录：${account}。要使用另一个 Claude 账户，请在那里的 Claude Code 中用 /login 登录该账户，Infinitary 会随之切换。`;
+        return `Claude 使用那里的 Claude 登录：${account}。要使用另一个 Claude 账户，请在那里的终端中登录该账户，Infinitary 会随之切换。`;
       case "zh-Hant":
-        return `Claude 使用那裡的 Claude Code 登入：${account}。要使用另一個 Claude 帳號，請在那裡的 Claude Code 中用 /login 登入該帳號，Infinitary 會隨之切換。`;
+        return `Claude 使用那裡的 Claude 登入：${account}。要使用另一個 Claude 帳號，請在那裡的終端機中登入該帳號，Infinitary 會隨之切換。`;
       case "en-XA":
-        return `[Çļáûðé ûšéš ţĥé Çļáûðé Çöðé šîĝñ-îñ ţĥéŕé: ${account}. Ţö ûšé áñöţĥéŕ Çļáûðé áççöûñţ, šîĝñ Çļáûðé Çöðé îñ ţö îţ ţĥéŕé ŵîţĥ /ļöĝîñ, áñð Îñƒîñîţáŕý ƒöļļöŵš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Çļáûðé ûšéš ţĥé Çļáûðé šîĝñ-îñ ţĥéŕé: ${account}. Ţö ûšé áñöţĥéŕ Çļáûðé áççöûñţ, šîĝñ îñ ţö îţ îñ á ţéŕɱîñáļ ţĥéŕé, áñð Îñƒîñîţáŕý ƒöļļöŵš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Claude uses the Claude Code sign-in there: ‬${account}‮. To use another Claude account, sign Claude Code in to it there with /login, and Infinitary follows.‬`;
+        return `‮Claude uses the Claude sign-in there: ‬${account}‮. To use another Claude account, sign in to it in a terminal there, and Infinitary follows.‬`;
     }
-    return `Claude uses the Claude Code sign-in there: ${account}. To use another Claude account, sign Claude Code in to it there with /login, and Infinitary follows.`;
+    return `Claude uses the Claude sign-in there: ${account}. To use another Claude account, sign in to it in a terminal there, and Infinitary follows.`;
   }
   function accountsConnectConnected(input2) {
     const provider = input2.provider;
@@ -107318,29 +107318,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const here = input2.here;
     switch (currentLanguage()) {
       case "ar":
-        return `تسجيل الدخول إلى Claude Code على ${here}`;
+        return `تسجيل الدخول إلى Claude على ${here}`;
       case "de":
-        return `Claude-Code-Anmeldung auf ${here}`;
+        return `Claude-Anmeldung auf ${here}`;
       case "es":
-        return `inicio de sesión de Claude Code de ${here}`;
+        return `inicio de sesión de Claude de ${here}`;
       case "fr":
-        return `connexion Claude Code de ${here}`;
+        return `connexion Claude de ${here}`;
       case "ja":
-        return `${here} の Claude Code のサインイン`;
+        return `${here} の Claude のサインイン`;
       case "ko":
-        return `${here}의 Claude Code 로그인`;
+        return `${here}의 Claude 로그인`;
       case "pt-BR":
-        return `login do Claude Code em ${here}`;
+        return `login do Claude em ${here}`;
       case "zh-Hans":
-        return `${here} 上的 Claude Code 登录`;
+        return `${here} 上的 Claude 登录`;
       case "zh-Hant":
-        return `${here} 上的 Claude Code 登入`;
+        return `${here} 上的 Claude 登入`;
       case "en-XA":
-        return `[Çļáûðé Çöðé šîĝñ-îñ öñ ${here} ~~~~~~~~]`;
+        return `[Çļáûðé šîĝñ-îñ öñ ${here} ~~~~~~]`;
       case "ar-XB":
-        return `‮Claude Code sign-in on ‬${here}`;
+        return `‮Claude sign-in on ‬${here}`;
     }
-    return `Claude Code sign-in on ${here}`;
+    return `Claude sign-in on ${here}`;
   }
   function settingsSubscriptionsConnecting() {
     switch (currentLanguage()) {

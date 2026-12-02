@@ -28,6 +28,7 @@ describe("the heavy-run job bound approved in INF-7916 part 2", () => {
       local: line,
       now: hostClock,
       overrides: () => [],
+      moving: () => [],
       work: {
         ask: async () => line.snapshot(),
         inReach: () => true,

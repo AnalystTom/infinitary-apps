@@ -848,15 +848,19 @@ struct PhoneCardPane: View {
     var barStays: Bool { pinsFrame || !phoneOnItsSide(verticalSize) }
 
     /// The face's height from its parts: the bar when it stays, the scroller at its content's height up to the room the
-    /// stage leaves it, and the foot when pinned. The plain edges beside the shown card take this, not the face's own
-    /// reported height: once the choices move into the scroller, SwiftUI reports the face at the scroller's old content
-    /// height and never reports the height it then draws at, while each part's own reading arrives.
+    /// stage leaves it, and the foot when pinned. The plain edges beside the shown card take this, not `surfaceHeight`:
+    /// once the choices move into the scroller, the face reports its height at the scroller's old content height, and
+    /// SwiftUI drops its next report, at the height it then draws at, as a second update in the same frame; each part's
+    /// own reading still arrives.
     var faceHeight: CGFloat {
         let bar = barStays ? barHeight : 0
         let foot = hasFoot && pinsFrame ? footHeight : 0
         let room = max(0, paneHeight - bar - foot)
         return bar + foot + (contentHeight > 0 ? min(contentHeight, room) : room)
     }
+
+    /// The height the edges beside this card take while it is the shown card, the back's while it shows; nil beside it.
+    var edgeHeight: CGFloat? { shown ? (showsBack ? backHeight : faceHeight) : nil }
 
     var measuredBar: some View {
         bar.fixedSize(horizontal: false, vertical: true)
@@ -1133,9 +1137,14 @@ struct PhoneCardPane: View {
         .phoneCardSurface()
         // card-frame while its choices stay at its foot; else the scroller's name, which journeys read as choices that scroll.
         .accessibilityElement(children: .contain).accessibilityIdentifier(pinsFrame ? "card-frame" : "card-scroll")
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { surfaceHeight = $0; if shown { row.height = $0 } }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { surfaceHeight = $0 }
         // INF-3296's phone piece: the body lights what Point at, the queue and the open note say.
         .onChange(of: noteState) { host.annotates = takesNotes && shown; syncNotes() }
+        // The edges beside the shown card stand at its height. A page turn only makes a built side card the shown one, its
+        // height unchanged, so the card that becomes shown sets them too, not only a change of its height. SwiftUI runs this
+        // action once a frame and drops a second change in the same frame, as when the choices move into the scroller and
+        // the scroller's content height then arrives, so the edges take the height read once the frame's updates are done.
+        .onChange(of: edgeHeight, initial: true) { DispatchQueue.main.async { if let height = edgeHeight { row.height = height } } }
     }
     var noteState: [PhoneJSON] { [.bool(pointAt), .array(notes), pick?.note ?? .null, .bool(takesNotes)] }
 

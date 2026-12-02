@@ -108,8 +108,8 @@ struct PhoneCardRowLoading: View {
 
 /// INF-3460: the isolated phone gate's reading of the row, for the cards journey. Whether the bodies beside the shown card
 /// have drawn; whether the card the last move brought had drawn its body before that move began; and how many times the
-/// shown card's body has reported its height since the row came to rest, which a body that was ready never does.
-/// Simulator builds with the gate's switch only.
+/// shown card's body has reported its height since the row came to rest, which a body that was ready never does; and
+/// beside it, the height the plain edges beside the shown card stand at. Simulator builds with the gate's switch only.
 @MainActor @Observable final class PhoneCardRowProbe {
     static let shared: PhoneCardRowProbe? = {
         #if targetEnvironment(simulator)

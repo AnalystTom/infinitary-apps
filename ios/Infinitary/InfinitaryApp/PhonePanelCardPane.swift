@@ -39,6 +39,7 @@ struct PhonePanelCardPane: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: shown, initial: true) { _, shown in if shown { _ = model.cardHost(entryID) } }
+        .onChange(of: shown ? cardHeight : nil, initial: true) { _, height in if let height { row.height = height } }
         .onChange(of: visible, initial: true) { _, visible in if visible { model.seen(entryID) } }
         // INF-1208's direction C: only the shown card speaks for its page's text box, as a computer's card does.
         .onChange(of: shown && host?.typing == true, initial: shown) { was, typing in

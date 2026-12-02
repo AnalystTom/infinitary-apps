@@ -26,6 +26,7 @@ import {
   world,
 } from "./placedWorld";
 import { removeScratchDirs, scratchDir } from "./scratchDirs";
+import { takeLine } from "./traceLine";
 import { debFile, PASSWORD, standInSudo, userSystemd } from "./ubuntuPackage";
 
 /**
@@ -80,17 +81,10 @@ type Trace = {
 };
 
 let current: { page: string; trace: Trace } | undefined;
-/** Settles when the running trace ends: its fixtures share this process's stop lists and folders. */
-let line: Promise<void> = Promise.resolve();
 
 export async function startTrace(page: string): Promise<{ deviceId: string; password: string }> {
   if (current?.page === page) await current.trace.end();
-  const before = line;
-  let free = () => {};
-  line = new Promise((resolve) => {
-    free = resolve;
-  });
-  await before;
+  const free = await takeLine();
   let progress: ReturnType<typeof holdingProgress> | undefined;
   let modelStarted = false;
   // Every stop is tried, in order, whatever an earlier one throws; the line is

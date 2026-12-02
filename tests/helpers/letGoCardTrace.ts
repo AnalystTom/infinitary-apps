@@ -15,6 +15,7 @@ import { homeAt, stops as sourceStops } from "./computersHome";
 import { HOME_APP, stops as releaseStops, world } from "./computerUpdateWorld";
 import { fakeCrewmate, setup } from "./crewHarness";
 import { removeScratchDirs } from "./scratchDirs";
+import { takeLine } from "./traceLine";
 
 /**
  * A computer's update by itself let go at its save's limit, and its card, in
@@ -58,11 +59,6 @@ const OTHER_COMMIT = "b".repeat(40);
 
 /** The running trace and the page it answers, one at a time in this process. */
 let current: { page: string; trace: Trace } | undefined;
-/**
- * Settles when the running trace ends: its fixtures share this process's stop
- * lists and scratch folders, so another page's trace starts after it.
- */
-let line: Promise<void> = Promise.resolve();
 
 async function until(holds: () => boolean, what: string, ms = 8_000): Promise<void> {
   const by = Date.now() + ms;
@@ -95,12 +91,7 @@ export async function startTrace(
   kind: TraceKind,
 ): Promise<{ deviceId: string; card: Card }> {
   if (current?.page === page) await current.trace.end();
-  const before = line;
-  let free = () => {};
-  line = new Promise((resolve) => {
-    free = resolve;
-  });
-  await before;
+  const free = await takeLine();
   let crew: Crew | undefined;
   // Every stop is tried, in order, whatever an earlier one throws, so the helper's
   // run, connection and databases still close; the line is freed for the next

@@ -509,8 +509,8 @@ describe("a held merge card's line", () => {
     body: `${heldLine("unpushed", [merge])}${why}`,
     actions: [{ id: "not-now", label: "Not now", declines: true as const }],
   } as Card;
-  const settled = (behind: MergeBehind | null) =>
-    settleCardFacts(held, {
+  const settled = (behind: MergeBehind | null, card: Card = held) =>
+    settleCardFacts(card, {
       facts: () => undefined,
       othersOpen: () => false,
       behind: () => behind,
@@ -522,6 +522,6 @@ describe("a held merge card's line", () => {
     expect(card.body).not.toContain(m.mergeHeldUnpushed());
     expect(card.body).toContain(why);
     expect(card.actions).toEqual(held.actions);
-    expect(settled(null).actions).toEqual([merge, ...held.actions]);
+    expect(settled(null, card).actions).toEqual([merge, ...held.actions]);
   });
 });

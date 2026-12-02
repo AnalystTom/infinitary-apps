@@ -211,7 +211,7 @@ export type StackSlice = {
   nextCard: () => void;
   /** "N new": shows the first new card in the pager's order besides the shown one (INF-4541). */
   showNewCard: () => void;
-  /** The cards "N new" showed and that are still new, which later presses pass over (`newCardIndex`). Window memory only. */
+  /** The cards "N new" left or showed and that are still new, by `newKey`, which later presses pass over (`newCardIndex`). Window memory only. */
   newShownIds: string[];
 };
 
@@ -726,7 +726,7 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
         return {
           cardIndex,
           unreadCardIds: withoutShown(s, cardIndex),
-          newShownIds: passedAfterNew(shown[at]?.id, entry.id, s.unreadCardIds, s.newShownIds),
+          newShownIds: passedAfterNew(shown, shown[at], entry, s.unreadCardIds, s.newShownIds),
         };
       }),
   };

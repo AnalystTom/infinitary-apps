@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { lendTaskTabs, taskTabsOf } from "../cards/taskTabs";
 import { cardReadyForCommands } from "./cardStage";
 import { commandRefusal, type RefusalState, type WindowFacts } from "./commandRefusals";
+import { newKey } from "./stack";
 
 /** The board as a card's head reads it: which task each card is about. */
 const cardTasks = new Map<string, Partial<TaskView>>();
@@ -340,6 +341,11 @@ describe("why a window command cannot run now", () => {
       m.refuseNoOtherCardIsNew(),
     );
     expect(commandRefusal("cards.next-new", { ...HOME, unreadCardIds: ["b"] }, CLEAR)).toBeNull();
+    // INF-8231 gap 6: once "N new" showed each new card, the key stops rather than going round.
+    const shownB = { ...HOME, unreadCardIds: ["a", "b"], newShownIds: HOME.cards.map(newKey) };
+    expect(commandRefusal("cards.next-new", shownB, CLEAR)).toBe(
+      m.refuseEachNewCardWasAlreadyShown(),
+    );
   });
 
   it("holds every shell command while the dictation key is picked, and all but its own while search is open", () => {

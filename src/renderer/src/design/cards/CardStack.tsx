@@ -49,6 +49,11 @@ export type CardStackProps = {
   /** A press on "N new": shows the next new card besides the shown one (INF-4541). */
   onNew?: () => void;
   /**
+   * A new card besides the shown one that "N new" has not yet shown. Once it
+   * has shown each, the count stays but no longer presses (INF-7399).
+   */
+  newLeft?: boolean;
+  /**
    * How the shown card came up, for the page number's slide: 1 or -1 an
    * arrow's way, so going round from the last card to the first still slides
    * forward; 0 a jump, which changes the number at once. Unset reads the way
@@ -75,6 +80,7 @@ export function CardStack({
   onPrev,
   onNext,
   onNew,
+  newLeft = true,
   turn,
   prevKeys,
   nextKeys,
@@ -154,8 +160,9 @@ export function CardStack({
                 }}
               >
                 {/* A new card besides the shown one: a press shows it. The shown
-                    card alone, its sighting not yet confirmed, is only counted. */}
-                {unreadBefore + unreadAfter > 0 ? (
+                    card alone, its sighting not yet confirmed, or new cards a
+                    press already showed, are only counted. */}
+                {unreadBefore + unreadAfter > 0 && newLeft ? (
                   <NewBadgeButton count={unread} onPress={onNew} keys={newKeys} />
                 ) : (
                   <Badge tone="accent" mono>

@@ -308,12 +308,21 @@ export function pagedIndex(index: number, count: number, dir: 1 | -1): number {
 }
 
 /**
+ * What a press on "N new" marks an entry with: its update, so an update that
+ * arrives later is new to "N new" again, as on the phone (INF-7399).
+ */
+export function newKey(entry: Pick<StackEntry, "id" | "currentUpdateId" | "offerId">): string {
+  return `${entry.id}\u001f${entry.currentUpdateId ?? entry.offerId ?? ""}`;
+}
+
+/**
  * The entry a press on "N new" shows (INF-4541, the phone's rule): the first
  * new entry in the pager's order besides the shown one, most important
- * first, or -1 when no other entry is new. A later press shows the next one:
- * it passes over the entries earlier presses showed (`passed`) while a new
- * one they have not shown waits, whether or not those sightings reached the
- * owner, and goes round to them only when none is left.
+ * first, or -1 when none is left. It passes over the entries earlier presses
+ * left or showed (`passed`, by `newKey`), whether or not those sightings
+ * reached the owner, and never goes round to them again (INF-7399): a card
+ * whose seen mark did not land stays new, so going round would show the same
+ * cards without end.
  */
 export function newCardIndex(
   shown: readonly StackEntry[],
@@ -321,24 +330,25 @@ export function newCardIndex(
   unread: readonly string[],
   passed: readonly string[] = [],
 ): number {
-  const isNew = (entry: StackEntry, i: number) => i !== index && unread.includes(entry.id);
-  const unshown = shown.findIndex((entry, i) => isNew(entry, i) && !passed.includes(entry.id));
-  return unshown >= 0 ? unshown : shown.findIndex(isNew);
+  return shown.findIndex(
+    (entry, i) => i !== index && unread.includes(entry.id) && !passed.includes(newKey(entry)),
+  );
 }
 
 /**
  * The entries "N new" has passed after a press from `from` brought up `to`:
- * the earlier ones still new, the one it left and the one it showed, or just
- * those two once the press went round.
+ * the earlier ones still new, the one it left and the one it showed.
  */
 export function passedAfterNew(
-  from: string | undefined,
-  to: string,
+  shown: readonly StackEntry[],
+  from: StackEntry | undefined,
+  to: StackEntry,
   unread: readonly string[],
   passed: readonly string[],
 ): string[] {
-  const kept = passed.includes(to) ? [] : passed.filter((entry) => unread.includes(entry));
-  return [...new Set([...kept, ...(from === undefined ? [] : [from]), to])];
+  const still = new Set(shown.filter((entry) => unread.includes(entry.id)).map(newKey));
+  const kept = passed.filter((key) => still.has(key));
+  return [...new Set([...kept, ...(from === undefined ? [] : [newKey(from)]), newKey(to)])];
 }
 
 /** The part of the shell state the stack's reconciliation reads and writes. */

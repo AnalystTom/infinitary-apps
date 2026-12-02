@@ -7,6 +7,7 @@ import { takeCharacterNotice } from "../character/emoteSignal";
 import {
   dismissalSuccessor,
   isHeldEntry,
+  newCardIndex,
   panelCardEntryId,
   reconcileStack,
   shownCard,
@@ -579,8 +580,10 @@ describe("stack visibility (WI-18)", () => {
   });
 
   // INF-4547 review: with no sighting at all (the owner out of reach, or a card left before it
-  // drew), each press still reaches a new card it has not shown, and goes round only after the last.
-  it("passes over the cards it showed while another new card waits, with no sightings", () => {
+  // drew), each press still reaches a new card it has not shown. INF-8231 gap 6, the captain's
+  // pick "Change the code: the Mac stops after one pass too": once each new card was shown it
+  // stops rather than going round, so seen marks that never land cannot keep it looping.
+  it("shows each new card once and then stops, with no sightings", () => {
     const shared = (id: string) =>
       ready(id, {
         actions: DECIDE,
@@ -594,7 +597,36 @@ describe("stack visibility (WI-18)", () => {
       state().showNewCard();
       pressed.push(shownId());
     }
-    expect(pressed).toEqual(["b", "c", "d", "a", "b"]);
+    expect(pressed).toEqual(["b", "c", "d", "d", "d"]);
+    expect(state().unreadCardIds).toEqual(["a", "b", "c", "d"]);
+    const shown = stackOf(state());
+    expect(newCardIndex(shown, state().cardIndex, state().unreadCardIds, state().newShownIds)).toBe(
+      -1,
+    );
+  });
+
+  // INF-8231 gap 6, as the phone's rule (docs/ios.md, INF-7399): a card update that arrives after
+  // the pass is new to "N new" again, and so is a card that arrives new after it.
+  it("shows a card again after the pass once a newer update of it arrives, and a card new since", () => {
+    const shared = (id: string, update = `${id}-1`) =>
+      ready(id, {
+        actions: DECIDE,
+        lifecycleId: `${id}-life`,
+        currentUpdateId: update,
+        currentUpdateSeen: false,
+      });
+    state().applyCards([shared("a"), shared("b"), shared("c")]);
+    state().showNewCard();
+    state().showNewCard();
+    state().showNewCard();
+    expect(shownId()).toBe("c");
+    state().applyCards([shared("a"), shared("b", "b-2"), shared("c"), shared("e")]);
+    state().showNewCard();
+    expect(shownId()).toBe("b");
+    state().showNewCard();
+    expect(shownId()).toBe("e");
+    state().showNewCard();
+    expect(shownId()).toBe("e");
   });
 
   // INF-3155 direction A: at the last card the one before it comes up, never the first.

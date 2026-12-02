@@ -673,6 +673,7 @@ export class ChangeMerge {
     const unpushed = record
       ? await unpushedCommits(record, head, { unpushed: this.options.unpushed })
       : undefined;
+    // A computer that cannot say (null) holds no merge, as a missing reading never has.
     if (!unpushed) return undefined;
     const count = unpushed.commits.length;
     const commits =

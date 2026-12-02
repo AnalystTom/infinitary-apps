@@ -341,9 +341,11 @@ test("a closed task's Crewmate tab replays its crewmate's session: calls, folds,
     });
 
     await test.step("command search shows Info and the Crewmate tab again", async () => {
+      // Each tab command waits for the card before it to come forward (docs/keyboard.md).
       await stageAtRest(page);
       await runFromSearch(app, page, "cards.show-info");
       await expect(recordCard(page)).toHaveAttribute("data-task-record", REPLAY);
+      await stageAtRest(page);
       await runFromSearch(app, page, "cards.show-crewmate");
       await expect(view).toBeVisible();
       if (evidence) {

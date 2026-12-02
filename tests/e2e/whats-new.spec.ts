@@ -165,6 +165,8 @@ test("What's new brings the release note back from the Help menu, command search
 
     await test.step("with the note closed, both bring it back read-only, and make no new card", async () => {
       // The note's Got it closes it; the minus only puts it aside (INF-2794).
+      // Done waits for the note to come forward (docs/keyboard.md).
+      await stageAtRest(page);
       await runFromSearch(app, page, "cards.done");
       await expect
         .poll(() =>

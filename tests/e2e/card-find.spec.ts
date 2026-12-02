@@ -230,6 +230,8 @@ test("⌘F finds words across a card's title, body, folded section and thread", 
     const reply = cardReply(page).field;
 
     await test.step("⌘F counts every match in reading order, the folded one included", async () => {
+      // Find waits for the card to come forward (docs/keyboard.md).
+      await stageAtRest(page);
       await focusOn(reply);
       await pressWindowKey(app, "f", ["meta"]);
       await expect(findField(page)).toBeFocused();
@@ -423,6 +425,8 @@ test("a task record the host updates while Find is open is found again", async (
 
     const activity = recordTab(page, "activity");
     await focusOn(activity);
+    // Find waits for the record to come forward (docs/keyboard.md).
+    await stageAtRest(page);
     await pressWindowKey(app, "f", ["meta"]);
     await expect(findField(page)).toBeFocused();
     await typeInto(findField(page), "keyboard");
@@ -505,6 +509,8 @@ test("the Emacs preset's own keys open Find and step through the matches", async
   });
   try {
     await showCard(page, TITLE);
+    // Find waits for the card to come forward (docs/keyboard.md).
+    await stageAtRest(page);
     const reply = cardReply(page).field;
     await focusOn(reply);
     await pressEmacsKey(app, "cards.find");

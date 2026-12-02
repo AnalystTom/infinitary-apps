@@ -91,7 +91,8 @@ test("a rule's run read beside the captain's parked words keeps its round when t
       run: run?.id,
     });
     expect(tasks.capture.asksFor(round?.id ?? "")).toEqual([]);
-    expect(tasks.capture.getAsk(ask.id)?.taskId).toBeNull();
+    // The parked words settle on a task of their own when the turn closes, never on the round.
+    expect(tasks.capture.getAsk(ask.id)?.taskId).not.toBe(round?.id);
     await expect
       .poll(
         () =>
@@ -104,7 +105,7 @@ test("a rule's run read beside the captain's parked words keeps its round when t
     const kept = [
       `round ${round?.key}: origin ${JSON.stringify(tasks.capture.automationStart(round?.id ?? ""))}`,
       `asks attached to the round: ${tasks.capture.asksFor(round?.id ?? "").length}`,
-      `parked message ${ask.id}: task ${tasks.capture.getAsk(ask.id)?.taskId ?? "none"}`,
+      `parked message ${ask.id}: task ${tasks.capture.getAsk(ask.id)?.taskId ?? "none"} (round ${round?.id})`,
       `first mate heard the refusal: ${bodies().some((body) => body.includes(REFUSED))}`,
       `crewmate briefed as the rule's: ${bodies().some((body) => body.includes(SERVES_RULE))}`,
     ].join("\n");

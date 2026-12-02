@@ -1,5 +1,5 @@
 ---
-source: d4070bfe346d60a4
+source: 41ef222a45461988
 title: 연동
 description: GitHub, GitLab, Bitbucket, Google, MCP 서버를 연결해 일등항해사와 선원들이 닿을 수 있게 하고, 각각이 묻지 않고 할 수 있는 일을 정하세요.
 ---

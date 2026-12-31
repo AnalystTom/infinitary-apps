@@ -21,3 +21,12 @@ test('the CI command rejects an empty PR description',()=>{
   assert.match(result.stdout,/Before and after/)
   assert.match(result.stdout,/Infinitary Careful/)
 })
+import {readFileSync} from 'node:fs'
+test('drafts defer review while retaining description checks',()=>{
+  const workflow=readFileSync('.github/workflows/pr-proof.yml','utf8')
+  assert.ok(workflow.includes('PR_PROOF_DRAFT: ${{ github.event.pull_request.draft }}'))
+  const result=spawnSync(process.execPath,[fileURLToPath(new URL('./pr-proof.mjs',import.meta.url)),'ci-comment','--base','HEAD','--body','/dev/null'],{encoding:'utf8',env:{...process.env,PR_PROOF_DRAFT:'true'}})
+  assert.equal(result.status,1,result.stderr)
+  assert.match(result.stdout,/Before and after/)
+  assert.doesNotMatch(result.stdout,/Infinitary Careful/)
+})

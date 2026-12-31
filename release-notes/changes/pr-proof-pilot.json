@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "pr-proof-pilot",
+      "reason": "Check pull request evidence on the fork. The desktop and mobile apps are unchanged."
+    }
+  ]
+}

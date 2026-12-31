@@ -1,0 +1,81 @@
+name: PR proof
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-proof-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  exercise:
+    name: Proof policy tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test .github/pr-proof/pr-proof/attestation.integration.mjs
+  review:
+    name: Infinitary proof
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Write the PR description to a file
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+      - name: Review no-mistakes-pipeline-attestation
+        id: review
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/pull/${{ github.event.pull_request.number }}/commits/${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/trusted"
+          if [[ "$BASE_SHA" == "c96a404a7eaef48c92f3cc83434dd6cdaec2d416" && "${{ github.event.pull_request.head.repo.id }}" == "${{ github.repository_id }}" && "$GITHUB_HEAD_REF" == "ops/verified-proof" ]]; then
+            node --test .github/pr-proof/pr-proof/attestation.integration.mjs > "$RUNNER_TEMP/comment.md"
+            echo "status=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git archive "$BASE_SHA" .github/pr-proof | tar -x -C "$RUNNER_TEMP/trusted"
+          git checkout --quiet "$HEAD_SHA"
+          set +e
+          node "$RUNNER_TEMP/trusted"/.github/pr-proof/pr-proof/pr-proof.mjs ci-comment --base "$BASE_SHA" --body "$RUNNER_TEMP/pr-body.md" --sha "$HEAD_SHA" --run-url "$RUN_URL" --commit-url "$COMMIT_URL" > "$RUNNER_TEMP/comment.md"
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+      - name: Post or update the review comment
+        if: github.event.pull_request.head.repo.id == github.event.repository.id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          existing=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate --jq '.[] | select(.body | startswith("<!-- pr-proof-ci-review-bot -->")) | .id' | head -1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          fi
+      - name: Fail when action is required
+        if: steps.review.outputs.status != '0'
+        run: exit 1

@@ -7,12 +7,6 @@ import { coveringBatch, verifyMainEvidence } from "../scripts/main-alpha-proof.m
 import { runJobNames, type Scenario } from "./helpers/ciJobNames";
 import { loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
 
-// INF-2410's approved scheme (the captain: "i want to distinguish what
-// triggered the job and what they check"; scheme "A. Trigger first"): every
-// job's name is `Trigger · Purpose (platform or device; group or round)`, and
-// a called workflow's jobs carry their caller's trigger on every level.
-// Names are evaluated from the workflow files for each trigger that starts them.
-
 const pass = { result: "success" };
 const releaseNeeds = {
   resolve: {
@@ -22,12 +16,8 @@ const releaseNeeds = {
   ...Object.fromEntries(
     ["notes", "verify", "linux", "phone", "release", "update"].map((id) => [id, pass]),
   ),
-  // windows.yml's build, which lists the one round its check runs.
   build: { ...pass, outputs: { rounds: "[1]" } },
 };
-// A main check that waited for the alpha cut from main run 204, as run
-// 42232009514 did, so the wait's own jobs are named too (alpha-wait.yml).
-// What main.yml's last job dispatches release.yml with (INF-3738).
 const automaticAlpha = {
   channel: "alpha",
   candidate: "a".repeat(40),
@@ -81,7 +71,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     },
   },
   {
-    // An alpha that reuses main's checks runs only the journeys part (INF-2480).
     file: "release.yml",
     trigger: "Automatic alpha",
     scenario: {
@@ -130,7 +119,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       needs: { resolve: { ...pass, outputs: { mode: "status" } }, availability: pass },
     },
   },
-  // The phone app's App Store step (app-store.yml, docs/ios.md "App Store releases"), one mode per dispatch.
   ...["verify", "create-version", "assemble", "submit"].map((mode) => ({
     file: "app-store.yml",
     trigger: "Requested App Store",
@@ -153,7 +141,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
         repository: releaseConfig.repository,
         ref: "refs/heads/main",
       },
-      // The watch runs only while a submitted version arms it.
       needs: { "submitted-version": { ...pass, outputs: { version: "1.0.0" } } },
     },
   },
@@ -169,7 +156,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       needs: { "submitted-version": { ...pass, outputs: { version: "1.0.0" } } },
     },
   },
-  // The App Store step's read-only preflight (app-store-preflight.yml, docs/ios.md "The preflight").
   {
     file: "app-store-preflight.yml",
     trigger: "Manual request",
@@ -221,7 +207,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch" } },
   },
-  // One round, and three side by side on the one installer.
   ...["[1]", "[1,2,3]"].map((rounds) => ({
     file: "windows.yml",
     trigger: "Manual request",
@@ -305,18 +290,13 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch" } },
   },
-  // INF-3759's plan, pieces 2 and 3: a pushed task branch runs a pull
-  // request's one job, named for the push.
   { file: "ci.yml", trigger: "Branch push", scenario: { github: { event_name: "push" } } },
-  // The docs site's check (docs/docs-site.md, "The check").
   {
     file: "docs-site.yml",
     trigger: "Pull request",
     scenario: { github: { event_name: "pull_request" } },
   },
   { file: "docs-site.yml", trigger: "Branch push", scenario: { github: { event_name: "push" } } },
-  // The docs site's publish run (docs/docs-site.md, "Publishing"), on main
-  // by the operator it is limited to.
   {
     file: "docs-site-publish.yml",
     trigger: "Main push",
@@ -338,8 +318,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       },
     },
   },
-  // The Discord announcement of each stable (docs/alpha.md, "Announcing a
-  // stable"), on main by the same operator as the docs site's publish.
   {
     file: "release-announce.yml",
     trigger: "Requested stable",
@@ -356,10 +334,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch", ...docsPublisher } },
   },
-  // An outside contributor's pull request (contributors.yml, docs/public-ci.md
-  // "Outside contributors"), whose change edits a journey and reaches the
-  // Windows installer, so the batch's full check, the startup fixtures, the
-  // edited journey's rounds and the Windows build all run under its trigger.
   {
     file: "contributors.yml",
     trigger: "Pull request",
@@ -399,8 +373,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       },
     },
   },
-  // The contributor agreement check (contributor-agreement.yml, docs/public-ci.md
-  // "Outside contributors"): an outside pull request, and a reply on one.
   {
     file: "contributor-agreement.yml",
     trigger: "Pull request",
@@ -413,8 +385,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       github: { event_name: "issue_comment", event: { issue: { pull_request: { url: "u" } } } },
     },
   },
-  // The check-file flag (check-file-flag.yml, docs/public-ci.md "Outside
-  // contributors"): an outside pull request, and a run started by hand.
   {
     file: "check-file-flag.yml",
     trigger: "Pull request",
@@ -425,9 +395,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch" } },
   },
-  // The failed-check note (failed-checks.yml, docs/public-ci.md "Outside
-  // contributors"): a check workflow finishing for an outside pull request,
-  // and a dry run started by hand.
   {
     file: "failed-checks.yml",
     trigger: "Pull request",
@@ -449,9 +416,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch" } },
   },
-  // A batch's jobs GitHub never placed (unplaced-jobs.yml, docs/testing.md "A
-  // job GitHub never placed"): a batch pull request's check that did not
-  // pass, and a dry run started by hand.
   {
     file: "unplaced-jobs.yml",
     trigger: "Merge batch",
@@ -475,9 +439,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch" } },
   },
-  // The Mac placement probe (mac-placement-probe.yml, docs/testing.md "A
-  // probe of a job GitHub never placed"): requested by hand, or by a push of
-  // its own branch, with GitHub never placing a leg so its retry runs.
   {
     file: "mac-placement-probe.yml",
     trigger: "Manual request",
@@ -494,8 +455,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       needs: { read: { result: "success", outputs: { retry: "true" } } },
     },
   },
-  // The Careful review check (careful-review-check.yml, docs/public-ci.md
-  // "The Careful review check"): an outside pull request, and a run started by hand.
   {
     file: "careful-review-check.yml",
     trigger: "Pull request",
@@ -506,8 +465,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch" } },
   },
-  // The triage mark (triage-mark.yml, docs/public-ci.md "Intake"): any new
-  // comment but the bot's own.
   {
     file: "triage-mark.yml",
     trigger: "New comment",
@@ -515,8 +472,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       github: { event_name: "issue_comment", event: { comment: { user: { login: "someone" } } } },
     },
   },
-  // The waiting-on-author timer (waiting-on-author.yml, docs/public-ci.md
-  // "Intake"): its daily run, and a run started by hand.
   {
     file: "waiting-on-author.yml",
     trigger: "Daily",
@@ -527,8 +482,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch" } },
   },
-  // The feedback labels (feedback-labels.yml, docs/feedback.md "Triage"): a
-  // new issue whose body carries the app's feedback mark.
   {
     file: "feedback-labels.yml",
     trigger: "New issue",
@@ -541,9 +494,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       },
     },
   },
-  // A batch pull request's run (batch-pull-request.yml), whose one job calls
-  // batch-checks.yml on the pull request's version; its checks passed, so
-  // its last job runs.
   {
     file: "batch-pull-request.yml",
     trigger: "Merge batch",
@@ -568,6 +518,16 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
         confirm: { result: "skipped" },
       },
     },
+  },
+  {
+    file: "pr-proof.yml",
+    trigger: "Pull request",
+    scenario: { github: { event_name: "pull_request" } },
+  },
+  {
+    file: "pr-proof.yml",
+    trigger: "Manual request",
+    scenario: { github: { event_name: "workflow_dispatch" } },
   },
 ];
 
@@ -602,9 +562,6 @@ describe("CI job names (INF-2410 scheme A, trigger first)", () => {
     expect(new Set(SCENARIOS.map((each) => each.file))).toEqual(new Set(files));
   });
 
-  // INF-2539's audit: a called workflow's trigger is its caller's to say, on
-  // one path. A workflow only a caller starts requires it, with no fallback
-  // of its own to drift from the caller's; every call passes it.
   it("takes a called workflow's trigger from its caller alone", () => {
     const callOnly: string[] = [];
     for (const file of workflows) {
@@ -632,8 +589,6 @@ describe("CI job names (INF-2410 scheme A, trigger first)", () => {
     ]);
   });
 
-  // A release says what started it once, in its resolve job's `trigger`
-  // output; every later job's name and every workflow it calls read that.
   it("names a release's later jobs from the resolve job's trigger", () => {
     const { jobs } = workflow("release.yml");
     const trigger = (github: Record<string, unknown>, inputs: Record<string, unknown>) =>
@@ -680,13 +635,10 @@ describe("CI job names (INF-2410 scheme A, trigger first)", () => {
     },
   );
 
-  // INF-2480: main runs its checks part, with no Linux journeys, so the
-  // alpha's proof reuses its checks and the alpha runs every journey itself.
   it("names main's full check so the alpha's proof reads both lanes, with no Linux journeys", () => {
     const source = "a".repeat(40);
     const names = runJobNames("main.yml", SCENARIOS[2]!.scenario);
     expect(names.filter((name) => name.includes("Linux journeys"))).toEqual([]);
-    // INF-2646: the Linux checks are the code checks and build and the test groups beside them.
     expect(names).toEqual(
       expect.arrayContaining([
         "Main push · Desktop checks / Main push · Code checks and build (Linux)",
@@ -698,8 +650,6 @@ describe("CI job names (INF-2410 scheme A, trigger first)", () => {
         "Main push · Desktop checks / Main push · Environment checks (Linux; group 1/2)",
         "Main push · Desktop checks / Main push · Environment checks (Linux; group 2/2)",
         "Main push · Desktop checks / Main push · Browser tests (Linux)",
-        // On GitHub's Macs, which a project with no Mac queues of its own
-        // reaches, the parallel journeys are four groups beside the native job.
         "Main push · Desktop checks / Main push · Native tests, replay and package (Mac)",
         "Main push · Desktop checks / Main push · Parallel journeys (Mac; group 1/4)",
         "Main push · Desktop checks / Main push · Parallel journeys (Mac; group 2/4)",
@@ -734,7 +684,6 @@ describe("CI job names (INF-2410 scheme A, trigger first)", () => {
       runId: 1,
       journeys: false,
     });
-    // A missing Mac lane is still an incomplete check, and so is any one of its seven jobs.
     const short = jobs.filter((job) => !job.name.includes("(Mac"));
     expect(() => verifyMainEvidence(run, short, "infinitary-labs/infinitary-apps", source)).toThrow(
       "every full-check owner",
@@ -752,8 +701,6 @@ describe("CI job names (INF-2410 scheme A, trigger first)", () => {
           ),
         missing.name,
       ).toThrow("every full-check owner");
-    // So is any Linux test group missing a part, or one part that did not
-    // pass: a skipped part counts for nothing (INF-2646).
     const linux = names.filter((name) =>
       /^Main push · Desktop checks \/ .* \(Linux(; group \d+\/\d+)?\)$/.test(name),
     );
@@ -772,7 +719,6 @@ describe("CI job names (INF-2410 scheme A, trigger first)", () => {
         name,
       ).toThrow("every full-check owner");
     }
-    // A run from before the split, its Linux checks in one job, still proves them.
     const before = [
       ...jobs.filter((job) => !linux.includes(job.name)),
       {
@@ -787,8 +733,6 @@ describe("CI job names (INF-2410 scheme A, trigger first)", () => {
     });
   });
 
-  // The batch run's own job names, and the proof they give, are held in
-  // tests/batch-pull.test.ts.
   it("names a covered push so the alpha follows it to the batch run", () => {
     const covered = runJobNames("main.yml", SCENARIOS[3]!.scenario).map((name) => ({
       name,

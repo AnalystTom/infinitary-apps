@@ -7,7 +7,6 @@ import { coveringBatch, verifyMainEvidence } from "../scripts/main-alpha-proof.m
 import { runJobNames, type Scenario } from "./helpers/ciJobNames";
 import { loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
 
-
 const pass = { result: "success" };
 const releaseNeeds = {
   resolve: {
@@ -32,16 +31,6 @@ const docsPublisher = {
   actor: "kunchenguid",
 };
 const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
-  {
-    file: "pr-proof.yml",
-    trigger: "Pull request",
-    scenario: { github: { event_name: "pull_request" } },
-  },
-  {
-    file: "pr-proof.yml",
-    trigger: "Manual request",
-    scenario: { github: { event_name: "workflow_dispatch" } },
-  },
   { file: "ci.yml", trigger: "Pull request", scenario: { github: { event_name: "pull_request" } } },
   {
     file: "ci.yml",
@@ -529,6 +518,16 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
         confirm: { result: "skipped" },
       },
     },
+  },
+  {
+    file: "pr-proof.yml",
+    trigger: "Pull request",
+    scenario: { github: { event_name: "pull_request" } },
+  },
+  {
+    file: "pr-proof.yml",
+    trigger: "Manual request",
+    scenario: { github: { event_name: "workflow_dispatch" } },
   },
 ];
 
